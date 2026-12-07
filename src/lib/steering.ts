@@ -53,23 +53,35 @@ export const roamFor = (level: number) => (oceanScale(level) - 1) * OCEAN_GROWTH
 export const apparentShift = (depth: number) => .4 - .5 * depth;
 
 /**
+ * Where the Home card's camera looks (units toward the viewer, +z, from the island's middle). The camera keeps its angle and only moves
+ * with it: it looks at (0, -.15, `CARD_FOCUS_Z`) from (0, 12, 6 + `CARD_FOCUS_Z`) (`cardCamera`), so the island sits that much higher on the
+ * card. Animals swim a little below the beach and appear shifted toward the viewer (`apparentShift`), so without it the ring of deep water
+ * they swim in sits low on the card, its near side in the bottom haze; this much puts the band of clear water between the reef's wall and
+ * the haze about as wide on the far side of the island as on the near side (docs/marine-navigation.md, "The card's framing").
+ * The explorer and /inspect have cameras of their own.
+ */
+export const CARD_FOCUS_Z = .3;
+/** The card camera's pose for a focus (`CARD_FOCUS_Z` unless told): where it is and the point it looks at. Its direction never changes. */
+export const cardCamera = (focus = CARD_FOCUS_Z) => ({ position: [0, 12, 6 + focus] as const, target: [0, -.15, focus] as const });
+
+/**
  * How far up or down the view a point (height `y`, depth into the scene `z`) appears, as a share of
  * the half-height the camera shows at this ocean scale: 0 at the center, 1 at the top or bottom
- * edge. The camera looks down at (0, -.15, 0) from (0, 12, 6), so height lifts a point up the view
- * and +z brings it down; the edges fade into haze from about .58 (OCEAN.edgeFade).
+ * edge. The camera looks down at (0, -.15, `focus`) from (0, 12, 6 + `focus`) (`cardCamera`), so height lifts a point
+ * up the view and +z brings it down; the edges fade into haze from OCEAN.edgeFade's start.
  */
-export const viewHeight = (y: number, z: number, scale = 1) => (.4428 * (y + .15) - .8966 * z) / (VIEW_SPAN / 2 * scale);
+export const viewHeight = (y: number, z: number, scale = 1, focus = CARD_FOCUS_Z) => (.4428 * (y + .15) - .8966 * (z - focus)) / (VIEW_SPAN / 2 * scale);
 
 /**
  * What the camera shows at world height `y`, as world (x, z): x within ±`x`, z from `top` (far, up the
  * view) to `bottom` (near). The camera fits the ocean's VIEW_SPAN × scale units across the canvas's
  * shorter side (scene-camera.tsx), so a wider canvas (`aspect` = width / height) shows more water at
- * the sides. Where an arriving animal starts, out of sight.
+ * the sides; `focus` is where along z it looks (`CARD_FOCUS_Z`, the card's). Where an arriving animal starts, out of sight.
  */
-export function viewBounds(y: number, scale = 1, aspect = 1) {
+export function viewBounds(y: number, scale = 1, aspect = 1, focus = CARD_FOCUS_Z) {
   const half = VIEW_SPAN / 2 * scale, halfHeight = half * Math.max(1, 1 / aspect);
   const lift = .4428 * (y + .15);
-  return { x: half * Math.max(1, aspect), top: (lift - halfHeight) / .8966, bottom: (lift + halfHeight) / .8966 };
+  return { x: half * Math.max(1, aspect), top: (lift - halfHeight) / .8966 + focus, bottom: (lift + halfHeight) / .8966 + focus };
 }
 
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
