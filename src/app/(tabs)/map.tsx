@@ -27,7 +27,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
 import { confirmAction } from '@/lib/confirm';
 import { sortDives } from '@/lib/dives';
-import { useAllSites, useAppStore, useMyDives, useMySightings, useMyUserId, useSiteById } from '@/lib/store';
+import { useAllSites, useAppStore, useMyDives, useMyUserId, useSiteById } from '@/lib/store';
 import type { DiveSite, Species } from '@/lib/types';
 
 /** How many sightings of an animal are the diver's own and how many are other divers'. */
@@ -112,6 +112,13 @@ export default function ExploreScreen() {
       counts.set(s.speciesId, seen);
     }
     return map;
+  }, [sightings, myUserId]);
+
+  // The diver's own count of each animal: the detail pane draws one they have seen in colour, as everywhere else.
+  const myCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of sightings) if (s.userId === myUserId) counts.set(s.speciesId, (counts.get(s.speciesId) ?? 0) + 1);
+    return counts;
   }, [sightings, myUserId]);
 
   // Where the native map opens: the diver's last dive's site (else where they last logged an animal), so it starts
@@ -335,7 +342,7 @@ export default function ExploreScreen() {
         {desktop ? (
           <View style={styles.detailPane}>
             {selectedSite ? (
-              <SitePanel site={selectedSite} topSpecies={selectedTopSpecies} onClose={closeCard} />
+              <SitePanel site={selectedSite} topSpecies={selectedTopSpecies} myCounts={myCounts} onClose={closeCard} />
             ) : (
               <View style={[surface, styles.emptyPane]}>
                 <EmptyState icon="pin" title="Choose a dive site" message={`Pick one of the ${sites.length.toLocaleString('en')} sites to see what lives there, and log a dive at it.`} />
@@ -382,16 +389,9 @@ export default function ExploreScreen() {
  * A website's detail pane: the chosen site, what divers see there (its animals as cards) and what has been
  * logged there, and the ways to its page or to log a dive at it.
  */
-function SitePanel({ site, topSpecies, onClose }: { site: DiveSite; topSpecies: TopSpecies[]; onClose: () => void }) {
+function SitePanel({ site, topSpecies, myCounts, onClose }: { site: DiveSite; topSpecies: TopSpecies[]; myCounts: ReadonlyMap<string, number>; onClose: () => void }) {
   const theme = useTheme();
   const [inner, setInner] = useState(0);
-  // The diver's own count of each animal, so one they have seen is drawn in colour, as everywhere else.
-  const mine = useMySightings();
-  const myCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const s of mine) counts.set(s.speciesId, (counts.get(s.speciesId) ?? 0) + 1);
-    return counts;
-  }, [mine]);
   const notable = useMemo(() => site.notableSpecies.map((id) => CATALOG_BY_ID.get(id)).filter((sp): sp is Species => !!sp), [site]);
   const columns = Math.max(3, Math.min(6, Math.floor(inner / 130)));
   const cardWidth = cardWidthFor(inner, columns);
