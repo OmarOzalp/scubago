@@ -9,13 +9,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 jest.mock('../three/scene-canvas', () => ({ SceneCanvas: ({ children }) => <>{children}</> }));
+// The shader warm-up (three/warm-up.tsx loads three.js, which jest can't): a host element that says what it was asked to warm.
+jest.mock('../three/warm-up', () => ({ WarmUp: (props) => <warm {...props} /> }));
 jest.mock('../three/use-marine-models', () => ({ useMarineModels: jest.fn() }));
 jest.mock('@/hooks/use-scene-active', () => ({ useSceneActive: () => true, useSceneVisible: () => true }));
 jest.mock('../three/scene-camera', () => ({ SceneCamera: () => null }));
-jest.mock('../three/scene-performance', () => ({ ScenePerformance: () => null }));
-jest.mock('../three/sanctuary-environment', () => ({
-  SanctuaryEnvironment: ({ children, islands }) => <environment>{children}{islands?.map((island) => <island key={island.key} data-habitat={island.habitat}>{island.content}</island>)}</environment>,
+jest.mock('../three/scene-performance', () => ({ ScenePerformance: () => null, FrameReport: () => null }));
+jest.mock('../three/sanctuary-environment', () => ({ WATER: {},
+  SanctuaryEnvironment: ({ children, islands, ready }) => <environment data-ready={ready}>{children}{islands?.map((island) => <island key={island.key} data-habitat={island.habitat}>{island.content}{island.small}</island>)}</environment>,
 }));
+// In the app the scene is built in steps (staged-scene.test.js drives that); here, with no stager above them, all of it is there at once.
+jest.mock('../three/staging', () => ({ ...jest.requireActual('../three/staging'), StagingProvider: ({ children }) => <>{children}</> }));
 jest.mock('@react-three/fiber', () => ({
   useFrame: jest.fn(),
   useThree: (select) => select({ size: { width: 420, height: 390 }, invalidate: () => {}, camera: {} }),
@@ -50,6 +54,31 @@ test('the island renders while animal assets are still loading', async () => {
   await act(async () => { root = create(<SanctuaryScene {...props} />); });
   expect(root.root.findAllByType('environment')).toHaveLength(1);
   expect(root.root.findAllByType('swimmer')).toHaveLength(0);
+});
+test('nothing is built until the collection is read and the level known, with a kept picture or without one, so it is built once, at that level', async () => {
+  const built = () => root.root.findByType('environment').props['data-ready'];
+  useMarineModels.mockReturnValue({ models: null, failed: false, retry: jest.fn() });
+  // No picture kept (the first launch, a cold explorer): still reading, nothing to build; read, built.
+  await act(async () => { root = create(<SanctuaryScene {...props} loading />); });
+  expect(built()).toBe(false);
+  await act(async () => root.update(<SanctuaryScene {...props} level={2} loading />));
+  expect(built()).toBe(false);
+  await act(async () => root.update(<SanctuaryScene {...props} level={1} />));
+  expect(built()).toBe(true);
+  await act(async () => root.unmount());
+  // A picture kept: the same (the picture covers the wait).
+  mockKept = { level: 1, habitat: 'island', models: [], picture: { uri: 'file:///documents/home-island-1.png', level: 1, habitat: 'island' } };
+  await act(async () => { root = create(<SanctuaryScene {...props} loading />); });
+  expect(built()).toBe(false);
+  await act(async () => root.update(<SanctuaryScene {...props} />));
+  expect(built()).toBe(true);
+  await act(async () => root.unmount());
+  // The explorer, opened cold.
+  const explorer = { camera: null, tapScale: 1, zoom: () => 40, focus: jest.fn(), reach: { x: 20, z: 20 } };
+  await act(async () => { root = create(<SanctuaryScene {...props} explorer={explorer} loading />); });
+  expect(built()).toBe(false);
+  await act(async () => root.update(<SanctuaryScene {...props} explorer={explorer} />));
+  expect(built()).toBe(true);
 });
 test('a new island’s ocean stays empty until the first discovery: no visitors, no school', async () => {
   useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
@@ -197,18 +226,18 @@ test('on the Home card, a tap anywhere no animal takes opens the island full scr
   expect(root.root.findAll((node) => node.type === 'mesh' && typeof node.props.onClick === 'function')).toHaveLength(0);
 });
 
-test('each animal joins as soon as its own model is loaded, emerging from the deep where it is; the scene never waits for the slowest', async () => {
+test('each animal joins as soon as its own model is loaded, emerging from the deep where it is; the scene never waits for the slowest (no picture: a level the bundled one is not of)', async () => {
   const residents = [logged('great-white-shark', 'shark'), logged('reef-manta', 'ray')];
   useMarineModels.mockReturnValue({ models: null, failed: false, retry: jest.fn() });
-  await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} />); });
+  await act(async () => { root = create(<SanctuaryScene {...props} level={2} residents={residents} />); });
   // The ocean is there, with no animal yet.
   expect(root.root.findAllByType('environment')).toHaveLength(1);
   expect(root.root.findAllByType('swimmer')).toHaveLength(0);
   useMarineModels.mockReturnValue({ models: { 'reef-manta': {} }, failed: false, retry: jest.fn() });
-  await act(async () => root.update(<SanctuaryScene {...props} residents={residents} />));
+  await act(async () => root.update(<SanctuaryScene {...props} level={2} residents={residents} />));
   expect(root.root.findAllByType('swimmer').map((s) => s.props.model)).toEqual(['reef-manta']);
   useMarineModels.mockReturnValue({ models: { 'reef-manta': {}, 'great-white-shark': {} }, failed: false, retry: jest.fn() });
-  await act(async () => root.update(<SanctuaryScene {...props} residents={residents} />));
+  await act(async () => root.update(<SanctuaryScene {...props} level={2} residents={residents} />));
   const swimmers = root.root.findAllByType('swimmer');
   expect(swimmers.map((s) => s.props.model).sort()).toEqual(['great-white-shark', 'reef-manta']);
   // The scene was on show: each comes into view at its place on the island, rising out of the deep blue (never popping in,
@@ -217,6 +246,24 @@ test('each animal joins as soon as its own model is loaded, emerging from the de
     expect(swimmer.props.motion.arrival(swimmer.props.lane)?.stage ?? 'arrived').toBe('arrived');
     expect(swimmer.props.emerge).toBe(true);
   }
+});
+
+test('a first launch (nothing kept) opens on the bundled picture of Home’s island at the first level; at another level, or another island, on none', async () => {
+  const { STARTER_PICTURE } = require('../home-start');
+  const starter = () => root.root.findAll((node) => node.props.source === STARTER_PICTURE.source && typeof node.type === 'string');
+  useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
+  // Still reading the collection: the level is not known, and a first launch's is the first.
+  await act(async () => { root = create(<SanctuaryScene {...props} loading />); });
+  expect(starter()).toHaveLength(1);
+  expect(starter()[0].props.pointerEvents).toBe('none');
+  await act(async () => root.update(<SanctuaryScene {...props} />));
+  expect(starter()).toHaveLength(1);
+  await act(async () => root.unmount());
+  await act(async () => { root = create(<SanctuaryScene {...props} level={3} />); });
+  expect(starter()).toHaveLength(0);
+  await act(async () => root.unmount());
+  await act(async () => { root = create(<SanctuaryScene {...props} habitat="kelp" />); });
+  expect(starter()).toHaveLength(0);
 });
 
 const PICTURE = 'file:///documents/home-island-1.png';
@@ -263,6 +310,65 @@ test('a kept picture of another level, another island or the explorer is not sho
   const explorer = { camera: null, tapScale: 1, zoom: () => 40, focus: jest.fn() };
   await act(async () => { root = create(<SanctuaryScene {...props} explorer={explorer} />); });
   expect(picture()).toHaveLength(0);
+});
+const VIEW = 'file:///documents/home-island-77.png', VIEW_KEY = '1|coral-reef,kelp-forest|3|coral-reef|0.46';
+const viewPicture = () => root.root.findAll((node) => node.props.source?.uri === VIEW && typeof node.type === 'string');
+const exploring = (extra = {}) => ({ camera: null, tapScale: 1, zoom: () => 40, focus: jest.fn(), reach: { x: 20, z: 20 }, pictureKey: VIEW_KEY, ...extra });
+test('the explorer opens on the kept picture of its opening view, for that view alone, and lets it go the moment the view moves', async () => {
+  jest.useFakeTimers();
+  try {
+    mockKept = { level: 3, habitat: 'island', models: [], views: [{ uri: VIEW, key: VIEW_KEY }] };
+    useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
+    let moved = false, hear;
+    const explorer = exploring({ opening: () => !moved, watch: (listener) => { hear = listener; return () => {}; } });
+    await act(async () => { root = create(<SanctuaryScene {...props} level={3} explorer={explorer} />); });
+    expect(viewPicture()).toHaveLength(1);
+    expect(viewPicture()[0].props.pointerEvents).toBe('none');
+    // The screen's own touches change nothing (the view has not moved)...
+    await act(async () => hear());
+    expect(viewPicture()).toHaveLength(1);
+    // ...a finger moving the view does: a picture of where it opened is no picture of where it is.
+    moved = true;
+    await act(async () => hear());
+    await act(async () => { jest.advanceTimersByTime(1000); });
+    expect(viewPicture()).toHaveLength(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+test('the explorer’s picture is of one view only: not another key, or no key given', async () => {
+  mockKept = { level: 3, habitat: 'island', models: [], views: [{ uri: VIEW, key: VIEW_KEY }] };
+  useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
+  for (const [explorer, extra] of [
+    [exploring({ pictureKey: '1|coral-reef|3|coral-reef|0.46' }), {}],
+    [exploring({ pictureKey: undefined }), {}],
+  ]) {
+    await act(async () => { root = create(<SanctuaryScene {...props} level={3} explorer={explorer} {...extra} />); });
+    expect(viewPicture()).toHaveLength(0);
+    await act(async () => root.unmount());
+  }
+  // Home's own picture is not the explorer's: the same island and level, a card's picture, is not shown over the explorer.
+  mockKept = { level: 3, habitat: 'island', models: [], picture: { uri: VIEW, level: 3, habitat: 'island' } };
+  await act(async () => { root = create(<SanctuaryScene {...props} level={3} explorer={exploring()} />); });
+  expect(viewPicture()).toHaveLength(0);
+});
+test('the explorer’s picture covers the wait for the collection, as Home’s does: nothing is built until it is read', async () => {
+  mockKept = { level: 3, habitat: 'island', models: [], views: [{ uri: VIEW, key: VIEW_KEY }] };
+  useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
+  await act(async () => { root = create(<SanctuaryScene {...props} level={3} explorer={exploring()} loading />); });
+  expect(viewPicture()).toHaveLength(1);
+  expect(root.root.findByType('environment').props['data-ready']).toBe(false);
+  await act(async () => root.update(<SanctuaryScene {...props} level={3} explorer={exploring()} />));
+  expect(viewPicture()).toHaveLength(1);
+  expect(root.root.findByType('environment').props['data-ready']).toBe(true);
+});
+test('the explorer waits for the screen to be measured to know which view it opens on, then shows that view’s picture', async () => {
+  mockKept = { level: 3, habitat: 'island', models: [], views: [{ uri: VIEW, key: VIEW_KEY }] };
+  useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
+  await act(async () => { root = create(<SanctuaryScene {...props} level={3} explorer={exploring({ pictureKey: null })} />); });
+  expect(viewPicture()).toHaveLength(0);
+  await act(async () => root.update(<SanctuaryScene {...props} level={3} explorer={exploring()} />));
+  expect(viewPicture()).toHaveLength(1);
 });
 test('what Home’s own island shows is kept for the next launch (its level and its animals’ models), not another island’s', async () => {
   const { rememberHomeScene } = require('../home-start');

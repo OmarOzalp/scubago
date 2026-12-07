@@ -1,0 +1,307 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Animated, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView, type GestureTouchEvent } from 'react-native-gesture-handler';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { closeExplorer, rememberOrigin } from '@/components/home/explorer-origin';
+import { useMayKeep } from '@/components/home/explorer-keep';
+import { SanctuaryScene, type ExplorerScene } from '@/components/home/sanctuary-scene';
+import { ExplorerCamera } from '@/components/home/three/explorer-camera';
+import { WATER } from '@/components/home/three/sanctuary-environment';
+import { tapScaleAt } from '@/components/home/three/tap-target';
+import { useTip } from '@/components/home/use-tip';
+import { Icon, type IconName } from '@/components/icon';
+import { Elevation, OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
+import { useHomePreferences } from '@/hooks/use-home-preferences';
+import { CATALOG_BY_ID } from '@/lib/catalog';
+import { createExplorer, EXPLORER, explorerViewKey, islandsByView, waterReach } from '@/lib/explorer-view';
+import { AREAS, foundIslands, HOME_ISLAND, ISLAND_PLACES, ISLANDS, isIsland, islandResidents } from '@/lib/archipelago';
+import { deriveHome } from '@/lib/home';
+import { perfReport } from '@/lib/perf-report';
+import { macroResidents } from '@/lib/macro-life';
+import { useAppStore, useMySightings, useMyUserId } from '@/lib/store';
+import type { MarineModel } from '@/lib/swimming';
+
+/** Ink on the island's water (the scene's own colours, the same in both schemes). */
+const ON_WATER = OnWater.ink;
+/** How to look about, shown when the explorer opens: the first three times, then never (the switcher says how to sail between islands). */
+const MEET = 'Tap an animal to meet it.';
+const LOOK = 'Pinch to zoom, drag to look around.';
+const HINT_KEY = 'scubago.explorerHintShown.v1';
+const HINT_TIMES = 3;
+/** How long the hint stays before it fades (ms): long enough to read its two lines. */
+const HINT_MS = 7000;
+
+/**
+ * The island explorer: the diver's archipelago full screen, every island they have found in one
+ * ocean (ISLAND_PLACES in archipelago.ts), to sail between, zoom in on and look around. It opens on
+ * the island chosen on Home (`?island=`), its whole ocean and every animal in view, the water
+ * filling the screen. Pinch (or the mouse wheel, on the web) zooms in about the fingers to see the
+ * smaller things, and back out; a drag moves across the water (and glides on, let go fast), over to
+ * the next island; a double tap zooms in on that spot (and back out once as close as it goes);
+ * buttons do the same for anyone who can't pinch, and one compact switcher (the island in view, with a chevron) lists the islands to sail to. The
+ * label names the island in view. Tapping an animal opens its page, as on Home. The islands, their
+ * animals and their behavior are Home's; only the camera and the reach of the water are the
+ * explorer's (explorer-view.ts).
+ *
+ * It is a tab of its own (the tab bar draws no button for it and is hidden over it), so closing it does not unmount it: the scene is kept, mounted but
+ * asleep (nothing drawn, nothing built, nothing of the collection let in), and opening it again finds the islands there, opened afresh on the island
+ * asked for (`?island=`, on every open). A phone short of memory lets the scene go when closed instead (explorer-keep.ts); then it is built afresh at every open.
+ */
+export default function ExploreScreen() {
+  const insets = useSafeAreaInsets();
+  const full = useWindowSize();
+  const mine = useMySightings();
+  const owner = useMyUserId();
+  const ready = useAppStore((s) => s.ready);
+  // On show, or closed (still mounted, as a tab is). Closed, the collection is not let in (a level-up or a new island is built when it is next opened,
+  // not while it is out of sight) and, unless it is kept, nor is the scene.
+  const focused = useIsFocused();
+  const mounted = useSceneMounted(focused, useMayKeep());
+  const now = useMemo(() => deriveHome(mine, CATALOG_BY_ID), [mine]);
+  const home = useHeld(now, !focused);
+  // Every island found so far (src/lib/archipelago.ts), each at its place in the one ocean with its own shores and
+  // animals; it opens on the one named (Home's unless another is).
+  const params = useLocalSearchParams<{ island?: string; from?: string }>();
+  const islands = useMemo(() => foundIslands(home.residents), [home.residents]);
+  const places = useMemo(() => islands.map((id) => ({
+    key: id, habitat: ISLANDS[id], x: ISLAND_PLACES[id][0], z: ISLAND_PLACES[id][1], residents: islandResidents(home.residents, id),
+  })), [islands, home.residents]);
+  const centres = useMemo(() => places.map((place) => [place.x, place.z] as const), [places]);
+  const opening = Math.max(0, params.island && isIsland(params.island) ? islands.indexOf(params.island) : 0);
+  const habitat = ISLANDS[HOME_ISLAND];
+  const saved = useHomePreferences(owner);
+  const loading = !ready || saved.loading;
+
+  const [explorer] = useState(() => createExplorer({ width: 1, height: 1, level: home.level, islands: centres }, opening));
+  const [tapScale, setTapScale] = useState(() => tapScaleAt(explorer.view.zoom));
+  useEffect(() => explorer.subscribe((zoom) => setTapScale(tapScaleAt(zoom))), [explorer]);
+  // With reduced motion the view doesn't sweep: zoom buttons and double taps jump, and drags don't glide on.
+  const reduced = useReducedMotion();
+  useEffect(() => explorer.holdStill(reduced), [explorer, reduced]);
+  // The screen's size in points (the explorer keeps it, for its limits and the gestures' focal points).
+  const [size, setSize] = useState({ width: 1, height: 1 });
+  const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    if (layout.width > 0 && layout.height > 0) {
+      explorer.resize({ width: layout.width, height: layout.height, level: home.level, islands: centres });
+      setSize({ width: layout.width, height: layout.height });
+    }
+  };
+  useEffect(() => {
+    const { width, height, level, islands: was } = explorer.frame;
+    if (width > 1 && height > 1 && (level !== home.level || was !== centres)) explorer.resize({ width, height, level: home.level, islands: centres });
+  }, [explorer, home.level, centres]);
+  // The water reaches past every edge of the screen (farther on a wide one), rebuilt only when that changes.
+  const wide = waterReach({ ...size, level: home.level, islands: centres });
+  const reach = useMemo(() => ({ x: wide.x, z: wide.z }), [wide.x, wide.z]);
+  // Islands known only now (the collection still loading as it opened): open on the one asked for after all.
+  useEffect(() => { explorer.open(opening); }, [explorer, opening]);
+  // Opened again (it was kept): on the island asked for this time, the whole ocean in view, as when it opens for the first time.
+  const asked = useRef(opening);
+  useEffect(() => { asked.current = opening; });
+  // (each open is timed for the performance report, from here to its first frame and to all built: src/lib/perf-report.ts)
+  const openedOn = useRef(places[opening]?.key ?? HOME_ISLAND);
+  useEffect(() => { openedOn.current = places[opening]?.key ?? HOME_ISLAND; });
+  useFocusEffect(useCallback(() => { perfReport.begin('explorer', openedOn.current); explorer.reopen(asked.current); }, [explorer]));
+  // Where it was opened from (the route's `from`, as of this open): closing goes back there.
+  useEffect(() => { rememberOrigin(params.from); }, [params.from]);
+  const close = useCallback(() => closeExplorer(), []);
+  // The Android back button closes it as its button does (left to the tabs' own back, it would go to Home even from the screen opened over Rewards).
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
+    return () => subscription.remove();
+  }, []));
+  // The picture kept of this view as it opens (the same islands, level, island and shape of screen), known once the screen is measured and
+  // the collection read (until then the islands and level are not the diver's).
+  const pictureKey = ready && size.width > 1 && size.height > 1
+    ? explorerViewKey({ islands: places.map((place) => place.key), level: home.level, opens: places[opening]?.key ?? HOME_ISLAND, width: size.width, height: size.height }) : null;
+  // The island in view, named in the label (and marked in the switcher's list); out between two, the archipelago.
+  const [over, setOver] = useState(() => explorer.island);
+  // The switcher's list of islands, open or not; it closes when the explorer does.
+  const [choosing, setChoosing] = useState(false);
+  if (!focused && choosing) setChoosing(false);
+  useEffect(() => explorer.near(setOver), [explorer]);
+  const shown = places[over];
+  const nameOf = (id: string) => (id === HOME_ISLAND ? saved.preferences.name : AREAS.find((a) => a.id === id)!.name);
+
+  const gesture = useMemo(() => {
+    const fromMiddle = (x: number, y: number) => [x - explorer.frame.width / 2, y - explorer.frame.height / 2] as const;
+    // The fingers down (points from the middle of the screen); a lifting finger is still listed with the touch that lifts it.
+    const fingers = (event: GestureTouchEvent, lifting = false) => {
+      const gone = new Set(lifting ? event.changedTouches.map((t) => t.id) : []);
+      return event.allTouches.filter((t) => !gone.has(t.id)).map((t) => { const [x, y] = fromMiddle(t.x, t.y); return { id: t.id, x, y }; });
+    };
+    // The explorer follows the fingers themselves, from the first touch: their middle drags the water and their
+    // spread zooms, so the view never waits for a gesture to be recognized and then jumps to catch up. It tells
+    // a double tap from them too (a tap gesture here would count two quick pinches as one). The drag and the
+    // pinch are here to claim the touch once it moves or spreads, so it never also taps an animal.
+    const drag = Gesture.Pan().runOnJS(true).minDistance(6).averageTouches(true)
+      .onTouchesDown((event) => explorer.touch(fingers(event)))
+      .onTouchesMove((event) => explorer.touch(fingers(event)))
+      .onTouchesUp((event) => explorer.touch(fingers(event, true)))
+      .onTouchesCancelled(() => explorer.touch([], undefined, true));
+    const pinch = Gesture.Pinch();
+    return Gesture.Simultaneous(drag, pinch);
+  }, [explorer]);
+
+  // The web: the mouse wheel (and a trackpad's pinch, which arrives as a wheel with ctrl held) zooms about the pointer.
+  const surface = useRef<ViewInstance>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = surface.current as unknown as HTMLElement | null;
+    if (!node?.addEventListener) return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const box = node.getBoundingClientRect();
+      explorer.zoomAt(Math.exp(-event.deltaY * (event.ctrlKey ? .01 : .0015)), event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
+    };
+    node.addEventListener('wheel', wheel, { passive: false });
+    return () => node.removeEventListener('wheel', wheel);
+  }, [explorer]);
+
+  // The reef's small life shows only up close: say it is there to find.
+  const hiding = places.reduce((sum, place) => sum + macroResidents(place.residents).length, 0);
+  const small = hiding === 0 ? '' : hiding === 1 ? 'A small creature lives on the reef. Zoom in to find it.' : `${hiding} small creatures live on the reef. Zoom in to find them.`;
+  // The scene, made again only when something it shows changes (not each time the screen is drawn for another reason: it is not drawn at all while closed).
+  const explorerScene = useMemo<ExplorerScene>(() => ({
+    camera: <ExplorerCamera explorer={explorer} />, tapScale, reach, zoom: () => explorer.view.zoom, focus: (x, z, zoom) => explorer.focus(x, z, zoom),
+    // What to build first is what the view is over or nears; the picture kept of the view it opens on stands in until the scene is drawn.
+    near: () => { const { order, near } = islandsByView(explorer.frame, explorer.view); return { order: order.map((i) => places[i]?.key).filter(Boolean), near }; },
+    pictureKey, opening: () => explorer.opening, watch: explorer.watch, busy: () => explorer.touching || explorer.moving,
+  }), [explorer, tapScale, reach, places, pictureKey]);
+  const scene = useMemo(() => (
+    <SanctuaryScene habitat={habitat} level={home.level} residents={home.residents} islands={places} loading={loading} onInspect={inspect} explorer={explorerScene} />
+  ), [habitat, home.level, home.residents, places, loading, explorerScene]);
+  const button = (icon: IconName, label: string, onPress: () => void) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
+      style={({ pressed }) => [styles.button, { opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={icon} size={22} color={ON_WATER} weight="bold" />
+    </Pressable>
+  );
+
+  // (as big as the window whatever the tab bar does around it: shown, the explorer has no bar, but out of sight it is under one; its size stays what it was drawn at)
+  return <GestureHandlerRootView style={[styles.root, { backgroundColor: WATER[habitat], width: full.width, height: full.height }]}>
+    <GestureDetector gesture={gesture}>
+      <View ref={surface} style={styles.fill} onLayout={onLayout} collapsable={false}>
+        {mounted && scene}
+      </View>
+    </GestureDetector>
+    <View style={[styles.top, { paddingTop: insets.top + Space.s3 }]} pointerEvents="box-none">
+      {button('close', 'Close the explorer', close)}
+      {/* The island in view, by its name alone; with several islands it is the switcher (tap for the list). A very long name is cut short with an ellipsis rather than run on into the buttons either side. */}
+      {places.length > 1
+        ? <Pressable style={({ pressed }) => [styles.pill, styles.switcher, { opacity: pressed ? 0.7 : 1 }]} accessibilityRole="button" accessibilityState={{ expanded: choosing }} accessibilityLiveRegion="polite"
+          accessibilityLabel={`${shown ? nameOf(shown.key) : 'Your archipelago'}. Choose an island`} onPress={() => setChoosing((value) => !value)} hitSlop={6}>
+          <Text numberOfLines={1} style={[styles.pillText, styles.pillName]}>{shown ? nameOf(shown.key) : 'Your archipelago'}</Text>
+          <Icon name={'chevronDown'} size={16} color={ON_WATER} weight="bold" />
+        </Pressable>
+        : <View style={styles.pill} accessible accessibilityLabel={`Your island, ${shown ? nameOf(shown.key) : 'your archipelago'}`} accessibilityLiveRegion="polite"><Text numberOfLines={1} style={styles.pillText}>{shown ? nameOf(shown.key) : 'Your archipelago'}</Text></View>}
+      <View style={styles.spacer} />
+    </View>
+    {places.length > 1 && choosing && <View style={[styles.list, { top: insets.top + 64 }]} accessibilityViewIsModal>
+      {places.map((place, i) => {
+        const here = i === over, area = AREAS.find((a) => a.id === place.key)!, name = nameOf(place.key);
+        // Home's island is the diver's own name, with its habitat as a quiet second line when the two differ.
+        const habitat = name !== area.name ? area.name : '';
+        return <Pressable key={place.key} accessibilityRole="button" accessibilityState={{ selected: here }}
+          accessibilityLabel={`${name}${habitat ? `, ${habitat}` : ''}${here ? ', in view' : ''}. Sail there`} onPress={() => { setChoosing(false); explorer.visit(i); }}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
+          <View style={[styles.dot, { backgroundColor: area.color }]} />
+          <View style={styles.rowText}>
+            <Text numberOfLines={1} style={styles.islandText}>{name}</Text>
+            {!!habitat && <Text numberOfLines={1} style={styles.habitatText}>{habitat}</Text>}
+          </View>
+          {here && <Icon name="check" size={18} color={ON_WATER} weight="bold" />}
+        </Pressable>;
+      })}
+    </View>}
+    <View style={[styles.controls, { paddingBottom: insets.bottom + Space.s5, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
+      {button('plus', 'Zoom in', () => explorer.zoomBy(EXPLORER.step))}
+      {button('minus', 'Zoom out', () => explorer.zoomBy(1 / EXPLORER.step))}
+      {button('locate', 'Show the whole ocean', () => explorer.showAll())}
+    </View>
+    {focused && <Hint small={small} bottom={insets.bottom + 26} reduced={reduced} />}
+  </GestureHandlerRootView>;
+}
+
+/**
+ * The window's size. On the web a page opened at /explore is rendered ahead as HTML with a window of 0 x 0, and hydrating it keeps the
+ * HTML's style when the first render on the page gives another size (React does not patch styles while hydrating): the explorer stayed 0 x 0,
+ * a blank page with only its buttons, for good. So while hydrating it gives what the HTML had, and React renders again with the real size
+ * straight after (a store whose server snapshot differs from the client's). On a phone, and on the web after a tap, it is the size at once.
+ */
+function useWindowSize() {
+  const window = useWindowDimensions();
+  const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
+  return hydrated ? window : NO_SIZE;
+}
+const noSubscription = () => () => {};
+const NO_SIZE = { width: 0, height: 0 };
+
+/** What to do with the scene when asked to look at it: `await`ed by nobody, so a plain function. */
+const inspect = (model: MarineModel) => router.push({ pathname: '/inspect', params: { model, preview: '1' } });
+
+/** Time for the explorer to fade out before an unkept scene is let go (ms): a little over the tab's fade. */
+const FADE_OUT_MS = 600;
+
+/**
+ * Whether the scene is mounted. While the explorer is on show, yes; closed, only if it is kept (explorer-keep.ts), and otherwise
+ * until it has faded out of sight, then it goes (it is built afresh at the next open, as it always was).
+ */
+function useSceneMounted(focused: boolean, keeps: boolean) {
+  const [visited, setVisited] = useState(focused);
+  if (focused && !visited) setVisited(true);
+  const [was, setWas] = useState(focused);
+  const [fading, setFading] = useState(false);
+  if (was !== focused) { setWas(focused); setFading(!focused); }
+  useEffect(() => {
+    if (!fading) return;
+    const timer = setTimeout(() => setFading(false), FADE_OUT_MS);
+    return () => clearTimeout(timer);
+  }, [fading]);
+  return focused || (visited && (keeps || fading));
+}
+
+/** `value`, but while `hold` is set the last one before it was (the collection is not let into a closed explorer). */
+function useHeld<T>(value: T, hold: boolean): T {
+  const [held, setHeld] = useState(value);
+  if (!hold && held !== value) setHeld(value);
+  return hold ? held : value;
+}
+
+/** The hint at the bottom: there each of the first few times the explorer is opened (it is mounted afresh at every open), and fades once it has been read. */
+function Hint({ small, bottom, reduced }: { small: string; bottom: number; reduced: boolean }) {
+  const tip = useTip(HINT_KEY, { times: HINT_TIMES });
+  const [opacity] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const timer = setTimeout(() => Animated.timing(opacity, { toValue: 0, duration: reduced ? 0 : 600, useNativeDriver: Platform.OS !== 'web' }).start(), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [opacity, reduced]);
+  if (!tip.show) return null;
+  return <Animated.View style={[styles.hint, { bottom, opacity }]} pointerEvents="none">
+    <Text style={styles.hintText}>{[MEET, small || LOOK].join('\n')}</Text>
+  </Animated.View>;
+}
+
+const styles = StyleSheet.create({
+  root: { position: 'absolute', top: 0, left: 0 },
+  fill: { flex: 1 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: Space.s4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space.s2 },
+  spacer: { width: Size.hit },
+  // Everything drawn over the water is one near-opaque panel in the water's own ink, lifted by a soft shadow (no border).
+  pill: { flexShrink: 1, minWidth: 0, minHeight: Size.hit, justifyContent: 'center', paddingHorizontal: Space.s4, borderRadius: Radius.pill, backgroundColor: OnWater.panel, boxShadow: Elevation.light.card },
+  switcher: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Space.s2 },
+  pillName: { flexShrink: 1 },
+  list: { position: 'absolute', alignSelf: 'center', minWidth: 240, maxWidth: '90%', paddingVertical: Space.s1, borderRadius: Radius.lg, backgroundColor: OnWater.panel, boxShadow: Elevation.light.raised },
+  row: { minHeight: Size.hit, flexDirection: 'row', alignItems: 'center', gap: Space.s3, paddingVertical: Space.s2, paddingHorizontal: Space.s4 },
+  rowText: { flex: 1, minWidth: 0 },
+  habitatText: { ...TypeScale.footnote, color: OnWater.inkSoft },
+  dot: { width: Space.s2, height: Space.s2, borderRadius: Radius.pill },
+  islandText: { ...TypeScale.bodyStrong, color: ON_WATER },
+  pillText: { ...TypeScale.headline, color: ON_WATER },
+  controls: { position: 'absolute', right: 0, bottom: 0, gap: Space.s3 },
+  button: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.panel, boxShadow: Elevation.light.card, alignItems: 'center', justifyContent: 'center' },
+  hint: { position: 'absolute', left: Space.s4, right: 76, alignItems: 'center' },
+  hintText: { ...TypeScale.subheadStrong, color: ON_WATER, textAlign: 'center', backgroundColor: OnWater.veil, paddingHorizontal: Space.s3, paddingVertical: Space.s2, borderRadius: Radius.md, overflow: 'hidden' },
+});

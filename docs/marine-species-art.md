@@ -7,10 +7,10 @@ real wildlife.
 
 ## Current inventory
 
-The catalog contains **120 species** (119, plus the giant cuttlefish added with the
-reef animals). All 120 have photos under CC0, CC BY or CC BY-SA (October 2026), each
+The catalog contains **140 species** (the first 120, plus twenty added in November 2026: rays, small
+sharks, reef fish, macro animals and three whales and dolphins). All 140 have photos under CC0, CC BY or CC BY-SA (October 2026), each
 looked over by eye on contact sheets for the right animal, alive and visible; 16 were
-chosen by hand (`OVERRIDES` in `scripts/fetch-species-photos.ts`). Twenty-five animated GLBs now exist: three family
+chosen by hand, twenty of them (`OVERRIDES` in `scripts/fetch-species-photos.ts`). Twenty-five animated GLBs now exist: three family
 representatives and species drafts for whale shark, tiger shark, great white shark,
 scalloped hammerhead, reef manta ray, ocean sunfish, green sea turtle, bottlenose
 dolphin, day octopus, giant cuttlefish, giant moray, great barracuda, sailfish,
@@ -438,6 +438,61 @@ goliath grouper, and the olive ridley turtle as the loggerhead.
 Previews: `docs/art-previews/island-coral-reef.png` and `island-shipwreck.png`, each island's
 animals as the app's camera sees them.
 
+## Batch v10: bull shark, bull ray and cownose ray
+
+Three animals that swam as a relative's model (the bull shark as the generic shark, the two rays as the
+spotted eagle ray) now have their own. The bull shark is on the reef sharks' lofted body and crisp fin
+lofter (`bull-shark.ts`, `shark.ts`, `reef-sharks.ts`); the two rays share a new lofter
+(`eagle-rays.ts`: the spotted eagle ray's airfoil-sheet disc and head loft, with the planform, head,
+snout notch, colours and markings given by a design) and each is a short design file (`bull-ray.ts`,
+`cownose-ray.ts`). The spotted eagle ray's own file is untouched. After the fidelity pass (below) all
+three have a per-species budget of 8,000 triangles and 340 KB in `scripts/verify-marine.mjs`
+(`BUDGETS`); every other model keeps 5,000 / 220 KB.
+
+| Species | Model | Motion | Triangles | GLB bytes |
+| --- | --- | --- | ---: | ---: |
+| Bull shark | Very stout and humpbacked, with a very short, broad, blunt snout and small round eyes; a big, tall, triangular first dorsal over the pectorals' free tips, a low ridge to a small second dorsal; broad, triangular pectorals; warm grey above with a faint pale flank band, white below; dusky tips on the pectoral undersides, second dorsal, anal fin and lower tail lobe | `shark`: slow, powerful beats, the heavy body hardly bending. 0.42 beats/s | 5,840 | 135,876 (228,492 as built) |
+| Bull ray | A broad, flattened-diamond disc with a nearly straight leading edge, sharp, swept tips and a concave rear edge; a short, blunt, duck-billed head with a bulging brow, set apart from the wings; olive-brown, paler along the midline, crossed by faint pale bars from the midline out over the wings; white below with dusky margins; a very long whip tail, tiny dorsal fin and a pale spine | `manta`: slow, deep wingbeats (0.36/s) with a lazy glide, always alone or with one other | 4,152 | 107,276 (181,412) |
+| Cownose ray | A kite-shaped disc of long, pointed, swept-back wings with a concave rear edge; a broad, flat, projecting head whose snout is notched into two lobes (the cow nose), eyes out on its sides; plain golden brown above, no markings, white below; long thin tail, small dorsal fin, spine | `manta`: quick, whippy wingbeats of the pointed wings (0.68/s), flown as a school of three or four in loose formation | 3,940 | 98,812 (166,144) |
+
+Review notes. The first renders of the rays had the same fan-shaped disc: the bull ray's was lengthened
+and rounded (the tips only a little behind the middle of the disc) and the cownose's wings given
+pointed, strongly swept tips, so they read apart from each other and from the spotted eagle ray, whose
+wings are long and narrow, from above. Colour does the rest at island scale: the spotted eagle ray is
+blue-black with white spots, the bull ray olive with pale bars, the cownose ray golden brown. The
+bars were first bright white and are now faint and bluish, as in the photographs. The bull shark's
+first dorsal was a thin spike and was widened into the broad triangle the species has. The hull
+table (`marine-bodies.ts`) rows for the three were measured over the swimming stroke. Fellow species:
+the bat ray still flies as the spotted eagle ray. `verify:marine` also failed before these animals on
+five older hull rows (reef fish, California sea lion, golden jellyfish, harbor seal, leafy seadragon:
+each a few hundredths short of what its clip reaches); those rows were widened to the measured reach.
+
+Fidelity pass (side-by-side sheets of render against CC photographs, read in the studio: the sheets are in the
+working notes, `sheet-bull-ray-1` to `-3`, `sheet-cownose-1`, `sheet-bull-shark-1` and `-2`).
+- Bull shark: stouter through the shoulders and belly (girth profiles scaled by up to 7% above and 10%
+  below), warmer tan-grey back (sampled from three photographs), larger and broader pectorals, a wider
+  gape curling up toward the eyes with real teeth (15 broad upper and 14 narrow lower little pyramids),
+  slightly larger eyes with a lid ring; 5,840 triangles (smoother rings and more columns).
+- Bull ray: a flattened diamond about 1.9 times as wide as long (the first pass read as a dome, then as a
+  lens, from above): a nearly straight, slightly bowed leading edge running back to sharp, swept tips just
+  behind the middle of the disc, a concave rear edge, a wider, flatter, flaring head lobe with larger eye
+  domes, seven curved pale bars that follow the wing, a bulging brow and spatulate bill, a layered eye
+  (lid, iris, pupil), dark spiracle slits behind the eyes, a mouth and nostril slits under the head, and a
+  taller, swept, pale tail spine with a second blade behind it.
+- Cownose ray: a true kite (long falcate tips, strongly concave rear edge), a notch about twice as deep
+  and wide, the same eye, spiracle, mouth and spine details, plain golden back kept.
+- Swimming: `MantaRig` gained optional `bout` and `glide` (as the turtles'). The bull ray flies 3 to 4
+  slow deep strokes, then glides 3 to 6 s; the cownose ray 4 to 8 quick strokes, then 1.2 to 2.6 s. The wave
+  still travels outward (segment amplitudes 0.10 to 0.24 and 0.10 to 0.28 rad, lagging by 0.34 and 0.30
+  rad per segment); other rays are unchanged.
+- Hull rows for the three were widened to their measured reach (bull shark crest .62 and width .72, bull ray
+  crest .27 and width .63, cownose ray crest .26 and width .58).
+
+Previews: `docs/art-previews/bull-shark.png`, `bull-ray.png` and `cownose-ray.png` (studio renders of the
+actual assets with the app's lighting: top, side, front, three-quarter, underside and head close-up) and
+`island-batch-v10-bull.png` (the spotted eagle ray, bull ray, three cownose rays and the bull shark as
+the island's camera sees them).
+
 References used for proportions and pattern placement:
 - [Florida Museum: whale shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/whale-shark/)
 - [Florida Museum: tiger shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/tiger-shark/)
@@ -492,3 +547,126 @@ swimming should be watched on physical hardware before release.
 - [Florida Museum: goliath grouper](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/)
 - [FishBase: red lionfish](https://www.fishbase.se/summary/Pterois-volitans.html)
 - [FishBase: longfin batfish](https://www.fishbase.se/summary/Platax-teira.html)
+- [FishBase: Aetomylaeus bovinus](https://www.fishbase.se/summary/Aetomylaeus-bovinus.html)
+- [Florida Museum: bull shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/)
+- [Florida Museum: cownose ray](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/rhinoptera-bonasus/)
+
+## Batch v10: carpet sharks
+
+Three bottom-living carpet sharks, each its own design file in `scripts/art/species/` on the shark rig, with the pieces they
+share (rounded fin outlines, barbels, the wobbegong's lacy beard of branching strands, spiracle slits, flat spots) in
+`scripts/art/species/carpet-sharks.ts`. Built from the field marks in iNaturalist photos (the species photos and a contact
+sheet of a dozen more of each, looked over by eye), Florida Museum, FishBase and WoRMS; references only, nothing copied.
+They rest on the bottom for long spells (`pause` in `MOVEMENT`) and then move slowly; `STANCES` and `SPECIES_STANCES` keep them
+close above the seabed, and the rig lies them down when they rest (see "Fidelity pass" below). These three have their own
+budgets, 8,000 triangles and 340 KB (`BUDGETS` in `scripts/verify-marine.mjs`); every other model keeps 5,000 and 220 KB.
+
+| Species | Model | Motion | Triangles | GLB bytes |
+| --- | --- | --- | ---: | ---: |
+| Nurse shark | A thick, almost cylindrical, plain dark grey-brown body paler below with a very soft mottle; a flat, wedge-shaped head (from above the sides run straight in to a square-cut snout) with a small eye in a pale lid and a pale brow, a dark spiracle slit behind it, a pale-lipped mouth underneath with a fold running back from each corner and a short, thick, pale barbel at each nostril; five gill slits; broad-based pectorals and pelvics with a hollow rear edge and a pointed tip swept back toward the tail; two pointed, backswept dorsal fins, the second a little smaller, set far back, the first over the pelvic fins; a small anal fin; a long, tapering, ribbon-like tail (a third of the length, thick enough to read from above) sweeping up and back, with a small notch near its tip and almost no lower lobe, joined to the body without a gap | Slow and sinuous: a long wave through the stout body behind a steady head (0.4 beats/s, the head following half the sway); lies on the sand for most of the time, the tail all but stopped, the pectorals laid flat and the head pumping at its gills | 5,788 | 134,500 |
+| Zebra shark | A rounded, pale tan adult densely covered in small dark brown spots (clear of the ridge lines and the whole gill-slit band, smaller on the head and tail, and on the pectoral, pelvic and dorsal fins and the tail too), with five low sharp ridges, each with a thin pale line along its crest, running from behind the head onto the tail stock, a blunt, smoothly rounded snout (round from above and from the side) with a short barbel at each nostril, small eyes with a large dark spiracle behind each, lips; a big, rounded first dorsal (mottled), a smaller second one and a small anal fin; broad, rounded, wing-like pectorals; a very long, very flat tail, about half the length (a low, thin blade); every fin joins the body on a wide base set deep into it | One slow, wide wave down the long body and tail (0.36 beats/s, a long wavelength so the tail swings in a single whip); rests flat on the sand with its pectorals out, the tail barely stirring | 7,869 | 291,216 |
+| Tasselled wobbegong | The flattest of the three: a very broad, flat, rounded head and trunk with big, rounded, elliptical pectoral and pelvic fins set close along the body so that with the head they make one rounded rug, ringed round the snout and the sides of the head (forward of the pectorals only) by a beard of thin, branching strands (a main strand with two or three side strands, each a flat ribbon narrowing to a pale point, in two ragged rows of different lengths, with tufts under the chin), a huge terminal mouth, small eyes close together on top and a spiracle behind each; a beige coat with a mosaic of darker beige and brown squares, rectangles and irregular polygons of mixed sizes and angles, many of them brown outlines round a beige centre, over soft darker-beige saddles; the mosaic covers the back, the tail stock, the tail and the fins; pale below | Lies on the sand like a rug, the fringe resting on it; moving, it undulates like an eel (the tightest wave, 0.34 beats/s) with the broad head still and the whole trunk swaying; the slowest of the three and the longest rests | 7,918 | 270,732 |
+
+Review notes. Studio renders of the actual assets (the app's lighting, side, top, three-quarter and head close-ups, swim poses
+and rest poses) were read against the iNaturalist photos: the nurse shark's rounded, blunt head and tiny eyes, its pointed,
+backswept dorsals and thin, long upper tail lobe came from them (the first draft had round dorsals and a fan-shaped tail,
+and a blunt, wide-flanged head that looked like a bulldozer; all were redrawn); the zebra shark's first draft had too few,
+too small spots and a tall, flag-like tail, now a long, low blade with many round spots (seven triangles each, far
+cheaper than the kit's spot, with four-sided ones reading as squares) and ridges sitting on the loft's columns so that each
+is a real fold of the body; the wobbegong's tassels first came out as hair-thin needles (the blade's flat side was lying
+along the surface normal, which at the head's edge points straight along the stem) and then as a regimented row of thorns.
+At island scale (`docs/art-previews/island-carpet-sharks.png`, the app's camera: the three with a whitetip reef shark and a
+lemon shark for scale) they tell apart by outline and colour: the nurse shark plain and rounded, the zebra shark pale and spotted
+with its thread of a tail, the wobbegong a mottled rug with a shaggy edge.
+
+Fidelity pass (round 9). Each was set beside iNaturalist photos at the same angle on one sheet and read
+(sheets of render against photo, kept with the working notes: wobbegong top and three-quarter against two photos,
+zebra shark top, side and three-quarter, nurse shark side, three-quarter and head). What changed and why:
+
+- Wobbegong shape: the first pass looked like a slim fish with winglets. The head and trunk are broader and rounder (a
+  half width of .15 of the body length at its widest), the pectorals and pelvics much bigger and swept back so that with the
+  head they make one broad, rounded rug, as in the top photo.
+- Wobbegong beard: the frilly rim of three-lobed flaps (read as a spiky collar) became a lacy beard of long, thin,
+  branching ribbons (`frond` in carpet-sharks.ts: a flat strand narrowing to a point in three segments, with two or three side
+  strands springing from it, bending a little toward the ground), two ragged rows down each flank, a longer row across the
+  snout, and tufts under the chin: about 100 tufts, 5 triangles a strand.
+- Wobbegong coat: a coat painted on the vertices cannot hold a thin line at this vertex spacing (camouflage pixels), and
+  ring-with-dark-centre decals read as polka dots or leopard rings. The method is flipped: the ground is dark brown (darker
+  in a few broad saddles) and the pale tone is geometry, many irregular five- to seven-sided tiles (`tile` for the body,
+  `finTile` for the fins, which find a point on the fin's face again from the same plan) in slightly different tans, with small
+  gaps so the dark ground shows through as the net, and the tiles inside the saddles darker.
+- Wobbegong fins and beard: the fins are wide-based ellipses swept back and laid close along the body, with no straight
+  cut-off edges, tiled like the body; the beard runs only along the snout and the sides of the head forward of the pectoral
+  origin, shorter, with paler tips.
+- Zebra shark: bolder, rounder spots (fewer, larger, none over the ridges or the gill-slit band, where a flat spot sank into the
+  fold or broke into letter shapes), spots on the pectoral and pelvic fins and on both faces of the tail (`finTile`, `tailTile`),
+  thinner tail stock, a bigger spiracle and eye, lips.
+- Zebra shark, round 10 (owner's notes: rounder head and body, more and smaller spots, ridges as lines, a longer flatter tail, fins
+  joined to the body). Head and trunk: every cross-section is now a true ellipse (the superellipse exponents were 2.1 to 2.8, which
+  made flat sides and corners) and the snout an ellipse quarter in both plan and profile (`blunt()`), so it is a smooth blunt
+  dome; the trunk is rounder (height about .8 of its width). Spots: 517 on the head and body (was 147), about 3.5 times as many,
+  each about two thirds the old size (radius .0034 to .0066 against .0056 to .0086), laid out in half-offset rows spaced by distance
+  round the body so they stay dense on the thin tail, five- or six-sided fans of 3 or 4 triangles (`speck`, `finSpeck`, `tailSpeck`,
+  `midlineSpeck` in carpet-sharks.ts: no centre vertex), and 638 on the fins and tail (was 208), now on the dorsals too. Ridges: a
+  slightly taller crest on the same columns (ridge height .0108), a paler crest tone with darker hollows between, and a thin pale
+  ribbon along each of the five crests from behind the head to the tail stock. Tail: the trunk is shorter (the second dorsal and
+  anal fin moved from s .575 and .605 to .47 and .5, the pelvics from .43 to .36, the first dorsal from .38 to .335; rig joints
+  .24, .35, .47, .61, .82) and the tail blade starts at s .52: a very low, thin blade (about .06 high and .01 thick, from .1 high
+  and .02 thick) rising slowly to its pointed tip, a little over 48 % of the length, on a laterally flattened stalk that runs
+  inside it. Fins: dorsals, anal and pelvics set .02 to .03 deep into the body, the pectorals and pelvics with a flared root (the
+  edges start forward of and behind the base and narrow into the fin over the first .04 of span) and thicker at the root, the
+  fins' colour blended to the skin colour over the first third of their height or span so there is no colour seam. The hull's width
+  row went from .54 to .58 (the thicker pectoral root). Sheets read: loop10/z/shots/sheet5.png (side, top, three-quarter against
+  photos), sheet2/sheet3 (fin roots from top, below, front), sheet8 (head).
+  Follow-up: from above the tail was a needle, so the blade is thicker side to side (about .027 across at its root, tapering to the
+  tip; still the same height and length in side view); the needle at each pectoral and pelvic tip was the fin loft running its last
+  `sink` of length at zero chord (the outline ended at the span, the loft at span + sink), so the paired fins' outlines now end at
+  span + sink and the tips are rounded. 7,869 triangles, 291,216 bytes (sheet12, sheet13, zebra-preview.png).
+- Nurse shark: smoother loft (62 rings), a paler lid and brow round the eye with the dark spiracle slit behind it, lips and
+  mouth corners, short thick barbels like the photos'; plain skin (the freckles read as low-poly dots up close and were dropped),
+  broad rounded pectorals; the trunk tapers from s .45 into a thick tail stock that runs inside the tail root (no step or cap), so that the tail is a long, low, tapering upper lobe a quarter
+  of the length, with a small notch near the tip, joined to the body (the old broad fan left a gap seen from above).
+- Resting: sharks rest by hovering above the bottom in the first pass. The shark rig now has `lie` (`SharkRig.lie`): as the
+  effort falls below a walking pace the whole body sinks by `sink`, the pectorals lift to lie flat (`fins`) and the head pumps
+  at the gills (`pump`, four beats a stroke). The sinks are computed from the hull so that the drawn body still clears the
+  bottom under the worst case (the water too shallow for the stance's band): nurse .08, zebra .062, wobbegong .033 model units.
+  Their hulls (`marine-bodies.ts`) were re-measured over the real stroke (verify:marine checks they hold the body), and the
+  three stances' `band` over the bottom came down (.06, .04, .03 to .02, .015, .01), so at rest the belly, the pectorals and the
+  wobbegong's fringe are within a few hundredths of the sand, instead of a body-depth above it. The pelvic fins' droop was
+  halved so that they lie flat too.
+- Wobbegong swimming: the whole trunk now sways (root amplitude doubled) so it moves like an eel, not like a shark with a
+  stiff body.
+
+Round 10 (owner's notes on the nurse shark and the wobbegong; the zebra shark's notes are in its own section). The reference
+for the nurse shark is the photo the app itself shows (`app-nurse.jpg`; the owner's "photo from December 24th" could not be
+identified), for the wobbegong the app's photo and two more from above and three-quarter. Sheets of render against photo were read
+for each step.
+
+- Nurse head: from above it is now a wedge, the sides running straight in from the gills to a snout cut off square (half width
+  .018 at the tip against .08 at the gills; a small flat cap, `frontDome`, rather than a point), and from the side the snout is
+  low and blunt (a boxier cross-section near the front).
+- Nurse colour: darker and less olive, a grey-brown (back #665c4b, flank #766b57, belly #c3b9a0, against the olive #8a7a56 and
+  #9d8c64), the fins darker, still paler below.
+- Nurse fins: the pectorals and pelvics have a wide base, flush with the body, then a front edge sweeping back to a sharp tip and a
+  hollow (falcate) rear edge, about a quarter shorter than the first try, lying lower and further back; both dorsals and the anal fin are pointed and swept back (`pointFin` in nurse-shark.ts).
+- Nurse tail: the trunk is shorter (the dorsals, pelvics and anal fin moved forward a little, the body loft ends at .76 instead of
+  .8) and the tail starts at .665, a long, slender upper lobe a third of the length, higher and steeper, still with the notch near
+  its tip and no step at the join; seen from above it is a tapering ribbon (about .025 thick at the root), not a needle. The longer lever swings further, so the hull (`marine-bodies.ts`) grew from crest .38 and
+  width .53 to .42 and .66.
+- Wobbegong coat (shape, beard, fins and rig as before): the ground is beige and the pattern is darker beige and brown. The
+  mosaic is fine and dense (about 1.7 times the patches of the first try at about two thirds of the size, with thin outlines); about
+  45% of the patches are brown outlines round a beige centre (two `tile`s of the same shape, one inside the other), the rest solid
+  brown or darker beige (half of those dropped to stay inside 8,000 triangles), four to six corners, stretched 0.6 to 1.9 times along or across the body; they are
+  laid on the back, tail stock, fins (`finTile`) and both faces of the tail (`tailTile`), with soft darker-beige saddles on the
+  ground itself and the beard following the head's colour. `finTile` and `tailTile` gained an optional last parameter (`lift`,
+  default as before) so that an inner patch can sit above the outer one.
+
+Frame cost (SwiftShader, the island card 390 x 420 at DPR 2, one of each driven by its rig, 90 frames; a relative cost only, as the
+GPU is a software rasterizer): see the round's report. Triangles drawn for the three rose from 12,803 to about 19,600.
+
+Previews: `docs/art-previews/nurse-shark.png`, `zebra-shark.png` and `tasselled-wobbegong.png` (three-quarter, top and side
+views of the swimming pose) and `island-carpet-sharks.png`.
+
+References: [Florida Museum: nurse shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/ginglymostoma-cirratum/),
+[Florida Museum: zebra shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/stegostoma-tigrinum/),
+[FishBase: tasselled wobbegong](https://www.fishbase.se/summary/Eucrossorhinus-dasypogon.html).

@@ -9,7 +9,9 @@ export type SpeciesMarineModel = 'whale-shark' | 'tiger-shark' | 'great-white-sh
   | 'marine-iguana' | 'galapagos-shark' | 'thresher-shark' | 'giant-trevally' | 'king-angelfish'
   | 'dugong' | 'sawfish' | 'lemon-shark' | 'southern-stingray' | 'tarpon'
   | 'grey-reef-shark' | 'blacktip-reef-shark' | 'whitetip-reef-shark' | 'hawksbill-turtle' | 'napoleon-wrasse' | 'bumphead-parrotfish'
-  | 'sand-tiger-shark' | 'loggerhead-turtle' | 'goliath-grouper' | 'lionfish' | 'batfish';
+  | 'sand-tiger-shark' | 'loggerhead-turtle' | 'goliath-grouper' | 'lionfish' | 'batfish'
+  | 'bull-shark' | 'bull-ray' | 'cownose-ray'
+  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong';
 export type MarineModel = 'shark' | 'manta' | 'reef-fish' | SpeciesMarineModel;
 const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
   'day-octopus', 'giant-cuttlefish', 'giant-moray',
@@ -19,7 +21,9 @@ const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-
   'marine-iguana', 'galapagos-shark', 'thresher-shark', 'giant-trevally', 'king-angelfish',
   'dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon',
   'grey-reef-shark', 'blacktip-reef-shark', 'whitetip-reef-shark', 'hawksbill-turtle', 'napoleon-wrasse', 'bumphead-parrotfish',
-  'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish'] satisfies SpeciesMarineModel[];
+  'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish',
+  'bull-shark', 'bull-ray', 'cownose-ray',
+  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong'] satisfies SpeciesMarineModel[];
 /**
  * Species drawn with a close relative's model: the nearest body plan in the set, like a family
  * representative (so not offered as their own 3D model), and far closer than the generic one.
@@ -43,6 +47,19 @@ const RELATIVES: Readonly<Record<string, SpeciesMarineModel>> = {
   'giant-sea-bass': 'goliath-grouper',
   'circular-batfish': 'batfish',
   'olive-ridley-turtle': 'loggerhead-turtle',
+  // Rays: the bat ray flies like the spotted eagle ray (the bull and cownose rays have their own models); the flat bowmouth guitarfish and angelshark lie on the sand like the southern stingray.
+  'bat-ray': 'spotted-eagle-ray',
+  'bowmouth-guitarfish': 'southern-stingray',
+  angelshark: 'southern-stingray',
+  // Sharks by body shape: the small slim bottom sharks like a whitetip reef shark, the silvertip like a grey reef shark, the blue shark with long wings like an oceanic whitetip.
+  'epaulette-shark': 'whitetip-reef-shark',
+  'brownbanded-bamboo-shark': 'whitetip-reef-shark',
+  'silvertip-shark': 'grey-reef-shark',
+  'blue-shark': 'oceanic-whitetip',
+  // Mammals: the pilot whale is drawn as a dark, blunt-headed orca, the minke as a small humpback, the common dolphin as a bottlenose.
+  'short-finned-pilot-whale': 'orca',
+  'common-minke-whale': 'humpback-whale',
+  'common-dolphin': 'bottlenose-dolphin',
 };
 export function speciesMarineModel(id: string): SpeciesMarineModel | null {
   return SPECIES_MODELS.includes(id) ? id as SpeciesMarineModel : null;

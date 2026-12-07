@@ -1,3 +1,5 @@
+// First: the moment the app's own JavaScript starts, for the performance report (src/app/perf.tsx).
+import '@/lib/perf-start';
 import { CourierPrime_700Bold } from '@expo-google-fonts/courier-prime/700Bold';
 import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
 import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
@@ -14,10 +16,13 @@ import { LogBox, Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppError, ScreenError } from '@/components/error-screen';
+import { HeaderBack } from '@/components/dive/header-back';
 import { startHome } from '@/components/home/home-start';
 import { StorageProblem } from '@/components/storage-problem';
-import { Colors, Type } from '@/constants/theme';
+import { Colors, TypeScale } from '@/constants/theme';
 import { useSchemeName } from '@/hooks/use-theme';
+import { leave } from '@/lib/leave';
+import { perfMark } from '@/lib/perf-report';
 import { useAppStore } from '@/lib/store';
 
 // Nothing to do if the splash can't be held (it then hides by itself): never an unhandled rejection at start-up.
@@ -66,6 +71,8 @@ export default function RootLayout() {
   useEffect(() => {
     init();
   }, [init]);
+  // A launch milestone for the performance report (the store marks its own, store.ts: the layout does not re-render for it).
+  useEffect(() => { if (fontsLoaded || fontError) perfMark('fonts-ready'); }, [fontsLoaded, fontError]);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
@@ -92,19 +99,26 @@ export default function RootLayout() {
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: Type.display, fontSize: 19, color: colors.text },
+          // A bar title (a modal's) is a headline in Figtree; a pushed page prints its own display title under the bar instead.
+          headerTitleStyle: { fontFamily: TypeScale.headline.fontFamily, fontSize: TypeScale.headline.fontSize, color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
+          // On a phone the system's own back button is 44 pt. The web's is 30 pt, so there it is drawn at 44 (HeaderBack).
+          ...(Platform.OS === 'web'
+            ? { headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <HeaderBack label="Back" onPress={() => leave('/')} /> : null) }
+            : null),
           contentStyle: { backgroundColor: colors.background },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="log/new" options={{ presentation: 'modal', title: 'Log a dive' }} />
         <Stack.Screen name="add-site" options={{ presentation: 'modal', title: 'Add a dive site' }} />
-        <Stack.Screen name="auth" options={{ presentation: 'modal', title: 'Account' }} />
+        <Stack.Screen name="auth" options={{ presentation: 'modal', title: 'Back up and sync' }} />
+        {/* You and its help page push like any page; each sets its own display title, so the bar shows only the back arrow. */}
+        <Stack.Screen name="you" options={{ title: 'You', headerTitle: '' }} />
+        <Stack.Screen name="help" options={{ title: 'How ScubaGo works', headerTitle: '' }} />
         <Stack.Screen name="inspect" options={{ presentation: 'modal', title: 'A closer look' }} />
-        <Stack.Screen name="explore" options={{ presentation: 'fullScreenModal', animation: 'fade', headerShown: false, title: 'Explore your ocean' }} />
         <Stack.Screen name="verify" options={{ presentation: 'modal', title: 'Buddy code' }} />
         <Stack.Screen name="dive/edit" options={{ presentation: 'modal', title: 'Edit page' }} />
-        <Stack.Screen name="dive/sign" options={{ presentation: 'modal', title: 'Sign the page' }} />
+        <Stack.Screen name="dive/sign" options={{ presentation: 'modal', title: 'Buddy signature' }} />
         <Stack.Screen name="dive/count" options={{ presentation: 'modal', title: 'Dives before ScubaGo' }} />
         {/* A page with a display title of its own shows only the back arrow (and its action icons) in the header: the
             same name twice, 19 px over 34 px, was the one thing every one of them said double. The page still sets its
@@ -119,6 +133,8 @@ export default function RootLayout() {
         <Stack.Screen name="rewards/islands" options={{ title: '' }} />
         <Stack.Screen name="rewards/[badge]" options={{ title: '', headerTitle: '' }} />
         <Stack.Screen name="rewards/collections/[id]" options={{ title: '', headerTitle: '' }} />
+        {/* The design system's gallery: not linked from the app (docs/design.md). */}
+        <Stack.Screen name="design" options={{ title: 'Design', headerTitle: '' }} />
       </Stack>
       <StorageProblem />
     </ThemeProvider>

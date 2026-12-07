@@ -3,8 +3,9 @@ import React, { act } from 'react';
 import { create } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import ExploreScreen from '@/app/explore';
-import { zoomRange } from '@/lib/explorer-view';
+import ExploreScreen from '@/app/(tabs)/explore';
+import { forgetKeeping, relieveMemory } from '../explorer-keep';
+import { EXPLORER, zoomRange } from '@/lib/explorer-view';
 
 // How many tap gestures the screen makes (none: the explorer tells a double tap from a quick pinch itself).
 let mockTapGestures = 0;
@@ -22,7 +23,17 @@ jest.mock('../three/tap-target', () => ({ tapScaleAt: (zoom) => 14 / (.42 * zoom
 jest.mock('@/global.css', () => ({}));
 jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => false }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 20, bottom: 30, left: 0, right: 0 }) }));
-jest.mock('expo-router', () => ({ router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => ({}) }));
+// The screen is a tab: focused (on show) or not (closed, still mounted). A test turns focus on and off, then draws the screen again.
+let mockFocused = true, mockParams = {};
+jest.mock('expo-router', () => {
+  const { useEffect } = require('react');
+  return {
+    router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismiss: jest.fn(), canGoBack: () => true },
+    useLocalSearchParams: () => mockParams,
+    useIsFocused: () => mockFocused,
+    useFocusEffect: (callback) => { const focused = mockFocused; useEffect(() => (focused ? callback() : undefined), [callback, focused]); },
+  };
+});
 jest.mock('@/components/home/sanctuary-scene', () => ({ SanctuaryScene: (props) => <scene {...props} /> }));
 jest.mock('@/components/home/three/explorer-camera', () => ({ ExplorerCamera: () => null }));
 jest.mock('@/components/home/three/sanctuary-environment', () => ({ WATER: { island: '#88ccc4', lagoon: '#8fd3c9', cove: '#7fc0b9' } }));
@@ -36,7 +47,7 @@ jest.mock('@/lib/store', () => ({
 }));
 
 let root;
-beforeEach(async () => { global.IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); mockSightings = []; await AsyncStorage.clear(); });
+beforeEach(async () => { global.IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); mockSightings = []; mockFocused = true; mockParams = {}; forgetKeeping(); delete process.env.EXPO_PUBLIC_EXPLORER_KEEP; await AsyncStorage.clear(); });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; jest.useRealTimers(); });
 
 test('the explorer draws the island full screen with its own camera, and its buttons zoom, show the whole ocean and close it', async () => {
@@ -70,6 +81,28 @@ test('the explorer draws the island full screen with its own camera, and its but
   expect(root.root.findAll((node) => node.props.children === 'Tap an animal to meet it.\nPinch to zoom, drag to look around.').length).toBeGreaterThan(0);
 });
 
+test('it tells the scene which islands to build first and which kept picture of its opening view to show: the key is known once the screen is measured', async () => {
+  twoIslands();
+  await act(async () => { root = create(<ExploreScreen />); });
+  const scene = () => root.root.findByType('scene').props.explorer;
+  expect(scene().pictureKey).toBeNull();
+  const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
+  // The islands in the ocean, the level, the island it opens on and the shape of the screen.
+  expect(scene().pictureKey).toBe('1|coral-reef,kelp-forest|1|coral-reef|0.46');
+  // The island it opens on is built first, its neighbours in view with it, then the rest (the Kelp Forest lies 25 units away: out of view on a phone).
+  const { order, near } = scene().near();
+  expect(order).toEqual(['coral-reef', 'kelp-forest']);
+  expect(near).toBe(1);
+  // The picture is of the view while nothing has moved it.
+  expect(scene().opening()).toBe(true);
+  const explorer = scene().camera.props.explorer;
+  await act(async () => { explorer.zoomBy(EXPLORER.step); });
+  expect(scene().opening()).toBe(false);
+  // The scene can hear the view move (to let the picture go).
+  expect(scene().watch).toBe(explorer.watch);
+});
+
 test('no tap gesture on the screen: one would count two quick pinches as a double tap and zoom in', async () => {
   await act(async () => { root = create(<ExploreScreen />); });
   expect(mockTapGestures).toBe(0);
@@ -99,21 +132,57 @@ test('the title pill is the island’s name alone, and a long home name is cut s
   expect(label[0].props.numberOfLines).toBe(1);
   // Nothing in front of it, and it is not drawn in capitals: the old line read “YOUR OCEAN · MY LITTLE ISL…”.
   expect(root.root.findAll((node) => typeof node.props.children === 'string' && /YOUR OCEAN/i.test(node.props.children))).toHaveLength(0);
-  // The pill itself shrinks to what the buttons leave it, and a screen reader still hears whose ocean it is.
+  // The pill itself shrinks to what the buttons leave it, and a screen reader still hears whose island it is.
   const pill = root.root.findAll((node) => node.props.accessibilityLiveRegion === 'polite')[0];
   expect(styleOf(pill).flexShrink).toBe(1);
-  expect(pill.props.accessibilityLabel).toBe('Your ocean, Home');
+  expect(pill.props.accessibilityLabel).toBe('Your island, Home');
 });
 
-test('with several islands, a chip for each is at least 44 points tall; the hint does not repeat what the chips show', async () => {
+const buttonsLabelled = (match) => root.root.findAll((node) => typeof node.props.onPress === 'function' && typeof node.props.accessibilityLabel === 'string' && match(node.props.accessibilityLabel));
+const once = (nodes) => [...new Map(nodes.map((n) => [n.props.onPress, n])).values()];
+
+test('with several islands, one compact switcher replaces the island buttons; its list rows are at least 44 points tall; the hint does not repeat what it shows', async () => {
   twoIslands();
   await act(async () => { root = create(<ExploreScreen />); });
+  // No row of big buttons: nothing offers to sail until the switcher is opened.
+  expect(buttonsLabelled((l) => l.endsWith('Sail there'))).toHaveLength(0);
+  const switcher = once(buttonsLabelled((l) => l.endsWith('Choose an island')));
+  expect(switcher).toHaveLength(1);
+  expect(switcher[0].props.accessibilityLabel).toBe('Home. Choose an island');
+  expect(switcher[0].props.accessibilityState).toEqual({ expanded: false });
+  expect(switcher[0].props.accessibilityRole).toBe('button');
+  await act(async () => switcher[0].props.onPress());
+  expect(once(buttonsLabelled((l) => l.endsWith('Choose an island')))[0].props.accessibilityState).toEqual({ expanded: true });
   // (The host views, whose style is the one drawn.)
-  const chips = root.root.findAll((node) => node.type === 'View' && typeof node.props.accessibilityLabel === 'string' && node.props.accessibilityLabel.endsWith('Sail there'));
-  expect(chips.length).toBeGreaterThan(1);
-  for (const chip of chips) expect(styleOf(chip).minHeight).toBeGreaterThanOrEqual(44);
+  const rows = root.root.findAll((node) => node.type === 'View' && typeof node.props.accessibilityLabel === 'string' && node.props.accessibilityLabel.endsWith('Sail there'));
+  expect(rows.map((r) => r.props.accessibilityLabel)).toEqual(['Home, Coral Reef, in view. Sail there', 'Kelp Forest. Sail there']);
+  for (const row of rows) expect(styleOf(row).minHeight).toBeGreaterThanOrEqual(44);
+  // The row names the island as the pill does (the diver's own name for Home's, with its habitat as a quiet second line), and the current one is marked selected with a check.
+  expect(rows[0].props.accessibilityState).toEqual({ selected: true });
+  expect(rows[1].props.accessibilityState).toEqual({ selected: false });
+  const shown = rows.map((row) => row.findAll((n) => n.type === 'Text').map((n) => n.props.children));
+  expect(shown).toEqual([['Home', 'Coral Reef'], ['Kelp Forest']]);
+  expect(rows[0].findAll((n) => n.props.name === 'check' || n.type === 'svg').length + rows[0].findAll((n) => n.props.weight === 'bold').length).toBeGreaterThan(0);
+  expect(rows[1].findAll((n) => n.props.weight === 'bold')).toHaveLength(0);
   const hint = root.root.findAll((node) => typeof node.props.children === 'string' && node.props.children.startsWith('Tap an animal to meet it'));
   expect(hint[0].props.children).toBe('Tap an animal to meet it.\nPinch to zoom, drag to look around.');
+});
+
+test('choosing an island in the switcher sails there and closes the list; the explorer keeps its X, zoom and locate buttons', async () => {
+  twoIslands();
+  await act(async () => { root = create(<ExploreScreen />); });
+  const explorer = root.root.findByType('scene').props.explorer.camera.props.explorer;
+  const visit = jest.spyOn(explorer, 'visit');
+  await act(async () => once(buttonsLabelled((l) => l.endsWith('Choose an island')))[0].props.onPress());
+  await act(async () => once(buttonsLabelled((l) => l === 'Kelp Forest. Sail there'))[0].props.onPress());
+  expect(visit).toHaveBeenCalledWith(1);
+  expect(buttonsLabelled((l) => l.endsWith('Sail there'))).toHaveLength(0);
+  for (const label of ['Close the explorer', 'Zoom in', 'Zoom out', 'Show the whole ocean']) expect(buttonsLabelled((l) => l === label).length).toBeGreaterThan(0);
+});
+
+test('with one island there is nothing to switch: the title is plain text', async () => {
+  await act(async () => { root = create(<ExploreScreen />); });
+  expect(buttonsLabelled((l) => l.endsWith('Choose an island'))).toHaveLength(0);
 });
 
 const hintShown = () => root.root.findAll((node) => typeof node.props.children === 'string' && node.props.children.startsWith('Tap an animal to meet it')).length > 0;
@@ -140,4 +209,5 @@ test('copy budget: the hint reads in at most 13 words, and the overlay says noth
   expect(words(hint.props.children)).toBeLessThanOrEqual(13);
   const all = root.root.findAll((node) => node.type === 'Text' && typeof node.props.children === 'string').map((node) => node.props.children);
   expect(all).toEqual(['Home', hint.props.children]);
+  // (With several islands the same one name is the switcher: no list of island names until it is opened.)
 });

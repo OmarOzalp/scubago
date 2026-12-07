@@ -3,11 +3,13 @@ import { Pressable, StyleSheet, View, type KeyboardTypeOptions, type TextInputIn
 
 import { DateField } from '@/components/date-field';
 import { ChoiceChips } from '@/components/dive/choice-chips';
-import { FormField } from '@/components/form-field';
-import { Icon, type IconName } from '@/components/icon';
+import { FieldLabel, FormField } from '@/components/form-field';
+import { Icon } from '@/components/icon';
 import { Disclosure } from '@/components/journal/disclosure';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing, Type } from '@/constants/theme';
+import { Card } from '@/components/ui/card';
+import { List, ListRow } from '@/components/ui/list';
+import { Size, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { DiveDraft, DraftField, TypedNumber } from '@/lib/dive-draft';
 import { airConsumption, CURRENTS, ENTRIES, formatDiveNumber, GASES, KINDS, parseNumber, SUITS, SURFACES, TANK_MATERIALS } from '@/lib/dives';
@@ -40,6 +42,7 @@ const PLACEHOLDERS: Partial<Record<TypedNumber, string>> = {
 };
 
 /** The fields under "More details", which is closed until one of them has a problem to show. */
+const QUICK_MORE: DraftField[] = ['number', 'timeIn'];
 const MORE_DETAILS: DraftField[] = ['avgDepthM', 'waterTempC', 'airTempC', 'visibilityM', 'o2Percent', 'tankL', 'pressureStartBar', 'pressureEndBar', 'weightKg'];
 
 /**
@@ -60,6 +63,9 @@ export function DiveForm({
   problem,
   onReveal,
   afterNotes,
+  quick = false,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   draft: DiveDraft;
   onChange: (patch: Partial<DiveDraft>) => void;
@@ -72,15 +78,29 @@ export function DiveForm({
   onReveal?: (field: ViewInstance | TextInputInstance) => void;
   /** Goes between the dive's own fields and "More details": the screen's notes on the animals, photo and privacy. */
   afterNotes?: ReactNode;
+  /**
+   * The short form of Log a dive: only the date, depth and time up front, and "More details" holds the
+   * rest (dive number, time in, notes, the animals' photo and who can see them, then the groups).
+   */
+  quick?: boolean;
+  /** "More details" open or closed, when the screen wants to open it (to show who can see the log). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(initiallyOpen);
+  const [ownOpen, setOwnOpen] = useState(initiallyOpen);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = (next: boolean | ((was: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(open) : next;
+    setOwnOpen(value);
+    onOpenChange?.(value);
+  };
   // The fields' views, to take the diver to the one with a problem.
   const fields = useRef<Partial<Record<DraftField, ViewInstance | TextInputInstance | null>>>({});
-  const invalid = (key: DraftField) => (problem?.field === key ? { borderColor: theme.danger } : undefined);
+  const invalid = (key: DraftField) => problem?.field === key;
   const problemAt = (...keys: DraftField[]) =>
     problem && keys.includes(problem.field) ? (
-      <ThemedText type="small" themeColor="danger" accessibilityLiveRegion="polite">
+      <ThemedText type="subhead" themeColor="danger" accessibilityLiveRegion="polite">
         {problem.message}
       </ThemedText>
     ) : null;
@@ -91,7 +111,7 @@ export function DiveForm({
   const [reveals, setReveals] = useState({ conditions: 0, gas: 0 });
   if (problem !== shownProblem) {
     setShownProblem(problem);
-    if (problem && MORE_DETAILS.includes(problem.field)) setOpen(true);
+    if (problem && (MORE_DETAILS.includes(problem.field) || (quick && QUICK_MORE.includes(problem.field)))) setOpen(true);
     if (problem && CONDITIONS.includes(problem.field)) setReveals((r) => ({ ...r, conditions: r.conditions + 1 }));
     if (problem && GAS_AND_GEAR.includes(problem.field)) setReveals((r) => ({ ...r, gas: r.gas + 1 }));
   }
@@ -112,7 +132,7 @@ export function DiveForm({
       ref={(node) => {
         fields.current[key] = node;
       }}
-      style={invalid(key)}
+      invalid={invalid(key)}
       label={LABELS[key]}
       value={draft[key]}
       onChangeText={(text) => onChange({ [key]: text } as Partial<DiveDraft>)}
@@ -137,8 +157,8 @@ export function DiveForm({
   });
   const nitrox = draft.gas === 'nitrox' || draft.gas === 'trimix';
 
-  return (
-    <View style={styles.form}>
+  const numberAndTime = (
+    <>
       <View style={styles.field}>
         <Pair>
           <FormField
@@ -151,13 +171,13 @@ export function DiveForm({
             keyboardType="number-pad"
             inputMode="numeric"
             maxLength={6}
-            style={[styles.numberInput, invalid('number')]}
+            invalid={invalid('number')}
           />
           <FormField
             ref={(node) => {
               fields.current.timeIn = node;
             }}
-            style={invalid('timeIn')}
+            invalid={invalid('timeIn')}
             label="Time in"
             value={draft.timeIn}
             onChangeText={(timeIn) => onChange({ timeIn })}
@@ -169,12 +189,15 @@ export function DiveForm({
         {problemAt('number', 'timeIn')}
         {/* The number is filled in with the next one, which says itself; only a clash is worth a line. */}
         {takenBy ? (
-          <ThemedText type="small" themeColor="danger" accessibilityLiveRegion="polite">
+          <ThemedText type="subhead" themeColor="danger" accessibilityLiveRegion="polite">
             {formatDiveNumber(takenBy.number)} is already a page in your log{takenBy.siteName ? ` (${takenBy.siteName})` : ''}. You can keep it, but each dive usually has its own number.
           </ThemedText>
         ) : null}
       </View>
-
+    </>
+  );
+  const dateField = (
+    <>
       <View
         ref={(node) => {
           fields.current.divedOn = node;
@@ -184,7 +207,10 @@ export function DiveForm({
         <DateField label="Date" value={draft.divedOn} onChange={(divedOn) => onChange({ divedOn })} />
         {problemAt('divedOn')}
       </View>
-
+    </>
+  );
+  const depthAndTime = (
+    <>
       <View style={styles.field}>
         <Pair>
           {number('bottomTimeMin', 'number-pad')}
@@ -192,7 +218,10 @@ export function DiveForm({
         </Pair>
         {problemAt('bottomTimeMin', 'maxDepthM')}
       </View>
-
+    </>
+  );
+  const diveNotes = (
+    <>
       <FormField
         label="Dive notes (private)"
         value={draft.notes}
@@ -200,32 +229,61 @@ export function DiveForm({
         placeholder="Drifted along the wall; turtles at the safety stop…"
         multiline
         maxLength={4000}
-        style={styles.notes}
       />
 
       {/* The animals' own notes, photo and privacy (the screen's), after the dive's own facts. */}
       {afterNotes}
+    </>
+  );
+  // The short form puts the date and the depth and time first, and the rest behind "More details".
+  const quickDepth = (
+    <View style={styles.field}>
+      <Pair>
+        {number('maxDepthM')}
+        {number('bottomTimeMin', 'number-pad')}
+      </Pair>
+      {problemAt('bottomTimeMin', 'maxDepthM')}
+    </View>
+  );
 
-      <Pressable
-        onPress={() => setOpen((v) => !v)}
-        accessibilityRole="button"
-        aria-expanded={open}
-        style={({ pressed }) => [styles.more, { borderColor: theme.rule, backgroundColor: pressed ? theme.backgroundSelected : 'transparent' }]}>
-        <View style={styles.flex}>
-          <ThemedText type="smallBold" style={{ fontFamily: Type.bodyHeavy }}>
-            {open ? 'Fewer details' : 'More details'}
-          </ThemedText>
-          {!open ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              Conditions, gear, buddy, rating
-            </ThemedText>
-          ) : null}
-        </View>
-        <Icon name="chevronDown" size={16} color={theme.textSecondary} weight="bold" style={open ? styles.flip : undefined} />
-      </Pressable>
+  return (
+    <View style={styles.form}>
+      {quick ? (
+        <>
+          {dateField}
+          {quickDepth}
+        </>
+      ) : (
+        <>
+          {numberAndTime}
+          {dateField}
+          {depthAndTime}
+          {diveNotes}
+          {/* The animals' own notes, photo and privacy (the screen's), after the dive's own facts. */}
+          {afterNotes}
+        </>
+      )}
+
+      <List>
+        <ListRow
+          title={open ? 'Fewer details' : 'More details'}
+          subtitle={open ? undefined : quick ? 'Notes, photo, who can see it, gear, buddy' : 'Conditions, gear, buddy, rating'}
+          subtitleLines={2}
+          trailing={<Icon name="chevronDown" size={16} color={theme.textTertiary} weight="bold" style={open ? styles.flip : undefined} />}
+          expanded={open}
+          onPress={() => setOpen((v) => !v)}
+        />
+      </List>
 
       {open ? (
         <View style={styles.groups}>
+          {quick ? (
+            <View style={styles.quickMore}>
+              {numberAndTime}
+              {diveNotes}
+              {afterNotes}
+            </View>
+          ) : null}
           <FormGroup title="Conditions" open={initiallyOpen} reveals={reveals.conditions}>
             <Pair>
               {number('waterTempC', signed)}
@@ -264,7 +322,7 @@ export function DiveForm({
             </Pair>
             {problemAt('pressureStartBar', 'pressureEndBar')}
             {sac !== undefined ? (
-              <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+              <ThemedText type="subhead" themeColor="textSecondary" accessibilityLiveRegion="polite">
                 About {sac} litres a minute at the surface (your air consumption on this dive).
               </ThemedText>
             ) : null}
@@ -291,7 +349,7 @@ export function DiveForm({
               />
               {/* What the stamp is, and that it is not checked, waits behind a row of its own. */}
               <Disclosure label="About the stamp" hint="Explains how the centre’s stamp is drawn">
-                <ThemedText type="small" themeColor="textSecondary">
+                <ThemedText type="subhead" themeColor="textSecondary">
                   Drawn on the page as a stamp. ScubaGo doesn’t check it with the centre, and the stamp says so.
                 </ThemedText>
               </Disclosure>
@@ -302,7 +360,7 @@ export function DiveForm({
       ) : null}
 
       {carried ? (
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="subhead" themeColor="textSecondary">
           {sentence(carried.what)} carried over from {formatDiveNumber(carried.from)}.
         </ThemedText>
       ) : null}
@@ -321,13 +379,22 @@ const GAS_AND_GEAR: DraftField[] = ['o2Percent', 'tankL', 'weightKg', 'pressureS
  * shows the group again, open.
  */
 function FormGroup({ title, open = false, reveals = 0, children }: { title: string; open?: boolean; reveals?: number; children: ReactNode }) {
+  return <FormGroupBody key={reveals} title={title} defaultOpen={open || reveals > 0}>{children}</FormGroupBody>;
+}
+
+function FormGroupBody({ title, defaultOpen, children }: { title: string; defaultOpen: boolean; children: ReactNode }) {
   const theme = useTheme();
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <View style={[styles.groupBox, { borderColor: theme.rule }]}>
-      <Disclosure key={reveals} label={title} defaultOpen={open || reveals > 0}>
-        <View style={styles.groupFields}>{children}</View>
-      </Disclosure>
-    </View>
+    <Card padded={false} style={styles.clip}>
+      <ListRow
+        title={title}
+        trailing={<Icon name="chevronDown" size={16} color={theme.textTertiary} weight="bold" style={open ? styles.flip : undefined} />}
+        expanded={open}
+        onPress={() => setOpen((v) => !v)}
+      />
+      {open ? <View style={[styles.groupFields, { borderTopColor: theme.rule }]}>{children}</View> : null}
+    </Card>
   );
 }
 
@@ -341,30 +408,12 @@ function Pair({ children }: { children: ReactNode }) {
   return <View style={styles.pair}>{Array.isArray(children) ? children.map((c, i) => <View key={i} style={styles.flex}>{c}</View>) : children}</View>;
 }
 
-/** A titled section of the form: an icon, a heading and a rule under it. */
-export function Group({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.group}>
-      <View style={[styles.groupHead, { borderBottomColor: theme.rule }]}>
-        <Icon name={icon} size={18} color={theme.textSecondary} wash={theme.textSecondary} washOpacity={0.2} />
-        <ThemedText type="heading" accessibilityRole="header" style={styles.groupTitle}>
-          {title}
-        </ThemedText>
-      </View>
-      {children}
-    </View>
-  );
-}
-
 /** One to five stars; tap the chosen star again to clear the rating. */
 export function Rating({ value, onChange }: { value?: number; onChange: (value: number | undefined) => void }) {
   const theme = useTheme();
   return (
     <View style={styles.field}>
-      <ThemedText type="label" importantForAccessibility="no" accessibilityElementsHidden>
-        How was it?
-      </ThemedText>
+      <FieldLabel>How was it?</FieldLabel>
       <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel="Rating">
         {[1, 2, 3, 4, 5].map((n) => {
           const on = value !== undefined && n <= value;
@@ -387,30 +436,15 @@ export function Rating({ value, onChange }: { value?: number; onChange: (value: 
 }
 
 const styles = StyleSheet.create({
-  form: { gap: Spacing.three + 2 },
-  field: { gap: 6 },
-  pair: { flexDirection: 'row', gap: Spacing.two + 4 },
+  form: { gap: Space.s4 },
+  field: { gap: Space.s2 },
+  pair: { flexDirection: 'row', gap: Space.s3 },
   flex: { flex: 1 },
-  numberInput: { fontFamily: Type.display, fontSize: 20 },
-  notes: { minHeight: 96, textAlignVertical: 'top' },
-  more: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderRadius: Radius.md,
-  },
+  clip: { overflow: 'hidden' },
   flip: { transform: [{ rotate: '180deg' }] },
-  groups: { gap: Spacing.two },
-  groupBox: { borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: 14 },
-  groupFields: { gap: Spacing.three, paddingTop: 4, paddingBottom: 14 },
-  group: { gap: Spacing.three },
-  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 6, borderBottomWidth: 1 },
-  groupTitle: { fontSize: 19, lineHeight: 24 },
-  stars: { flexDirection: 'row', gap: 4 },
-  star: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  groups: { gap: Space.s3 },
+  quickMore: { gap: Space.s4, paddingBottom: Space.s1 },
+  groupFields: { gap: Space.s4, padding: Space.s4, borderTopWidth: StyleSheet.hairlineWidth },
+  stars: { flexDirection: 'row', gap: Space.s1 },
+  star: { width: Size.hit, height: Size.hit, alignItems: 'center', justifyContent: 'center' },
 });

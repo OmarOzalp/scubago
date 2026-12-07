@@ -4,19 +4,25 @@ import type { Group } from 'three';
 import type { IslandShape } from '@/lib/island-outline';
 import { GROUP_BUDGET, groupSizes } from '@/lib/marine-groups';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion } from '@/lib/marine-motion';
+import { runSliced } from '@/lib/slices';
 import type { OceanIsland } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
 import { oceanScale, worldFor } from '@/lib/steering';
 import type { MarineModels } from './marine-loader';
-import { AnimatedMarine } from './animated-marine';
+import { AnimatedMarine, measureMarine } from './animated-marine';
 import { KELP_MOVERS, KelpMoversContext, setKelpMover } from './kelp-movers';
 import { MarineSplashes } from './marine-splashes';
 import { projectPoint } from './project-point';
 import { ReefAnemones } from './reef-anemone';
 import { ReefRocks } from './reef-rocks';
 import { useSceneQuality } from './scene-quality';
+import { STAGE } from './stager';
+import { SeenContext, useSteps } from './staging';
 import { TunaSchoolMesh } from './tuna-school-mesh';
 import { onScreen } from './view-cull';
+import { EXPLORER_MARKS, SceneMarksContext } from './scene-marks';
+import { perfReport } from '@/lib/perf-report';
+import { useGovernor } from './governor';
 
 /** Tuning overlay (EXPO_PUBLIC_MARINE_DEBUG=1, then restart Metro with --clear), loaded only when switched on. */
 const MarineDebug: ComponentType<{ motion: MarineMotion }> | null =
@@ -28,6 +34,8 @@ const MarineDebug: ComponentType<{ motion: MarineMotion }> | null =
  * leaps and how many swim in each group differ each visit.
  */
 const SEED = Math.random();
+/** Simulation steps a second, forced (EXPO_PUBLIC_MOTION_CADENCE=30, restart Metro with --clear): for measuring; otherwise the quality governor's. */
+const FORCED_CADENCE = Number(process.env.EXPO_PUBLIC_MOTION_CADENCE) || 0;
 /** For reviewing leaps: EXPO_PUBLIC_DOLPHIN_LEAPS=1 (restart Metro with --clear) makes every breath with room for one a leap. */
 const LEAP = process.env.EXPO_PUBLIC_DOLPHIN_LEAPS === '1' ? 1 : undefined;
 
@@ -57,13 +65,23 @@ export type Arrivals = {
 };
 
 const scratch = { x: 0, y: 0 };
+const MOVING = { hideInPicture: true };
+/**
+ * How long (s) an animal takes to come into view on an island built before (the pill switched back, the explorer showing an island seen on Home), where
+ * it used to appear at once: a short fade up out of the blue, where it is, rather than the slower rise of one arriving late on a first visit.
+ */
+export const QUICK_EMERGE_SECONDS = .6;
+/** How long (ms) after the next species is known its water is begun ahead (the first turn is 18 s or more after a scene starts), and the slices. */
+const PREPARE_AFTER_MS = 4000, PREPARE_SLICE_MS = 6;
 
 /**
  * The animals and the tuna school. A species that swims in a group (marine-groups.ts) is drawn as
  * several animals, all opening its one page; `onSchoolPress` makes the school one tap target too.
  */
-export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, unseen = false }: {
+export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, unseen = false, upcoming }: {
   residents: Resident[]; models: MarineModels; active: boolean; level?: number; onSchoolPress?: () => void;
+  /** The species that comes on at this island's next turn, if any: its water is worked out ahead (`prepare`). */
+  upcoming?: { model: MarineMember['model']; speciesId: string } | null;
   /** The scene isn't on show yet (Home's picture of it still covers it): an animal joining is simply there, rather than swimming in. */
   unseen?: boolean;
   /** The island they swim around (its own outline and size). */
@@ -79,6 +97,10 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   arrivals?: Arrivals;
 }) {
   const lite = useSceneQuality() === 'lite';
+  // On an island built before (built-islands.ts) the animals that join as their steps open are simply there, as under a picture, not rising out of the deep.
+  const seen = useContext(SeenContext);
+  // (the performance report counts how animals come on: at once while on show is a pop)
+  const reportAs = useContext(SceneMarksContext) === EXPLORER_MARKS ? 'explorer' : 'home';
   const size = useThree((state) => state.size), invalidate = useThree((state) => state.invalidate);
   const aspect = size.width / Math.max(1, size.height);
   // Group members come from a budget of their own, smaller where the GPU is emulated.
@@ -91,10 +113,16 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   const places = world ? JSON.stringify({ islands: world.islands, index: world.index }) : '';
   /** What the simulation has of each species: its lane, model and group size, and whether it was sent off at the end of its turn. */
   type Joined = { lane: number; model: MarineMember['model']; group: number; leaving: boolean };
+  // The animals the scene may have so far: one more with each step (staging.tsx), the swimming itself starting with none, so that no
+  // one task builds them all; all of them at once where nothing stages the scene.
+  const room = useSteps(STAGE.animal, residents.filter((r) => !r.leaving && models[r.model]).length);
   const start = () => {
-    // Those on the island now whose models are loaded (the rest join as theirs arrive), each in a group sized within the budget.
-    const present = residents.filter((r) => !r.leaving && models[r.model]);
-    const sizes = groupSizes(present, budget, SEED);
+    // Those on the island now whose models are loaded (the rest join as theirs arrive), each in a group sized within the budget: all of
+    // them sized together, as if they all joined now, though only the first `room` do (the others keep the size planned for them).
+    const ready = residents.filter((r) => !r.leaving && models[r.model]);
+    const sizes = groupSizes(ready, budget, SEED);
+    const plan = new Map(ready.map((r, i) => [r.id, sizes[i]] as const));
+    const present = ready.slice(0, room);
     const joined = new Map<string, Joined>(present.map((r, i) => [r.id, { lane: r.lane, model: r.model, group: sizes[i], leaving: false }]));
     const members = present.map((r, i): MarineMember => ({ model: r.model, lane: r.lane, group: sizes[i], speciesId: r.id }));
     const arriving = present.filter((r) => waiting.includes(r.id)).map((r) => r.lane);
@@ -102,7 +130,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     // A new tuna brings the whole school in, from out of sight (only ever before the scene is shown).
     if (holdable) motion.holdSchool(aspect);
     // Those on the island whose models are still loading (`late`), and those of them that came on show emerging (`emerging`, their lanes).
-    return { motion, joined, late: new Set<string>(), emerging: new Set<number>() };
+    return { motion, joined, late: new Set<string>(), emerging: new Set<number>(), quick: new Set<number>(), plan };
   };
   // One simulation for the scene's life (a school of tuna swims with them, src/lib/tuna-school.ts). Species come and go
   // in it one at a time, the others carrying on as they were: one whose turn ends swims off out of the view, the next
@@ -110,10 +138,10 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   // the ocean around the same animals rather than starting over. The school joining (a tuna logged) or leaving (its last
   // sighting deleted) starts one again, and so does another island (Home's card shows one island at a time).
   const [simulation, setSimulation] = useState(() => ({ school, shape, places, ...start() }));
-  let { motion, joined, late, emerging } = simulation;
+  let { motion, joined, late, emerging, quick, plan } = simulation;
   if (simulation.school !== school || simulation.shape !== shape || simulation.places !== places) {
-    ({ motion, joined, late, emerging } = start());
-    setSimulation({ school, shape, places, motion, joined, late, emerging });
+    ({ motion, joined, late, emerging, quick, plan } = start());
+    setSimulation({ school, shape, places, motion, joined, late, emerging, quick, plan });
   }
   // Bring the simulation in step with who is on the island (applying the same changes twice changes nothing).
   const wanted = new Map(residents.filter((r) => models[r.model]).map((r) => [r.id, r]));
@@ -124,16 +152,24 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     else if (now.leaving && !had.leaving) { motion.depart(had.lane, { aspect, instant: !!arrivals?.instant || !active }); had.leaving = true; }
   }
   for (const r of residents) if (!r.leaving && !models[r.model]) late.add(r.id);
+  let admitted = [...joined.values()].filter((j) => !j.leaving).length;
   for (const [id, r] of wanted) {
     if (joined.has(id) || r.leaving) continue;
+    // Its step has not come yet: it joins when it does, as one whose model arrived late does.
+    if (admitted >= room) { late.add(id); continue; }
+    admitted++;
     // Its group's size within what the budget has left. A newcomer (another's turn ended) swims in from the open sea, a new
     // discovery waits for its turn to arrive; one already on the island whose model has only now loaded comes into view
     // where it is, emerging from the deep. Before the scene is on show, or with the scene still, it is simply there.
-    const used = [...joined.values()].reduce((sum, j) => sum + j.group - 1, 0);
-    const group = groupSizes([{ id, model: r.model }], Math.max(0, budget - used), SEED)[0];
+    // (one sized with the others as they started keeps its size; any other gets what the others, and those still to join, leave of the budget)
+    const used = [...joined.values()].reduce((sum, j) => sum + j.group - 1, 0) + [...plan].reduce((sum, [who, size]) => sum + (!joined.has(who) && wanted.has(who) ? size - 1 : 0), 0);
+    const group = plan.get(id) ?? groupSizes([{ id, model: r.model }], Math.max(0, budget - used), SEED)[0];
+    plan.delete(id);
     const held = waiting.includes(id), lateModel = late.delete(id) && !held, still = !!arrivals?.instant || !active || unseen;
     motion.add({ model: r.model, lane: r.lane, group, speciesId: id }, { aspect, waiting: held, instant: still || lateModel });
-    if (lateModel && !still) emerging.add(r.lane);
+    // (on an island built before, quickly: the island is there at once, and its animals should be nearly so)
+    if (lateModel && !still) { emerging.add(r.lane); if (seen) quick.add(r.lane); }
+    perfReport.count(`${reportAs}: animals ${still ? 'joined unseen or still' : held ? 'waiting to arrive' : !lateModel ? 'swam in' : seen ? 'faded into view' : 'rose into view'}`);
     joined.set(id, { lane: r.lane, model: r.model, group, leaving: false });
   }
   // An animal that has swum off is taken out of the scene's list.
@@ -143,6 +179,20 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   // How far the explorer's water reaches changes with its window, never the animals.
   const reach = JSON.stringify(world?.reach ?? null);
   useEffect(() => { motion.setReach(JSON.parse(reach) ?? undefined); }, [motion, reach]);
+  // The species whose turn comes next on this island: its water (the fields of where its body fits, the costly part of joining) is worked
+  // out ahead, and what its model measures as an animal of it mounts, a few milliseconds at a time and a little after the scene has settled,
+  // so that its turn costs no long task. (Should the turn come first, it is all worked out as it joins, as it always was.)
+  const nextModel = upcoming?.model, nextSpecies = upcoming?.speciesId, nextGltf = nextModel ? models[nextModel] : undefined;
+  useEffect(() => {
+    if (!nextModel || !nextSpecies) return;
+    let stopped = false;
+    const ahead = function* () {
+      yield* motion.prepare({ model: nextModel, speciesId: nextSpecies });
+      if (nextGltf) { yield; yield* measureMarine(nextModel, nextGltf); }
+    };
+    const wait = setTimeout(() => { runSliced(ahead(), { slice: PREPARE_SLICE_MS, stop: () => stopped }).catch(() => {}); }, PREPARE_AFTER_MS);
+    return () => { stopped = true; clearTimeout(wait); };
+  }, [motion, nextModel, nextSpecies, nextGltf]);
 
   // A new tuna logged while the scene was away: the school steps out of sight to arrive.
   useEffect(() => {
@@ -178,7 +228,10 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   const camera = useThree((state) => state.camera);
   const origin = useRef<Group>(null), middle = useMemo(() => ({ x: 0, y: 0, z: 0 }), []);
   const inView = useRef(true);
+  // The quality governor's JavaScript ladder may ask the swimming for half the steps a second (quality-governor.ts).
+  const governor = useGovernor();
   useFrame((_, delta) => {
+    motion.setCadence(FORCED_CADENCE || (governor?.jsCurrent().cadence ?? 60));
     if (origin.current) {
       const at = origin.current.matrixWorld.elements;
       middle.x = at[12]; middle.y = at[13]; middle.z = at[14];
@@ -228,16 +281,20 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   const { morays, octopuses, anemones } = motion.reef?.counts ?? { morays: 0, octopuses: 0, anemones: 0 };
   return <>
     <group ref={origin} />
+    {/* What moves is left out of the picture kept for the next launch (scene-snapshot.ts, stillOnly): it would be elsewhere by the time the live scene takes over. */}
+    <group userData={MOVING}>
     {motion.swimmers.map((swimmer) => {
       const resident = byLane.get(swimmer.leader);
       return resident && models[swimmer.model] && <AnimatedMarine key={`${resident.id}:${swimmer.index}`}
         model={swimmer.model} lane={swimmer.lane} gltf={models[swimmer.model]!}
-        active={active} population={residents.length} motion={motion} onPress={resident.onPress} tapScale={taps} emerge={emerging.has(swimmer.leader)} />;
+        active={active} population={residents.length} motion={motion} onPress={resident.onPress} tapScale={taps}
+        emerge={emerging.has(swimmer.leader) ? (quick.has(swimmer.leader) ? QUICK_EMERGE_SECONDS : true) : false} />;
     })}
-    {morays + octopuses > 0 && <ReefRocks level={level} morays={morays} octopuses={octopuses} shape={shape} />}
-    {anemones > 0 && <ReefAnemones level={level} count={anemones} shape={shape} />}
     <MarineSplashes motion={motion} lite={lite} />
     {motion.school && <TunaSchoolMesh school={motion.school} onPress={onSchoolPress} />}
+    </group>
+    {morays + octopuses > 0 && <ReefRocks level={level} morays={morays} octopuses={octopuses} shape={shape} />}
+    {anemones > 0 && <ReefAnemones level={level} count={anemones} shape={shape} />}
     {MarineDebug && <MarineDebug motion={motion} />}
   </>;
 }

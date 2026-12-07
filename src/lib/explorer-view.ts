@@ -214,6 +214,31 @@ export function nearestIsland(frame: ExplorerFrame, view: Pick<ExplorerView, 'x'
   return away[second] - away[first] < apart * EXPLORER.between ? -1 : first;
 }
 
+/**
+ * The islands (their indexes in the frame's) nearest the view first, and how many of them are in or near it: those whose swimming
+ * areas reach into the water the screen shows, with `margin` (a share of the screen's size) to spare all round, so an island the
+ * view is about to reach is counted too. What the scene builds first (staging.tsx). On a screen not measured yet, only the island under the middle.
+ */
+export function islandsByView(frame: ExplorerFrame, view: ExplorerView, margin = .25): { order: number[]; near: number } {
+  const islands = islandsOf(frame), s = oceanScale(frame.level);
+  const halfX = frame.width / (2 * view.zoom) * (1 + margin), halfZ = frame.height * EXPLORER.depthStretch / (2 * view.zoom) * (1 + margin);
+  const reaches = islands.map(([x, z]) => Math.abs(x - view.x) < halfX + WORLD.x * s && Math.abs(z - view.z) < halfZ + WORLD.z * s);
+  const away = islands.map(([x, z]) => Math.hypot(x - view.x, z - view.z));
+  const order = islands.map((_, i) => i).sort((a, b) => Number(reaches[b]) - Number(reaches[a]) || away[a] - away[b] || a - b);
+  const measured = frame.width > 1 && frame.height > 1;
+  return { order, near: measured ? reaches.filter(Boolean).length : Math.min(1, order.length) };
+}
+
+/**
+ * What a kept picture of the explorer's opening view is of: the islands in the ocean (their ids, in their order), the level, the island
+ * it opens on and the screen's shape (its width ÷ height to 1/50, so that a picture is stretched by a hundredth at most). Another of any,
+ * and the picture is not of the view that opens; `version` goes up when the scene is drawn differently.
+ */
+export const EXPLORER_PICTURE_VERSION = 1;
+export function explorerViewKey({ islands, level, opens, width, height }: { islands: readonly string[]; level: number; opens: string; width: number; height: number }) {
+  return `${EXPLORER_PICTURE_VERSION}|${islands.join(',')}|${level}|${opens}|${Math.round((Math.max(1, width) / Math.max(1, height)) * 50) / 50}`;
+}
+
 /** Drag the water by (dx, dy) screen points: the spot under the finger stays under it. */
 export function panBy(frame: ExplorerFrame, view: ExplorerView, dx: number, dy: number): ExplorerView {
   return clampView(frame, { x: view.x - dx / view.zoom, z: view.z - dy * EXPLORER.depthStretch / view.zoom, zoom: view.zoom });
@@ -352,6 +377,10 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     get frame() { return frame; },
     /** Whether the view is still moving on its own (an eased move or a glide), so the camera keeps drawing. */
     get moving() { return !!goal || vx !== 0 || vz !== 0; },
+    /** Whether a finger is down, so the camera draws at every refresh while the view follows it. */
+    get touching() { return fingers.length > 0; },
+    /** Whether the view is still where it opened: nothing (a finger, a button, the wheel) has moved it yet. */
+    get opening() { return untouched; },
     /** The screen's size (and the island's level) changed. The first real size starts at the overview (or the island it opens on). */
     resize(next: ExplorerFrame) {
       settle();
@@ -420,6 +449,18 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       if (!untouched || !islandsOf(frame)[island]) return;
       opensAt = island;
       view = opening(); goal = null;
+      report(true);
+      moved();
+    },
+    /**
+     * Open again on an island (its index in the frame's, or the whole ocean without one), wherever the view has been taken since: as when the
+     * explorer is opened for the first time, straight there, nothing moving and no finger down (a kept explorer is opened again like this).
+     */
+    reopen(island?: number) {
+      opensAt = island !== undefined && islandsOf(frame)[island] ? island : undefined;
+      untouched = true;
+      goal = null; vx = 0; vz = 0; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
+      view = opening(); asked = view.zoom;
       report(true);
       moved();
     },

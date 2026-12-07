@@ -2,6 +2,7 @@ import { Mesh, MeshLambertMaterial, MeshStandardMaterial, SkinnedMesh } from 'th
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { MarineModel } from '@/lib/swimming';
 import { readAssetBytes } from './asset-bytes';
+import { animalMaterial, standardizeVertexColors } from './marine-colors';
 
 const modules: Record<MarineModel, number> = {
   'whale-shark': require('@/assets/models/marine/whale-shark.glb'),
@@ -51,6 +52,12 @@ const modules: Record<MarineModel, number> = {
   'goliath-grouper': require('@/assets/models/marine/goliath-grouper.glb'),
   lionfish: require('@/assets/models/marine/lionfish.glb'),
   batfish: require('@/assets/models/marine/batfish.glb'),
+  'bull-shark': require('@/assets/models/marine/bull-shark.glb'),
+  'bull-ray': require('@/assets/models/marine/bull-ray.glb'),
+  'cownose-ray': require('@/assets/models/marine/cownose-ray.glb'),
+  'nurse-shark': require('@/assets/models/marine/nurse-shark.glb'),
+  'zebra-shark': require('@/assets/models/marine/zebra-shark.glb'),
+  'tasselled-wobbegong': require('@/assets/models/marine/tasselled-wobbegong.glb'),
   orca: require('@/assets/models/marine/orca.glb'),
   shark: require('@/assets/models/marine/shark.glb'),
   manta: require('@/assets/models/marine/manta.glb'),
@@ -77,6 +84,8 @@ function parseAsStored(buffer: ArrayBuffer): Promise<GLTF> {
 
 function parseModel(buffer: ArrayBuffer): Promise<GLTF> {
   return parseAsStored(buffer).then((gltf) => {
+    // Every mesh gets vertex colors with an alpha (white where it had none), so all the animals share one program (marine-colors.ts).
+    standardizeVertexColors(gltf.scene);
     // These texture-free assets only need diffuse shading. Convert once per
     // cached asset so every skeleton clone shares the same lightweight material.
     const materials = new Map<MeshStandardMaterial, MeshLambertMaterial>();
@@ -85,11 +94,7 @@ function parseModel(buffer: ArrayBuffer): Promise<GLTF> {
       const source = Array.isArray(object.material) ? object.material : [object.material];
       const converted = source.map((material) => {
         if (!(material instanceof MeshStandardMaterial)) return material;
-        if (!materials.has(material)) materials.set(material, new MeshLambertMaterial({
-          color: material.color, vertexColors: material.vertexColors, side: material.side,
-          transparent: material.transparent, opacity: material.opacity, alphaTest: material.alphaTest,
-          depthWrite: material.depthWrite, depthTest: material.depthTest,
-        }));
+        if (!materials.has(material)) materials.set(material, animalMaterial(material));
         return materials.get(material)!;
       });
       object.material = Array.isArray(object.material) ? converted : converted[0];

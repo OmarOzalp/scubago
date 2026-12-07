@@ -14,6 +14,11 @@ import { REEF_FISH_2 } from './species/reef2';
 import { CEPHALOPODS } from './species/cephalopods';
 import { INVERTS } from './species/inverts';
 import { REPTILES } from './species/reptiles';
+import { MORE_SHARKS } from './species/sharks-more';
+import { MORE_RAYS } from './species/rays-more';
+import { MORE_MAMMALS } from './species/mammals-more';
+import { MORE_FISH } from './species/fish-more';
+import { MORE_INVERTS } from './species/inverts-more';
 import type { Palette, PlateGeom } from './types';
 
 export interface PlateDef {
@@ -35,4 +40,9 @@ export const PLATES: Record<string, PlateDef> = {
   ...CEPHALOPODS,
   ...INVERTS,
   ...REPTILES,
+  ...MORE_SHARKS,
+  ...MORE_RAYS,
+  ...MORE_MAMMALS,
+  ...MORE_FISH,
+  ...MORE_INVERTS,
 };

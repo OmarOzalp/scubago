@@ -13,6 +13,7 @@ import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/th
 import { createSchoolMaterial } from '../src/components/home/three/school-material.ts';
 import { createTunaGeometry } from '../src/components/home/three/tuna-geometry.ts';
 import { MARINE_SIZE, MIN_TAP, TAP_SHAPES, tapTarget } from '../src/components/home/three/tap-target.ts';
+import { disposeSkeletons } from '../src/components/home/three/skeleton-dispose.ts';
 import { oceanScale, VIEW_SPAN } from '../src/lib/steering.ts';
 import { createMarineMotion } from '../src/lib/marine-motion.ts';
 import { sampleDive } from '../src/lib/ocean-depth.ts';
@@ -28,7 +29,7 @@ const MODELS = ['shark', 'manta', 'reef-fish', 'whale-shark', 'tiger-shark', 'gr
   'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'leatherback-turtle', 'oceanic-manta',
   'harbor-seal', 'sea-otter', 'garibaldi', 'leafy-seadragon', 'orca',
   'marine-iguana', 'galapagos-shark', 'thresher-shark', 'giant-trevally', 'king-angelfish',
-  'dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon'];
+  'dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon', 'bull-shark', 'bull-ray', 'cownose-ray'];
 const REEF = ['day-octopus', 'giant-cuttlefish', 'giant-moray', 'clownfish'];
 const loadModel = async (name) => {
   const bytes = readFileSync(new URL(`../assets/models/marine/${name}.glb`, import.meta.url));
@@ -37,6 +38,14 @@ const loadModel = async (name) => {
 
 for (const name of MODELS) {
   const source = await loadModel(name);
+  // Measured once for the parsed model (`source`) and then kept: a clone given the kept measures has exactly what one measured itself has.
+  {
+    const own = clone(source.scene), firstKept = clone(source.scene), secondKept = clone(source.scene);
+    prepareUnderwater(own, ocean); prepareUnderwater(firstKept, ocean, false, undefined, source.scene); prepareUnderwater(secondKept, ocean, false, undefined, source.scene);
+    const alongs = (root) => { const out = []; root.traverse((object) => { if (object instanceof Mesh) out.push([...object.geometry.attributes.diveAlong.array]); }); return out; };
+    assert.deepEqual(alongs(firstKept), alongs(own), `${name}: measured for the model is not what a clone measures`);
+    assert.deepEqual(alongs(secondKept), alongs(own), `${name}: the kept measures are not what a clone measures`);
+  }
   const a = clone(source.scene), b = clone(source.scene);
   const first = prepareUnderwater(a, ocean), second = prepareUnderwater(b, ocean);
   first.setDepth(.5, true);
@@ -84,7 +93,7 @@ for (const name of MODELS) {
     assert(shader.fragmentShader.includes('uOceanOpacity.y * .85'));
     assert(shader.fragmentShader.includes('diffuseColor.a *= 1.0 - submersion'));
     // A separate program key, so three.js never reuses the full-quality program for lite animals.
-    assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v3-lite');
+    assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v4-lite');
   });
   lite.dispose();
   assert.equal(min, 0); assert.equal(max, 1);
@@ -119,7 +128,10 @@ for (const name of MODELS) {
         assert.equal(shader.uniforms.diveBias.value, FLOOR_BIAS);
         // Its contrast works about its own average shade.
         assert(shader.uniforms.diveTone.value.w > .02 && shader.uniforms.diveTone.value.w < .8, `${name}: average shade ${shader.uniforms.diveTone.value.w}`);
-        assert.equal(material.customProgramCacheKey(), lite ? 'marine-ocean-water-v3-lite-reef' : 'marine-ocean-water-v3-reef');
+        assert.equal(shader.uniforms.diveReef.value, 1, `${name}: the reef's extra work is off for a reef animal`);
+        assert(shader.vertexShader.includes('if (diveReef > .5) gl_Position.z'), `${name}: the set-back must wait on the reef flag`);
+        // One program for every animal, reef or open water (the reef's work is behind the flag).
+        assert.equal(material.customProgramCacheKey(), lite ? 'marine-ocean-water-v4-lite' : 'marine-ocean-water-v4');
       });
       b.traverse((object) => {
         if (!object.isMesh) return;
@@ -131,7 +143,7 @@ for (const name of MODELS) {
       });
       first.dispose(); second.dispose();
     }
-    // The open water's animals keep their own program, untouched by any of this.
+    // The open water's animals share the reef's program, with the reef's work switched off (so they come out as they always did).
     const plain = clone(source.scene);
     prepareUnderwater(plain, ocean);
     plain.traverse((object) => {
@@ -139,10 +151,12 @@ for (const name of MODELS) {
       const material = Array.isArray(object.material) ? object.material[0] : object.material;
       const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
       material.onBeforeCompile(shader, null);
-      assert(!shader.vertexShader.includes('diveBias') && !shader.fragmentShader.includes('diveHide'));
+      assert.equal(shader.uniforms.diveReef.value, 0, `${name}: an open-water animal must have the reef's work switched off`);
+      assert(/if \(diveReef > \.5\) \{\s*\/\/ The part of it inside a den/.test(shader.fragmentShader), `${name}: the den cut and color state must wait on the reef flag`);
+      assert(shader.fragmentShader.includes('if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed'));
       // The waves refract the whole animal together: their slope is read at its middle, never per vertex (which bent long bodies).
       assert(shader.vertexShader.includes('oceanSlope((modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz)') && !shader.vertexShader.includes('oceanSlope(oceanWorld.xz)'));
-      assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v3');
+      assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v4');
     });
   }
   // Set back far enough: an octopus on the shelf is drawn behind a whale shark at the bottom of its swimming
@@ -311,6 +325,37 @@ for (const lite of [false, true]) {
       console.log(`${name} at level ${level}: tap shape ${across.toFixed(0)} pt across`);
     }
   }
+}
+
+// A model's tap target is measured once, on a clone at rest (tapTarget's `source`, animated-marine.tsx), however many animals are cloned from
+// it and whatever the camera's pullback: the oval for a clone already on show (scaled and turned with its animal, where measuring it again would
+// take its box in the world) and for another pullback is the one a freshly cloned animal gets.
+{
+  for (const name of ['bottlenose-dolphin', 'reef-fish', 'great-barracuda', 'golden-jellyfish', 'whale-shark', ...REEF]) {
+    const source = await loadModel(name), size = MARINE_SIZE[name], shape = TAP_SHAPES[name];
+    const prepared = () => { const copy = clone(source.scene); prepareUnderwater(copy, ocean, false, undefined); return copy; };
+    for (const scale of [1, oceanScale(6), 2.5]) {
+      const fresh = tapTarget(prepared(), size, scale, shape);
+      assert.deepEqual(tapTarget(prepared(), size, scale, shape, source.scene), fresh, `${name}: the tap target of a model measured once differs from a fresh clone's (pullback ${scale})`);
+      const placed = prepared(), group = new Group().add(placed);
+      group.position.set(3.1, -.4, -2.2); group.rotation.set(.2, 1.1, 0, 'YXZ'); group.scale.setScalar(size); group.updateMatrixWorld(true);
+      assert.deepEqual(tapTarget(placed, size, scale, shape, source.scene), fresh, `${name}: its tap target changed once the animal was on show (pullback ${scale})`);
+    }
+  }
+  console.log('tap targets: measured once for each model, the same for a clone on show and at every pullback');
+}
+
+// A clone's bone textures (one for each skinned mesh's skeleton) are the clone's own and are freed with it (skeleton-dispose.ts).
+{
+  for (const name of ['bottlenose-dolphin', 'giant-moray', 'reef-fish', 'day-octopus']) {
+    const source = await loadModel(name), copy = clone(source.scene), skeletons = [];
+    copy.traverse((object) => { if (object.isSkinnedMesh) { object.skeleton.computeBoneTexture(); skeletons.push(object.skeleton); } });
+    assert(skeletons.length > 0 && skeletons.every((skeleton) => skeleton.boneTexture), `${name}: a bone texture for each skeleton`);
+    source.scene.traverse((object) => { if (object.isSkinnedMesh) assert(!skeletons.includes(object.skeleton), `${name}: the clone shares a skeleton with its model`); });
+    disposeSkeletons(copy);
+    assert(skeletons.every((skeleton) => skeleton.boneTexture === null), `${name}: a bone texture left behind`);
+  }
+  console.log('bone textures: freed with their clone, the model\'s own skeletons untouched');
 }
 
 // The Mangroves & Seagrass island's seagrass (seagrass-geometry.ts): within its triangle budget, every

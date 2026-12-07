@@ -20,7 +20,9 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'dugong' | 'sawfish' | 'lemon-shark' | 'southern-stingray' | 'tarpon'
   | 'lionfish' | 'batfish'
   | 'grey-reef-shark' | 'blacktip-reef-shark' | 'whitetip-reef-shark' | 'sand-tiger-shark'
-  | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper';
+  | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
+  | 'bull-shark' | 'bull-ray' | 'cownose-ray'
+  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -134,6 +136,12 @@ export type SharkRig = {
    */
   hover?: number;
   /**
+   * A bottom-dweller that lies down when it rests (a nurse shark): as its effort falls below cruising it
+   * settles onto the sand: the whole body sinks by `sink` (model units), the pectorals lift by `fins` (rad) to lie
+   * flat instead of propping it, and the head pumps with its gills by `pump` (rad, 4 beats a cycle).
+   */
+  lie?: { sink: number; fins: number; pump: number };
+  /**
    * A sail on `Dorsal` that folds down into its groove (a sailfish): its height when folded (share of
    * full height), and how far it stands raised when nothing says otherwise. `SwimDrive.sail` sets it
    * (0 folded, 1 fully raised); sideways it still sways with the stroke.
@@ -163,6 +171,12 @@ export type MantaRig = {
   /** Cephalic lobe curl (rad) and trailing tail wave (rad per segment). */
   cephalic: number;
   tail: readonly number[];
+  /**
+   * Optional bouts, as the turtles' have: a few wing strokes (min, max per bout), then a glide of
+   * (min, max) seconds with the wings held in a shallow V, the wave easing out and back in.
+   */
+  bout?: readonly [number, number];
+  glide?: readonly [number, number];
 };
 
 export type SunfishRig = {
@@ -643,6 +657,33 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     lobes: { upper: .1, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .035, pectoral: { flap: .03, pitch: .03, turn: .5, climb: .28 }, roll: .02, bend: .9, hover: .12,
   },
+  // A nurse shark: it lies on the bottom for most of the day, pumping at its gills; when it moves it is slow
+  // and sinuous, the stout body swaying along its length behind a steady head, the pectorals held low.
+  'nurse-shark': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .48,
+    frequency: .4, wavelength: 1, tailAmplitude: .11, rootAmplitude: .004, headAmplitude: .005, envelope: 2, headSteady: .5,
+    lobes: { upper: .1, lower: .02, upperAngle: .7, lowerAngle: .9, lag: 1 },
+    dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .5, climb: .25 }, roll: .015, bend: .8, hover: .06,
+    lie: { sink: .08, fins: .5, pump: .02 },
+  },
+  // A zebra shark: it rests propped on its pectorals in the current; swimming, the long, slender body and
+  // the great tail swing in one slow, wide wave (the tail is half its length), the head steady in front.
+  'zebra-shark': {
+    kind: 'shark', joints: [.24, .35, .47, .61, .82], dorsalParent: 'Spine1', dorsalAt: .335,
+    frequency: .36, wavelength: 1.15, tailAmplitude: .12, rootAmplitude: .004, headAmplitude: .005, envelope: 1.8, headSteady: .5,
+    lobes: { upper: .09, lower: .04, upperAngle: .6, lowerAngle: .9, lag: 1 },
+    dorsal: .03, pectoral: { flap: .03, pitch: .03, turn: .5, climb: .25 }, roll: .018, bend: .85, hover: .05,
+    lie: { sink: .062, fins: .3, pump: .015 },
+  },
+  // A wobbegong: an ambush predator that lies like a rug for long spells; moving, it undulates like an eel,
+  // the flat body and short tail rippling in a tight wave while the broad head stays still.
+  'tasselled-wobbegong': {
+    kind: 'shark', joints: [.27, .43, .58, .7, .82], dorsalParent: 'Spine2', dorsalAt: .52,
+    frequency: .34, wavelength: .85, tailAmplitude: .12, rootAmplitude: .012, headAmplitude: .006, envelope: 1.25, headSteady: .4,
+    lobes: { upper: .1, lower: .05, upperAngle: .7, lowerAngle: .9, lag: 1 },
+    dorsal: .03, pectoral: { flap: .035, pitch: .03, turn: .5, climb: .25 }, roll: .02, bend: .9, hover: .05,
+    lie: { sink: .033, fins: .2, pump: .02 },
+  },
   // A slow, heavy swimmer that hangs almost motionless over the wreck: lazy, shallow beats and the
   // pectorals sculling to hold it level, the two big dorsals riding steady.
   'sand-tiger-shark': {
@@ -712,6 +753,34 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: .85, wavelength: .62, amplitude: .085, headAmplitude: .012, envelope: 1.1, bend: .9,
     drape: .9, sway: .012, look: .3, gape: .36, breathRate: .28, curve: .035,
   },
+  // The bull shark: a heavy, stocky requiem shark that swims with slow, powerful beats, its broad body
+  // hardly bending, the big triangular first dorsal riding level and the broad pectorals trimming it.
+  'bull-shark': {
+    kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .37,
+    frequency: .42, wavelength: 1.1, tailAmplitude: .095, rootAmplitude: .0025, headAmplitude: .004, envelope: 2.7,
+    lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
+    dorsal: .03, pectoral: { flap: .03, pitch: .03, turn: .5, climb: .25 }, roll: .016, bend: .72,
+  },
+  // The bull ray: a big, heavy eagle ray that flies with slow, deep, rolling wingbeats, the blunt head
+  // steady between the wings and the long whip of a tail trailing behind.
+  'bull-ray': {
+    kind: 'manta', frequency: .36,
+    flap: [.1, .17, .21, .23, .24], waveLag: .34,
+    twist: [0, .04, .08, .12, .15], glideDihedral: [.02, .025, .03, .035, .04],
+    turnAsymmetry: .5, climbGain: .5, bob: .014, pitch: .025, cephalic: 0, tail: [.04, .06, .09],
+    // Slow and heavy: three to five deep strokes, then a long, level glide.
+    bout: [3, 4], glide: [3, 6],
+  },
+  // The cownose ray: quick, whippy wingbeats of its pointed wings, flown in a school; faster than the
+  // bull ray's, the notched head held level and the thin tail trailing.
+  'cownose-ray': {
+    kind: 'manta', frequency: .68,
+    flap: [.1, .17, .22, .26, .28], waveLag: .3,
+    twist: [0, .05, .1, .15, .2], glideDihedral: [.015, .02, .028, .035, .04],
+    turnAsymmetry: .55, climbGain: .55, bob: .012, pitch: .03, cephalic: 0, tail: [.04, .07, .1],
+    // Quick runs of strokes with short glides between, as a school keeps moving.
+    bout: [4, 8], glide: [1.2, 2.6],
+  },
 };
 
 const BONES: Record<SwimRigSpec['kind'], readonly string[]> = {
@@ -778,7 +847,7 @@ export function createSwimRig(model: SwimRigModel, phase = 0) {
     // Sailfish only: how far the sail stands.
     sail: spec.kind === 'shark' && spec.sail ? spec.sail.cruise : 1,
   };
-  if (spec.kind === 'turtle' || spec.kind === 'pinniped') state.strokes = spec.bout[0];
+  if (spec.kind === 'turtle' || spec.kind === 'pinniped' || (spec.kind === 'manta' && spec.bout)) state.strokes = spec.bout![0];
   const slot = Object.fromEntries(bones.map((bone, index) => [bone, index * 3])) as Record<string, number>;
   const set = (bone: string, x: number, y: number, z: number) => {
     const i = slot[bone];
@@ -827,7 +896,7 @@ export function createSwimRig(model: SwimRigModel, phase = 0) {
         state.sail = ease(state.sail, sail, sail < state.sail ? 3.5 : 1.8, dt);
       }
       state.breath = (state.breath + TAU * breathRate * dt) % TAU;
-      if (spec.kind === 'turtle' || spec.kind === 'pinniped') stepBouts(spec, state, dt);
+      if (spec.kind === 'turtle' || spec.kind === 'pinniped' || (spec.kind === 'manta' && spec.bout)) stepBouts(spec, state, dt);
       else state.phase = (state.phase + TAU * strokeFrequency(spec, state.effort) * dt) % TAU;
       pose();
     },
@@ -893,11 +962,13 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
 
   // The whole body sways slightly with the root; the head only yaws a little against it (less still
   // for a steady-headed species), but leads into turns.
+  // Lying down: below a walking pace it settles on the sand, the pectorals flat, the gills pumping.
+  const down = spec.lie ? clamp((.65 - s.effort) / .4, 0, 1) : 0, lying = down * down * (3 - 2 * down);
   offset.x = lateral(root);
-  offset.y = 0;
+  offset.y = spec.lie ? -spec.lie.sink * lying : 0;
   offset.z = 0;
   set('Root', 0, 0, spec.roll * strength * Math.sin(s.phase - k * (.75 - root)));
-  set('Head', 0, Math.atan2((spec.headSteady ?? 1) * (sway(0) - sway(root)) + bend * root * root, root), 0);
+  set('Head', spec.lie ? spec.lie.pump * lying * Math.sin(4 * s.phase) : 0, Math.atan2((spec.headSteady ?? 1) * (sway(0) - sway(root)) + bend * root * root, root), 0);
   const chain = [root, spine2, rearBody, tailBase, tail, 1];
   const names = ['Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail'];
   let previous = 0;
@@ -927,8 +998,9 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   const row = (spec.pectoral.row ?? 0) * (1 + .6 * (1 - still));
   const sweep = row * Math.sin(s.phase + .4);
   const feather = .45 * row * Math.cos(s.phase + .4);
-  set('PectoralL', lift + feather, sweep, trim - Math.max(0, turn) + .4 * Math.max(0, -turn));
-  set('PectoralR', lift - feather, sweep, -(trim - Math.max(0, -turn) + .4 * Math.max(0, turn)));
+  const flat = spec.lie ? spec.lie.fins * lying : 0;
+  set('PectoralL', lift + feather, sweep, trim - Math.max(0, turn) + .4 * Math.max(0, -turn) + flat);
+  set('PectoralR', lift - feather, sweep, -(trim - Math.max(0, -turn) + .4 * Math.max(0, turn)) - flat);
 }
 
 /**
@@ -993,8 +1065,9 @@ function poseCetacean(spec: CetaceanRig, s: RigState, set: SetBone, offset: { x:
 function poseManta(spec: MantaRig, s: RigState, set: SetBone, offset: { x: number; y: number; z: number }) {
   const effort = clamp(s.effort, .25, 1.6);
   // Below cruising effort the manta increasingly glides, holding its wings in a shallow V.
-  const glide = clamp((1 - effort) / .5, 0, 1);
-  const stroke = (.35 + .65 * effort) * (1 + spec.climbGain * s.climb) * (1 - .45 * glide);
+  // Bouts (bull and cownose rays) ease the whole stroke out between bouts, into the same shallow V.
+  const glide = Math.max(clamp((1 - effort) / .5, 0, 1), spec.bout ? 1 - s.activity : 0);
+  const stroke = (.35 + .65 * effort) * (1 + spec.climbGain * s.climb) * (1 - .45 * glide) * (spec.bout ? s.activity : 1);
   const asymmetry = clamp(spec.turnAsymmetry * s.turn, -.45, .45);
   const left = stroke * (1 - asymmetry), right = stroke * (1 + asymmetry);
   for (let i = 0; i < spec.flap.length; i++) {
@@ -1048,13 +1121,14 @@ function poseSunfish(spec: SunfishRig, s: RigState, set: SetBone, offset: { x: n
  * flippers swept back (phase 0), so a bout can end at any cycle boundary and ease straight into the
  * glide pose.
  */
-function stepBouts(spec: TurtleRig | PinnipedRig, s: RigState, dt: number) {
+function stepBouts(spec: TurtleRig | PinnipedRig | MantaRig, s: RigState, dt: number) {
+  const bout = spec.bout!, glideTime = spec.glide!;
   if (s.glide > 0) {
     s.glide = Math.max(0, s.glide - dt);
     s.activity = ease(s.activity, 0, 1.4, dt);
     if (s.glide === 0) {
       s.bouts++;
-      s.strokes = spec.bout[0] + Math.round(variation(s.bouts) * (spec.bout[1] - spec.bout[0]));
+      s.strokes = bout[0] + Math.round(variation(s.bouts) * (bout[1] - bout[0]));
     }
     return;
   }
@@ -1065,7 +1139,7 @@ function stepBouts(spec: TurtleRig | PinnipedRig, s: RigState, dt: number) {
   if (s.strokes > 0) { s.phase = next - TAU; return; }
   // Faster swimming shortens the glides; gliding never lasts less than a second.
   s.phase = 0;
-  const [short, long] = spec.glide;
+  const [short, long] = glideTime;
   s.glide = Math.max(1, (short + (long - short) * variation(s.bouts + .5)) / clamp(s.effort, .6, 1.6));
 }
 

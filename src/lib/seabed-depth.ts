@@ -1,8 +1,9 @@
 import { OCEAN, reefCrestAt, seabedPatch, type OceanConfig } from './ocean';
 import { coralHeads } from './reef-coast';
 import { createSeabedField, type OceanIsland } from './seabed';
-import { bakedDepth, bakedShoaling } from './seabed-bake';
+import { bakedDepth, bakedRegions, bakedShoaling, whenBakesClear } from './seabed-bake';
 import { hash, oceanBox, type WaterExtent } from './seabed-lattice';
+import { finish, type Steps } from './slices';
 
 /**
  * The numbers the ocean is drawn with (ocean-mesh.ts makes its textures and meshes from them), apart from three.js so
@@ -16,6 +17,19 @@ import { hash, oceanBox, type WaterExtent } from './seabed-lattice';
  * one island's 18 units). `maxDepth` is the deepest depth it encodes.
  */
 export const DEPTH = { margin: 9, perUnit: 128 / 18, maxDepth: 4 };
+/** How many texels across (`columns`) and down (`rows`) the depth map of these islands is, and the area it covers. */
+export function depthGrid(islands: readonly OceanIsland[]) {
+  const xs = islands.map((i) => i.x), zs = islands.map((i) => i.z);
+  const x0 = Math.min(...xs) - DEPTH.margin, z0 = Math.min(...zs) - DEPTH.margin;
+  const width = Math.max(...xs) - Math.min(...xs) + 2 * DEPTH.margin, depth = Math.max(...zs) - Math.min(...zs) + 2 * DEPTH.margin;
+  return { x0, z0, width, depth, columns: Math.round(width * DEPTH.perUnit), rows: Math.round(depth * DEPTH.perUnit) };
+}
+/** How many vertices the water lattice reaching `extent` from these islands has (the length of its shoaling). */
+export function waterVertexCount(islands: readonly OceanIsland[], extent: WaterExtent, config: OceanConfig = OCEAN) {
+  const s = config.facetSize, h = s * Math.sqrt(3) / 2, box = oceanBox(islands, extent);
+  return (Math.ceil(box.width / s) + 1) * (Math.ceil(box.depth / h) + 1);
+}
+
 /** How many different waters (palettes) one ocean blends: one channel each of the region maps (four to a map). */
 export const OCEAN_REGIONS = 8;
 /** How gradually one island's water gives way to the next across the open water between them (units). */
@@ -23,22 +37,101 @@ const REGION_BLEND = 2.4;
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** The waters (habitats) an ocean of these islands blends, in the order of the region channels. */
+export const habitatsOf = (islands: readonly OceanIsland[]) => [...new Set(islands.map((i) => i.habitat))].slice(0, OCEAN_REGIONS);
+
+/**
+ * The region maps' texels, a few rows at a time: whose water each texel is (one channel a habitat, `habitatsOf`; four to a map), each island's water
+ * fading out past the nearer island's across the open sea between them (one island's alone: all its own). They depend on where the islands are and
+ * on nothing else (not on the level), so they are worked out from the formula wherever they are wanted: ocean-pack.ts does not ship them.
+ */
+export function regionFiller(islands: readonly OceanIsland[], region: Uint8Array, regionMore: Uint8Array) {
+  const { x0, z0, width, depth, columns, rows } = depthGrid(islands);
+  const habitats = habitatsOf(islands);
+  const weights = new Float32Array(OCEAN_REGIONS);
+  // (each island's distance from the texel, and the region channel its water has: found for each island, not made again for every texel)
+  const away = new Float64Array(islands.length), slots = islands.map((island) => habitats.indexOf(island.habitat));
+  // Each island with a water of its own (as the explorer's are): its channel is its place in the list, and the others have no share to work out
+  // (a channel with none is 0 either way, and adds nothing to the total).
+  const own = islands.length > 1 && islands.length <= OCEAN_REGIONS && habitats.length === islands.length;
+  const count = islands.length;
+  return (j0: number, j1: number) => {
+    for (let j = j0; j < j1; j++) {
+      for (let i = 0; i < columns; i++) {
+        const x = x0 + (i + .5) / columns * width, z = z0 + (j + .5) / rows * depth;
+        const k = (j * columns + i) * 4;
+        if (islands.length === 1) { region[k] = 255; continue; }
+        if (own) {
+          let nearest = Infinity;
+          for (let n = 0; n < count; n++) { const d = Math.hypot(x - islands[n].x, z - islands[n].z); away[n] = d; if (d < nearest) nearest = d; }
+          let sum = 0;
+          for (let n = 0; n < count; n++) { weights[n] = Math.exp(-(away[n] - nearest) / REGION_BLEND); sum += weights[n]; }
+          for (let n = 0; n < count; n++) { const share = Math.round(255 * weights[n] / sum); if (n < 4) region[k + n] = share; else regionMore[k + n - 4] = share; }
+          continue;
+        }
+        weights.fill(0);
+        let closest = Infinity;
+        for (let n = 0; n < islands.length; n++) { const d = Math.hypot(x - islands[n].x, z - islands[n].z); away[n] = d; if (d < closest) closest = d; }
+        for (let n = 0; n < islands.length; n++) {
+          if (slots[n] >= 0) weights[slots[n]] += Math.exp(-(away[n] - closest) / REGION_BLEND);
+        }
+        let total = 0;
+        for (let c = 0; c < OCEAN_REGIONS; c++) total += weights[c];
+        for (let c = 0; c < 4; c++) { region[k + c] = Math.round(255 * weights[c] / total); regionMore[k + c] = Math.round(255 * weights[c + 4] / total); }
+      }
+    }
+  };
+}
+
+/**
+ * The last few depth maps and water lattices made, to hand out again: the explorer closed and opened again, or an island of Home's card switched back to, has
+ * the very same ones, which take a phone seconds to work out. The `KEPT_MAPS` last sets of islands' maps are kept, and for each of those the `KEPT_WATERS` last
+ * reaches of water; the least recently used goes when one more is kept. A lone island's come to 0.3 MB, the explorer's five islands' to 2.9 MB (0.9 MB of maps
+ * and 2 MB of water), so a few of each are a few megabytes. Let go of with the bakes (a bake's tests and the bake script want things worked out).
+ */
+export const KEPT_MAPS = 8, KEPT_WATERS = 3;
+export type DepthTexels = ReturnType<typeof makeDepthTexelSteps> extends Generator<unknown, infer R, never> ? R : never;
+export type WaterVertices = ReturnType<typeof makeWaterVertexSteps> extends Generator<unknown, infer R, never> ? R : never;
+let maps = new Map<string, DepthTexels>();
+let waters = new WeakMap<object, Map<string, WaterVertices>>();
+whenBakesClear(() => { maps = new Map(); waters = new WeakMap(); });
+/** What was kept for `key`, as the most recently used, or undefined. */
+function kept<T>(held: Map<string, T>, key: string) {
+  const had = held.get(key);
+  if (had) { held.delete(key); held.set(key, had); }
+  return had;
+}
+/** Keep `made` for `key`, the least recently used going when there are more than `keep`. */
+function keep<T>(held: Map<string, T>, count: number, key: string, made: T) {
+  held.set(key, made);
+  if (held.size > count) held.delete(held.keys().next().value!);
+  return made;
+}
+
 /**
  * The depth map's texels at this level (see buildDepthField in ocean-mesh.ts for what each channel holds), its region
  * maps, and what goes with them. The depth texels are built ahead of time where there is a bake (the very same bytes).
+ * Found once for the usual ocean's islands and level: the same maps every time, shared, and not to be changed.
  */
 export function depthTexels(level: number, islands: readonly OceanIsland[], config: OceanConfig = OCEAN) {
+  return finish(depthTexelSteps(level, islands, config));
+}
+/** The same in steps (slices.ts): the same maps, kept the same way, made a few rows at a time. */
+export function* depthTexelSteps(level: number, islands: readonly OceanIsland[], config: OceanConfig = OCEAN): Steps<DepthTexels> {
+  if (config !== OCEAN) return yield* makeDepthTexelSteps(level, islands, config);
+  const key = `${level}|${JSON.stringify(islands)}`;
+  return kept(maps, key) ?? keep(maps, KEPT_MAPS, key, yield* makeDepthTexelSteps(level, islands, config));
+}
+function* makeDepthTexelSteps(level: number, islands: readonly OceanIsland[], config: OceanConfig) {
   // The seabed under the islands (seabed.ts: one function for this map and for the animals above it): each island's own
   // shores in its own frame (its outline and size: island-outline.ts), the nearest one wherever two reach, the Coral
   // Reef's lagoon and crest, and the bank between the islands.
   const { shores, reefs, nearest, profileAt, bank, lattice } = createSeabedField(level, islands, config);
-  const xs = islands.map((i) => i.x), zs = islands.map((i) => i.z);
-  const x0 = Math.min(...xs) - DEPTH.margin, z0 = Math.min(...zs) - DEPTH.margin;
-  const width = Math.max(...xs) - Math.min(...xs) + 2 * DEPTH.margin, depth = Math.max(...zs) - Math.min(...zs) + 2 * DEPTH.margin;
-  const columns = Math.round(width * DEPTH.perUnit), rows = Math.round(depth * DEPTH.perUnit);
-  const habitats = [...new Set(islands.map((i) => i.habitat))].slice(0, OCEAN_REGIONS);
-  // The Coral Reef's bommies' rubble on the lagoon floor.
-  const bommies = islands.map((_, n) => (reefs[n] ? coralHeads(level).filter((head) => !head.crest) : []));
+  const { x0, z0, width, depth, columns, rows } = depthGrid(islands);
+  const habitats = habitatsOf(islands);
+  // The Coral Reef's bommies' rubble on the lagoon floor (found when a texel needs them: none does, where the depth map is baked).
+  const bommiesOf: ReturnType<typeof coralHeads>[] = [];
+  const bommies = (n: number) => (bommiesOf[n] ??= reefs[n] ? coralHeads(level).filter((head) => !head.crest) : []);
   // Every island's shores in the world, for anything measuring from them.
   const polygons = islands.flatMap((island, n) => shores[n].map((poly) => poly.map((v, k) => v + (k % 2 ? island.z : island.x))));
   // The coral channel: the crest's coral and the bommies' rubble up to .5, the crest's surf on to 1.
@@ -57,31 +150,35 @@ export function depthTexels(level: number, islands: readonly OceanIsland[], conf
   };
   const baked = config === OCEAN ? bakedDepth(level, islands) : undefined;
   const data = baked && baked.length === columns * rows * 4 ? baked : new Uint8Array(columns * rows * 4);
-  const region = new Uint8Array(columns * rows * 4), regionMore = new Uint8Array(columns * rows * 4);
-  const weights = new Float32Array(OCEAN_REGIONS);
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < columns; i++) {
-      const x = x0 + (i + .5) / columns * width, z = z0 + (j + .5) / rows * depth;
-      const k = (j * columns + i) * 4;
-      if (data !== baked) {
-        const near = nearest(x, z);
-        const { depth: water, wet } = profileAt(x, z, near);
-        data[k] = Math.round(255 * Math.sqrt(Math.min(1, water / DEPTH.maxDepth)));
-        data[k + 1] = Math.round(255 * Math.min(1, Math.max(0, -wet) / .2));
-        data[k + 2] = Math.round(255 * seabedPatch(near.x, near.z, near.reach));
-        data[k + 3] = near.reef ? Math.round(255 * reefAt(near.x, near.z, near.reach, bommies[near.island])) : 0;
+  // (the region maps too, where an ocean held from before has them)
+  const held = config === OCEAN ? bakedRegions(level, islands) : undefined, regionsHeld = !!held && held.region.length === columns * rows * 4 && held.regionMore.length === columns * rows * 4;
+  const region = regionsHeld ? held.region : new Uint8Array(columns * rows * 4), regionMore = regionsHeld ? held.regionMore : new Uint8Array(columns * rows * 4);
+  const fillRegions = regionsHeld ? undefined : regionFiller(islands, region, regionMore);
+  const fillRows = (j0: number, j1: number) => {
+    if (data !== baked) {
+      for (let j = j0; j < j1; j++) {
+        for (let i = 0; i < columns; i++) {
+          const x = x0 + (i + .5) / columns * width, z = z0 + (j + .5) / rows * depth;
+          const k = (j * columns + i) * 4;
+          const near = nearest(x, z);
+          const { depth: water, wet } = profileAt(x, z, near);
+          data[k] = Math.round(255 * Math.sqrt(Math.min(1, water / DEPTH.maxDepth)));
+          data[k + 1] = Math.round(255 * Math.min(1, Math.max(0, -wet) / .2));
+          data[k + 2] = Math.round(255 * seabedPatch(near.x, near.z, near.reach));
+          data[k + 3] = near.reef ? Math.round(255 * reefAt(near.x, near.z, near.reach, bommies(near.island))) : 0;
+        }
       }
-      // Each island's water, fading out past the nearer island's across the open sea between them (one island's alone: all its own).
-      if (islands.length === 1) { region[k] = 255; continue; }
-      weights.fill(0);
-      const closest = Math.min(...islands.map((island) => Math.hypot(x - island.x, z - island.z)));
-      for (const island of islands) {
-        const slot = habitats.indexOf(island.habitat);
-        if (slot >= 0) weights[slot] += Math.exp(-(Math.hypot(x - island.x, z - island.z) - closest) / REGION_BLEND);
-      }
-      const total = weights.reduce((sum, w) => sum + w, 0);
-      for (let c = 0; c < 4; c++) { region[k + c] = Math.round(255 * weights[c] / total); regionMore[k + c] = Math.round(255 * weights[c + 4] / total); }
     }
+    // Each island's water, fading out past the nearer island's across the open sea between them (regionFiller).
+    fillRegions?.(j0, j1);
+  };
+  // (the setup is a step of its own, and so are the coral heads, which the reef's first texels would otherwise find in the middle of a row)
+  yield;
+  if (data !== baked) { for (let n = 0; n < islands.length; n++) bommies(n); yield; }
+  // A row between pauses (156 texels a row for the explorer's islands, a texel taking a phone about 0.1 ms), a few where only the regions are left, none where nothing is.
+  if (data !== baked || !regionsHeld) {
+    const block = data === baked ? 16 : 1;
+    for (let j = 0; j < rows; j += block) { fillRows(j, Math.min(rows, j + block)); yield; }
   }
   return {
     data, region, regionMore, habitats, polygons, islands, bank, level,
@@ -94,9 +191,21 @@ export function depthTexels(level: number, islands: readonly OceanIsland[], conf
  * The water's lattice, reaching `extent` units each way from every island's middle: jittered triangles, irregular
  * low-poly facets instead of a visible grid (vertex x, 0, z), and how much each vertex's waves shoal over the shallows
  * (`profile`: the seabed's), built ahead of time where there is a bake (the very same values, as the vertex attribute
- * holds them).
+ * holds them). Kept for the usual ocean, for each profile (the depth map's own, which belongs to its islands and level) and reach of water: the same
+ * lattice every time, shared, and not to be changed.
  */
 export function waterVertices(level: number, islands: readonly OceanIsland[], profile: (x: number, z: number) => { wet: number }, config: OceanConfig, extent: WaterExtent) {
+  return finish(waterVertexSteps(level, islands, profile, config, extent));
+}
+/** The same in steps (slices.ts): the same lattice, kept the same way, a few rows of vertices at a time. */
+export function* waterVertexSteps(level: number, islands: readonly OceanIsland[], profile: (x: number, z: number) => { wet: number }, config: OceanConfig, extent: WaterExtent): Steps<WaterVertices> {
+  if (config !== OCEAN) return yield* makeWaterVertexSteps(level, islands, profile, config, extent);
+  let mine = waters.get(profile);
+  if (!mine) waters.set(profile, mine = new Map());
+  const key = `${level}|${JSON.stringify(islands)}|${JSON.stringify(extent)}`;
+  return kept(mine, key) ?? keep(mine, KEPT_WATERS, key, yield* makeWaterVertexSteps(level, islands, profile, config, extent));
+}
+function* makeWaterVertexSteps(level: number, islands: readonly OceanIsland[], profile: (x: number, z: number) => { wet: number }, config: OceanConfig, extent: WaterExtent) {
   const s = config.facetSize, h = s * Math.sqrt(3) / 2, box = oceanBox(islands, extent);
   const cols = Math.ceil(box.width / s) + 1, rows = Math.ceil(box.depth / h) + 1;
   const baked = config === OCEAN ? bakedShoaling(level, islands, extent) : undefined;
@@ -110,13 +219,17 @@ export function waterVertices(level: number, islands: readonly OceanIsland[], pr
       positions.push(x, 0, z);
       if (shoaling !== baked) (shoaling as number[]).push(Math.min(1, Math.max(0, profile(x, z).wet / config.waveShoaling)));
     }
+    // (a row of the seabed's depths takes a phone a few milliseconds; a baked one's, hardly any)
+    if (shoaling === baked ? r % 16 === 15 : r % 2 === 1) yield;
   }
+  yield;
   for (let r = 0; r < rows - 1; r++) {
     for (let c = 0; c < cols - 1; c++) {
       const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
       if (r % 2 === 0) indices.push(a, d, b, b, d, e);
       else indices.push(a, e, b, a, d, e);
     }
+    if (r % 8 === 7) yield;
   }
   return { positions, shoaling, indices };
 }

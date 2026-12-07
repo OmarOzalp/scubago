@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T06:24:28.922Z",
+  "generatedAt": "2026-11-06T05:29:06.677Z",
   "input": "encounter-rarity.sites.json",
   "sources": {
     "inaturalist": {
@@ -87,28 +87,13 @@
         "rule": "South of the tropical limits: southern Australia and Tasmania, New Zealand, South Africa’s cold west and south coasts, Chile, Patagonia and the sub-Antarctic."
       }
     ],
-    "bands": [
-      {
-        "tier": "common",
-        "percent": 28
-      },
-      {
-        "tier": "uncommon",
-        "percent": 21
-      },
-      {
-        "tier": "rare",
-        "percent": 26
-      },
-      {
-        "tier": "epic",
-        "percent": 15
-      },
-      {
-        "tier": "legendary",
-        "percent": 10
-      }
-    ],
+    "cutoffs": {
+      "common": 0.4167,
+      "uncommon": 0.2007,
+      "rare": 0.0909,
+      "epic": 0.0307
+    },
+    "cutoffsFrom": "src/data/encounter-rarity.cutoffs.json",
     "bandsOrder": "from the animal recorded at the largest share of the sites in its waters down",
     "minSpecies": 20,
     "ties": "Animals with equal shares share the tier at the middle of their block."
@@ -132,6 +117,9 @@
     "blacktip-reef-shark": {"share":0.1507,"sites":73,"recordedAt":11,"basins":["tropical-indo-pacific","tropical-west-atlantic"],"tier":"rare"},
     "whitetip-reef-shark": {"share":0.2709,"sites":299,"recordedAt":81,"basins":["tropical-indo-pacific","red-sea","tropical-east-pacific"],"tier":"uncommon"},
     "nurse-shark": {"share":0.5455,"sites":11,"recordedAt":6,"basins":["tropical-west-atlantic"],"tier":"common"},
+    "brownbanded-bamboo-shark": {"share":0.0806,"sites":62,"recordedAt":5,"basins":["tropical-indo-pacific"],"tier":"epic"},
+    "blue-shark": {"share":0.1765,"sites":17,"recordedAt":3,"basins":["tropical-west-atlantic","temperate-north-pacific","temperate-southern"],"tier":"rare"},
+    "silvertip-shark": {"share":0.1029,"sites":68,"recordedAt":7,"basins":["tropical-indo-pacific","tropical-east-pacific"],"tier":"rare"},
     "reef-manta": {"share":0.2097,"sites":62,"recordedAt":13,"basins":["tropical-indo-pacific"],"tier":"uncommon"},
     "oceanic-manta": {"share":0.0166,"sites":301,"recordedAt":5,"basins":["tropical-indo-pacific","red-sea","tropical-east-pacific","temperate-southern"],"tier":"legendary"},
     "munks-devil-ray": {"share":0,"sites":6,"recordedAt":0,"basins":["tropical-east-pacific"],"tier":"legendary"},
@@ -152,6 +140,8 @@
     "dugong": {"share":0.058,"sites":293,"recordedAt":17,"basins":["tropical-indo-pacific","red-sea"],"tier":"epic"},
     "west-indian-manatee": {"share":0.1818,"sites":11,"recordedAt":2,"basins":["tropical-west-atlantic"],"tier":"rare"},
     "california-sea-lion": {"share":0.5,"sites":10,"recordedAt":5,"basins":["tropical-east-pacific","temperate-north-pacific"],"tier":"common"},
+    "common-minke-whale": {"share":0.1452,"sites":62,"recordedAt":9,"basins":["tropical-indo-pacific"],"tier":"rare"},
+    "common-dolphin": {"share":0.4167,"sites":12,"recordedAt":5,"basins":["tropical-east-pacific","temperate-north-pacific","temperate-southern"],"tier":"common"},
     "mola-mola": {"share":0.0909,"sites":66,"recordedAt":6,"basins":["tropical-indo-pacific","temperate-north-pacific"],"tier":"rare"},
     "sailfish": {"share":0.0484,"sites":62,"recordedAt":3,"basins":["tropical-indo-pacific"],"tier":"epic"},
     "napoleon-wrasse": {"share":0.4812,"sites":293,"recordedAt":141,"basins":["tropical-indo-pacific","red-sea"],"tier":"common"},
@@ -200,6 +190,11 @@
     "yellowhead-jawfish": {"share":0.6364,"sites":11,"recordedAt":7,"basins":["tropical-west-atlantic"],"tier":"common"},
     "wolf-eel": {"share":0.0303,"sites":66,"recordedAt":2,"basins":["tropical-indo-pacific","temperate-north-pacific"],"tier":"legendary"},
     "sea-goldie": {"share":0.6553,"sites":293,"recordedAt":192,"basins":["tropical-indo-pacific","red-sea"],"tier":"common"},
+    "bluestreak-cleaner-wrasse": {"share":0.4881,"sites":293,"recordedAt":143,"basins":["tropical-indo-pacific","red-sea"],"tier":"common"},
+    "picasso-triggerfish": {"share":0.1129,"sites":62,"recordedAt":7,"basins":["tropical-indo-pacific"],"tier":"rare"},
+    "masked-butterflyfish": {"share":0.7316,"sites":231,"recordedAt":169,"basins":["red-sea"],"tier":"common"},
+    "pygmy-sweeper": {"share":0.0968,"sites":62,"recordedAt":6,"basins":["tropical-indo-pacific"],"tier":"rare"},
+    "longnose-hawkfish": {"share":0.097,"sites":299,"recordedAt":29,"basins":["tropical-indo-pacific","red-sea","tropical-east-pacific"],"tier":"rare"},
     "day-octopus": {"share":0.4783,"sites":299,"recordedAt":143,"basins":["tropical-indo-pacific","red-sea","temperate-north-pacific","temperate-southern"],"tier":"common"},
     "blue-ringed-octopus": {"share":0.0806,"sites":62,"recordedAt":5,"basins":["tropical-indo-pacific"],"tier":"epic"},
     "mimic-octopus": {"share":0.0307,"sites":293,"recordedAt":9,"basins":["tropical-indo-pacific","red-sea"],"tier":"epic"},
@@ -217,6 +212,9 @@
     "caribbean-spiny-lobster": {"share":0.9091,"sites":11,"recordedAt":10,"basins":["tropical-west-atlantic"],"tier":"common"},
     "christmas-tree-worm": {"share":0.6471,"sites":17,"recordedAt":11,"basins":["tropical-west-atlantic","tropical-east-pacific"],"tier":"common"},
     "giant-clam": {"share":0.2258,"sites":62,"recordedAt":14,"basins":["tropical-indo-pacific"],"tier":"uncommon"},
+    "banded-coral-shrimp": {"share":0.3464,"sites":306,"recordedAt":106,"basins":["tropical-indo-pacific","red-sea","tropical-west-atlantic","temperate-southern"],"tier":"uncommon"},
+    "varicose-wart-slug": {"share":0.1843,"sites":293,"recordedAt":54,"basins":["tropical-indo-pacific","red-sea"],"tier":"rare"},
+    "hairy-squat-lobster": {"share":0.0968,"sites":62,"recordedAt":6,"basins":["tropical-indo-pacific"],"tier":"rare"},
     "banded-sea-krait": {"share":0.1774,"sites":62,"recordedAt":11,"basins":["tropical-indo-pacific"],"tier":"rare"},
     "marine-iguana": {"share":0,"sites":6,"recordedAt":0,"basins":["tropical-east-pacific"],"tier":"legendary"},
     "golden-jellyfish": {"share":0.0161,"sites":62,"recordedAt":1,"basins":["tropical-indo-pacific"],"tier":"legendary"}
@@ -224,11 +222,18 @@
   "unresolved": [
     {"id":"basking-shark","scientificName":"Cetorhinus maximus","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
     {"id":"shortfin-mako","scientificName":"Isurus oxyrinchus","reason":"Only 2 usable dive sites in its waters (Southern temperate); at least 5 are needed."},
+    {"id":"epaulette-shark","scientificName":"Hemiscyllium ocellatum","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
+    {"id":"angelshark","scientificName":"Squatina squatina","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
     {"id":"sawfish","scientificName":"Pristis pristis","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
     {"id":"giant-guitarfish","scientificName":"Glaucostegus typus","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
     {"id":"marbled-electric-ray","scientificName":"Torpedo marmorata","reason":"Only 2 usable dive sites in its waters (Southern temperate); at least 5 are needed."},
+    {"id":"bull-ray","scientificName":"Aetomylaeus bovinus","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
+    {"id":"cownose-ray","scientificName":"Rhinoptera bonasus","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
+    {"id":"bat-ray","scientificName":"Myliobatis californica","reason":"Only 4 usable dive sites in its waters (North Pacific); at least 5 are needed."},
+    {"id":"bowmouth-guitarfish","scientificName":"Rhina ancylostomus","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
     {"id":"harbor-seal","scientificName":"Phoca vitulina","reason":"Only 4 usable dive sites in its waters (North Pacific); at least 5 are needed."},
     {"id":"sea-otter","scientificName":"Enhydra lutris","reason":"Only 4 usable dive sites in its waters (North Pacific); at least 5 are needed."},
+    {"id":"short-finned-pilot-whale","scientificName":"Globicephala macrorhynchus","reason":"No dive site records it and none lists it as notable, so there is no way to say where its waters are."},
     {"id":"leafy-seadragon","scientificName":"Phycodurus eques","reason":"Only 2 usable dive sites in its waters (Southern temperate); at least 5 are needed."},
     {"id":"weedy-seadragon","scientificName":"Phyllopteryx taeniolatus","reason":"Only 2 usable dive sites in its waters (Southern temperate); at least 5 are needed."},
     {"id":"garibaldi","scientificName":"Hypsypops rubicundus","reason":"Only 4 usable dive sites in its waters (North Pacific); at least 5 are needed."},

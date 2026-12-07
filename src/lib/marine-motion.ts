@@ -1,13 +1,14 @@
 import { breachFlight, breachHeight, DOLPHIN_BREACH, type BreachConfig, type BreachStage } from './breach';
 import { KELP } from './kelp';
 import { createShoreField, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
-import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallow, type Hull, type Stance } from './marine-bodies';
+import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallowSteps, type Hull, type Stance } from './marine-bodies';
 import { followerLane, GROUP_STYLES, type GroupStyle } from './marine-groups';
 import { OCEAN } from './ocean';
 import { DIVE_DEPTH, sampleDive, surfaceShift, SWIM_LEVEL } from './ocean-depth';
 import { createReefLife, isReefModel, REEF_THREAT, type MarineHabitat, type ReefVisitor } from './reef-life';
 import { SCHOOL_SHELF, shelfWater, type ShelfInput } from './shelf-water';
-import { avoidShallows, createSeabed, SURFACE_Y, type OceanIsland, type Seabed, type Shallows } from './seabed';
+import { finish, type Steps } from './slices';
+import { avoidShallows, createSeabed, edgeSide, FIELD_GRID, openedCells, SURFACE_Y, type OceanIsland, type Seabed, type Shallows } from './seabed';
 import type { WaterExtent } from './seabed-lattice';
 import { apparentShift, clamp, ease, frame, OCEAN_GROWTH, roamFor, smoothstep, TAU, variation, viewBounds, viewHeight, WORLD, worldFor, wrap, type World } from './steering';
 import type { MarineModel } from './swimming';
@@ -409,6 +410,27 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.1, bob: .02, bobPeriod: 24,
     pause: { every: 22, hold: 10, slow: .1, burst: 1.2, dash: 1 },
   },
+  // A nurse shark lies on the bottom for long spells, pumping at its gills, then pads slowly along it.
+  'nurse-shark': {
+    cruise: .2, swing: .1, swingPeriod: 28, surge: 0, turnRate: .35, turnEase: .5, bank: .2, bankMax: .08, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: 1, halfWidth: .34, personalSpace: .26, avoidance: .85, islandClearance: .8, roam: [.05, .6], roamPeriod: 50, patrol: .1,
+    depth: -.3, bob: .01, bobPeriod: 22,
+    pause: { every: 20, hold: 18, slow: .02, burst: 1.3, dash: 1 },
+  },
+  // A zebra shark rests on the sand, propped on its pectorals, then glides off on long, slow sweeps of its tail.
+  'zebra-shark': {
+    cruise: .22, swing: .1, swingPeriod: 26, surge: 0, turnRate: .38, turnEase: .5, bank: .25, bankMax: .1, bankEase: 1.3, lazyRoll: 0, tilt: 0,
+    halfLength: 1, halfWidth: .36, personalSpace: .26, avoidance: .85, islandClearance: .8, roam: [.1, .7], roamPeriod: 46, patrol: .15,
+    depth: -.3, bob: .012, bobPeriod: 22,
+    pause: { every: 22, hold: 16, slow: .02, burst: 1.3, dash: 1 },
+  },
+  // A wobbegong lies like a rug on the reef nearly all the time, and only now and then crawls to a new spot.
+  'tasselled-wobbegong': {
+    cruise: .12, swing: .08, swingPeriod: 30, surge: 0, turnRate: .3, turnEase: .45, bank: .1, bankMax: .05, bankEase: 1, lazyRoll: 0, tilt: 0,
+    halfLength: .72, halfWidth: .34, personalSpace: .2, avoidance: .9, islandClearance: .7, roam: [.05, .5], roamPeriod: 60, patrol: 0,
+    depth: -.4, bob: .005, bobPeriod: 24,
+    pause: { every: 24, hold: 26, slow: .01, burst: 1.2, dash: 1 },
+  },
   // Heavy and steady, round the wreck and out over the sand, up for a breath now and then.
   'loggerhead-turtle': {
     cruise: .32, swing: .1, swingPeriod: 22, surge: 0, turnRate: .36, turnEase: .5, bank: .55, bankMax: .13, bankEase: 1.3, lazyRoll: 0, tilt: 0,
@@ -445,6 +467,26 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
   shark: FAMILY,
   manta: { ...FAMILY, cruise: .31, turnRate: .3, turnEase: .45, halfLength: .9, halfWidth: .8, islandClearance: 1.05 },
   'reef-fish': { ...FAMILY, cruise: .44, turnRate: .45, turnEase: .65, halfLength: .4, halfWidth: .1, personalSpace: .2, avoidance: 1, islandClearance: .5, roam: [0, .8] },
+  // A heavy, bold shark of the shallows: slow and powerful, cruising close in over the flats and along
+  // the drop-off, turning wide, with a sudden surge now and then.
+  'bull-shark': {
+    cruise: .36, swing: .1, swingPeriod: 24, surge: .18, turnRate: .38, turnEase: .5, bank: .45, bankMax: .18, bankEase: 1.5, lazyRoll: .03, tilt: 0,
+    halfLength: 1.02, halfWidth: .42, personalSpace: .28, avoidance: .85, islandClearance: .8, roam: [.05, .9], roamPeriod: 42, patrol: .35,
+    depth: -.04, bob: .03, bobPeriod: 20, weave: .1, weavePeriod: 16,
+  },
+  // A big eagle ray flying slowly over the flats and the reef edge on deep wingbeats, alone or with one
+  // other, banking in wide, lazy turns.
+  'bull-ray': {
+    cruise: .3, swing: .1, swingPeriod: 18, surge: 0, turnRate: .3, turnEase: .45, bank: 1.3, bankMax: .3, bankEase: 1.1, lazyRoll: 0, tilt: 0,
+    halfLength: .5, halfWidth: .6, personalSpace: .25, avoidance: .8, islandClearance: .9, roam: [.1, .85], roamPeriod: 48, patrol: 0,
+    depth: -.01, bob: .06, bobPeriod: 16,
+  },
+  // A school's quick, steady cruise: small, pointed wings beating fast, a tight group turning together.
+  'cownose-ray': {
+    cruise: .42, swing: .08, swingPeriod: 14, surge: 0, turnRate: .4, turnEase: .6, bank: 1.5, bankMax: .34, bankEase: 1.4, lazyRoll: 0, tilt: 0,
+    halfLength: .45, halfWidth: .5, personalSpace: .2, avoidance: .8, islandClearance: .9, roam: [.15, .9], roamPeriod: 38, patrol: 0,
+    depth: -.02, bob: .06, bobPeriod: 13,
+  },
 };
 
 /**
@@ -458,6 +500,8 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   sailfish: 1.3, 'california-sea-lion': 1.25, 'great-barracuda': 1.2, 'oceanic-whitetip': 1.1, orca: 1.2, 'harbor-seal': 1.15,
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
+  'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9,
 };
 /** An arrival that takes longer than this (s) counts as arrived anyway. */
 const ARRIVAL_LIMIT = 30;
@@ -489,8 +533,12 @@ const CROWD_EASE = 1 / 20;
 
 /** The surge's direction (see Movement.sway and kelp.ts). */
 const SWAY_FLOW = { x: Math.cos(KELP.current), z: Math.sin(KELP.current) };
-/** Simulation step (s): fixed, so a 20 fps simulator and a 60 fps phone move animals identically. */
-const STEP = 1 / 60;
+/**
+ * Simulation steps a second: fixed, so a 20 fps simulator and a 60 fps phone move animals identically. A motion can be asked for half as
+ * many (`cadence: 30`, `setCadence`): the quality governor's lever for a phone whose JavaScript cannot keep up (the swimming is about half
+ * of the explorer's frame there), checked by `SWIM_CADENCE=30 npm run verify:swim`. What is drawn is interpolated between steps either way.
+ */
+export const MOTION_CADENCE = 60;
 /** How far ahead (s) animals look for another animal crossing their path, and for one they will pass. */
 const LOOKAHEAD = 3, LANE_LOOKAHEAD = 14;
 /**
@@ -500,8 +548,8 @@ const LOOKAHEAD = 3, LANE_LOOKAHEAD = 14;
  * the shallows at the frame's bound (`HOLD_GIVE`).
  */
 const KEEP_OFF_SHALLOWS = .6, SHALLOWS_SHIFT = .4;
-/** The narrowest (half-width, units) a place too shallow for a body is to count as shore to it (see `waterFor`). */
-const SPECK = .25;
+// (The narrowest a place too shallow for a body is to count as shore to it is one cell of the steering fields' grid, a quarter unit: see
+// `waterFor` and seabed.ts, `openedCells`.)
 /** The steepest bottom (units under its body, nose to wingtip) a bottom-dweller lies along: it keeps off steeper slopes. */
 export const STEEPEST_BOTTOM = .35;
 /** How quickly (per step) the room an animal has to sink on a dive follows the bottom, and its body's pitch follows its path. */
@@ -553,8 +601,6 @@ const LOOK_AHEAD = [1.2, 2.6] as const;
 const ENVELOPE_FALL = .3, ENVELOPE_FALL_BOTTOM = 1;
 /** How long (s) before an animal returns from a dive (see ocean-depth.ts) the others start making room for it. */
 const SURFACING_LEAD = 6;
-/** The tuna school steps every other simulation step (30 Hz, interpolated like the animals): smooth for small fish, half the cost. */
-const SCHOOL_STEP = STEP * 2;
 /** Islets are small sandbars without a wet-sand fringe: animals keep just their footprint plus this much (units) clear of them. */
 const ISLET_MARGIN = .25;
 /** The calm surface as a height above the swimming level, like the animals' heights here (see ocean-depth.ts). */
@@ -727,6 +773,19 @@ function spread(m: Movement, style: GroupStyle, followers: number): Movement {
 }
 
 /**
+ * What is kept with a seabed of each body's water, by the body's key: which side of the edge of the water too shallow for it each place is
+ * (seabed.ts, `edgeSide`), and the field of the water it keeps to (`free`).
+ */
+const bodyFields = new WeakMap<Seabed, Map<string, { side?: (x: number, z: number) => number; free?: Shallows }>>();
+function keptFor(seabed: Seabed, key: string) {
+  let bodies = bodyFields.get(seabed);
+  if (!bodies) bodyFields.set(seabed, bodies = new Map());
+  let store = bodies.get(key);
+  if (!store) bodies.set(key, store = {});
+  return store;
+}
+
+/**
  * A small shared simulation (see docs/marine-navigation.md). Each animal blends a few steering
  * influences into one desired direction: roaming along the coast at its own distance offshore,
  * passing other animals in lanes (smaller, nimbler ones making most of the room), keeping its
@@ -755,7 +814,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   world?: { islands: readonly OceanIsland[]; index: number; reach?: WaterExtent };
   /** The bottom they swim over instead of the island's (the tests': a flat one to see how an animal moves by itself, a rough one to see it never clip). */
   seabed?: Seabed;
+  /** Simulation steps a second (MOTION_CADENCE unless given; 30 halves the work). */
+  cadence?: number;
 } = {}) {
+  /** The simulation's step (s), and the tuna school's: it steps every other step (interpolated like the animals): smooth for small fish, half the cost. */
+  let STEP = 1 / (options.cadence ?? MOTION_CADENCE), SCHOOL_STEP = STEP * 2;
   const shape = options.shape ?? 'reef';
   let field = createShoreField(level, shape), current = level;
   // The bottom they swim over (seabed.ts), baked once per island and level.
@@ -789,20 +852,52 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   type Water = { field: ShoreField; factor: number; free: Shallows; offset: number };
   const waters = new Map<string, Water>();
-  function waterFor(islandClearance: number, roamInner: number, tilt: number, hull: Hull, margin: number, stance: Stance, fit?: ShelfInput['fit']): Water {
-    const steepest = stance.kind === 'bottom' ? STEEPEST_BOTTOM : Infinity, clear = shallowClearOf(hull) * KEEP_OFF_SHALLOWS;
-    const key = `${hull.keel},${hull.wing},${hull.nose},${hull.tail},${hull.crest},${hull.width},${hull.length},${margin},${tilt},${steepest}`, id = `${key}|${islandClearance}|${roamInner}|${fit?.ring}|${current}`, kept = waters.get(id);
-    if (kept) return kept;
+  /**
+   * What a body's water is at this level whatever room it keeps (`waterSteps`): how much wider than the usual its ocean is, and the field
+   * of the water it keeps to. Worked out at once when a body needs it, or ahead, a slice at a time (`prepare`), for one about to join.
+   * (`generation` counts the seabeds: a step left from before a new one finishes into nothing.)
+   */
+  type Base = { factor: number; free: Shallows };
+  const bases = new Map<string, Base>(), making = new Map<string, Steps<void>>();
+  let generation = 0;
+  const keyOf = (hull: Hull, margin: number, tilt: number, steepest: number) => `${hull.keel},${hull.wing},${hull.nose},${hull.tail},${hull.crest},${hull.width},${hull.length},${margin},${tilt},${steepest}`;
+  function* waterSteps(id: string, key: string, hull: Hull, margin: number, tilt: number, steepest: number, fit: ShelfInput['fit']): Steps<void> {
+    const bed = seabed, coast = field, level = current, made = generation, store = keptFor(bed, key);
     // The places too shallow for the body, judged where it is drawn (nearer the viewer than the map: shallows are judged there).
-    const shallows = seabed.distanceTo(key, tooShallow(seabed, field, hull, margin, tilt, steepest));
-    const shallow = (x: number, z: number) => shallows(x, z - SHALLOWS_SHIFT) < 0, shelf = shelfWater({ world: worldFor(current), fit, shallow });
-    // A thin streak of them is no shore (`SPECK`: where the coast's direction turns between two of the field's cells, a body heading along it
-    // swings its tail over a slope at one and not the next): the places too shallow are opened by that much, so that what the steering
-    // follows is the water's shape, not its specks. (A body passing one is held clear of the bottom as always.)
-    const raw = seabed.distanceTo(`${key}|raw`, shallow), core = seabed.distanceTo(`${key}|core`, (x, z) => raw(x, z) < -SPECK);
-    const free = seabed.distanceTo(`${key}|free`, (x, z) => core(x, z) < SPECK);
+    // (worked out for the whole grid at once, the first time a body of this size is seen on this seabed: and only which side of their edge
+    // a place is, which is all that is asked of them, not how far)
+    if (!store.side) { const cells = yield* tooShallowSteps(bed, coast, hull, margin, tilt, steepest); store.side ??= edgeSide(cells); yield; }
+    const side = store.side, shallow = (x: number, z: number) => side(x, z - SHALLOWS_SHIFT) < 0;
+    const shelf = shelfWater({ world: worldFor(level), fit, shallow });
+    // A thin streak of them is no shore (one cell of the field's grid: where the coast's direction turns between two of the field's
+    // cells, a body heading along it swings its tail over a slope at one and not the next): the places too shallow are opened by that much,
+    // so that what the steering follows is the water's shape, not its specks. (A body passing one is held clear of the bottom as always.)
+    if (!store.free) {
+      yield;
+      const { columns, rows, step, x0, z0 } = FIELD_GRID, seen = new Uint8Array(columns * rows);
+      for (let j = 0, k = 0; j < rows; j++) for (let i = 0; i < columns; i++, k++) seen[k] = shallow(x0 + i * step, z0 + j * step) ? 1 : 0;
+      const open = openedCells(seen);
+      yield;
+      store.free ??= bed.distanceTo(`${key}|free`, (_x, _z, n) => open[n] === 1);
+    }
+    if (made === generation) bases.set(id, { factor: shelf.factor, free: store.free });
+    making.delete(id);
+  }
+  /** Its water's steps (the same ones for everyone who asks while they run), or null once it is known. */
+  function stepsFor(hull: Hull, margin: number, tilt: number, stance: Stance, fit?: ShelfInput['fit']) {
+    const steepest = stance.kind === 'bottom' ? STEEPEST_BOTTOM : Infinity, key = keyOf(hull, margin, tilt, steepest), id = `${key}|${fit?.ring}|${current}|${generation}`;
+    if (bases.has(id)) return { id, steps: null };
+    let steps = making.get(id);
+    if (!steps) making.set(id, steps = waterSteps(id, key, hull, margin, tilt, steepest, fit));
+    return { id, steps };
+  }
+  function waterFor(islandClearance: number, roamInner: number, tilt: number, hull: Hull, margin: number, stance: Stance, fit?: ShelfInput['fit']): Water {
+    const { id: base, steps } = stepsFor(hull, margin, tilt, stance, fit), id = `${base}|${islandClearance}|${roamInner}`, kept = waters.get(id);
+    if (kept) return kept;
+    if (steps) finish(steps);
+    const { factor, free } = bases.get(base)!;
     // (the room it keeps off the shallows is steering's: they count that much nearer than they are)
-    const offset = islandClearance + roamInner - clear, water = { field: avoidShallows(field, free, offset), factor: shelf.factor, free, offset };
+    const offset = islandClearance + roamInner - shallowClearOf(hull) * KEEP_OFF_SHALLOWS, water = { field: avoidShallows(field, free, offset), factor, free, offset };
     waters.set(id, water);
     return water;
   }
@@ -913,7 +1008,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /** The bottom is another (a new level, or a wider sea): its shallows move, so every animal's water is found again, and it looks at once at what is under it. */
   function rebuild() {
     seabed = bake();
-    waters.clear();
+    waters.clear(); bases.clear(); making.clear(); generation++;
     for (const a of everyone) {
       const water = waterFor(a.m.islandClearance, a.m.roam[0], a.m.tilt, a.hull, a.margin, a.stance);
       Object.assign(a, own(a, water)); a.factor = water.factor;
@@ -2204,6 +2299,16 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
      * in its own way, its group with it, to a place round the island away from the others, and joins its way round. `waiting`, it waits
      * out of sight until `arrive()` brings it in. Nobody else is moved. False if its lane is taken.
      */
+    /**
+     * Work out ahead the water of a species about to join (its body's fields, the costly part of joining), a few milliseconds at a time:
+     * run it with slices.ts `runSliced` well before `add`, and the animal joins without a long task. Nothing to do for one whose water is
+     * known, or a reef animal (reef-life.ts keeps them).
+     */
+    *prepare(member: Pick<MarineMember, 'model' | 'speciesId'>): Steps<void> {
+      if (onReef(member as MarineMember)) return;
+      const hull = hullOf(member.model), { steps } = stepsFor(hull, marginOf(hull), MOVEMENT[member.model].tilt, stanceOf(member.model, member.speciesId));
+      if (steps) yield* steps;
+    },
     add(member: MarineMember, how: { aspect?: number; instant?: boolean; waiting?: boolean } = {}) {
       if (byLane.has(member.lane) || reef?.get(member.lane)) return false;
       if (onReef(member) && isReefModel(member.model)) {
@@ -2306,6 +2411,15 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       reach = next;
       rebuild();
     },
+    /** Steps a second from now on (MOTION_CADENCE or 30): what is still to step is carried over in time, so nothing jumps. */
+    setCadence(cadence: number) {
+      const next = 1 / cadence;
+      if (next === STEP) return;
+      // (the school's progress between its own steps is kept as a share of its step)
+      STEP = next; SCHOOL_STEP = STEP * 2; schoolTick = 0;
+      accumulator = Math.min(accumulator, STEP * .999);
+    },
+    cadence: () => Math.round(1 / STEP),
     step(delta: number, active: boolean) {
       if (!active) return;
       // A long background frame never teleports the school: at most 0.05 s is simulated per frame.

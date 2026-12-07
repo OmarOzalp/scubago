@@ -2,11 +2,12 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import { FlatList, Pressable, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Paper } from '@/components/journal/paper';
-import { OceanButton } from '@/components/ocean-button';
+import { IconTile } from '@/components/ui/list';
 import { SpeciesAvatar } from '@/components/species-avatar';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Type } from '@/constants/theme';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
 import type { DiveSite, Species } from '@/lib/types';
@@ -115,31 +116,31 @@ export function SearchPanel({
 
   if (!results) {
     return (
-      <Paper raised padded={false} style={[styles.panel, { maxHeight }]}>
+      <Card level="raised" padded={false} style={[styles.panel, { maxHeight }]}>
         <Suggestions onTry={onTry} />
-      </Paper>
+      </Card>
     );
   }
 
   if (results.sections.length === 0) {
     const typed = results.query.trim();
     return (
-      <Paper raised padded={false} style={[styles.panel, { maxHeight }]}>
+      <Card level="raised" padded={false} style={[styles.panel, { maxHeight }]}>
         <View style={styles.empty}>
-          <ThemedText type="small" accessibilityLiveRegion="polite">
+          <ThemedText type="bodyStrong" accessibilityLiveRegion="polite">
             Nothing matches “{typed}”.
           </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
+          <ThemedText type="subhead" themeColor="textSecondary">
             Try a dive site, a place like the Red Sea, or an animal.
           </ThemedText>
-          <OceanButton title={`Add “${typed}” as a dive site`} icon="addSite" variant="secondary" onPress={() => onAddSite(typed)} />
+          <Button title={`Add “${typed}” as a dive site`} icon="addSite" variant="secondary" onPress={() => onAddSite(typed)} />
         </View>
-      </Paper>
+      </Card>
     );
   }
 
   return (
-    <Paper raised padded={false} style={[styles.panel, { maxHeight }]}>
+    <Card level="raised" padded={false} style={[styles.panel, { maxHeight }]}>
       <FlatList
         data={rows}
         renderItem={renderItem}
@@ -150,7 +151,7 @@ export function SearchPanel({
         maxToRenderPerBatch={12}
         windowSize={7}
       />
-    </Paper>
+    </Card>
   );
 }
 
@@ -192,7 +193,7 @@ const SectionHeading = memo(function SectionHeading({
       ) : (
         // The old search's question stays as the animals' subtitle. The heading's label says it all.
         <ThemedText
-          type="caption"
+          type="footnote"
           themeColor="textSecondary"
           numberOfLines={1}
           accessibilityElementsHidden
@@ -227,7 +228,7 @@ const MatchRow = memo(function MatchRow({
       <ResultRow
         first={first}
         ruled={ruled}
-        leading={<Tile icon="pin" />}
+        leading={<IconTile icon="pin" />}
         title={site.name}
         subtitle={`${site.region}, ${site.country}`}
         trailing="chevronRight"
@@ -244,7 +245,7 @@ const MatchRow = memo(function MatchRow({
       <ResultRow
         first={first}
         ruled={ruled}
-        leading={<Tile icon="map" />}
+        leading={<IconTile icon="map" />}
         title={place.name}
         subtitle={`${place.detail} · ${sites}`}
         trailing="chevronRight"
@@ -313,7 +314,7 @@ function ResultRow({
           {title}
         </Text>
         {italicSubtitle ? (
-          <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1} style={styles.rowSub}>
+          <ThemedText type="scientific" themeColor="textSecondary" numberOfLines={1}>
             {subtitle}
           </ThemedText>
         ) : (
@@ -327,21 +328,9 @@ function ResultRow({
         name={trailing}
         size={trailing === 'pin' ? 18 : 16}
         color={theme.textSecondary}
-        weight={trailing === 'pin' ? 'duotone' : 'bold'}
-        wash={trailing === 'pin' ? theme.coral : undefined}
-        washOpacity={0.35}
+        weight={trailing === 'pin' ? 'regular' : 'bold'}
       />
     </Pressable>
-  );
-}
-
-/** The 40-point square a dive site or place sits in, where an animal has its plate. */
-function Tile({ icon }: { icon: IconName }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.tile, { backgroundColor: theme.backgroundSelected }]}>
-      <Icon name={icon} size={20} />
-    </View>
   );
 }
 
@@ -391,12 +380,12 @@ function Suggestions({ onTry }: { onTry: (query: string) => void }) {
             i > 0 && { borderTopWidth: 1, borderTopColor: theme.rule },
             pressed && { backgroundColor: theme.backgroundSelected },
           ]}>
-          <Tile icon={EXAMPLE_ICONS[example.kind]} />
+          <IconTile icon={EXAMPLE_ICONS[example.kind]} />
           <View style={styles.rowText}>
             <Text numberOfLines={1} style={[styles.rowTitle, { color: theme.text }]}>
               {example.query}
             </Text>
-            <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1} style={styles.rowSub}>
+            <ThemedText type="scientific" themeColor="textSecondary" numberOfLines={1}>
               {example.note}
             </ThemedText>
           </View>
@@ -415,21 +404,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: Space.s3,
     minHeight: 32,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 4,
+    paddingHorizontal: Space.s4,
+    paddingTop: Space.s3,
+    paddingBottom: Space.s1,
   },
   headingNote: {
+    ...TypeScale.footnote,
     flexShrink: 1,
-    fontSize: 14,
-    lineHeight: 18,
   },
   // 44 points to press, in a heading that is 32 high.
   fewer: {
-    minHeight: 44,
-    minWidth: 44,
+    minHeight: Size.hit,
+    minWidth: Size.hit,
     marginVertical: -6,
     justifyContent: 'center',
     alignItems: 'flex-end',
@@ -437,53 +425,38 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    gap: Space.s3,
+    minHeight: Size.rowMin,
+    paddingHorizontal: Space.s4,
+    paddingVertical: Space.s2,
   },
   rowText: {
     flex: 1,
   },
   rowTitle: {
-    fontFamily: Type.bodyHeavy,
-    fontSize: 15,
-    lineHeight: 20,
-  },
-  rowSub: {
-    fontSize: 14,
-    lineHeight: 19,
+    ...TypeScale.bodyStrong,
   },
   rowWhere: {
-    fontFamily: Type.body,
-    fontSize: 14,
-    lineHeight: 19,
+    ...TypeScale.subhead,
   },
-  tile: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Lined up with the rows' text, after the 40 tile.
   more: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 44,
-    paddingLeft: 66,
-    paddingRight: 14,
-    borderTopWidth: 1,
+    minHeight: Size.hit,
+    paddingLeft: Space.s4 + Size.iconTile + Space.s3,
+    paddingRight: Space.s4,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   moreText: {
-    fontFamily: Type.bodyBold,
-    fontSize: 14,
+    ...TypeScale.subheadStrong,
   },
   flipped: {
     transform: [{ rotate: '180deg' }],
   },
   empty: {
-    gap: 8,
-    padding: 16,
+    gap: Space.s2,
+    padding: Space.s4,
   },
 });

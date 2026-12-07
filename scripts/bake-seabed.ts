@@ -10,6 +10,10 @@
  * Run it after any change to how the seabed or the ocean's depth is made (seabed*.ts, island-outline.ts, ocean.ts,
  * banks.ts, reef-coast.ts, reef-life.ts, wreck.ts...): the seabed-bake tests compare every file with the computation and
  * fail on a stale one. Nothing is baked from a bake: none is registered in this process.
+ *
+ * It also builds the oceans shipped for the explorer's several islands (scripts/bake-oceans.ts: assets/baked/ocean, about three minutes), and writes
+ * the version the oceans saved on a phone are checked against (src/lib/ocean-version.ts, ocean-fingerprint.ts): a digest of all these files and of a few
+ * oceans of several islands worked out here, so that a saved ocean from before a change is never used after it.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -17,6 +21,9 @@ import { OCEAN } from '../src/lib/ocean';
 import { bareSeabedGrid, createSeabedField } from '../src/lib/seabed';
 import { seabedBakeKey, seabedBakeVariants, writeSeabedBake, type SeabedBake } from '../src/lib/seabed-bake';
 import { depthTexels, waterVertices } from '../src/lib/seabed-depth';
+import { finish } from '../src/lib/slices';
+import { buildOceanFiles, writeOceanFiles } from './bake-oceans';
+import { writeOceanVersion } from './ocean-version-file';
 
 const ROOT = resolve(dirname(process.argv[1]), '..');
 const OUT = join(ROOT, 'assets/baked/seabed');
@@ -50,3 +57,13 @@ export const SEABED_FILES: Record<string, number> = {
 ${lines.join('\n')}
 };
 `);
+
+// The oceans shipped for the explorer's several islands (src/lib/ocean-pack.ts), unless only some bakes were asked for.
+if (!only) {
+  const files = buildOceanFiles((line) => console.log(line));
+  const names = writeOceanFiles(ROOT, files);
+  console.log(`${names.length} ocean files, ${[...files.values()].reduce((sum, bytes) => sum + bytes.length, 0)} bytes`);
+}
+
+// The version of the oceans saved on a phone (ocean-store.ts): the digests of every file here and of the probes, worked out from nothing.
+console.log(`ocean version ${writeOceanVersion(ROOT)}`);

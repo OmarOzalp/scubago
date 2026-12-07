@@ -1,6 +1,7 @@
 import type { ShoreField } from './island-outline';
 import { OCEAN } from './ocean';
-import type { Seabed } from './seabed';
+import { FIELD_GRID, type Seabed } from './seabed';
+import { finish, type Steps } from './slices';
 import type { MarineModel } from './swimming';
 
 /**
@@ -16,7 +17,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   // The three family models (shark, manta, reef fish) are measured over their artist-made swim clips.
   shark: [.14, .25, .08, .22, .57, .45, 1.24],
   manta: [.17, .34, 0, .05, .42, .83, 1.57],
-  'reef-fish': [.12, .07, -.01, .07, .17, .07, .53],
+  'reef-fish': [.12, .07, -.01, .07, .17, .09, .53],
   'whale-shark': [.27, .34, .12, .32, .54, .9, 1.8],
   'tiger-shark': [.18, .29, .09, .2, .44, .62, 1.42],
   'great-white-shark': [.2, .28, .04, .32, .53, .65, 1.5],
@@ -29,18 +30,21 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'great-barracuda': [.11, .16, .06, .16, .17, .24, .9],
   // (Its crest is its sail raised, as it shows it off.)
   sailfish: [.25, .27, .03, .27, .45, .27, 1.1],
-  'california-sea-lion': [.28, .33, .06, .07, .14, .5, .72],
+  'california-sea-lion': [.28, .34, .06, .07, .14, .51, .72],
   'spotted-eagle-ray': [.12, .31, 0, .1, .29, .71, 1.66],
-  'golden-jellyfish': [.21, .07, .09, .15, .22, .25, .24],
+  'bull-shark': [.21, .28, .09, .23, .62, .72, 1.38],
+  'bull-ray': [.13, .28, 0, .1, .27, .63, 1.5],
+  'cownose-ray': [.12, .26, 0, .1, .26, .58, 1.28],
+  'golden-jellyfish': [.28, .07, .09, .15, .22, .25, .25],
   'humpback-whale': [.43, .64, .21, .29, .49, 1.41, 1.91],
   'sperm-whale': [.3, .29, .12, .23, .31, .55, 1.83],
   'oceanic-whitetip': [.18, .26, .05, .22, .52, .76, 1.41],
   'leatherback-turtle': [.52, .6, .1, .25, .59, 1.36, .79],
   'oceanic-manta': [.15, .42, 0, .09, .41, 1.31, 1.29],
-  'harbor-seal': [.14, .03, .07, .06, .13, .44, .69],
+  'harbor-seal': [.2, .03, .07, .06, .13, .44, .69],
   'sea-otter': [.09, .1, .05, .1, .1, .25, .47],
   garibaldi: [.11, .06, .05, .06, .13, .1, .3],
-  'leafy-seadragon': [.07, .08, .04, .07, .13, .1, .31],
+  'leafy-seadragon': [.11, .08, .04, .07, .14, .12, .31],
   orca: [.22, .33, .17, .21, .64, .5, 1.33],
   'marine-iguana': [.03, .03, .02, .01, .06, .15, .57],
   'galapagos-shark': [.18, .25, .09, .23, .49, .55, 1.38],
@@ -61,6 +65,10 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'sand-tiger-shark': [.28, .24, .08, .15, .54, .53, 1.5],
   'loggerhead-turtle': [.18, .24, .1, .07, .18, .68, .68],
   'goliath-grouper': [.3, .2, .14, .22, .29, .38, 1.05],
+  // The carpet sharks: low, broad bodies that lie on the bottom.
+  'nurse-shark': [.23, .31, .15, .16, .42, .66, 1.38],
+  'zebra-shark': [.17, .2, .1, .11, .31, .58, 1.37],
+  'tasselled-wobbegong': [.06, .09, .08, .07, .17, .66, 1.01],
   lionfish: [.17, .2, .04, .09, .21, .3, .3],
   batfish: [.34, .34, .11, .09, .37, .16, .38],
   'day-octopus': [.06, .11, .1, .1, .25, .56, .55],
@@ -183,6 +191,56 @@ const headingsFor = (reach: number) => Math.min(MOST_HEADINGS, 2 * Math.max(1, M
  * from the lowest of the seven places to the highest) is too shallow too: a bottom-dweller lies along the bottom.
  */
 export function tooShallow(seabed: Seabed, coast: ShoreField, hull: Hull, margin: number, tilt = 0, steepest = Infinity, poke = POKE) {
+  const { judge } = shallowJudge(seabed, hull, margin, tilt, steepest, poke);
+  return (x: number, z: number) => { const shore = coast.island(x, z); return judge(x, z, shore.nx, shore.nz); };
+}
+
+/**
+ * `tooShallow` for every cell of the steering fields' grid at once (seabed.ts, `FIELD_GRID`; 1 where it is too shallow), with exactly its
+ * answers, for less: the coast's direction at each cell is looked up once for every body (`coastAt`), and a cell where even the highest
+ * the bottom is anywhere under the body's reach (`solidAround`) leaves all of it under the surface (and, for a bottom-dweller, the bottom
+ * there is no steeper than it lies along) is open water without judging each heading. Most of the ocean is such water.
+ */
+export function tooShallowCells(seabed: Seabed, coast: ShoreField, hull: Hull, margin: number, tilt = 0, steepest = Infinity, poke = POKE) {
+  return finish(tooShallowSteps(seabed, coast, hull, margin, tilt, steepest, poke));
+}
+
+/** `tooShallowCells` a few rows of the grid at a time (slices.ts), for working it out ahead in slices. */
+export function* tooShallowSteps(seabed: Seabed, coast: ShoreField, hull: Hull, margin: number, tilt = 0, steepest = Infinity, poke = POKE): Steps<Uint8Array> {
+  const { judge, top, rise, reach } = shallowJudge(seabed, hull, margin, tilt, steepest, poke), { columns, rows, step, x0, z0 } = FIELD_GRID;
+  const along = coasts.get(coast) ?? (yield* coastSteps(coast)), cells = new Uint8Array(columns * rows);
+  // (a level body's: one on its side is judged in full everywhere; a hair's slack for the grid's rounding)
+  const range = !tilt && seabed.solidAround ? seabed.solidAround(reach) : null, room = top - rise - margin - 1e-6, keel = hull.keel + margin;
+  for (let j = 0, n = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++, n++) {
+      const x = x0 + i * step, z = z0 + j * step;
+      if (range && range.high[n] <= room && range.high[n] - range.low[n] <= steepest - 1e-6) cells[n] = seabed.floor(x, z) + keel > top ? 1 : 0;
+      else cells[n] = judge(x, z, along[2 * n], along[2 * n + 1]) ? 1 : 0;
+    }
+    if (j % ROWS_A_STEP === ROWS_A_STEP - 1) yield;
+  }
+  return cells;
+}
+/** Rows of the grid worked out between two steps (a few milliseconds of an interpreter's time for the biggest bodies). */
+const ROWS_A_STEP = 2;
+
+/** The coast's direction (its normal: nx, nz) at each cell of the fields' grid, for each steering field (one per island and level). */
+const coasts = new WeakMap<ShoreField, Float64Array>();
+function* coastSteps(coast: ShoreField): Steps<Float64Array> {
+  const { columns, rows, step, x0, z0 } = FIELD_GRID, along = new Float64Array(columns * rows * 2);
+  for (let j = 0, n = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++, n++) { const shore = coast.island(x0 + i * step, z0 + j * step); along[2 * n] = shore.nx; along[2 * n + 1] = shore.nz; }
+    if (j % (2 * ROWS_A_STEP) === 2 * ROWS_A_STEP - 1) yield;
+  }
+  coasts.set(coast, along);
+  return along;
+}
+
+/**
+ * What `tooShallow` judges at a place, given the coast's direction there (nx, nz): and the surface it must keep under (`top`), the most any
+ * of it is above the bottom under it (`rise`, level) and the farthest from its middle it is judged over (`reach`).
+ */
+function shallowJudge(seabed: Seabed, hull: Hull, margin: number, tilt: number, steepest: number, poke: number) {
   // A body taller than the deepest water (the sunfish): it fits where the water is deepest, with whatever of it stands out.
   const deepest = lowestMiddle({ floor: () => seabed.deepest }, hull, margin, 0, 0, 0, 0, tilt) + DEEP_SLACK;
   const top = Math.max(OCEAN.surfaceLevel - hullTop(hull, 0, tilt) * (1 - poke), deepest);
@@ -190,24 +248,27 @@ export function tooShallow(seabed: Seabed, coast: ShoreField, hull: Hull, margin
     // A body lying on its side lies with its keel toward the open sea, whichever way round it goes (marine-motion.ts, `tiltOf`): heading along the
     // coast with the shore on its right, tilted by `tilt`, or the mirror of that going the other way, over the same seven places.
     const solid = { floor: seabed.solid }, cos = Math.cos(tilt), below = Math.max(hull.keel * cos, -hull.crest * cos);
-    return (x: number, z: number) => {
-      const shore = coast.island(x, z), along = Math.atan2(-shore.nz, shore.nx);
+    const judge = (x: number, z: number, nx: number, nz: number) => {
+      const along = Math.atan2(-nz, nx);
       return lowestMiddle(solid, hull, margin, x, z, along, 0, tilt) > top || seabed.floor(x, z) + below + margin > top;
     };
+    return { judge, top, rise: Infinity, reach: Infinity };
   }
   // Level, going either way round it is over the same seven places (its middle, nose and tail, halfway out each side, and
   // its fin tips) with only its nose's and tail's depths swapped: the bottom is read under them once.
   const end = .75 * hull.length, side = .85 * hull.width, mid = (hull.keel + hull.wing) / 2, { keel, wing, nose, tail } = hull;
   const headings = headingsFor(Math.max(end, side));
-  return (x: number, z: number) => {
+  // (each heading's turn, its cosine and sine, worked out once)
+  const turns = Array.from({ length: headings }, (_, k) => SWING * (2 * k / (headings - 1) - 1)), cosines = turns.map(Math.cos), sines = turns.map(Math.sin);
+  const judge = (x: number, z: number, snx: number, snz: number) => {
     // Its heading along the coast: along is (-nz, nx), across (nx, nz); and turned either way by `SWING`, as lanes and turns have it (a wing
     // sweeping round over a crest that it clears when abreast of it).
-    const shore = coast.island(x, z), solid = seabed.solid;
+    const solid = seabed.solid;
     const f0 = solid(x, z), fm = Math.max(f0 + keel, seabed.floor(x, z) + keel) + margin;
     if (fm > top) return true;
     for (let k = 0; k < headings; k++) {
-      const turn = SWING * (2 * k / (headings - 1) - 1), c = Math.cos(turn), q = Math.sin(turn);
-      const ax = -shore.nz * c + shore.nx * q, az = shore.nx * c + shore.nz * q, nx = shore.nx * c - -shore.nz * q, nz = shore.nz * c - shore.nx * q;
+      const turn = turns[k], c = cosines[k], q = sines[k];
+      const ax = -snz * c + snx * q, az = snx * c + snz * q, nx = snx * c - -snz * q, nz = snz * c - snx * q;
       const fn = solid(x + ax * end, z + az * end), ft = solid(x - ax * end, z - az * end);
       const fa = solid(x + nx * side / 2, z + nz * side / 2), fb = solid(x - nx * side / 2, z - nz * side / 2);
       const fc = solid(x + nx * side, z + nz * side), fd = solid(x - nx * side, z - nz * side);
@@ -218,6 +279,7 @@ export function tooShallow(seabed: Seabed, coast: ShoreField, hull: Hull, margin
     }
     return false;
   };
+  return { judge, top, rise: Math.max(keel, mid, wing, nose, tail), reach: Math.max(end, side) };
 }
 
 /** The height of the highest part of a hull above its middle once pitched and rolled (units), for staying under the surface. */
@@ -247,8 +309,9 @@ export const STANCES: Record<MarineModel, Stance> = {
   'golden-jellyfish': reef(.9), 'harbor-seal': reef(.6), 'sea-otter': reef(.9), garibaldi: reef(.35), 'marine-iguana': reef(1), 'giant-trevally': reef(.55), 'king-angelfish': reef(.35),
   'lemon-shark': reef(.3), tarpon: reef(.6), 'grey-reef-shark': reef(.45), 'blacktip-reef-shark': reef(.7), 'napoleon-wrasse': reef(.45), 'bumphead-parrotfish': reef(.35),
   'sand-tiger-shark': reef(.35), 'reef-fish': reef(.5),
+  'bull-shark': reef(.35), 'bull-ray': reef(.45), 'cownose-ray': reef(.5),
   // Bottom-dwellers: close above the seabed, following it.
-  'southern-stingray': bottom(.04), sawfish: bottom(.06), 'whitetip-reef-shark': bottom(.05), 'goliath-grouper': bottom(.08), lionfish: bottom(.06), batfish: bottom(.08),
+  'southern-stingray': bottom(.04), sawfish: bottom(.06), 'whitetip-reef-shark': bottom(.05), 'goliath-grouper': bottom(.08), 'nurse-shark': bottom(.02), 'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), lionfish: bottom(.06), batfish: bottom(.08),
   'leafy-seadragon': bottom(.12), dugong: bottom(.08),
   // The reef's own (reef-life.ts steers these along the bottom itself).
   'day-octopus': bottom(.03), 'giant-cuttlefish': reef(.4), 'giant-moray': bottom(.03), clownfish: bottom(.12),
@@ -259,7 +322,7 @@ export const STANCES: Record<MarineModel, Stance> = {
  * devil rays are open-water animals.
  */
 const SPECIES_STANCES: Readonly<Record<string, Stance>> = {
-  'zebra-shark': bottom(.04), 'tasselled-wobbegong': bottom(.03), 'nurse-shark': bottom(.06), 'bull-shark': reef(.35), 'shortfin-mako': open(.6), 'silky-shark': open(.6), 'basking-shark': open(.5),
+  'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), 'nurse-shark': bottom(.02), 'shortfin-mako': open(.6), 'silky-shark': open(.6), 'basking-shark': open(.5),
   'munks-devil-ray': open(.55), 'marbled-ray': bottom(.04), 'bluespotted-ribbontail-ray': bottom(.04), 'giant-guitarfish': bottom(.04), 'marbled-electric-ray': bottom(.04),
   stonefish: bottom(.03), 'leaf-scorpionfish': bottom(.03), 'giant-frogfish': bottom(.03), 'ribbon-eel': bottom(.03), 'garden-eel': bottom(.03), mandarinfish: bottom(.05), crocodilefish: bottom(.03),
   'flying-gurnard': bottom(.04), 'yellowhead-jawfish': bottom(.04), lingcod: bottom(.06), 'common-seahorse': bottom(.1), porcupinefish: reef(.3),

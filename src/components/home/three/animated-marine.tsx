@@ -6,7 +6,10 @@ import { useSceneQuality } from './scene-quality';
 import { FLOOR_BIAS, prepareUnderwater, type ReefLook } from './underwater-material';
 import { attachSwimRig, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
-import { markOnce } from './scene-marks';
+import { disposeSkeletons } from './skeleton-dispose';
+import { EXPLORER_MARKS, markOnce, SceneMarksContext } from './scene-marks';
+import { perfReport } from '@/lib/perf-report';
+import { freezeMatrices } from './static-matrix';
 import { onScreen } from './view-cull';
 import { MOVEMENT, type MarineMotion } from '@/lib/marine-motion';
 import { SWIM_RIGS, type SwimDrive, type SwimRigModel } from '@/lib/marine-rigs';
@@ -14,6 +17,7 @@ import { sampleDive } from '@/lib/ocean-depth';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { advanceSwimTime, sampleSwimPath, type MarineModel } from '@/lib/swimming';
+import type { Steps } from '@/lib/slices';
 
 const SIZE: Record<MarineModel, number> = MARINE_SIZE;
 // The source shark cycle is fast; slower playback gives it a relaxed cruising gait. Species clips
@@ -28,6 +32,8 @@ const GAIT: Record<MarineModel, number> = {
   dugong: 1, sawfish: 1, 'lemon-shark': 1, 'southern-stingray': 1, tarpon: 1,
   'grey-reef-shark': 1, 'blacktip-reef-shark': 1, 'whitetip-reef-shark': 1, 'hawksbill-turtle': 1, 'napoleon-wrasse': 1, 'bumphead-parrotfish': 1,
   'sand-tiger-shark': 1, 'loggerhead-turtle': 1, 'goliath-grouper': 1, lionfish: 1, batfish: 1,
+  'bull-shark': 1, 'bull-ray': 1, 'cownose-ray': 1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': 1,
 };
 const rigModel = (model: MarineModel) => (Object.hasOwn(SWIM_RIGS, model) ? model as SwimRigModel : null);
 const where = new Vector3();
@@ -51,15 +57,28 @@ const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
 /** How long an animal takes to emerge from the deep where it is (s), when it comes on show late (its model just loaded). */
 const EMERGE_SECONDS = 1.6;
 
+/**
+ * Measure ahead, on a clone of its own that is then let go, what an animal of this model measures as it mounts: where along its body
+ * each vertex is (prepareUnderwater) and its body's box for a tap target (tapTarget, which skins every vertex), both kept for every
+ * clone of the parsed model. In two steps (slices.ts), each a short task under an interpreter rather than both in the task that mounts it.
+ */
+export function* measureMarine(model: MarineModel, gltf: GLTF): Steps<void> {
+  const probe = clone(gltf.scene), underwater = prepareUnderwater(probe, undefined, false, reefLook(model), gltf.scene);
+  underwater.dispose();
+  yield;
+  tapTarget(probe, SIZE[model], 1, TAP_SHAPES[model], gltf.scene);
+  disposeSkeletons(probe);
+}
+
 export function AnimatedMarine({ model, gltf, lane, active, inspect = false, population = 1, motion, onPress, tapScale = 1, emerge = false }: {
   model: MarineModel; gltf: GLTF; lane: number; active: boolean; inspect?: boolean; population?: number; motion?: MarineMotion; onPress?: () => void;
   /** How much farther the camera has pulled back (the ocean's scale), so tap targets keep their size on screen. */
   tapScale?: number;
-  /** Come into view emerging from the deep, head first, where it is (it joined a scene already on show): never popping in. */
-  emerge?: boolean;
+  /** Come into view emerging from the deep, head first, where it is (it joined a scene already on show): never popping in. A number is how long it takes (s). */
+  emerge?: boolean | number;
 }) {
   // The island's water (absent in the close-up), so the animal tints and refracts with the same waves.
-  const ocean = useContext(OceanContext);
+  const ocean = useContext(OceanContext), marks = useContext(SceneMarksContext);
   const lite = useSceneQuality() === 'lite';
   // SkeletonUtils.clone gives each swimmer its own skeleton so several can share one parsed rig.
   const { instance, underwater } = useMemo(() => {
@@ -70,9 +89,11 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       // Reef animals are tapped by a simple shape (TAP_SHAPES), never by testing every arm.
       if (object instanceof Mesh && reef) object.raycast = () => {};
     });
-    return { instance: scene, underwater: inspect ? null : prepareUnderwater(scene, ocean ?? undefined, lite, reef) };
+    return { instance: scene, underwater: inspect ? null : prepareUnderwater(scene, ocean ?? undefined, lite, reef, gltf.scene) };
   }, [gltf.scene, inspect, ocean, lite, model]);
   useEffect(() => () => underwater?.dispose(), [underwater]);
+  // The clone's own skeletons (and their bone textures on the GPU) go with it.
+  useEffect(() => () => disposeSkeletons(instance), [instance]);
   // Species models swim procedurally so tail beats and wing strokes follow speed and turns;
   // family representatives play their artist-authored clip.
   const swimRig = useMemo(() => {
@@ -81,8 +102,11 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
     return rig?.complete ? rig : null;
   }, [instance, model, lane]);
   const mixer = useMemo(() => new AnimationMixer(instance), [instance]);
-  // Slender animals get an invisible tap target over their body that moves (and leaps) with them.
-  const target = useMemo(() => (inspect || !onPress ? null : tapTarget(instance, SIZE[model], tapScale, TAP_SHAPES[model])), [instance, inspect, onPress, model, tapScale]);
+  // Slender animals get an invisible tap target over their body that moves (and leaps) with them. It depends on whether there is
+  // a handler at all, never on which closure it is (the scene hands a new one down at every render), and on the body of the model
+  // the animal was cloned from: measured once for all of them (tap-target.ts).
+  const tappable = !!onPress;
+  const target = useMemo(() => (inspect || !tappable ? null : tapTarget(instance, SIZE[model], tapScale, TAP_SHAPES[model], gltf.scene)), [instance, inspect, tappable, model, tapScale, gltf.scene]);
   const group = useRef<Group>(null);
   const elapsed = useRef(0);
   // Without a shared motion, pitch follows the rise and fall through the water, eased so it never snaps.
@@ -91,7 +115,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   // Whether it is on screen: off it, its skeleton rests and it isn't drawn (the swimming goes on, so it is where it should be when it comes back).
   const seen = useRef(true);
   // (emerging: how far through, 0 to 1, as the scene's time goes on; decided as it mounts)
-  const emerging = useRef({ on: emerge, time: 0 });
+  const emerging = useRef({ on: emerge !== false, time: 0, seconds: typeof emerge === 'number' ? emerge : EMERGE_SECONDS });
 
   useEffect(() => {
     if (swimRig) return;
@@ -127,6 +151,8 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       where.set(pose.x, pose.y + dive.y, pose.z);
       if (group.current.parent) where.applyMatrix4(group.current.parent.matrixWorld);
       seen.current = onScreen(camera, where, SIZE[model]);
+      // Out of sight nothing draws it, so its skeleton's matrices (a bone each) are left alone until the frame it is shown again.
+      freezeMatrices(instance, !seen.current);
       if (swimRig && dt > 0 && seen.current) {
         const sink = ((motion ? motion.dive(lane, clock - dt) : sampleDive(clock - dt, lane, population)).y - dive.y) / dt;
         swimRig.update(dt, swimDrive(swimming, SIZE[model], sink));
@@ -140,12 +166,12 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       }
       v.y = y;
       group.current.visible = dive.visible && seen.current;
-      if (group.current.visible) markOnce('scubago:first-animal');
+      if (group.current.visible) { markOnce(marks.animal); perfReport.step(marks === EXPLORER_MARKS ? 'explorer' : 'switch', 'animal'); }
       group.current.position.set(pose.x, y, pose.z);
       // Emerging, it rises out of the deep blue head first, as from a dive (and its own dive takes over once deeper than that).
       const rise = emerging.current;
       if (rise.on) rise.time += dt;
-      const deep = rise.on ? 1 - Math.min(1, rise.time / EMERGE_SECONDS) : 0;
+      const deep = rise.on ? 1 - Math.min(1, rise.time / rise.seconds) : 0;
       if (rise.on && deep <= 0) rise.on = false;
       underwater?.setDepth(Math.max(dive.depth, deep), deep > dive.depth || dive.surfacing);
       // Reef animals: a color state, and how much of it is out of sight in its den.

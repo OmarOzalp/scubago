@@ -10,12 +10,17 @@ import type { MarineModel } from './swimming';
  * stay alone); chevron barracuda school (great barracuda hunt alone), giant trevally hunt in packs,
  * bumphead parrotfish move in herds and raccoon butterflyfish go about in pairs; California sea lions
  * play in twos and threes, spotted eagle rays fly in squadrons and golden jellyfish drift in swarms;
- * orcas travel in pods, and sea otters float together in rafts. Grey reef sharks gather on the outer
+ * orcas travel in pods, and sea otters float together in rafts; common dolphins race in pods, pilot whales stay in their family pods, cownose rays travel in schools and pygmy sweepers
+ * hang in clouds. Grey reef sharks gather on the outer
  * reef (now and then a second one), and batfish school round wrecks.
  */
 export const GROUP_SIZES: Readonly<Record<string, readonly [number, number]>> = {
   'bottlenose-dolphin': [2, 3],
   'spinner-dolphin': [2, 3],
+  'common-dolphin': [2, 3],
+  'short-finned-pilot-whale': [2, 3],
+  'cownose-ray': [3, 4],
+  'pygmy-sweeper': [3, 5],
   'scalloped-hammerhead': [2, 3],
   'lemon-shark': [1, 2],
   tarpon: [2, 4],
@@ -65,6 +70,10 @@ export const GROUP_STYLES: Partial<Record<MarineModel, GroupStyle>> = {
   // A squadron in loose formation, wingtip behind wingtip, holding their places.
   'spotted-eagle-ray': {
     places: [[.85, .62], [-.85, .62], [0, 1.25]], wander: .07, wanderPeriod: 17, swapEvery: 0, swapTime: 5, dip: .2, depthSpread: .07, stagger: 0, skip: 0,
+  },
+  // A school of cownose rays: close, in loose rows, wingtip behind wingtip, turning together.
+  'cownose-ray': {
+    places: [[.7, .5], [-.7, .55], [.05, 1.05]], wander: .09, wanderPeriod: 13, swapEvery: 0, swapTime: 5, dip: .22, depthSpread: .07, stagger: 0, skip: 0,
   },
   // A school of chevron barracuda: close, parallel, slowly wheeling.
   'great-barracuda': {
@@ -123,7 +132,7 @@ export const GROUP_BUDGET = { full: 6, lite: 3 };
  * then a jellyfish swarm (alone, a jellyfish is hardly one), then hammerheads, eagle rays and shoals.
  */
 const PRIORITY: Partial<Record<MarineModel, number>> = {
-  'bottlenose-dolphin': 0, 'california-sea-lion': 1, orca: 1, 'sea-otter': 2, 'golden-jellyfish': 2, 'scalloped-hammerhead': 3, 'spotted-eagle-ray': 4, 'giant-trevally': 4, 'lemon-shark': 3, tarpon: 4, 'great-barracuda': 5, 'reef-fish': 6, 'bumphead-parrotfish': 4, 'grey-reef-shark': 5, batfish: 4,
+  'bottlenose-dolphin': 0, 'california-sea-lion': 1, orca: 1, 'sea-otter': 2, 'golden-jellyfish': 2, 'scalloped-hammerhead': 3, 'spotted-eagle-ray': 4, 'cownose-ray': 4, 'giant-trevally': 4, 'lemon-shark': 3, tarpon: 4, 'great-barracuda': 5, 'reef-fish': 6, 'bumphead-parrotfish': 4, 'grey-reef-shark': 5, batfish: 4,
 };
 
 const hash = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 100003; return h; };
