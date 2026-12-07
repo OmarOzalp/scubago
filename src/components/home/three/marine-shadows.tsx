@@ -49,7 +49,11 @@ const roomFor = (count: number) => Math.max(16, Math.ceil(count / 16) * 16);
 /** A hair above the bottom, so a shadow never sinks into the seabed's facets. */
 const LIFT = .012;
 
-export function MarineShadows({ motion, count }: { motion: MarineMotion; count: number }) {
+/**
+ * `count`: how many animals the island has (the mesh's room follows it); `inView`: whether any of the island's water is on screen (the
+ * explorer looking at another island): while it isn't, no shadow is laid out or drawn.
+ */
+export function MarineShadows({ motion, count, inView }: { motion: MarineMotion; count: number; inView: { readonly current: boolean } }) {
   const ocean = useContext(OceanContext);
   const room = roomFor(count);
   const view = useMemo(() => {
@@ -76,9 +80,9 @@ export function MarineShadows({ motion, count }: { motion: MarineMotion; count: 
     return {
       mesh,
       /** Lay a shadow under every animal over water shallow enough to show one (none allocated per frame). */
-      update(motion: MarineMotion) {
+      update(motion: MarineMotion, shown: boolean) {
         let n = 0;
-        for (const { model, lane } of motion.swimmers) {
+        if (shown) for (const { model, lane } of motion.swimmers) {
           if (n >= room) break;
           const pose = motion.get(lane);
           if (!pose) continue;
@@ -102,6 +106,6 @@ export function MarineShadows({ motion, count }: { motion: MarineMotion; count: 
     };
   }, [ocean, room]);
   useEffect(() => () => { view.mesh.geometry.dispose(); (view.mesh.material as ShaderMaterial).dispose(); view.mesh.dispose(); }, [view]);
-  useFrame(() => view.update(motion));
+  useFrame(() => view.update(motion, inView.current));
   return <primitive object={view.mesh} dispose={null} />;
 }

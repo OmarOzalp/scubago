@@ -292,7 +292,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
         emerge={emerging.has(swimmer.leader) ? (quick.has(swimmer.leader) ? QUICK_EMERGE_SECONDS : true) : false} />;
     })}
     {/* Their soft shadows on the sand of the shallows (full quality). */}
-    {!lite && <MarineShadows motion={motion} count={motion.swimmers.length} />}
+    {!lite && <MarineShadows motion={motion} count={motion.swimmers.length} inView={inView} />}
     <MarineSplashes motion={motion} lite={lite} />
     {motion.school && <TunaSchoolMesh school={motion.school} onPress={onSchoolPress} />}
     </group>
