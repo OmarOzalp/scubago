@@ -58,13 +58,26 @@ export async function signIn(client: SupabaseClient, email: string, password: st
 }
 
 /**
- * Create an account. The project has email auto-confirm enabled, so signUp returns a live session
- * at once; a project that requires confirmation gets a clear message instead of a half-signed-in
- * user whose every upload is refused (Authentication → Providers → Email → "Confirm email";
- * ScubaGo expects it off, see README).
+ * A new account's confirmation email is on its way (the project has "Confirm email" on): the link in
+ * it comes back to `emailRedirectTo` and signs the diver in there (authLinkFromUrl).
  */
-export async function createAccount(client: SupabaseClient, email: string, password: string): Promise<{ id: string }> {
-  const { data, error } = await client.auth.signUp({ email, password });
+export class ConfirmEmailError extends Error {
+  constructor() {
+    super('Check your email: we’ve sent a link to confirm your account. Open it to finish signing in.');
+    this.name = 'ConfirmEmailError';
+  }
+}
+
+/**
+ * Create an account. With "Confirm email" off (Authentication → Providers → Email) signUp returns a
+ * live session at once. With it on, nobody is half signed in: this throws ConfirmEmailError, and the
+ * email's link comes back to `emailRedirectTo`, the app's own address (on the web, the page's own
+ * origin, so scuba-go.com and a preview deployment each get their own links back), where
+ * authLinkFromUrl and startLinkSession finish the sign-in. Without `emailRedirectTo`, Supabase would
+ * send the link to the project's Site URL.
+ */
+export async function createAccount(client: SupabaseClient, email: string, password: string, emailRedirectTo?: string): Promise<{ id: string }> {
+  const { data, error } = await client.auth.signUp({ email, password, ...(emailRedirectTo ? { options: { emailRedirectTo } } : {}) });
   if (error) {
     if (/already registered/i.test(error.message)) {
       throw new Error('There’s already an account with this email. Sign in instead.');
@@ -72,10 +85,14 @@ export async function createAccount(client: SupabaseClient, email: string, passw
     throw toError(error);
   }
   if (!data.user) throw new Error('No user returned from sign-up');
-  if (!data.session) {
-    throw new Error('Check your email to confirm your account, then sign in.');
-  }
+  if (!data.session) throw new ConfirmEmailError();
   return { id: data.user.id };
+}
+
+/** Send a new account's confirmation email again, with its link back to `emailRedirectTo`. */
+export async function resendConfirmation(client: SupabaseClient, email: string, emailRedirectTo?: string): Promise<void> {
+  const { error } = await client.auth.resend({ type: 'signup', email, ...(emailRedirectTo ? { options: { emailRedirectTo } } : {}) });
+  if (error) throw toError(error);
 }
 
 /**
@@ -93,11 +110,39 @@ export async function requestPasswordReset(client: SupabaseClient, email: string
 export type Recovery = { accessToken: string; refreshToken: string } | { error: string };
 
 /**
- * What a password-reset link brought back to the app: the recovery session in the URL fragment
- * (`#access_token=…&refresh_token=…&type=recovery`), Supabase's error for a dead link, or null for
- * any other URL. Parsed by hand: React Native's URLSearchParams can't read values.
+ * What a link in one of Supabase's emails brought back to the app (implicit flow: the session is in
+ * the URL fragment, `#access_token=…&refresh_token=…&type=…`): a password reset ('recovery'), or a new
+ * account's confirmation ('signup'; also an invite or a sign-in link), Supabase's error for a dead
+ * link, or null for any other URL.
  */
-export function recoveryFromUrl(url: string | null | undefined): Recovery | null {
+export type AuthLink = { kind: 'recovery' | 'signup'; accessToken: string; refreshToken: string } | { error: string };
+
+const SIGN_IN_LINK_TYPES = new Set(['signup', 'invite', 'magiclink', 'email']);
+
+export function authLinkFromUrl(url: string | null | undefined): AuthLink | null {
+  const params = fragmentParams(url);
+  if (!params) return null;
+  if (params.error || params.error_code) {
+    return { error: 'That link has expired or was already used. Ask for a new one.' };
+  }
+  if (!params.access_token || !params.refresh_token) return null;
+  const kind = params.type === 'recovery' ? 'recovery' : SIGN_IN_LINK_TYPES.has(params.type) ? 'signup' : null;
+  return kind ? { kind, accessToken: params.access_token, refreshToken: params.refresh_token } : null;
+}
+
+/** Sign in with the session an email's link carried (a confirmed new account). */
+export async function startLinkSession(
+  client: SupabaseClient,
+  tokens: { accessToken: string; refreshToken: string },
+): Promise<{ id: string }> {
+  const { data, error } = await client.auth.setSession({ access_token: tokens.accessToken, refresh_token: tokens.refreshToken });
+  if (error) throw new Error('That link has expired or was already used. Ask for a new one.');
+  if (!data.user) throw new Error('No user returned for that link');
+  return { id: data.user.id };
+}
+
+/** The key=value pairs of a URL's fragment, or null when it has none. Parsed by hand: React Native's URLSearchParams can't read values. */
+function fragmentParams(url: string | null | undefined): Record<string, string> | null {
   const fragment = url?.split('#')[1];
   if (!fragment) return null;
   const params: Record<string, string> = {};
@@ -110,6 +155,17 @@ export function recoveryFromUrl(url: string | null | undefined): Recovery | null
       // A malformed part: skip it.
     }
   }
+  return params;
+}
+
+/**
+ * What a password-reset link brought back to the app: the recovery session in the URL fragment
+ * (`#access_token=…&refresh_token=…&type=recovery`), Supabase's error for a dead link, or null for
+ * any other URL.
+ */
+export function recoveryFromUrl(url: string | null | undefined): Recovery | null {
+  const params = fragmentParams(url);
+  if (!params) return null;
   if (params.error || params.error_code) {
     return { error: 'That reset link has expired or was already used. Ask for a new one.' };
   }

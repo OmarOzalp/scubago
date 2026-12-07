@@ -17,16 +17,20 @@ import { Size, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
 import {
+  ConfirmEmailError,
   MIN_PASSWORD_LENGTH,
+  authLinkFromUrl,
   createAccount,
   credentialsProblem,
   emailProblem,
   ensureProfile,
   recoveryFromUrl,
   requestPasswordReset,
+  resendConfirmation,
   resetPasswordWithCode,
   setNewPassword,
   signIn,
+  startLinkSession,
   startRecovery,
 } from '@/lib/auth';
 import { confirmAction } from '@/lib/confirm';
@@ -37,8 +41,24 @@ import { getSupabase } from '@/lib/supabase';
 /**
  * reset-request → (email) → reset-sent: open the link on this phone → reset-new (the link signed
  * the diver in) → new password. Or, from reset-sent, reset-code for an email that shows a code.
+ * create → confirm-sent when the project asks new accounts to confirm their email: the link signs
+ * the diver in wherever it is opened.
  */
-type Mode = 'sign-in' | 'create' | 'reset-request' | 'reset-sent' | 'reset-code' | 'reset-new';
+type Mode = 'sign-in' | 'create' | 'confirm-sent' | 'reset-request' | 'reset-sent' | 'reset-code' | 'reset-new';
+
+/**
+ * Where the links in Supabase's emails come back to: this screen, at the app's own address. On the
+ * web that is the page's own origin (expo-linking's createURL), so https://scuba-go.com and each
+ * Vercel preview get their own links back, never another site's; in a build, scubago://auth.
+ */
+const authRedirectUrl = () => Linking.createURL('/auth');
+
+/** Takes the session's tokens out of the address bar once they are used (on the web the fragment stays otherwise). */
+function clearLinkFromAddress() {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+}
 
 /** Reset links already used in this session (on the web, the address keeps the link's fragment). */
 const finishedRecoveryLinks = new Set<string>();
@@ -53,7 +73,7 @@ export default function AuthScreen() {
   const recovering = !!url && !!recovery && !('error' in recovery) && !finishedRecoveryLinks.has(url);
   // Signing in from the demo log asks to leave it first (a link from an email signs in, and so ends the demo, by itself).
   const demo = useAppStore((s) => s.demo);
-  if (demo && !recovery) return <LeaveDemoFirst purpose="sign-in" />;
+  if (demo && !authLinkFromUrl(url)) return <LeaveDemoFirst purpose="sign-in" />;
 
   if (!client) {
     return (
@@ -178,9 +198,10 @@ function SignInForm({ url }: { url: string | null }) {
   const confirmRef = useRef<TextInputInstance>(null);
   const codeRef = useRef<TextInputInstance>(null);
 
-  // Back from a reset link: it carries a session that lets the diver choose a new password.
-  const linkRecovery = recoveryFromUrl(url);
-  const linkError = linkRecovery && 'error' in linkRecovery && !linkErrorDismissed ? linkRecovery.error : null;
+  // Back from an email's link: a reset link carries a session that lets the diver choose a new password;
+  // a new account's confirmation link signs them straight in.
+  const emailLink = authLinkFromUrl(url);
+  const linkError = emailLink && 'error' in emailLink && !linkErrorDismissed ? emailLink.error : null;
   const handledUrl = useRef<string | null>(null);
   useEffect(() => {
     const recovery = recoveryFromUrl(url);
@@ -224,17 +245,41 @@ function SignInForm({ url }: { url: string | null }) {
     else router.replace('/logbook');
   };
 
+  // A new account’s confirmation link: signed in once, and the tokens taken out of the address.
+  useEffect(() => {
+    const link = authLinkFromUrl(url);
+    if (!url || !link || 'error' in link || link.kind !== 'signup' || handledUrl.current === url) return;
+    handledUrl.current = url;
+    setBusy(true);
+    startLinkSession(client, link)
+      .then(async ({ id }) => {
+        finishedRecoveryLinks.add(url);
+        clearLinkFromAddress();
+        announce('Email confirmed. You’re signed in.');
+        await finish(id);
+      })
+      .catch((e: Error) => {
+        finishedRecoveryLinks.add(url);
+        clearLinkFromAddress();
+        setError(e.message);
+        announce(e.message);
+      })
+      .finally(() => setBusy(false));
+    // finish is the same each render in what it does; the link is handled once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, client]);
+
   const address = email.trim().toLowerCase();
   const sendReset = async () => {
     // The link comes back to this screen, in whichever app opened it (Expo Go, a build, the web).
-    await requestPasswordReset(client, address, Linking.createURL('/auth'));
+    await requestPasswordReset(client, address, authRedirectUrl());
     setMode('reset-sent');
     announce(`If there’s an account for ${address}, we’ve emailed it a link to reset your password.`);
   };
 
   const formMode = mode === 'sign-in' ? 'sign-in' : mode === 'create' ? 'create' : 'reset';
   const problem =
-    mode === 'reset-request' || mode === 'reset-sent'
+    mode === 'reset-request' || mode === 'reset-sent' || mode === 'confirm-sent'
       ? emailProblem(email)
       : credentialsProblem(formMode, { email, password, confirm });
 
@@ -252,16 +297,27 @@ function SignInForm({ url }: { url: string | null }) {
     setError(null);
     try {
       if (mode === 'sign-in') await finish((await signIn(client, address, password)).id);
-      else if (mode === 'create') await finish((await createAccount(client, address, password)).id);
+      else if (mode === 'create') {
+        try {
+          await finish((await createAccount(client, address, password, authRedirectUrl())).id);
+        } catch (e) {
+          if (!(e instanceof ConfirmEmailError)) throw e;
+          setPassword('');
+          setConfirm('');
+          setMode('confirm-sent');
+          announce(`We’ve emailed a link to ${address}. Open it to finish creating your account.`);
+        }
+      } else if (mode === 'confirm-sent') {
+        await resendConfirmation(client, address, authRedirectUrl());
+        announce(`We’ve sent the link to ${address} again.`);
+      }
       else if (mode === 'reset-request' || mode === 'reset-sent') await sendReset();
       else if (mode === 'reset-new' && recoveredId) {
         await setNewPassword(client, password);
         announce('Password changed');
         if (url) finishedRecoveryLinks.add(url);
         // On the web the link's tokens are still in the address bar: drop them.
-        if (Platform.OS === 'web' && typeof window !== 'undefined') {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
+        clearLinkFromAddress();
         await finish(recoveredId);
       } else if (mode === 'reset-code') {
         await finish((await resetPasswordWithCode(client, address, code, password)).id);
@@ -278,7 +334,7 @@ function SignInForm({ url }: { url: string | null }) {
   const title =
     mode === 'create'
       ? 'Create your account'
-      : mode === 'reset-sent'
+      : mode === 'reset-sent' || mode === 'confirm-sent'
         ? 'Check your email'
         : mode === 'reset-new'
           ? 'Choose a new password'
@@ -288,6 +344,7 @@ function SignInForm({ url }: { url: string | null }) {
   const intro = {
     'sign-in': 'ScubaGo works without an account. Sign in to back up your log and use it on any device.',
     create: 'Back up your log and see it on any device. Sightings logged on this phone move into your new account.',
+    'confirm-sent': `We’ve emailed a link to ${address}. Open it, on this device or another, to finish creating your account: ScubaGo opens signed in.`,
     'reset-request': 'We’ll email you a link to choose a new password.',
     'reset-sent': `If there’s an account for ${address}, we’ve emailed it a link. Open the email on this phone and tap the link: ScubaGo opens so you can choose a new password.`,
     'reset-code': 'Enter the code from the email and choose a new password.',
@@ -298,7 +355,7 @@ function SignInForm({ url }: { url: string | null }) {
       ? 'Create account'
       : mode === 'reset-request'
         ? 'Email me a reset link'
-        : mode === 'reset-sent'
+        : mode === 'reset-sent' || mode === 'confirm-sent'
           ? 'Send the link again'
           : mode === 'reset-code' || mode === 'reset-new'
             ? 'Set new password'
@@ -327,7 +384,7 @@ function SignInForm({ url }: { url: string | null }) {
         ) : null}
         {linkError && mode === 'sign-in' ? <ErrorNote message={linkError} /> : null}
 
-        {mode !== 'reset-new' && mode !== 'reset-sent' ? (
+        {mode !== 'reset-new' && mode !== 'reset-sent' && mode !== 'confirm-sent' ? (
           <TextField
             label="Email"
             placeholder="you@example.com"
@@ -357,7 +414,7 @@ function SignInForm({ url }: { url: string | null }) {
             onSubmitEditing={() => passwordRef.current?.focus()}
           />
         ) : null}
-        {mode !== 'reset-request' && mode !== 'reset-sent' ? (
+        {mode !== 'reset-request' && mode !== 'reset-sent' && mode !== 'confirm-sent' ? (
           <TextField
             ref={passwordRef}
             label={mode === 'reset-code' || mode === 'reset-new' ? 'New password' : 'Password'}
@@ -396,7 +453,7 @@ function SignInForm({ url }: { url: string | null }) {
             <ActivityIndicator color={theme.tint} accessibilityLabel="Working" />
           </View>
         ) : (
-          <Button title={action} onPress={submit} variant={mode === 'reset-sent' ? 'secondary' : 'primary'} />
+          <Button title={action} onPress={submit} variant={mode === 'reset-sent' || mode === 'confirm-sent' ? 'secondary' : 'primary'} />
         )}
 
         <View style={styles.links}>
