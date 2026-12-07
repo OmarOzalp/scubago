@@ -3,6 +3,7 @@ import { KELP } from './kelp';
 import { createShoreField, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
 import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallowSteps, type Hull, type Stance } from './marine-bodies';
 import { followerLane, GROUP_STYLES, type GroupStyle } from './marine-groups';
+import { SWIM_RIGS, type SwimRigModel } from './marine-rigs';
 import { OCEAN } from './ocean';
 import { perfReport } from './perf-report';
 import { DIVE_DEPTH, sampleDive, surfaceShift, SWIM_LEVEL } from './ocean-depth';
@@ -620,8 +621,13 @@ const WALL_SLIDE = .15;
 const ONWARD = .26;
 /** The least share of it that is onward round the island's middle (the circle's way): so it never goes back round, even where the shore field's line does. */
 const ONWARD_ROUND = .12;
-/** The quickest a body banks (rad/s). */
-const BANK_SLEW = .55;
+/**
+ * Banking (`roll`): the quickest a body banks (rad/s); how far ahead (s) the turn it leans into is (the turn it is easing into, not the one
+ * it is in, so it leans as it begins a turn); the least a fish or shark leans (rad, its own bankMax at most) in a turn of `floorTurn` rad/s
+ * or more (`slowTurn` of its top turn rate, if less), so a turn reads; and the spring its bank follows: `damping` (a little under critical, so it settles without a wobble) at
+ * `rate` times its species' bankEase.
+ */
+const BANK_SLEW = .8, BANK = { lead: 1, floor: .13, floorTurn: .15, slowTurn: .4, damping: .7, rate: 2 };
 /** The quickest a body's pace may be, swimming and being eased out of land together (a share of its cruising pace). */
 const MOST_PACE = 2.2;
 
@@ -651,6 +657,8 @@ const DIVE_STAGGER = .8;
 /** The most a leap's run-up turns to line up (rad), and how much nimbler it turns while doing so. */
 const LEAP_TURN = .85, LINE_UP = 2;
 
+/** Whether a species swims on a fish's or shark's rig (marine-rigs.ts): what banking's floor is for. */
+const isFinned = (model: MarineModel) => (SWIM_RIGS as Partial<Record<string, { kind: string }>>)[model as SwimRigModel]?.kind === 'shark';
 /** How far a footprint (half-length a along heading h, half-width b across it) reaches toward the unit direction u. */
 const reachToward = (a: number, b: number, hx: number, hz: number, ux: number, uz: number) =>
   Math.hypot(a * (ux * hx + uz * hz), b * (ux * hz - uz * hx));
@@ -794,6 +802,8 @@ type Animal = {
   previous: { x: number; z: number; y: number; heading: number; bank: number; pitch: number; spin: number; travel: number; thrust: number; intent: number };
   /** How hard it is speeding up or easing off toward the pace it aims for, and the turn it sets itself to (its pose's `thrust` and `intent`), as of its last step. */
   thrust: number; intent: number;
+  /** How fast its bank is changing (rad/s), and whether it is a fish or a shark (its rig's: they lean visibly into every turn). */
+  bankRate: number; finned: boolean;
   /** Its depth before any breath at the surface (air-breathers rise from it and settle back to it). */
   level: number;
   /** Its body, how it lives in the water and the room it keeps from the bottom (marine-bodies.ts). */
@@ -1231,6 +1241,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
       vx: Math.sin(heading) * m.cruise, vz: Math.cos(heading) * m.cruise, swum: m.cruise, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: m.cruise, target: m.cruise,
       previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0, travel: m.cruise, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
+      bankRate: 0, finned: isFinned(member.model),
       hull, stance: stanceOf(member.model, member.speciesId), margin, field: steering, world, factor, free: open, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
       pose: { x, y, z, heading, bank: m.tilt * direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
       steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: target, lane: target, low: 0, high: 0, gives: 0 },
@@ -1263,6 +1274,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
         vx: head.vx, vz: head.vz, swum: head.swum, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: head.travel, target: head.speed,
         previous: { x, z, y, heading: head.heading, bank: m.tilt * head.direction, pitch: 0, spin: 0, travel: head.travel, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
+        bankRate: 0, finned: head.finned,
         hull, stance: head.stance, margin: head.margin, field: steering, world: { ...head.world }, factor: head.factor, free, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
         pose: { x, y, z, heading: head.heading, bank: m.tilt * head.direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
         steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: 0, lane: 0, low: 0, high: 0, gives: 0 },
@@ -1634,10 +1646,31 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // (with no room left between the bottom and the surface, riding over the shallows round an islet's reef at the edge of the view, it keeps
     // level as it turns, as it does as it climbs: banked, a wide body's lower wingtip would touch the bottom and its upper one stand out of the water)
     const level = smoothstep(0, LEVEL_ROOM, a.hi - a.lo);
-    const bank = clamp(-a.turn * m.bank + lazy, -m.bankMax, m.bankMax) * (1 - float) * level + display + tiltOf(a) * (1 + .12 * Math.sin(time * TAU / 31 + a.lane)) + Math.PI * float;
-    // Never quicker in a turn than a body banks (an S-bend where the water is tight reverses it in a moment); turning over onto its back is another matter.
-    const toward = (bank - a.bank) * ease(float > 0 ? Math.max(m.bankEase, 1.6) : m.bankEase, STEP);
-    a.bank += float > 0 || display !== 0 ? toward : clamp(toward, -BANK_SLEW * STEP, BANK_SLEW * STEP);
+    // It leans into the turn it is easing into about a second ahead (its turn eases toward what it wants: see advance()), and a fish or a
+    // shark turning at all leans enough to read (BANK.floor, its bankMax at most).
+    const wants = clamp(a.want * m.turnEase, -m.turnRate, m.turnRate), ahead = wants + (a.turn - wants) * Math.exp(-3.2 * m.turnEase * BANK.lead);
+    let lean = -ahead * m.bank;
+    if (a.finned) {
+      // (a slow turner's turns are slower: its floor comes at a share of its top turn rate)
+      const full = Math.min(BANK.floorTurn, BANK.slowTurn * m.turnRate), least = BANK.floor * smoothstep(full * .25, full * .8, Math.abs(ahead));
+      if (Math.abs(lean) < least) lean = -Math.sign(ahead) * least;
+    }
+    const rests = tiltOf(a) * (1 + .12 * Math.sin(time * TAU / 31 + a.lane));
+    const bank = clamp(lean + lazy, -m.bankMax, m.bankMax) * (1 - float) * level + display + rests + Math.PI * float;
+    if (float > 0 || display !== 0) {
+      // Turning over onto its back, or rolling onto its side for a display, as before.
+      a.bank += (bank - a.bank) * ease(float > 0 ? Math.max(m.bankEase, 1.6) : m.bankEase, STEP);
+      a.bankRate = 0;
+    } else {
+      // A spring a little under critical damping (it settles without a wobble), never quicker than a body banks (an S-bend where the water
+      // is tight reverses it in a moment).
+      const w = BANK.rate * m.bankEase, push = w * w * (bank - a.bank) - 2 * BANK.damping * w * a.bankRate;
+      a.bankRate = clamp(a.bankRate + push * STEP, -BANK_SLEW, BANK_SLEW);
+      a.bank += a.bankRate * STEP;
+      // (and the spring never carries it past its deepest bank)
+      const most = m.bankMax * level, off = a.bank - rests;
+      if (Math.abs(off) > most) { a.bank -= Math.sign(off) * Math.min(Math.abs(off) - most, BANK_SLEW * STEP); a.bankRate = 0; }
+    }
     a.spin = barrel(a);
   }
   function remember(a: Animal) {
@@ -1852,7 +1885,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         laneWeight = Math.max(laneWeight, weight);
         // Too narrow to pass side by side: the one swimming higher rises a little, the other sinks a little.
         const shortfall = lateral - lanes.gap;
-        const squeeze = weight * Math.max(smoothstep(0, .35, shortfall), smoothstep(lateral + .4, lateral * .6, Math.abs(now)) * smoothstep(length + .5, length * .8, gap));
+        const squeeze = weight * Math.max(smoothstep(0, .35, shortfall), smoothstep(lateral + .5, lateral * .6, Math.abs(now)) * smoothstep(length + .5, length * .8, gap));
         // (by where each is in the water now: how it lives there, marine-bodies.ts, is not its species' usual depth)
         const other = animals[j], higher = a.y > other.y + 1e-3 || (Math.abs(a.y - other.y) <= 1e-3 && a.lane > other.lane);
         lift = higher ? Math.max(lift, .16 * squeeze) : Math.min(lift, -.1 * squeeze);
@@ -2325,7 +2358,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       a.heading = heading; a.turn = 0; a.want = 0; a.halfTurn = 0; a.bank = tiltOf(a); a.spin = 0;
       a.speed = a.base.cruise; a.slotX = a.x; a.slotZ = a.z;
       a.vx = hx * a.speed; a.vz = hz * a.speed; a.swum = a.travel = a.target = a.speed; a.stall = 0;
-      a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0; a.thrust = a.intent = 0;
+      a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0; a.thrust = a.intent = a.bankRate = 0;
       a.sunk = sink(a, time);
       a.worldY = a.y + SWIM_LEVEL - a.sunk;
       remember(a);

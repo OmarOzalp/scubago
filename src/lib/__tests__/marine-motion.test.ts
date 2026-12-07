@@ -68,7 +68,8 @@ test('turns build and settle smoothly at simulator frame rates', () => {
       // Never faster than the species' top turn rate, and turning speeds up or eases off gradually.
       expect(Math.abs(Math.atan2(Math.sin(next.heading - p.heading), Math.cos(next.heading - p.heading)))).toBeLessThanOrEqual(m.turnRate * .05 + 1e-6);
       expect(Math.abs(next.turn - p.turn)).toBeLessThan(m.turnRate * .5);
-      expect(Math.abs(next.bank - p.bank)).toBeLessThan(.03);
+      // (a body banks no quicker than BANK_SLEW, .8 rad/s: a turn reads)
+      expect(Math.abs(next.bank - p.bank)).toBeLessThan(.045);
       expect(Math.hypot(next.x - p.x, next.z - p.z)).toBeLessThan(m.cruise * (1 + m.swing + .08) * (1 + m.surge) * .05 + 1e-6);
     });
   }
@@ -443,4 +444,26 @@ describe('an animal\'s pose tells how it really swims', () => {
       for (const other of [runs[0][k], runs[2][k]]) { const [m, sd] = stats(other); expect(Math.abs(m - m60)).toBeLessThan(.05); expect(Math.abs(sd - s60)).toBeLessThan(.05); }
     }
   });
+});
+
+test('a grey reef shark leans visibly into its turns, at the phones\' 30 steps a second too, and never past its deepest bank', () => {
+  const models: MarineModel[] = ['whale-shark', 'grey-reef-shark', 'green-turtle', 'reef-manta', 'oceanic-whitetip', 'scalloped-hammerhead', 'bottlenose-dolphin', 'great-white-shark'];
+  for (const cadence of [60, 30]) {
+    const motion = createMarineMotion(school(models), 3, { shape: 'reef', seed: .3, cadence });
+    const banks = models.map(() => [] as number[]);
+    for (let step = 1; step <= 240 * 60; step++) {
+      motion.step(1 / 60, true);
+      if (step % 15 || step < 600) continue;
+      models.forEach((model, lane) => {
+        const bank = Math.abs(motion.get(lane)!.bank - MOVEMENT[model].tilt);
+        banks[lane].push(bank);
+        expect(bank).toBeLessThanOrEqual(MOVEMENT[model].bankMax + 1e-6);
+      });
+    }
+    const median = (lane: number) => [...banks[lane]].sort((a, b) => a - b)[banks[lane].length >> 1] * 180 / Math.PI;
+    // (it used to lean 3 degrees half the time, the great white 3 and the whale shark 1: too little to see on a phone)
+    expect(median(1)).toBeGreaterThanOrEqual(6);
+    expect(median(7)).toBeGreaterThanOrEqual(6);
+    expect(median(0)).toBeGreaterThanOrEqual(3);
+  }
 });
