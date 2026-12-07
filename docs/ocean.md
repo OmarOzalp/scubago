@@ -53,11 +53,50 @@ first sinks into the blue, then fades head first. Pitch follows the animal's
 actual rise and fall, and its gentle vertical drift runs on its own clock,
 separate from the waves.
 
+**Caustics.** At full quality a web of sunlight, the light the waves focus, drifts over
+the sand of the shallows and the backs of animals near the surface (`caustics`;
+`oceanCaustics` in `ocean-mesh.ts`). It is texture-free: two crossing, gently warped
+sine patterns, bright only where they cancel, which draws thin curved lines round
+rounded cells (seven sines a pixel, no texture taps). On the seabed it brightens the
+sand under water, fading with depth (`caustics.depth`) and gone over the dry beach; on
+an animal it lights what faces up, before the water's depth tint, so it too fades with
+depth; the reef's rocks and coral take it the same way. It is drawn by the seabed's and
+the animals' own shaders: no extra pass (the full-screen caustic pass removed in
+September 2026 stays removed), and it moves with the water clock, so it holds still
+when the scene is paused or still for Reduce Motion. It is switched on per frame
+(`setOceanCaustics`, in `WaterSurface`) only at full quality and only while the quality
+governor is at its first step: the first step down in resolution turns it off too. The
+lite tier has none (its baked ocean and its animals' shaders have no code for it).
+
+**The animals' light.** On top of the island's hemisphere and sun, every animal's
+material (`animal-shading.ts`; the tuna's too) has a painted rather than plain matte
+look: a soft, wrapped step for the sun (it reaches a little past the shoulder, then the
+shade falls off over a short band), counter-shading from world up (a paler belly, lit by
+light bounced off the sand), a narrow sheen of the sun on wet skin whose strength is the
+species' own (`SHEEN`: glossy dolphins, orcas and seals, silver trevally and tarpon,
+polished turtle shells, matte octopus and cuttlefish), and in the water a rim: the
+silhouette's edge on the side toward the sun catches the light in a pale tint of the
+island's shallow water, and the far edge darkens a shade, so a body stands out from the
+blue as a rounded form. The rim is mixed in, never added, and weakens in murkier water.
+The close-up (no water) has the light and the sheen but no rim. The reef's rocks, coral
+and wreck share the animals' program with a look of 0, which leaves them plain diffuse.
+
+**Shadows.** Animals over the lagoon and the shelf cast a soft oval of shade on the
+sand where the sun throws it (`marine-shadow.ts`, `marine-shadows.tsx`): darkest and
+tightest for one lying on the bottom (the octopus, the cuttlefish), paler, wider and
+farther off along the sun's slant the higher it swims (gone at `reach`), none over water
+deeper than `deep` or for an animal on a dive. One instanced mesh per island, drawn
+straight after the seabed in the opaque pass without depth testing, so the coast, rocks
+and animals drawn later cover it; it keeps the canvas's alpha opaque (a lowered alpha let
+the page show through and paled it). Full quality only.
+
 **Cost.** The ocean adds two draw calls, the surface (about 3,900 triangles) and
 the seabed (about 4,600). Waves are evaluated per vertex, and reflection and foam
 break-up are per vertex too. Each surface or seabed pixel does one depth-map
-lookup, one facet normal and a few blend terms. There are no render targets,
-screen reads or post-processing, and animals add no draw calls.
+lookup, one facet normal and a few blend terms, plus the caustics' seven sines at full
+quality. There are no render targets, screen reads or post-processing. Animals add no
+draw calls for their light or caustics; their shadows add one per island, and none while
+no animal is over shallow water or the island is out of view.
 
 ## Islands in one ocean
 
@@ -120,7 +159,8 @@ keeps the palette, halo, waves and animal tinting, but:
 - the static seabed and water colors are baked into one texture per level, and the ocean is
   drawn as a single opaque layer over the wave lattice;
 - facet shading is held flat per triangle and highlights are evaluated per vertex;
-- animals skip the per-vertex wave math and take the surface tint in their own shader.
+- animals skip the per-vertex wave math and take the surface tint in their own shader;
+- no caustics and no animal shadows (the animals keep their light, sheen and rim).
 
 On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Force a tier with
 `EXPO_PUBLIC_SCENE_QUALITY=lite` or `full`, then restart Metro with `--clear`. See
@@ -139,6 +179,9 @@ On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Forc
 | More or less reflection | `reflection.strength` | `specular.strength` for the facet highlights |
 | Crisper or softer facets | `facetShading` | `specular.softness` (0 = crisp, 1 = smooth) |
 | Less shore foam | `foam.strength` (0 disables it) | `foam.depth` for the band width |
+| Subtler caustics | `caustics.strength` (0 disables them) | `caustics.depth` to keep them nearer the surface; `caustics.scale` for finer cells |
+| Glossier or duller animals | the species' `SHEEN` (strength, sharpness) in `animal-shading.ts` | `ANIMAL_LOOK` for every other animal; its last term is the rim |
+| Darker or softer shadows | `MARINE_SHADOW.opacity` (`src/lib/marine-shadow.ts`) | `reach` for how high an animal still casts one; `deep` for how deep the water may be |
 
 Keep `specular.tilt` above about three times `specular.spread`. Otherwise flat
 water catches the sun too, and the whole surface washes out.
@@ -148,7 +191,8 @@ water catches the sun too, and the whole surface washes out.
 ```sh
 npx jest src/lib/__tests__/ocean.test.ts   # calm, traveling, unsynchronized waves; seabed profile; palettes
 npm run verify:ocean       # real meshes and depth maps for levels 1–6: budgets, shoaling, depth
-npm run verify:underwater  # every GLB: dive fade orientation, private materials, shared ocean uniforms
+npm run verify:underwater  # every GLB: dive fade orientation, private materials, shared ocean uniforms, the animals' light and caustics
+npx jest src/lib/__tests__/marine-shadow.test.ts   # shadows: darker on the bottom, paler and wider higher up, none in the deep
 ```
 
 Native frame timing with the new ocean has not been measured on a device or the

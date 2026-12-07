@@ -1310,3 +1310,30 @@ still flat at 4x before 2 s is the web's page rendered ahead of its scripts; a p
 Home's island at the first level; a collection that turns out to be at another level goes live at once.
 
 Not done: a designed arrival for the explorer's first open (its islands' places are empty while their coasts build, as before).
+
+## The animals' look: light, caustics, shadows and eyes (December 2026)
+
+What changed (details in `docs/ocean.md` and `docs/marine-species-art.md`): the animals' shaders gained a wrapped
+sun, counter-shading, a per-species sheen and, in the water, a rim (`animal-shading.ts`); caustics light the shallows'
+sand and the backs of animals near the surface at full quality, while the governor is at its first step; animals over
+the lagoon and shelf cast soft shadows (one instanced draw call per island, full quality); every eye has a painted
+catch-light, and the clownfish's far eye no longer shows over its head. The caustics are per object, in the seabed's and
+the animals' own shaders: the full-screen caustic pass removed in September 2026 is not back. No new packages, textures
+or render targets. Program keys moved to `marine-ocean-water-v5` and `marine-school-v2`; the close-up's animals have
+their own (`marine-animal-v1`). The warm-up still links exactly the programs the scene needs (`scripts/verify-warm-up.mjs`:
+full 14, lite 13); the shadows' small shader is not warmed, as the splashes' is not.
+
+Measured with the app's own report (`/perf`), Chromium on SwiftShader (a CPU renderer: not a phone, and per-pixel ALU
+costs far more there than on a GPU), the quality governor off (`EXPO_PUBLIC_QUALITY_GOVERNOR=0`) so both builds draw at
+the same resolution, the demo log, the last 240 frames after a steady run; before = `8d1f73c`, alternating runs:
+
+| Scene | Before, p50 frame (runs) | After, p50 frame (runs) | JS a frame, mean (before / after) |
+| --- | --- | --- | --- |
+| Home card, 1280 x 800 window | 116.5, 111.2, 115.6, 113.0 ms | 116.6, 130.7, 119.4, 121.2 ms | 2.5 / 2.5 ms |
+| Explorer, 640 x 480 window | 168.7, 150.6, 151.1, 157.5 ms | 167.3, 167.2, 164.8, 166.3 ms | 4.0 / 4.5 ms |
+
+About 5% (Home) and 8% (explorer) slower on SwiftShader, almost all of it the caustics' sines on every seabed pixel;
+JavaScript a frame is within noise (the shadows' layout is a few lookups per animal). Draw calls: one more per island with
+an animal over shallow water. With the governor on, the same SwiftShader run steps down at once and the caustics go off
+with the first step. Phones: unmeasured; if a phone's report shows the GPU ladder stepping where it did not before, the
+caustics' strength (or turning them off below a GPU class) is the lever, then the shadows.

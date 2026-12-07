@@ -295,7 +295,7 @@ float oceanNoise(vec2 p) {
 }`;
 
 /**
- * Caustics: the web of bright lines the waves focus onto what lies under them, shifting as they pass. Texture-free and cheap (eight
+ * Caustics: the web of bright lines the waves focus onto what lies under them, shifting as they pass. Texture-free and cheap (seven
  * sines a pixel): two crossing, gently warped wave patterns, bright only where they cancel, which draws a network of thin, curved
  * lines round rounded cells. 0 to 1. Only for shaders whose caustics are on (\`uOceanCaustics.x\` > 0: full quality).
  */
