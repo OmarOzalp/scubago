@@ -1,10 +1,11 @@
 import { expect, test } from '@jest/globals';
 import { createShoreField, type IslandShape } from '../island-outline';
 import { hullOf, marginOf, tooShallow, tooShallowCells } from '../marine-bodies';
-import { MOVEMENT, STEEPEST_BOTTOM } from '../marine-motion';
+import { createMarineMotion, MOVEMENT, seaWater, STEEPEST_BOTTOM } from '../marine-motion';
 import { createSeabed, edgeSide, FIELD_GRID, openedCells } from '../seabed';
 import { SCHOOL_SHELF, shelfWater } from '../shelf-water';
 import { frame, TAU, worldFor, type World } from '../steering';
+import { swimScenes } from '../../test-support/swim-clearance';
 
 // The animals' water worked out a cheaper way (a whole grid at once, only the sign where only the sign is asked, the thin streaks opened
 // without two more fields) gives exactly what it gave before: the same cells too shallow, the same side of their edge, the same opening.
@@ -77,4 +78,49 @@ test('the ocean a big body keeps to on a wide shelf is as it was', () => {
   }
   // (some of them are given a wider ocean, so that way is checked too)
   expect(wider).toBeGreaterThan(2);
+});
+
+// A body's water is the water that joins the open sea round the island (seaWater): pockets of it cut off behind water too shallow for
+// it are no place for it to start, or to be steered round and round.
+test('only the water that joins the open sea by a way wide enough to swim is a body\'s: a pocket cut off from it counts as too shallow', () => {
+  const blank = () => new Uint8Array(columns * rows);
+  // A ring of shallows round a pocket in the middle of the grid, and the open sea outside it.
+  const cells = blank(), ci = columns >> 1, cj = rows >> 1;
+  for (let j = 0, n = 0; j < rows; j++) for (let i = 0; i < columns; i++, n++) { const r = Math.max(Math.abs(i - ci), Math.abs(j - cj)); if (r >= 3 && r <= 5) cells[n] = 1; }
+  const sea = seaWater(cells), at = (i: number, j: number) => sea[j * columns + i];
+  expect(at(ci, cj)).toBe(1); // the pocket
+  expect(at(ci + 4, cj)).toBe(1); // the shallows round it
+  expect(at(ci + 7, cj)).toBe(0); // the sea outside
+  expect(at(0, 0)).toBe(0);
+  // Joined only corner to corner is not joined.
+  const corner = cells.slice();
+  corner[(cj + 5) * columns + ci + 5] = 0; corner[(cj + 4) * columns + ci + 4] = 0; corner[(cj + 3) * columns + ci + 3] = 0;
+  expect(seaWater(corner)[cj * columns + ci]).toBe(1);
+  // A channel through the shallows joins it to the sea, if it is wide enough to swim along (three cells, three quarters of a unit).
+  const channel = cells.slice(), narrow = cells.slice();
+  for (let i = ci + 3; i <= ci + 5; i++) { narrow[cj * columns + i] = 0; for (let j = cj - 1; j <= cj + 1; j++) channel[j * columns + i] = 0; }
+  expect(seaWater(channel)[cj * columns + ci]).toBe(0);
+  expect(seaWater(channel)[cj * columns + ci + 4]).toBe(0);
+  expect(seaWater(narrow)[cj * columns + ci]).toBe(1);
+  // (the water up against the shallows is the body's all the same: only what lies beyond a narrow way is not)
+  expect(seaWater(cells)[cj * columns + ci + 6]).toBe(0);
+  // Nothing of it reaches the sea: what there is is kept.
+  const walled = blank().fill(1);
+  walled[cj * columns + ci] = 0;
+  expect(seaWater(walled)).toBe(walled);
+});
+
+test.each(['reef', 'kelp', 'volcanic', 'mangrove', 'wreck'] as IslandShape[])('at the %s island every animal starts in the water that joins the open sea, at every level', (shape) => {
+  const scenes = swimScenes();
+  for (let level = 1; level <= 6; level++) {
+    for (const scene of scenes) {
+      const motion = createMarineMotion(scene.models.map((model, lane) => ({ model, lane, speciesId: scene.species?.[lane] })), level, { shape });
+      for (const { lane, index } of motion.swimmers) {
+        const seen = motion.inspect(lane);
+        if (!seen || index) continue;
+        // (judged where it is: its own water, looked up where the camera shows it)
+        expect(seen.free(seen.x, seen.z)).toBeGreaterThanOrEqual(0);
+      }
+    }
+  }
 });

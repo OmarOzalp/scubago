@@ -1,4 +1,4 @@
-import { expect, test } from '@jest/globals';
+import { describe, expect, it, test } from '@jest/globals';
 import { flatSeabed } from '../../test-support/flat-seabed';
 import { shoreDistance, shorePolygons, type IslandShape } from '../island-outline';
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMember } from '../marine-motion';
@@ -337,4 +337,46 @@ test('every animal goes round the whole island, its own way round: a lap in good
   }
   // Some go round one way, some the other.
   expect(ways).toEqual(new Set([1, -1]));
+});
+
+// Nobody beats its tail in place against nothing: an animal pressed against the edge of the water it fits in slides along it, and one
+// that stalls all the same (a dead end of its water, a pinch narrower than it) is freed by the watchdog, first steered for deeper water,
+// then turned about. The scenes where animals used to stall, at the simulation's usual cadence and the phones' half one.
+describe('no animal swims in place', () => {
+  const others: MarineModel[] = ['whale-shark', 'grey-reef-shark', 'green-turtle', 'reef-manta', 'oceanic-whitetip', 'bumphead-parrotfish', 'napoleon-wrasse'];
+  const among = (model: MarineModel, lane: number) => { const models = [...others]; models.splice(lane, 0, model); return school(models); };
+  const demo: MarineMember[] = [
+    { model: 'day-octopus', lane: 0, speciesId: 'mimic-octopus' }, { model: 'day-octopus', lane: 1, speciesId: 'coconut-octopus' },
+    { model: 'giant-cuttlefish', lane: 2 }, { model: 'oceanic-whitetip', lane: 3 }, { model: 'reef-fish', lane: 4, speciesId: 'crocodilefish' },
+    { model: 'grey-reef-shark', lane: 5 }, { model: 'whale-shark', lane: 6 }, { model: 'bumphead-parrotfish', lane: 7, group: 3 },
+  ];
+  type Scene = [string, MarineMember[], number, number, boolean];
+  const scenes: Scene[] = [
+    ['the demo log\'s Home, its reef fish', demo, 1, .37, true],
+    ...[1, 2, 3].map((level): Scene => [`a garibaldi at level ${level}`, among('garibaldi', 4), level, .3, false]),
+    ...[5, 6].map((level): Scene => [`a southern stingray at level ${level}`, among('southern-stingray', 7), level, .3, false]),
+    ['a reef fish at level 6', among('reef-fish', 0), 6, .3, false],
+  ];
+  it.each(scenes.flatMap(([name, members, level, seed, withSchool]) => [60, 30].map((cadence) => [`${name}, ${cadence} steps a second`, members, level, seed, withSchool, cadence] as const)))(
+    '%s', (_name, members, level, seed, withSchool, cadence) => {
+      const motion = createMarineMotion(members, level, { shape: 'reef', seed, school: withSchool, cadence });
+      const track = new Map<number, { x: number; z: number; pace: number }[]>();
+      let worst = Infinity;
+      for (let step = 1; step <= 240 * 20; step++) {
+        motion.step(.05, true);
+        if (step % 10) continue;
+        for (const { lane } of motion.swimmers) {
+          const seen = motion.inspect(lane), pose = motion.get(lane);
+          if (!seen || !pose) continue;
+          const h = track.get(lane) ?? [];
+          track.set(lane, h);
+          h.push({ x: pose.x, z: pose.z, pace: seen.speed / seen.m.cruise });
+          // Over any 20 s (after the first 10 s), swimming at over half its cruise, it gets somewhere.
+          if (h.length <= 40 || step < 200) continue;
+          const then = h[h.length - 41], pace = h.slice(-40).reduce((sum, q) => sum + q.pace, 0) / 40;
+          if (pace > .5) worst = Math.min(worst, Math.hypot(pose.x - then.x, pose.z - then.z));
+        }
+      }
+      expect(worst).toBeGreaterThan(.15);
+    });
 });
