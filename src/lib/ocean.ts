@@ -190,6 +190,28 @@ export function waveOffset(x: number, z: number, time: number, config: OceanConf
   return { x: ox, y: oy, z: oz };
 }
 
+/** How many numbers each wave has in a slope's terms (waveSlope): its direction (x, z), wavenumber, amplitude, angular speed and phase. */
+export const SLOPE_STRIDE = 6;
+/** The waves' terms for waveSlope, from a config (the shaders' own uniforms hold the same numbers: oceanSlopeTerms in ocean-mesh.ts). */
+export function waveSlopeTerms(config: OceanConfig = OCEAN) {
+  return Float64Array.from(waveTerms(config).flatMap((w) => [w.dx, w.dz, w.k, w.amplitude, w.omega, w.phase]));
+}
+
+/**
+ * CPU twin of the shaders' `oceanSlope` (ocean-mesh.ts): the surface's slope (x and z) at (x, z) at `time`, into `out` (nothing made: it is
+ * read once a draw for every animal). `terms` are SLOPE_STRIDE numbers a wave (waveSlopeTerms).
+ */
+export function waveSlope<T extends { x: number; y: number }>(terms: ArrayLike<number>, x: number, z: number, time: number, out: T): T {
+  let sx = 0, sz = 0;
+  for (let i = 0; i + SLOPE_STRIDE <= terms.length; i += SLOPE_STRIDE) {
+    const dx = terms[i], dz = terms[i + 1], k = terms[i + 2];
+    const s = terms[i + 3] * k * Math.cos(k * (dx * x + dz * z) - terms[i + 4] * time + terms[i + 5]);
+    sx += dx * s; sz += dz * s;
+  }
+  out.x = sx; out.y = sz;
+  return out;
+}
+
 /**
  * Slow, irregular variation of the shelf width around the coast, so the shallows read as
  * reef geology instead of a uniform ring (above 1 the shelf reaches farther out).

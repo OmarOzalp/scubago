@@ -3,7 +3,7 @@ import {
   Uint16BufferAttribute, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three';
 import type { Habitat } from '@/lib/home';
-import { OCEAN, waveTerms, type OceanConfig } from '@/lib/ocean';
+import { OCEAN, SLOPE_STRIDE, waveTerms, type OceanConfig } from '@/lib/ocean';
 import type { OceanIsland } from '@/lib/seabed';
 import { DEPTH, depthTexels, OCEAN_REGIONS, waterVertices } from '@/lib/seabed-depth';
 import { hash, type WaterExtent } from '@/lib/seabed-lattice';
@@ -154,6 +154,13 @@ export function islandOceanUniforms(ocean: OceanUniforms, habitat: Habitat, conf
 }
 const clarityOf = (p: OceanConfig['palettes'][Habitat], config: OceanConfig) =>
   ('clarity' in p ? p.clarity : undefined) ?? { visibility: config.underwater.visibility, seabed: config.seabedVisibility, opacity: [config.opacity.shallow, config.opacity.deep] as const };
+
+/** The waves' terms for waveSlope (ocean.ts), from these uniforms: the very numbers the shaders' oceanSlope reads. */
+export function oceanSlopeTerms(uniforms: OceanUniforms) {
+  const a = uniforms.uOceanWaveA.value, b = uniforms.uOceanWaveB.value, terms = new Float64Array(a.length * SLOPE_STRIDE);
+  a.forEach((wave, i) => terms.set([wave.x, wave.y, wave.z, wave.w, b[i].x, b[i].z], i * SLOPE_STRIDE));
+  return terms;
+}
 
 /** Advance the shared water clock (the waves, foam and animal wobble all follow it). */
 export function setOceanTime(uniforms: OceanUniforms, time: number) {

@@ -23,7 +23,7 @@ import { buildKelpGeometry, KELP_DETAIL } from '../src/components/home/three/kel
 import { KELP, kelpPlants } from '../src/lib/kelp.ts';
 import { buildSeagrassGeometry } from '../src/components/home/three/seagrass-geometry.ts';
 import { SEAGRASS, seagrassTufts } from '../src/lib/seagrass.ts';
-import { OCEAN } from '../src/lib/ocean.ts';
+import { OCEAN, waveSlope, waveSlopeTerms } from '../src/lib/ocean.ts';
 
 const ocean = createOceanUniforms('island');
 const MODELS = ['shark', 'manta', 'reef-fish', 'whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
@@ -102,6 +102,17 @@ for (const name of MODELS) {
     const grade = gradeOf([original.material].flat()[0].userData.animalLook);
     assert.deepEqual([shader.uniforms.diveTone.value.y, shader.uniforms.diveTone.value.z, shader.uniforms.diveTone.value.x], [...grade], `${name}: not its model's grade`);
     assert(shader.uniforms.diveTone.value.w > .005 && shader.uniforms.diveTone.value.w < .95, `${name}: average shade ${shader.uniforms.diveTone.value.w}`);
+    // Refraction: the waves' slope worked out once a draw on the CPU, at its middle, where the shader read it at every vertex (never per vertex now).
+    assert(shader.vertexShader.includes('vec2 oceanShift = diveSlope * (uOceanDistortion * vOceanDepth);') && !/oceanSlope\(/.test(shader.vertexShader.replace('vec2 oceanSlope(vec2 p)', '')), `${name}: the waves' slope must not be read per vertex`);
+    assert.notEqual(object.onBeforeRender, Object.getPrototypeOf(object).onBeforeRender, `${name}: no slope worked out before a draw`);
+    const placed = object.matrixWorld.clone();
+    object.matrixWorld.makeTranslation(1.7, -.5, -2.3);
+    ocean.uOceanTime.value = 37.25;
+    object.onBeforeRender(null, null, null, object.geometry, material, null);
+    const expected = waveSlope(waveSlopeTerms(), 1.7, -2.3, 37.25, { x: 0, y: 0 });
+    assert(Math.abs(shader.uniforms.diveSlope.value.x - expected.x) < 1e-12 && Math.abs(shader.uniforms.diveSlope.value.y - expected.y) < 1e-12, `${name}: the slope before a draw is not the waves' at its middle`);
+    ocean.uOceanTime.value = 0;
+    object.matrixWorld.copy(placed);
     assert(shader.vertexShader.includes('vOceanXZ = oceanWorld.xz;'));
     assert.equal(shader.uniforms.uOceanCaustics, ocean.uOceanCaustics, `${name}: caustics must follow the scene's switch`);
     assert.equal(shader.uniforms.uOceanDeep, ocean.uOceanDeep);
@@ -120,6 +131,7 @@ for (const name of MODELS) {
     // Lite has no surface layer to unveil from: it lays less of its own veil on an animal instead (a prop keeps all of it).
     assert(shader.fragmentShader.includes('uOceanOpacity.y * mix(.85, .40, animalLook.x)') && !shader.fragmentShader.includes('oceanUnveil'), `${name}: lite's veil`);
     assert(shader.fragmentShader.includes('vOceanHaze * mix(1.0, .60, animalLook.x)'), `${name}: lite animals must take .6 of the haze`);
+    assert.equal(object.onBeforeRender, Object.getPrototypeOf(object).onBeforeRender, `${name}: lite animals have no refraction to work out`);
     assert(shader.fragmentShader.includes('diffuseColor.a *= 1.0 - submersion'));
     // Lite animals have the animals' light but no caustics (the lite ocean has none either).
     assert(shader.fragmentShader.includes('float animalRim = 1.0 - saturate(') && !shader.fragmentShader.includes('oceanCaustics('), `${name}: lite animals must not draw caustics`);
@@ -187,8 +199,8 @@ for (const name of MODELS) {
       assert.equal(shader.uniforms.diveReef.value, 0, `${name}: an open-water animal must have the reef's work switched off`);
       assert(/if \(diveReef > \.5\) \{\s*\/\/ The part of it inside a den[^\n]*\n[^\n]*discard;\s*\}/.test(shader.fragmentShader), `${name}: the den cut must wait on the reef flag`);
       assert(shader.fragmentShader.includes('if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed'));
-      // The waves refract the whole animal together: their slope is read at its middle, never per vertex (which bent long bodies).
-      assert(shader.vertexShader.includes('oceanSlope((modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz)') && !shader.vertexShader.includes('oceanSlope(oceanWorld.xz)'));
+      // The waves refract the whole animal together: their slope is read at its middle (on the CPU, once a draw), never per vertex (which bent long bodies).
+      assert(shader.vertexShader.includes('vec2 oceanShift = diveSlope *') && !shader.vertexShader.includes('oceanSlope(oceanWorld.xz)') && !shader.vertexShader.includes('oceanSlope((modelMatrix'));
       assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v6');
     });
   }

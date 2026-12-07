@@ -1,20 +1,22 @@
 import { BufferGeometry, Float32BufferAttribute, Material, Object3D, Vector2, Vector3, Vector4, type Color, type Mesh } from 'three';
+import { waveSlope } from '@/lib/ocean';
 import { animalRimGLSL, gradeOf, lookUniform, NO_GRADE, shadeAnimal, type AnimalLook } from './animal-shading';
-import { createOceanUniforms, OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
+import { createOceanUniforms, OCEAN_SHADER_CHUNKS, oceanSlopeTerms, type OceanUniforms } from './ocean-mesh';
 
 /**
  * Vertex GLSL, after `#include <project_vertex>` with the vertex's world position in
  * `oceanWorld`: its depth below the moving surface, a slight refraction shift for deeper
  * vertices (full quality only; lite measures from the calm surface level), and the top and
- * bottom haze. Shared with the tuna school (school-material.ts) and the kelp. `anchor` is where
- * the waves' slope is read for the shift (GLSL, world x and z): each vertex's own, or one point for
- * a whole animal, so the waves move it as one rather than bending a long body along its length.
+ * bottom haze. Shared with the tuna school (school-material.ts) and the kelp. `slope` is the
+ * waves' slope for the shift (GLSL vec2): read at each vertex's own place, or one for a whole
+ * animal (worked out on the CPU once a draw: prepareUnderwater), so the waves move it as one
+ * rather than bending a long body along its length.
  */
-export const underwaterVertexGLSL = (lite: boolean, anchor = 'oceanWorld.xz') => `${lite ? `
+export const underwaterVertexGLSL = (lite: boolean, slope = 'oceanSlope(oceanWorld.xz)') => `${lite ? `
               vOceanDepth = max(0.0, uOceanSurface - oceanWorld.y);` : `
               // Depth below the moving surface; the waves bend the view of deeper animals a little more.
               vOceanDepth = max(0.0, uOceanSurface + oceanWave(oceanWorld.xz).y - oceanWorld.y);
-              vec2 oceanShift = oceanSlope(${anchor}) * (uOceanDistortion * vOceanDepth);
+              vec2 oceanShift = ${slope} * (uOceanDistortion * vOceanDepth);
               mvPosition.xyz += (viewMatrix * vec4(oceanShift.x, 0.0, oceanShift.y, 0.0)).xyz;
               gl_Position = projectionMatrix * mvPosition;`}
               // The same haze as the water at the top and bottom of the view.
@@ -154,6 +156,11 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
   for (const mesh of meshes) for (const material of [mesh.material].flat()) if (grade === NO_GRADE) grade = gradeOf((material.userData as { animalLook?: AnimalLook }).animalLook);
   const setTone = (brightness: number, saturation: number, contrast: number) => { tone.value.x = brightness * grade[2]; tone.value.y = saturation * grade[0]; tone.value.z = contrast * grade[1]; };
   setTone(1, 1, 1);
+  // Full quality: the waves' slope at the animal's middle, worked out once a draw on the CPU (as the shader did at every vertex, the same number each time).
+  const slope = { value: new Vector2() }, waves = lite ? null : oceanSlopeTerms(ocean);
+  const middle = (mesh: Mesh) => point.setFromMatrixPosition(mesh.matrixWorld);
+  const first = meshes.length ? middle(meshes[0]).clone() : point.clone();
+  const apart = meshes.some((mesh) => middle(mesh).distanceToSquared(first) > 1e-12);
   const alongs: Float32Array[] = [];
   meshes.forEach((object, m) => {
     const geometry = object.geometry.clone();
@@ -179,9 +186,9 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
         const look = lookUniform(material.userData);
         material.onBeforeCompile = (shader) => {
           // The water's uniforms are shared objects, so every animal follows the same waves and palette.
-          Object.assign(shader.uniforms, ocean, { diveDepth: depth, surfacing, diveReef: reefOn, diveHide: hide, diveTone: tone, diveBias: bias, diveSeabed: seabed });
+          Object.assign(shader.uniforms, ocean, { diveDepth: depth, surfacing, diveReef: reefOn, diveHide: hide, diveTone: tone, diveBias: bias, diveSeabed: seabed, diveSlope: slope });
           shadeAnimal(shader, look, false, true);
-          shader.vertexShader = `attribute float diveAlong;\nuniform float diveDepth;\nuniform float surfacing;\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
+          shader.vertexShader = `attribute float diveAlong;\nuniform float diveDepth;\nuniform float surfacing;\nuniform vec2 diveSlope;\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
 varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.waves}\n${shader.vertexShader}`
             .replace('#include <begin_vertex>', `#include <begin_vertex>
               // The fade waits until the dive is under way, so the animal first sinks into the blue.
@@ -190,7 +197,7 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
               float emergence = smoothstep(0.0, .45, (1.0 - diveFade) * 1.45 - (1.0 - diveAlong));
               submersion = mix(submersion, 1.0 - emergence, surfacing);`)
             .replace('#include <project_vertex>', `#include <project_vertex>
-              vec4 oceanWorld = modelMatrix * vec4(transformed, 1.0);${underwaterVertexGLSL(lite, '(modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz')}
+              vec4 oceanWorld = modelMatrix * vec4(transformed, 1.0);${underwaterVertexGLSL(lite, 'diveSlope')}
               // Reef: drawn farther back than it is (see ReefLook), and where along its body each fragment is.
               if (diveReef > .5) gl_Position.z -= projectionMatrix[2][2] * diveBias * gl_Position.w;
               vDiveAlong = diveAlong;${lite ? '' : `
@@ -225,6 +232,17 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
     };
     object.material = Array.isArray(object.material) ? object.material.map(own) : own(object.material);
     object.renderOrder = 1;
+    if (waves) {
+      // Read just before each draw of it, at this mesh's own middle, where the shader read it: every mesh of an animal's model has the
+      // same middle, so the materials its meshes share always hold the slope of the one being drawn (three.js uploads a material's
+      // uniforms only when the material changes). Parts placed apart that share a material (a reef creature's) read it at their whole's middle instead.
+      const before = object.onBeforeRender, plain = before === Object3D.prototype.onBeforeRender, at = apart ? instance : object;
+      object.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
+        const m = at.matrixWorld.elements;
+        waveSlope(waves, m[12], m[14], ocean.uOceanTime.value, slope.value);
+        if (!plain) before.call(this, renderer, scene, camera, geometry, material, group);
+      };
+    }
   });
   if (source && !known) measured.set(source, { luma, colors, along: alongs });
   return {

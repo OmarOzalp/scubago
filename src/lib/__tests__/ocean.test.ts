@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { OCEAN, seabedProfile, shelfStretch, waveOffset, type OceanConfig } from '../ocean';
+import { OCEAN, seabedProfile, shelfStretch, waveOffset, waveSlope, waveSlopeTerms, waveTerms, type OceanConfig } from '../ocean';
 
 const layers = Object.entries(OCEAN.waves);
 const only = (name: string): OceanConfig => ({
@@ -44,6 +44,41 @@ test('layers cross at different angles and unrelated rhythms, so the surface nev
   }
   // The broad swell is the longest, tallest layer; smaller layers ride on it.
   expect(layers.every(([, wave]) => wave.wavelength <= OCEAN.waves.large.wavelength && wave.amplitude <= OCEAN.waves.large.amplitude)).toBe(true);
+});
+
+test('the waves’ slope worked out on the CPU for each animal is what the shader worked out at every vertex', () => {
+  // The GLSL the animals no longer run per vertex (ocean-mesh.ts' oceanSlope, read at the animal's middle), in the GPU's 32-bit floats:
+  //   s += a.xy * (a.w * a.z * cos(a.z * dot(a.xy, p) - b.x * uOceanTime + b.z));
+  // (`f` rounds to the GPU's 32-bit floats; as the identity, the same formula in doubles)
+  const shader = (x: number, z: number, time: number, f: (v: number) => number = Math.fround) => {
+    let sx = 0, sz = 0;
+    for (const w of waveTerms()) {
+      const [dx, dz, k, amplitude, omega, phase] = [w.dx, w.dz, w.k, w.amplitude, w.omega, w.phase].map(f);
+      const s = f(f(amplitude * k) * f(Math.cos(f(f(f(k * f(f(dx * f(x)) + f(dz * f(z)))) - f(omega * f(time))) + phase))));
+      sx = f(sx + f(dx * s)); sz = f(sz + f(dz * s));
+    }
+    return { x: sx, y: sz };
+  };
+  const terms = waveSlopeTerms(), out = { x: 0, y: 0 };
+  // (a fixed sequence of anchors over the explorer's whole ocean and times over a long session of the water clock)
+  let seed = 7, worst = 0;
+  const next = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 2000; i++) {
+    const x = (next() - .5) * 60, z = (next() - .5) * 60, time = next() * 1800;
+    const gpu = shader(x, z, time), cpu = waveSlope(terms, x, z, time, out);
+    worst = Math.max(worst, Math.abs(cpu.x - gpu.x), Math.abs(cpu.y - gpu.y));
+    // The same formula: exactly the same number, in doubles.
+    const same = shader(x, z, time, (v) => v);
+    expect(Math.abs(cpu.x - same.x) + Math.abs(cpu.y - same.y)).toBeLessThan(1e-15);
+  }
+  // Within the shader's own rounding (its phase, in 32-bit floats, loses digits as the clock runs; the CPU's does not).
+  expect(worst).toBeLessThan(1e-5);
+  // A slope, not a height: zero on a calm sea, and the derivative of the surface's height.
+  const calm = waveSlopeTerms({ ...OCEAN, waves: Object.fromEntries(layers.map(([key, wave]) => [key, { ...wave, amplitude: 0 }])) as OceanConfig['waves'] });
+  expect(waveSlope(calm, 1, 2, 3, out)).toEqual({ x: 0, y: 0 });
+  const h = 1e-5, height = (x: number, z: number) => waveOffset(x, z, 12.5).y, at = waveSlope(terms, .8, -1.3, 12.5, { x: 0, y: 0 });
+  expect(at.x).toBeCloseTo((height(.8 + h, -1.3) - height(.8 - h, -1.3)) / (2 * h), 6);
+  expect(at.y).toBeCloseTo((height(.8, -1.3 + h) - height(.8, -1.3 - h)) / (2 * h), 6);
 });
 
 test('the seabed slopes from the beach to a shallow shelf, then deepens smoothly into open water', () => {
