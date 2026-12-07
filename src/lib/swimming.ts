@@ -1,3 +1,5 @@
+import { GROUP_SIZES } from '@/lib/marine-groups';
+import { isReefModel } from '@/lib/reef-life';
 import { TUNA_SCHOOL } from '@/lib/tuna-school';
 import type { Category, DexEntry, Species } from '@/lib/types';
 
@@ -75,6 +77,38 @@ export function marineModelFor(species: Pick<Species, 'id' | 'category'> | Categ
   if (category === 'ray') return 'manta';
   if (category === 'fish') return 'reef-fish';
   return null;
+}
+/** Every model an animal on an island can be drawn with: the three family models, then each species' own. */
+export const MARINE_MODELS: readonly MarineModel[] = ['shark', 'manta', 'reef-fish', ...SPECIES_MODELS as SpeciesMarineModel[]];
+
+/**
+ * The casting director's roles (docs/island-cast.md), which decide who is on an island when it has more species than places.
+ * - 'generic': drawn with a family model (the shark, the manta or the reef fish every fish without art of its own shares), whatever its size or group.
+ * - 'hero': not generic, and big (BIG_MODELS), or a species that swims in a group (GROUP_SIZES: a pod, a squadron, a herd), or a turtle.
+ * - 'character': everyone else: the octopus, the moray, the clownfish, the seadragon, the angelfish, the sunfish.
+ */
+export type CastRole = 'generic' | 'hero' | 'character';
+/**
+ * The big animals: drawn 2 units long or more (MARINE_SIZE, tap-target.ts) or steered with a half-length of 1 or more (MOVEMENT,
+ * marine-motion.ts). Listed here so the lineup needs neither three.js nor the swimming; cast-roles.test.ts checks it against both.
+ */
+export const BIG_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>([
+  'shark', 'manta', 'whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'sailfish',
+  'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'oceanic-manta', 'orca', 'galapagos-shark', 'thresher-shark',
+  'sawfish', 'lemon-shark', 'sand-tiger-shark', 'bull-shark', 'nurse-shark', 'zebra-shark',
+]);
+/** The four sea turtles with models of their own (the olive ridley borrows the loggerhead's): heroes, whatever their size. */
+export const TURTLE_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['green-turtle', 'hawksbill-turtle', 'loggerhead-turtle', 'leatherback-turtle']);
+const FAMILY_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['shark', 'manta', 'reef-fish']);
+/** A species' role on the island, drawn with `model`: generic first, then hero, then character. */
+export function castRole(model: MarineModel, speciesId: string): CastRole {
+  if (FAMILY_MODELS.has(model)) return 'generic';
+  if (BIG_MODELS.has(model) || TURTLE_MODELS.has(model) || Object.hasOwn(GROUP_SIZES, speciesId)) return 'hero';
+  return 'character';
+}
+/** Whether a model lives on the reef itself (reef-life.ts: the octopus, the cuttlefish, the moray, the clownfish), at its rock, den or anemone. */
+export function reefBound(model: MarineModel) {
+  return isReefModel(model);
 }
 
 /**
