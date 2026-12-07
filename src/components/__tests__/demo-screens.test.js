@@ -17,7 +17,7 @@ jest.mock('@/global.css', () => ({}));
 jest.mock('react-native-reanimated', () => ({ __esModule: true, useReducedMotion: () => true, default: { View: require('react-native').View } }));
 jest.mock('react-native-safe-area-context', () => {
   const { createContext } = require('react');
-  return { SafeAreaInsetsContext: createContext(null), useSafeAreaInsets: () => ({ top: 20, bottom: 0, left: 0, right: 0 }) };
+  return { SafeAreaInsetsContext: createContext({ top: 20, bottom: 0, left: 0, right: 0 }), useSafeAreaInsets: () => ({ top: 20, bottom: 0, left: 0, right: 0 }) };
 });
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => false } }));
 jest.mock('@/components/home/sanctuary-scene', () => ({ SanctuaryScene: () => null }));

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
@@ -18,11 +18,12 @@ import { useAppStore } from '@/lib/store';
  */
 export function DemoFrame({ children }: { children: ReactNode }) {
   const demo = useAppStore((s) => s.demo);
-  const insets = useSafeAreaInsets();
+  // The app's safe areas (expo-router provides them; without them, as in a test, there is nothing to take).
+  const insets = useContext(SafeAreaInsetsContext);
   return (
     <View style={styles.frame}>
-      {demo ? <DemoBanner top={insets.top} /> : null}
-      <SafeAreaInsetsContext.Provider value={demo ? { ...insets, top: 0 } : insets}>
+      {demo ? <DemoBanner top={insets?.top ?? 0} /> : null}
+      <SafeAreaInsetsContext.Provider value={demo && insets ? { ...insets, top: 0 } : insets}>
         <View style={styles.frame}>{children}</View>
       </SafeAreaInsetsContext.Provider>
     </View>

@@ -110,7 +110,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navTheme}>
       {/* Each page's title and link-preview tags on the web, kept right as the diver moves (src/lib/site-meta.ts). */}
-      <SiteMeta />
+      {Platform.OS === 'web' ? <SiteMeta /> : null}
       <AnimatedSplashOverlay />
       {/* The demo log's banner over every screen while it is on (src/components/demo/). */}
       <DemoFrame>
