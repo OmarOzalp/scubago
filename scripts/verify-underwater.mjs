@@ -4,10 +4,11 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Box3, CircleGeometry, Color, DoubleSide, Group, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector2, Vector3 } from 'three';
+import { Box3, CircleGeometry, Color, DoubleSide, Group, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { createOceanUniforms } from '../src/components/home/three/ocean-mesh.ts';
+import { buildDepthField, createOceanUniforms, oceanDepthAt, setOceanDepthMap, surfaceOver } from '../src/components/home/three/ocean-mesh.ts';
+import { DEPTH } from '../src/lib/seabed-depth.ts';
 import { animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
 import { animalMaterial } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
@@ -92,8 +93,7 @@ for (const name of MODELS) {
     assert(unveil > shader.fragmentShader.indexOf('#include <colorspace_fragment>') && shader.fragmentShader.indexOf('#include <colorspace_fragment>') > 0, `${name}: the unveil must come after the color conversion`);
     const unveilLine = shader.fragmentShader.slice(unveil, shader.fragmentShader.indexOf(';', unveil));
     assert(unveilLine.includes('smoothstep(0.0, .03, vOceanDepth)') && unveilLine.includes('(1.0 - vOceanHaze)') && unveilLine.includes('animalLook.x'), `${name}: the unveil must wait on the depth below the surface (${unveilLine})`);
-    assert(shader.fragmentShader.includes('gl_FragColor.rgb = max(vec3(0.0), (gl_FragColor.rgb - oceanUnveil * (diveReef > .5 ? uOceanShallowDisplay : uOceanDeepDisplay)) / (1.0 - oceanUnveil))'), `${name}: no unveil`);
-    assert.equal(shader.uniforms.uOceanDeepDisplay, ocean.uOceanDeepDisplay, `${name}: the unveil must follow the island's palette`);
+    assert(shader.fragmentShader.includes('gl_FragColor.rgb = max(vec3(0.0), (gl_FragColor.rgb - oceanUnveil * diveVeil.rgb) / (1.0 - oceanUnveil))') && unveilLine.includes('* diveVeil.a'), `${name}: no unveil`);
     // Animals take only a share of the haze (a prop, all of it).
     assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * mix(1.0, .60, animalLook.x))'), `${name}: animals must take .6 of the haze`);
     // Its grade, for every animal (not only the reef's): its model's, at its own average shade.
@@ -111,6 +111,9 @@ for (const name of MODELS) {
     object.onBeforeRender(null, null, null, object.geometry, material, null);
     const expected = waveSlope(waveSlopeTerms(), 1.7, -2.3, 37.25, { x: 0, y: 0 });
     assert(Math.abs(shader.uniforms.diveSlope.value.x - expected.x) < 1e-12 && Math.abs(shader.uniforms.diveSlope.value.y - expected.y) < 1e-12, `${name}: the slope before a draw is not the waves' at its middle`);
+    // The surface over it for its unveil, worked out with the slope: with no depth map (open water), the island's deep water and the surface's deep opacity.
+    const veil = shader.uniforms.diveVeil.value, deep = ocean.uOceanDeep.value.clone().convertLinearToSRGB();
+    assert(Math.abs(veil.x - deep.r) + Math.abs(veil.y - deep.g) + Math.abs(veil.z - deep.b) < 1e-6 && Math.abs(veil.w - ocean.uOceanOpacity.value.y) < 1e-9, `${name}: the surface over it is not the open water's (${veil.toArray()})`);
     ocean.uOceanTime.value = 0;
     object.matrixWorld.copy(placed);
     assert(shader.vertexShader.includes('vOceanXZ = oceanWorld.xz;'));
@@ -218,6 +221,20 @@ for (const name of MODELS) {
   assert(octopus < clipZ(0, -.6, 2.2, 0) + 1, 'bias stays within the view');
   console.log(`reef animals: own program (set back ${FLOOR_BIAS} unit, den cut, color states), per-animal uniforms, open water untouched`);
 }
+// The surface over an animal for its unveil (surfaceOver), from the depth map as the shaders read it: over the Coral Reef's lagoon, the
+// shallows' clearer, brighter water; out past the drop-off, the deep's; the same at a texel's centre as the texel says.
+{
+  const waters = createOceanUniforms('island'), field = buildDepthField(1);
+  setOceanDepthMap(waters, field);
+  const { data } = field.texture.image, i = 70, j = 64, x = field.area.x0 + (i + .5) / field.columns * field.area.width, z = field.area.z0 + (j + .5) / field.rows * field.area.depth;
+  assert(Math.abs(oceanDepthAt(waters, x, z) - (data[(j * field.columns + i) * 4] / 255) ** 2 * DEPTH.maxDepth) < 1e-9, 'the depth under an animal is not the map\'s');
+  const lagoon = surfaceOver(waters, 0, 2.1, new Vector4()), open = surfaceOver(waters, 0, 7.5, new Vector4());
+  assert(oceanDepthAt(waters, 0, 2.1) < .8 && oceanDepthAt(waters, 0, 7.5) > 2.5, `lagoon ${oceanDepthAt(waters, 0, 2.1)}, open ${oceanDepthAt(waters, 0, 7.5)}`);
+  assert(lagoon.w < open.w && lagoon.x + lagoon.y + lagoon.z > open.x + open.y + open.z, 'the surface over the lagoon must be clearer and brighter than out deep');
+  for (const v of [...lagoon.toArray(), ...open.toArray()]) assert(Number.isFinite(v) && v >= 0 && v <= 1);
+  console.log(`the surface over an animal: lagoon ${lagoon.toArray().map((v) => v.toFixed(2))}, open water ${open.toArray().map((v) => v.toFixed(2))}`);
+}
+
 // The reef's rocks share the program and are tinted like the seabed's props, with none of the animals' light.
 {
   const rock = new Mesh(new CircleGeometry(1, 8));

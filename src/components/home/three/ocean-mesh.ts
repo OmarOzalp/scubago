@@ -78,9 +78,9 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     // Lite tier: the static seabed-and-water colors baked per level (display values), plus display-space sky and card.
     uOceanLiteMap: { value: null as DataTexture | null },
     uOceanSkyDisplay: { value: new Color() }, uOceanCardDisplay: { value: new Color() },
-    // The island's shallow and deep water as display values: the surface layer's colour over a reef animal and an open-water one,
-    // which their shaders take back out of themselves (underwaterUnveilGLSL), at no cost per pixel.
-    uOceanShallowDisplay: { value: new Color() }, uOceanDeepDisplay: { value: new Color() },
+    // The island's deep water as display values: the surface layer's colour over the tuna school, which its shader takes back out of
+    // itself (underwaterUnveilGLSL), at no cost per pixel (each other animal has its own patch of surface: surfaceOver).
+    uOceanDeepDisplay: { value: new Color() },
     // Where the depth map lies (x0, z0, then its width and depth, world units).
     uOceanDepthArea: { value: new Vector4(-DEPTH.margin, -DEPTH.margin, 2 * DEPTH.margin, 2 * DEPTH.margin) },
     // The waters the surface and seabed blend (OCEAN_REGIONS palettes, REGION_COLORS each), how much of
@@ -104,7 +104,6 @@ function applyWaterPalette(uniforms: OceanUniforms, habitat: Habitat, config: Oc
   uniforms.uOceanShallow.value.copy(linear(p.shallow));
   uniforms.uOceanMid.value.copy(linear(p.mid));
   uniforms.uOceanDeep.value.copy(linear(p.deep));
-  uniforms.uOceanShallowDisplay.value.copy(linear(p.shallow).convertLinearToSRGB());
   uniforms.uOceanDeepDisplay.value.copy(linear(p.deep).convertLinearToSRGB());
   uniforms.uOceanSandShallow.value.copy(linear(p.sandShallow));
   uniforms.uOceanSandWet.value.copy(linear(p.sandWet));
@@ -147,7 +146,7 @@ export function islandOceanUniforms(ocean: OceanUniforms, habitat: Habitat, conf
   const own: OceanUniforms = {
     ...ocean,
     uOceanShallow: { value: new Color() }, uOceanMid: { value: new Color() }, uOceanDeep: { value: new Color() },
-    uOceanShallowDisplay: { value: new Color() }, uOceanDeepDisplay: { value: new Color() },
+    uOceanDeepDisplay: { value: new Color() },
     uOceanSandShallow: { value: new Color() }, uOceanSandWet: { value: new Color() }, uOceanPatch: { value: new Color() }, uOceanFoam: { value: new Color() },
     uOceanUnderwater: { value: ocean.uOceanUnderwater.value.clone() }, uOceanSeabed: { value: ocean.uOceanSeabed.value.clone() },
     uOceanOpacity: { value: ocean.uOceanOpacity.value.clone() },
@@ -163,6 +162,35 @@ export function oceanSlopeTerms(uniforms: OceanUniforms) {
   const a = uniforms.uOceanWaveA.value, b = uniforms.uOceanWaveB.value, terms = new Float64Array(a.length * SLOPE_STRIDE);
   a.forEach((wave, i) => terms.set([wave.x, wave.y, wave.z, wave.w, b[i].x, b[i].z], i * SLOPE_STRIDE));
   return terms;
+}
+
+const surfaceColor = new Color();
+const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * The water depth at (x, z) as the shaders read it from the depth map (bilinear between texel centres, its square root filtered as the
+ * GPU's is, then decoded); open water's where no map is set.
+ */
+export function oceanDepthAt(uniforms: OceanUniforms, x: number, z: number, config: OceanConfig = OCEAN) {
+  const map = uniforms.uOceanDepthMap.value, area = uniforms.uOceanDepthArea.value;
+  const image = map?.image as { data?: ArrayLike<number>; width: number; height: number } | undefined;
+  if (!image?.data) return config.seabed.openDepth;
+  const { data, width, height } = image;
+  const u = Math.min(width - 1, Math.max(0, (x - area.x) / area.z * width - .5)), v = Math.min(height - 1, Math.max(0, (z - area.y) / area.w * height - .5));
+  const i = Math.min(width - 2, Math.floor(u)), j = Math.min(height - 2, Math.floor(v)), fu = u - i, fv = v - j;
+  const at = (ii: number, jj: number) => data[(jj * width + ii) * 4] / 255;
+  const r = (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv;
+  return r * r * DEPTH.maxDepth;
+}
+
+/**
+ * The surface layer over (x, z) as the full ocean draws it there, in the island's own water (these uniforms): its colour as display
+ * values (rgb) and its opacity (w), from the depth under it. Worked out on the CPU once a draw for an animal's unveil (underwater-material.ts),
+ * so a reef animal in the lagoon and a shark over the drop-off each take back exactly what their own patch of surface veils them in. Makes nothing.
+ */
+export function surfaceOver(uniforms: OceanUniforms, x: number, z: number, out: Vector4, config: OceanConfig = OCEAN) {
+  const depth = oceanDepthAt(uniforms, x, z, config), stops = uniforms.uOceanStops.value, opacity = uniforms.uOceanOpacity.value;
+  surfaceColor.copy(uniforms.uOceanShallow.value).lerp(uniforms.uOceanMid.value, step(0, stops.x, depth)).lerp(uniforms.uOceanDeep.value, step(stops.x * .5, stops.y, depth)).convertLinearToSRGB();
+  return out.set(surfaceColor.r, surfaceColor.g, surfaceColor.b, opacity.x + (opacity.y - opacity.x) * step(0, stops.y, depth));
 }
 
 /** Advance the shared water clock (the waves, foam and animal wobble all follow it). */
