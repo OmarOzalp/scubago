@@ -15,6 +15,7 @@ import { EmptyState, Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { Segmented } from '@/components/ui/segmented';
 import { WhenReady } from '@/components/when-ready';
+import { DemoGate } from '@/components/demo/leave-demo-first';
 import { Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
@@ -39,7 +40,7 @@ const ROLE_OPTIONS = SIGNER_ROLES.map((id) => ({ id, label: SIGNER_ROLE_LABEL[id
 export default function SignDiveScreenRoute() {
   return (
     <WhenReady>
-      <SignDiveScreen />
+      <DemoGate purpose="change"><SignDiveScreen /></DemoGate>
     </WhenReady>
   );
 }

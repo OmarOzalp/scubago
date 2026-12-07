@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
+import { DemoOffer } from '@/components/demo/demo-offer';
 import { HomeEditor } from '@/components/home/home-editor';
 import { homeColumns } from '@/components/home/home-layout';
 import { useOceanAhead } from '@/components/home/ocean-ahead';
@@ -162,6 +163,7 @@ export default function HomeScreen() {
           {tip.show && <View style={styles.tip} pointerEvents="none"><Text style={styles.tipText}>Tap an animal to meet it.</Text></View>}
           {loading ? <Text style={styles.sceneHint}> </Text> : sceneNote ? <Text style={styles.sceneHint}>{sceneNote}</Text> : null}
           {first && <Button title="Log your first dive" variant="log" icon="plus" onPress={() => router.push('/log/new')} style={styles.firstDive} />}
+          {first && <DemoOffer />}
           {/* The archipelago so far: an island's pill shows it in the card; with only Home's, there is nothing to choose. */}
           {!loading && count > 0 && (islands.length > 1
             ? <IslandPills pills={pills} chosen={island} onChoose={setChosen} including={including} water={WATER[habitat]} />

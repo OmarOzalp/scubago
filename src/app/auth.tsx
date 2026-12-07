@@ -3,6 +3,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 
+import { LeaveDemoFirst } from '@/components/demo/leave-demo-first';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,9 @@ export default function AuthScreen() {
   const url = Linking.useLinkingURL();
   const recovery = recoveryFromUrl(url);
   const recovering = !!url && !!recovery && !('error' in recovery) && !finishedRecoveryLinks.has(url);
+  // Signing in from the demo log asks to leave it first (a link from an email signs in, and so ends the demo, by itself).
+  const demo = useAppStore((s) => s.demo);
+  if (demo && !recovery) return <LeaveDemoFirst purpose="sign-in" />;
 
   if (!client) {
     return (

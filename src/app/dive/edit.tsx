@@ -12,6 +12,7 @@ import { List, ListRow } from '@/components/ui/list';
 import { EmptyState, Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { WhenReady } from '@/components/when-ready';
+import { DemoGate } from '@/components/demo/leave-demo-first';
 import { Space, TypeScale } from '@/constants/theme';
 import { useDiscardGuard, useHardwareBack } from '@/hooks/use-discard-guard';
 import { DISMISS_ON_DRAG } from '@/hooks/use-keyboard';
@@ -32,7 +33,7 @@ import { statusOf } from '@/lib/verification';
 export default function EditDiveScreenRoute() {
   return (
     <WhenReady>
-      <EditDiveScreen />
+      <DemoGate purpose="change"><EditDiveScreen /></DemoGate>
     </WhenReady>
   );
 }

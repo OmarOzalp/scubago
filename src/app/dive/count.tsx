@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { WhenReady } from '@/components/when-ready';
+import { DemoGate } from '@/components/demo/leave-demo-first';
 import { TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
@@ -21,7 +22,7 @@ import { useAppStore, useDivesBefore, useMyDives } from '@/lib/store';
 export default function DivesBeforeScreenRoute() {
   return (
     <WhenReady>
-      <DivesBeforeScreen />
+      <DemoGate purpose="change"><DivesBeforeScreen /></DemoGate>
     </WhenReady>
   );
 }

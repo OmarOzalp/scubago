@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { LogBox, Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { DemoFrame } from '@/components/demo/demo-banner';
 import { AppError, ScreenError } from '@/components/error-screen';
 import { HeaderBack } from '@/components/dive/header-back';
 import { startHome } from '@/components/home/home-start';
@@ -108,6 +109,8 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navTheme}>
       <AnimatedSplashOverlay />
+      {/* The demo log's banner over every screen while it is on (src/components/demo/). */}
+      <DemoFrame>
       <Stack
         screenLayout={Platform.OS === 'web' ? (props) => <WebFrame {...props} /> : undefined}
         screenOptions={{
@@ -153,6 +156,7 @@ export default function RootLayout() {
         {/* The design system's gallery: not linked from the app (docs/design.md). */}
         <Stack.Screen name="design" options={{ title: 'Design', headerTitle: '' }} />
       </Stack>
+      </DemoFrame>
       <StorageProblem />
     </ThemeProvider>
   );

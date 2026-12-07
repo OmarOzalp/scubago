@@ -11,6 +11,7 @@ import { Radius, Space, TypeScale } from '@/constants/theme';
 import { useRewards } from '@/hooks/use-rewards';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDepth, formatMinutes, logTotals } from '@/lib/dives';
+import { DEMO_DIVER_NAME } from '@/lib/demo-log';
 import { useAppStore, useDivesBefore, useMySightings, usePendingChanges } from '@/lib/store';
 import type { Dive } from '@/lib/types';
 
@@ -45,6 +46,7 @@ function Totals({ items }: { items: Figure[] }) {
  */
 export function Cover({ dives }: { dives: Dive[] }) {
   const user = useAppStore((s) => s.user);
+  const demo = useAppStore((s) => s.demo);
   const backendEnabled = useAppStore((s) => s.backendEnabled);
   const syncing = useAppStore((s) => s.syncing);
   const syncProblem = useAppStore((s) => s.syncProblem);
@@ -115,7 +117,7 @@ export function Cover({ dives }: { dives: Dive[] }) {
   return (
     <View style={styles.cover}>
       <View style={styles.middle}>
-        <CoverLabel name={user?.username} />
+        <CoverLabel name={demo ? DEMO_DIVER_NAME : user?.username} />
       </View>
 
       {/* No totals of zeros: they start with the first dive (or the count of dives before ScubaGo). */}

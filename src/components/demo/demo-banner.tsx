@@ -1,0 +1,70 @@
+import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/icon';
+import { Button } from '@/components/ui/button';
+import { MaxContentWidth, Size, Space, TypeScale } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { announce } from '@/lib/announce';
+import { useAppStore } from '@/lib/store';
+
+/**
+ * The app's frame while the demo log is on: the banner across the top of every screen, and the screens
+ * under it (they then leave no room of their own for the status bar: the banner has taken it). Off, it
+ * is a plain full-size view, and the tree is the same either way, so turning the demo on or off never
+ * resets the navigator.
+ */
+export function DemoFrame({ children }: { children: ReactNode }) {
+  const demo = useAppStore((s) => s.demo);
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={styles.frame}>
+      {demo ? <DemoBanner top={insets.top} /> : null}
+      <SafeAreaInsetsContext.Provider value={demo ? { ...insets, top: 0 } : insets}>
+        <View style={styles.frame}>{children}</View>
+      </SafeAreaInsetsContext.Provider>
+    </View>
+  );
+}
+
+/** Leaves the demo (nothing from it is kept) and goes to Home, where the diver's own empty log is. */
+export async function startOwnLog(): Promise<void> {
+  await useAppStore.getState().leaveDemo();
+  announce('Demo closed. This is your own log.');
+  router.navigate('/');
+}
+
+/** "You're exploring a demo log", with the way out and the way to sign in, calm and always there. */
+export function DemoBanner({ top = 0 }: { top?: number }) {
+  const theme = useTheme();
+  return (
+    <View
+      testID="demo-banner"
+      accessibilityRole="summary"
+      style={[styles.banner, { paddingTop: top + Space.s2, backgroundColor: theme.lagoonSoft, borderBottomColor: theme.rule }]}>
+      <View style={styles.row}>
+        <View style={styles.message}>
+          <Icon name="logbook" size={20} color={theme.tint} />
+          <Text style={[TypeScale.subheadStrong, styles.text, { color: theme.text }]}>You’re exploring a demo log</Text>
+        </View>
+        <View style={styles.actions}>
+          <Button title="Sign in" variant="plain" size="md" onPress={() => router.push('/auth')} accessibilityHint="Asks to leave the demo first" style={styles.action} />
+          <Button title="Start your own log" variant="primary" size="md" onPress={() => void startOwnLog()} accessibilityHint="Closes the demo. Nothing from it is kept" style={styles.action} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { flex: 1 },
+  banner: { paddingBottom: Space.s2, paddingHorizontal: Space.s4, borderBottomWidth: StyleSheet.hairlineWidth },
+  // One line on a wide window; on a phone the buttons go under the message.
+  row: { width: '100%', maxWidth: MaxContentWidth * 2, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Space.s4, rowGap: Space.s1 },
+  message: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: Size.buttonMd, flexShrink: 1 },
+  text: { flexShrink: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, marginLeft: 'auto' },
+  action: { paddingHorizontal: Space.s3 },
+});
