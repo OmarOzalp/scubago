@@ -11,6 +11,7 @@ import { oceanScale, worldFor } from '@/lib/steering';
 import type { MarineModels } from './marine-loader';
 import { AnimatedMarine, measureMarine } from './animated-marine';
 import { KELP_MOVERS, KelpMoversContext, setKelpMover } from './kelp-movers';
+import { MarineShadows } from './marine-shadows';
 import { MarineSplashes } from './marine-splashes';
 import { projectPoint } from './project-point';
 import { ReefAnemones } from './reef-anemone';
@@ -290,6 +291,8 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
         active={active} population={residents.length} motion={motion} onPress={resident.onPress} tapScale={taps}
         emerge={emerging.has(swimmer.leader) ? (quick.has(swimmer.leader) ? QUICK_EMERGE_SECONDS : true) : false} />;
     })}
+    {/* Their soft shadows on the sand of the shallows (full quality). */}
+    {!lite && <MarineShadows motion={motion} count={motion.swimmers.length} />}
     <MarineSplashes motion={motion} lite={lite} />
     {motion.school && <TunaSchoolMesh school={motion.school} onPress={onSchoolPress} />}
     </group>

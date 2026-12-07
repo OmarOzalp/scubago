@@ -2272,6 +2272,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     },
     /** The reef's animals and their rocks (null when there are none). */
     get reef() { return reef; },
+    /** The bare seabed's height (world y) at (x, z), in the island's frame: what the animals' shadows lie on (marine-shadows.tsx). */
+    ground(x: number, z: number) { return seabed.ground(x, z); },
     /**
      * Steering state for tuning overlays: the species' movement, its apparent position (and the shift
      * toward the viewer it was judged with), desired heading, target distance offshore and each

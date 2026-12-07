@@ -22,6 +22,7 @@ jest.mock('../three/sanctuary-environment', () => ({ WATER: {}, SanctuaryEnviron
 jest.mock('../three/animated-marine', () => ({ AnimatedMarine: () => null }));
 jest.mock('../three/tuna-school-mesh', () => ({ TunaSchoolMesh: () => null }));
 jest.mock('../three/marine-splashes', () => ({ MarineSplashes: () => null }));
+jest.mock('../three/marine-shadows', () => ({ MarineShadows: () => null }));
 jest.mock('../three/reef-rocks', () => ({ ReefRocks: () => null }));
 jest.mock('../three/reef-anemone', () => ({ ReefAnemones: () => null }));
 jest.mock('../three/tap-target', () => ({ TAP_SLOP: 8 }));
