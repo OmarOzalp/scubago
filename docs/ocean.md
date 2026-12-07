@@ -124,8 +124,7 @@ darkening is dropped there. The close-up's program (`marine-animal-v1`) is untou
 - *A grade per model* (`GRADE` in `animal-shading.ts`, beside `SHEEN`): saturation,
   contrast about the model's own back (the up-facing surface by area, as the camera sees
   it) and brightness. Paler grey sharks, the humpback and the orca take 1.25 contrast and
-  1.12 brightness; slate-backed sharks 1.1 and 1.5; the whale shark 1.3 and .8 (its true dark back,
-  its pale spots brighter); the manta and the
+  1.12 brightness; slate-backed sharks and the whale shark 1.1 and 1.5; the manta and the
   sperm whale 1.25 and 1.15; the colourful fish and turtles 1.15 to 1.25 saturation. A
   grade only, never a recolour, so the field guide's markings stay true. A reef animal's
   colour states (reef-life.ts) go on top of it and keep their own average shade.
