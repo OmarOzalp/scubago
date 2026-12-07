@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { Platform, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { boundsOfSites, buildPlaces, searchExplore, type Place } from '@/components/explore/search';
@@ -9,16 +9,19 @@ import { SearchPanel } from '@/components/explore/search-panel';
 import { SiteList } from '@/components/site-list';
 import { SiteMap, type MapFocus } from '@/components/site-map';
 import { SpeciesAvatar } from '@/components/species-avatar';
+import { CARD_GAP, cardWidthFor, onGridLayout, SpeciesCard } from '@/components/species-card';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
 import { IconTile } from '@/components/ui/list';
-import { ScreenTitle } from '@/components/ui/screen';
+import { EmptyState } from '@/components/ui/notice';
+import { ScreenTitle, Section } from '@/components/ui/screen';
 import { useSurface } from '@/components/ui/surface';
 import { MaxContentWidth, Radius, Space, TabBarOverhang, TypeScale } from '@/constants/theme';
 import { canonicalSiteId } from '@/data/sites';
+import { useLayout } from '@/hooks/use-layout';
 import { useRewards } from '@/hooks/use-rewards';
 import { useTheme } from '@/hooks/use-theme';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
@@ -39,6 +42,9 @@ function whose({ mine, others }: Seen): string {
 /** Which sites the map shows: every one, or only those the diver has dived (they wear their passport stamp either way). */
 type Show = 'all' | 'dived';
 
+/** On a website: the list of sites (and the search over it) is this wide, and the chosen site's details fill the rest. */
+const LIST_WIDTH = 440;
+
 /**
  * The Sites tab: every dive site on a map (a list on the web), and one search for dive sites,
  * places and animals. The sites you have dived wear their passport stamp; `?show=dived` (the old
@@ -50,6 +56,10 @@ export default function ExploreScreen() {
   const theme = useTheme();
   const surface = useSurface();
   const insets = useSafeAreaInsets();
+  // A website lays Sites out as a list and a detail pane side by side (the map itself is in the apps).
+  const layout = useLayout();
+  const desktop = layout.desktop;
+  const column = desktop ? { maxWidth: layout.maxWidth + 2 * layout.gutter, paddingHorizontal: layout.gutter } : null;
   const { height: windowHeight } = useWindowDimensions();
   const allSites = useAllSites();
   // A to Z: the list (the web's map, and the phone's list view) otherwise follows the order the sites were added in.
@@ -227,7 +237,7 @@ export default function ExploreScreen() {
       onLongPress={handleLongPress}
     />
   );
-  const card = selectedSite ? (
+  const card = selectedSite && !desktop ? (
     <SiteCard site={selectedSite} topSpecies={selectedTopSpecies} onClose={closeCard} style={mapShown ? styles.cardOnMap : undefined} />
   ) : null;
   const filtered = highlightedSiteIds?.size ?? 0;
@@ -237,7 +247,7 @@ export default function ExploreScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* The page's head: title, the add-site and list buttons, then the search, and under it the filter it has set. */}
-      <View style={[styles.column, styles.header, { paddingTop: insets.top + Space.s3 }]}>
+      <View style={[styles.column, styles.header, column, { paddingTop: desktop ? Space.s8 : insets.top + Space.s3 }]}>
         <ScreenTitle
           title="Sites"
           actions={
@@ -264,7 +274,7 @@ export default function ExploreScreen() {
           }
         />
 
-        <View onLayout={(e) => setBarBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+        <View style={desktop && styles.listWidth} onLayout={(e) => setBarBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           <SearchBar
             searching={searching}
             query={query}
@@ -302,7 +312,8 @@ export default function ExploreScreen() {
         ) : null}
       </View>
 
-      <View style={styles.body}>
+      <View style={[styles.body, desktop && [styles.column, column, styles.split]]}>
+        <View style={[styles.body, desktop && styles.listWidth]}>
         {listView && Platform.OS !== 'web' ? (
           <SiteList sites={sites} highlightedSiteIds={highlightedSiteIds} onSelectSite={selectSite} reveal={focus} selectedSiteId={selectedSiteId} stamps={stamps} />
         ) : mapShown ? (
@@ -317,6 +328,20 @@ export default function ExploreScreen() {
         ) : (
           map
         )}
+        </View>
+
+        {/* On a website the chosen site fills the pane beside the list. */}
+        {desktop ? (
+          <View style={styles.detailPane}>
+            {selectedSite ? (
+              <SitePanel site={selectedSite} topSpecies={selectedTopSpecies} onClose={closeCard} />
+            ) : (
+              <View style={[surface, styles.emptyPane]}>
+                <EmptyState icon="pin" title="Choose a dive site" message={`Pick one of the ${sites.length.toLocaleString('en')} sites to see what lives there, and log a dive at it.`} />
+              </View>
+            )}
+          </View>
+        ) : null}
 
         {/* Over the list, the card floats above the raised "Log dive" button. */}
         {card && !mapShown ? (
@@ -330,7 +355,8 @@ export default function ExploreScreen() {
 
       {searching ? (
         <View style={[styles.overlay, { top: barBottom + Space.s2, pointerEvents: 'box-none' }]}>
-          <View style={[styles.column, { pointerEvents: 'box-none' }]}>
+          <View style={[styles.column, column, { pointerEvents: 'box-none' }]}>
+            <View style={desktop && styles.listWidth}>
             <SearchPanel
               results={results}
               maxHeight={panelMaxHeight}
@@ -343,10 +369,68 @@ export default function ExploreScreen() {
                 router.push({ pathname: '/add-site', params: { name } });
               }}
             />
+            </View>
           </View>
         </View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * A website's detail pane: the chosen site, what divers see there (its animals as cards) and what has been
+ * logged there, and the ways to its page or to log a dive at it.
+ */
+function SitePanel({ site, topSpecies, onClose }: { site: DiveSite; topSpecies: TopSpecies[]; onClose: () => void }) {
+  const theme = useTheme();
+  const [inner, setInner] = useState(0);
+  const notable = useMemo(() => site.notableSpecies.map((id) => CATALOG_BY_ID.get(id)).filter((sp): sp is Species => !!sp), [site]);
+  const columns = Math.max(3, Math.min(6, Math.floor(inner / 130)));
+  const cardWidth = cardWidthFor(inner, columns);
+  return (
+    <Card padded={false} style={styles.panel}>
+      <ScrollView contentContainerStyle={styles.panelContent}>
+        <View style={styles.cardHeader}>
+          <IconTile icon="pin" />
+          <View style={styles.cardTitles}>
+            <Text numberOfLines={2} accessibilityRole="header" style={[TypeScale.title, { color: theme.text }]}>
+              {site.name}
+            </Text>
+            <Text numberOfLines={1} style={[TypeScale.subhead, { color: theme.textSecondary }]}>
+              {site.region}, {site.country}
+            </Text>
+          </View>
+          <IconButton icon="close" on="bar" onPress={onClose} accessibilityLabel="Close" style={styles.close} />
+        </View>
+        {site.blurb ? <ThemedText type="body">{site.blurb}</ThemedText> : null}
+        <View style={styles.cardButtons}>
+          <Button title="Log a dive here" variant="log" size="md" icon="plus" onPress={() => router.push({ pathname: '/log/new', params: { siteId: site.id } })} accessibilityLabel={`Log a dive here, at ${site.name}`} />
+          <Button title="Site details" variant="secondary" size="md" onPress={() => router.push(`/site/${site.id}`)} accessibilityLabel={`Details about ${site.name}`} />
+        </View>
+        {topSpecies.length > 0 ? (
+          <Section title="Logged here">
+            <View style={styles.chipsRow}>
+              {topSpecies.map(({ species, mine, others }) => (
+                <View key={species.id} accessible accessibilityLabel={`${species.commonName}, ${whose({ mine, others })}`} style={[styles.speciesChip, { backgroundColor: theme.backgroundSelected }]}>
+                  <SpeciesAvatar species={species} size={28} />
+                  <Text numberOfLines={1} style={[TypeScale.footnoteStrong, styles.chipName, { color: theme.text }]}>
+                    {species.commonName}
+                  </Text>
+                  <Text style={[TypeScale.footnote, { color: theme.textSecondary }]}>{whose({ mine, others })}</Text>
+                </View>
+              ))}
+            </View>
+          </Section>
+        ) : null}
+        {notable.length > 0 ? (
+          <Section title="What divers see here">
+            <View style={styles.grid} onLayout={onGridLayout(setInner)}>
+              {inner > 0 ? notable.map((sp) => <SpeciesCard key={sp.id} species={sp} width={cardWidth} count={0} onPress={() => router.push(`/species/${sp.id}`)} />) : null}
+            </View>
+          </Section>
+        ) : null}
+      </ScrollView>
+    </Card>
   );
 }
 
@@ -438,6 +522,37 @@ const styles = StyleSheet.create({
   header: {
     gap: Space.s4,
     paddingBottom: Space.s4,
+  },
+  listWidth: {
+    width: LIST_WIDTH,
+    maxWidth: '100%',
+  },
+  // The list, and the pane beside it: each scrolls on its own, under the page's head.
+  split: {
+    flexDirection: 'row',
+    gap: Space.s8,
+    paddingBottom: Space.s8,
+  },
+  detailPane: {
+    flex: 1,
+  },
+  emptyPane: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  panel: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  panelContent: {
+    padding: Space.s6,
+    gap: Space.s4,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: CARD_GAP,
+    rowGap: Space.s4,
   },
   showRow: {
     flexDirection: 'row',

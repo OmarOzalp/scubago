@@ -22,6 +22,7 @@ import { BookBar } from '@/components/logbook/book-bar';
 import { Contents } from '@/components/logbook/contents';
 import { Sheet } from '@/components/logbook/sheet';
 import { MaxContentWidth, Size, Space, TabBarOverhang } from '@/constants/theme';
+import { useLayout } from '@/hooks/use-layout';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
 import type { Dive, Species } from '@/lib/types';
@@ -65,6 +66,8 @@ export function Book({
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const reduced = useReducedMotion();
+  // On a website the book lies open as a spread: the contents on the left-hand page, the open page on the right.
+  const { desktop, gutter } = useLayout();
   const window = useWindowDimensions();
   // The room for the pages, measured; the window's width (and a guess at the height) until then.
   // On the web the page is first drawn ahead of time, with no window to measure, and the browser keeps what was
@@ -179,8 +182,44 @@ export function Book({
     if (i >= 0) turnTo(i, false);
   };
 
+  const pagesView = (
+    <View style={styles.pages} onLayout={onLayout}>
+      {box ? (
+        <ScrollView
+          ref={scroll}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          contentOffset={startAt}
+          onScroll={onScroll}
+          onContentSizeChange={onContentSizeChange}
+          onTouchStart={() => (jumping.current = null)}
+          scrollEventThrottle={32}
+          keyboardShouldPersistTaps="handled">
+          {leaves.map((l, i) => (
+            <LeafView
+              key={l.key}
+              leaf={l}
+              index={i}
+              count={leaves.length}
+              current={i === current}
+              draw={Math.abs(i - current) <= LIVE_PAGES ? 'page' : Math.abs(i - current) <= SHEET_PAGES ? 'sheet' : 'none'}
+              width={width}
+              height={height}
+              cover={l.kind === 'cover' ? cover : null}
+              onTurn={onTurn}
+              desktop={desktop}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+  const spread = desktop && hasPages && !loading;
+
   return (
-    <View style={[styles.desk, { backgroundColor: theme.desk, paddingTop: insets.top + Space.s2 }]}>
+    <View style={[styles.desk, { backgroundColor: theme.desk, paddingTop: desktop ? Space.s6 : insets.top + Space.s2 }]}>
+      <View style={[styles.flex, desktop && [styles.spreadArea, { paddingHorizontal: gutter }]]}>
       {loading ? (
         <View style={styles.barRoom} />
       ) : (
@@ -191,38 +230,22 @@ export function Book({
           canOn={current < last}
           onBack={() => turnTo(current - 1, true)}
           onOn={() => turnTo(current + 1, true)}
-          onContents={hasPages ? () => setContentsOpen(true) : undefined}
+          onContents={hasPages && !desktop ? () => setContentsOpen(true) : undefined}
         />
       )}
-      <View style={styles.pages} onLayout={onLayout}>
-        {box ? (
-          <ScrollView
-            ref={scroll}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            contentOffset={startAt}
-            onScroll={onScroll}
-            onContentSizeChange={onContentSizeChange}
-            onTouchStart={() => (jumping.current = null)}
-            scrollEventThrottle={32}
-            keyboardShouldPersistTaps="handled">
-            {leaves.map((l, i) => (
-              <LeafView
-                key={l.key}
-                leaf={l}
-                index={i}
-                count={leaves.length}
-                current={i === current}
-                draw={Math.abs(i - current) <= LIVE_PAGES ? 'page' : Math.abs(i - current) <= SHEET_PAGES ? 'sheet' : 'none'}
-                width={width}
-                height={height}
-                cover={l.kind === 'cover' ? cover : null}
-                onTurn={onTurn}
-              />
-            ))}
-          </ScrollView>
-        ) : null}
+      {spread ? (
+        <View style={styles.spread}>
+          {/* The left-hand page: every page of the log, the one open marked, a click away. */}
+          <View style={styles.contentsPage}>
+            <Sheet before={0} after={0}>
+              <Contents leaves={leaves} currentKey={leaf?.key ?? null} siteName={siteName} speciesByDive={speciesByDive} pending={pending} onPick={pick} onClose={() => undefined} inline />
+            </Sheet>
+          </View>
+          {pagesView}
+        </View>
+      ) : (
+        pagesView
+      )}
       </View>
       {Platform.OS === 'web' ? (
         <Text accessibilityLiveRegion="polite" style={styles.offscreen}>
@@ -261,6 +284,7 @@ const LeafView = memo(function LeafView({
   height,
   cover,
   onTurn,
+  desktop = false,
 }: {
   leaf: Leaf;
   index: number;
@@ -271,13 +295,15 @@ const LeafView = memo(function LeafView({
   height: number;
   cover: ReactNode;
   onTurn: (index: number) => void;
+  /** A website: no tab bar to clear under the page. */
+  desktop?: boolean;
 }) {
   return (
     // The slot is always there, one page wide (a leaf drawn and later not would otherwise lose its width on the
     // web). Only the page in view is there for a screen reader; the count above and the page's own actions turn it.
     <View style={[snap, { width, height }]} aria-hidden={!current}>
       {draw === 'none' ? null : (
-        <View style={styles.leaf}>
+        <View style={[styles.leaf, desktop && styles.leafDesktop]}>
           <Sheet before={index} after={count - 1 - index} cover={leaf.kind === 'cover'}>
             {draw === 'sheet' ? null : (
               <ScrollView style={styles.flex} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -305,6 +331,11 @@ const LeafView = memo(function LeafView({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   desk: { flex: 1 },
+  // A website's desk: the bar and the book in a centred column as wide as a spread.
+  spreadArea: { width: '100%', maxWidth: 1200 + 2 * Space.s8, alignSelf: 'center' },
+  spread: { flex: 1, flexDirection: 'row', gap: Space.s2 },
+  contentsPage: { width: 400, paddingLeft: SIDE, paddingTop: 2, paddingBottom: Space.s6 },
+  leafDesktop: { paddingBottom: Space.s6 },
   pages: { flex: 1 },
   // The bar's height while the log loads, so the pages don't move down when it comes.
   barRoom: { height: Size.hit + Space.s2 },

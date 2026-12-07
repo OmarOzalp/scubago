@@ -7,6 +7,7 @@ import { BadgePage, BadgeTile } from '@/components/rewards/badge-tile';
 import { ThemedText } from '@/components/themed-text';
 import { Section } from '@/components/ui/screen';
 import { Space } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-layout';
 import { useTheme } from '@/hooks/use-theme';
 import type { BadgeResult } from '@/lib/rewards';
 
@@ -49,6 +50,8 @@ export function BadgesView({ badges, newIds, onOpenBadge }: Props) {
 /** Ladders, and runs of lone badges laid out three to a row, ruled off from each other. */
 function Blocks({ items, newIds, onOpenBadge }: { items: BadgeItem[]; newIds?: ReadonlySet<string>; onOpenBadge?: (badge: BadgeResult) => void }) {
   const theme = useTheme();
+  // Three to a row on a phone; more on a website's wider page.
+  const cell = { width: useResponsive({ compact: '33.333%', medium: '25%', wide: '16.666%' } as const) };
   const blocks: ({ type: 'ladder'; key: string; rungs: BadgeResult[] } | { type: 'grid'; badges: BadgeResult[] })[] = [];
   for (const item of items) {
     const last = blocks[blocks.length - 1];
@@ -66,7 +69,7 @@ function Blocks({ items, newIds, onOpenBadge }: { items: BadgeItem[]; newIds?: R
           ) : (
             <View style={styles.grid}>
               {block.badges.map((badge) => (
-                <View key={badge.id} style={styles.cell}>
+                <View key={badge.id} style={[styles.cell, cell]}>
                   <BadgeTile badge={badge} isNew={!!newIds?.has(badge.id)} onPress={onOpenBadge ? () => onOpenBadge(badge) : undefined} />
                 </View>
               ))}
@@ -88,7 +91,6 @@ const styles = StyleSheet.create({
     rowGap: Space.s2,
   },
   cell: {
-    width: '33.333%',
     paddingHorizontal: Space.s1,
   },
   rule: {
