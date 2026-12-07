@@ -1901,13 +1901,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Stalled (`watch`): it steers for the deep side of its water, out to the farthest of its lane or in to the nearest, whichever way its
       // water deepens from here.
       if (a.stall === 1) { a.free.sample(px, pz, way); target = way.nx * here.nx + way.nz * here.nz >= 0 ? self.high : self.low; }
-      const edgeHere = frame(px, pz, a.world);
 
       // Its way round the island: along the shore field's line it is on (the coast's shape at its distance offshore), the way it goes round,
       // never turning back, easing into its lane.
-      // (at the edge of the frame, where the shore field's line it would follow runs on out of the view, it follows the frame's edge round
+      // (at the edge of its clear view, where the shore field's line it would follow runs on out of it, it follows the clear view's edge round
       // instead, the same way round)
-      // (the same at the edge of its clear view)
       const ovalHere = ovalEdge(a, px, pz), usual = frame(px, pz, ocean.world), atFrame = smoothstep(.95, 1.02, ovalHere);
       let tx = -here.nz * a.direction, tz = here.nx * a.direction;
       if (atFrame > 0) {
@@ -1961,8 +1959,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Slide along the coast the way it is already heading (straight at the shore, just push away).
       // (the way it goes round the island, so a bend never turns it back)
       const slide = clamp((nx * tz - nz * tx) * 4, -1, 1);
-      // The frame ahead (where the clear view gives way to it; and its bound).
-      const edgeAhead = frame(px + hx * reach, pz + hz * reach, a.world);
       // Held at the frame's bound with the water too shallow for it close inside (an islet's shelf at the edge of the view): it goes on round
       // along the frame, the shallows no longer turning it (it rides over them there: HOLD_GIVE), though the land still does.
       const bound = holdOf(a);
