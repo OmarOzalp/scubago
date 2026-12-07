@@ -67,15 +67,19 @@ of them decide from the same snapshot:
   blend into the field with a smooth minimum, which fills the narrow channels
   (animals go around the outside). Because islets are small sandbars without a
   wet-sand fringe, animals may pass them a little closer: their footprint plus 0.25.
-- **The frame.** A rounded rectangle matching the view (`WORLD` at the first level,
-  wider at higher ones: see [A growing ocean](#a-growing-ocean)). Near it, animals
-  turn to run along the edge the way they go round, rather than straight back; at the
-  edge, where the coast's line it would follow runs on out of the view, an animal
-  follows the frame's edge round instead.
+- **The clear view.** Animals keep to a soft oval fitted to what the card shows clear of its haze, not to the
+  frame's straight edges (see [The clear view](#the-clear-view)). Their lanes reach `LANE.edge` (0.82) of it,
+  by angle round the island, and a pull straight in grows from there: never along its edge, so they swing round
+  in ovals instead of sliding along a line that isn't there. The frame, a rounded rectangle matching the view
+  (`WORLD` at the first level, wider at higher ones: see [A growing ocean](#a-growing-ocean)), is now only the
+  last resort (`FRAME_HOLD`).
 - **What the camera sees.** The camera looks down at an angle, so an animal a
   meter below the beach appears about 0.4 units closer to the viewer than it
   is. The island and the frame are judged at that apparent position, which is
-  what stops animals slipping visually under the island's far (north) shore.
+  what stops animals slipping visually under the island's far (north) shore. The card's camera looks a little
+  toward the viewer of the island's middle (see [The card's framing](#the-cards-framing)).
+- **Never stuck.** A body's water is only the water that joins the open sea; pressed against its edge, it slides
+  along it; and a stall watchdog frees one that stalls all the same (see [Stalls](#stalls)).
 - **Meanders.** Some species wander rather than hold a line: `weave` swings the
   roaming course gently either way over `weavePeriod`, so the hammerhead and the
   dolphin swim in curving arcs. The island, the frame and the other animals are
@@ -113,6 +117,97 @@ side becomes blocked. Roll follows the turn rate (`bank`, capped at `bankMax`,
 eased at `bankEase`), around any resting `tilt` (the sunfish swims on its side, its keel toward the open sea whichever way round
 it goes, `tiltOf`). With no room left under it (`LEVEL_ROOM`) it keeps level as it turns: banked, a wide body's lower wingtip would
 touch the bottom.
+
+**Readable banking** (`roll()`, `BANK`). A body leans into the turn it is easing into about a second ahead (`BANK.lead`), not the
+one it is in, so it leans as it begins a turn rather than after. A fish or a shark (a `shark` rig in `marine-rigs.ts`) turning at
+all leans enough to read on a phone: `BANK.floor` (0.13 rad), never past its own `bankMax`, at a turn of `BANK.floorTurn`
+(0.15 rad/s) or more, or `BANK.slowTurn` (0.4) of its top turn rate for a slow turner like the whale shark. The bank follows a
+spring a little under critical damping (`BANK.damping` 0.7, at `BANK.rate` × `bankEase`), so it settles without a wobble, slews at
+up to `BANK_SLEW` (0.8 rad/s) and never passes `bankMax`. Leaps, barrel rolls, a floater's roll onto its back and a sailfish's
+display roll as before. On the Coral Reef at level 3 the grey reef shark leans 6–7° half the time (3° before), the great white
+about 7° (3°) and the whale shark about 4° (1°), at 60, 30 and 20 steps a second.
+
+## The card's framing
+
+The card's camera keeps its one angle and looks `CARD_FOCUS_Z` (0.3) units toward the viewer of the island's middle: from
+(0, 12, 6.3) at (0, -0.15, 0.3) (`cardCamera` in `src/lib/steering.ts`). The animals swim a little below the beach and appear
+shifted toward the viewer, so the ring of deep water they swim in sat low on the card, its near side in the bottom haze; looking a
+little nearer puts the island a little higher on the card and the ring in the clear middle. `SceneCamera`'s `fit()` is the one place
+that poses the card (again at its first frame, after the canvas's own `onCreated`); /inspect and the explorer keep their own
+cameras. `viewHeight` and `viewBounds` take the focus (the card's unless told), so what the code thinks the card shows is what it
+shows (`card-framing.test.ts`). The value balances the band of water at least 0.6 deep between the reef's wall and where the haze
+begins (with the haze from 0.70) on the far and near sides at levels 1 and 5: about 1.2 units on each at level 1, 1.9 at level 5.
+(The review script that first suggested 0.6 judged the view at the swimming level from the animals' apparent places, counting the
+slant twice; judged where they are, the balance is at about 0.3.)
+
+## The clear view
+
+What the animals keep to is a soft oval (`CLEAR_VIEW`, `clear` and `ovalEdge` in `createMarineMotion`):
+
+- **Up and down the view** it reaches to where the card's haze would take `CLEAR_VIEW.past` (0.04) more than its start
+  (`OCEAN.edgeFade.start`, read when the motion is made, so it follows the haze: with the haze from 0.70 and animals taking 0.6 of it,
+  an animal at the oval's edge takes under 5%). It is centred where the camera shows the swimming (about 0.32 toward the viewer), and
+  the frame is centred with it (`World.cz`) and never lower than it.
+- **At the sides**, where there is no haze, its lanes reach `CLEAR_VIEW.sides` (0.9) of the frame.
+- **Lanes** reach `LANE.edge` (0.82) of it, by angle round the island; a pull straight in grows from there (from `CLEAR_VIEW.pull`,
+  0.8, at the least), firmer at its edge and past it.
+- **Giving way.** Where the water a body fits in leaves it less than `CLEAR_VIEW.need` (0.35 units) of lane inside the oval (the
+  biggest bodies on the Coral Reef's first levels, whose deep water starts near the oval's edge), the oval gives way for that body
+  there, as far out as it needs and no farther than its lane went before (`LANE.frameEdge`, 0.92 of the frame): still an oval, and
+  its pull begins where its lane ends. Passing another, the outer of the two may swing out that far for the pass (`wide`).
+- **In the explorer** (`frameZ`) it is the frame's own oval: no haze to keep out of.
+
+Measured with the review simulation of the demo log's Home (haze from 0.70): the animals' own haze is above 10% for under 1% of
+their visible time on every arc at levels 1 and 5, and the near arc's frame riding drops from 56% to 27% (level 1) and from 32% to
+3% (level 5). The biggest bodies (whale shark, oceanic whitetip, mantas) still spend 20–40% of their time near the edge of their
+(wider) ocean.
+
+## Stalls
+
+An animal never beats its tail in place against nothing:
+
+- **One sea** (`seaWater`). A body's water is only the water that joins the open sea round the island by a way at least three cells
+  (0.75 units) wide: a flood fill from the field grid's edge, which is the same far out whatever the level or frame, so the water
+  found is too. Lagoon pockets and dead-end channels behind the reef's crest count as too shallow (the reef fish and the garibaldi lose
+  some of the Coral Reef's lagoon), and every leader starts inside its water, as it will judge it, at least `START_FREE` (0.1) clear of
+  its edge.
+- **Sliding** (`WALL_SLIDE`, 0.15). Pressed against the edge of its water, where every step into it is taken back (`leaveShallows`),
+  what of its way points into the edge is taken out, and so is what of its way on round does, before the `ONWARD` floor: it slides
+  along it. Where the water is narrower than its clearance from the shore (`PINCH`), the middle of it is as clear as it keeps, so the
+  two sides never take turns turning it back and forth.
+- **The watchdog** (`STALL`, `watch()`). On the fixed step: an animal that over the last 2 s (smoothed) has got less than 0.3 of the
+  way its swimming should take it, or over the last 10 s back and forth, swimming at more than half its cruise, steers for the deep
+  side of its water for 4 s; not yet moving freely then, it turns about and goes round the other way in a smooth half turn
+  (`turnAbout`, also on the motion for a scene to ask for). Both are counted in the performance report ("animals unstuck") and shown
+  by `inspect()` (`stall`).
+- **Every rest ends.** A pause's hold, dash and the two seconds they ease out over end before the next pause comes round
+  (`hold + dash + 2 < every`, checked for every species): the goliath grouper, wobbegong, nurse shark and lionfish used to rest again
+  before they had moved on.
+
+`lanes.ts` (48 scenes each for the reef fish, the garibaldi and the southern stingray) and `stucksweep.ts` (every island at levels 1
+and 5) find no stalls at 60, 30 and 20 steps a second (9 stalled scenes before); the watchdog fires a handful of times in the whole
+sweep.
+
+## The pose
+
+`pose.speed` and `pose.pace` are what the animal really covers over the ground each step, after the land, its water and its frame
+have had their say (`travel`, smoothed over a fifth of a second), not the pace it was asked to swim at: held at the edge of its water,
+it slows its stroke. A free cruiser's pace is its swimming pace to within 0.05. Two fields for the rigs, interpolated like the rest:
+`thrust`, how hard it is speeding up or easing off toward the pace it aims for (a share of its cruise, -1 to 2), and `intent`, the
+turn it is setting itself to make (-0.8 to 0.8 rad). Both are the same at 20 and 60 fps and at 30 steps a second.
+
+## The explorer's options
+
+`createMarineMotion(…, { frameZ, view, focus })`, all off unless passed (Home passes none):
+
+- `frameZ`: the explorer's taller frame (its half-height); the clear view is fitted to it, centred on the island.
+- `view(y)`: what the explorer's camera shows at a world height, in the island's own frame (`ShownView`). Arrivals and departures are
+  judged against it, where the body really is: a newcomer starts out of it, along the nearest way round with somewhere out of sight
+  within 20 units of its place; with nowhere (the whole archipelago in view), it rises into view where it lives, out of the deep, over
+  `EMERGE_SECONDS` (3), instead of swimming in in plain sight.
+- `focus`: where the camera looks along z when there is no `view` (the card's, `CARD_FOCUS_Z`).
+
+A body's water is the same whatever the frame (`marine-view.test.ts`).
 
 ## Depth
 
@@ -372,6 +467,10 @@ room. Animals keep their size; only the space and the view grow.
 | Ocean and view scale | 1 | 1.03 | 1.07 | 1.11 | 1.16 | 1.2 |
 | Frame (half-sizes) | 5.39 × 4.73 | 5.55 × 4.87 | 5.77 × 5.06 | 5.98 × 5.25 | 6.25 × 5.49 | 6.47 × 5.68 |
 | Extra roaming room (units) | 0 | 0.08 | 0.18 | 0.28 | 0.4 | 0.5 |
+
+(The open water's animals keep to this frame centred where the card shows the swimming, about 0.32 toward the viewer, and never
+lower than their clear view: with the haze from 0.70 that is 4.90 × the scale, a little taller than the table's. The debug overlay
+still draws the table's, centred on the island.)
 
 **The zoom.** Every level's view is a tenth wider than it was (`VIEW_ZOOM`, 1.1, in `src/lib/steering.ts`), uniformly, on every
 island: the island sits a tenth smaller on screen, and the frame (`WORLD`), the camera's span (`VIEW_SPAN`, which `SceneCamera`,
@@ -702,7 +801,11 @@ start above their bands.
 | More banking | raise `bank` (roll per rad/s of turn) and `bankMax` | The manta uses 1.9 / 0.38 |
 | Less banking | lower `bankMax` | 0.07–0.09 reads as nearly level (sunfish, whale shark) |
 | More depth separation | raise the 0.16 / −0.1 lift in `steer()` | Keep it small, so depth stays a last resort |
-| Lanes nearer the middle of each range, or spread wider | `LANE.least` / `LANE.most` (shares of the range), `LANE.drift` | `LANE.edge` is how near the frame a lane may run (0.92 of it) |
+| Lanes nearer the middle of each range, or spread wider | `LANE.least` / `LANE.most` (shares of the range), `LANE.drift` | `LANE.edge` is how far out in the clear view a lane may run (0.82 of it) |
+| Animals farther from the top and bottom haze | lower `CLEAR_VIEW.past`, or `LANE.edge` | It follows `OCEAN.edgeFade.start`; the biggest bodies give way where their water needs (`CLEAR_VIEW.need`) |
+| The island higher or lower on the card | `CARD_FOCUS_Z` (0.3–0.7) | Re-check the far and near bands with the framing script, and re-make the starter picture |
+| A stalled animal freed sooner or later | `STALL.window`, `ratio`, `push`, `long` | Steps of a fixed length: the same at any cadence |
+| Leaning into turns | `BANK.floor`, `floorTurn`, `lead`, `BANK_SLEW` | A species' `bankMax` still caps it |
 | Turns more or less often | `TURNS.every` (s), `TURNS.jitter` | Keep `TURNS.leave` longer than a leaver takes to swim out of view (8–25 s) |
 | Curvier, wandering paths | raise `weave` (0.15–0.35 rad) or lower `weavePeriod` | Above about 0.4 an animal starts to look lost |
 | More or fewer breaths | change `breathe.every` (s between breaths) | Breaths that would meet a dive are skipped |
@@ -712,7 +815,7 @@ start above their bands.
 | A higher, longer or slower leap | `apex`, `length`, `air` | The launch angle is atan(4 × apex / length): keep it between about 35° and 65° |
 | Leaps nearer the island or the view's edges | lower `islandMargin`, raise `frameEdge` or `view` | Above `view` 0.6 the leap reaches the haze at the top and bottom |
 | Bigger or smaller groups | `GROUP_SIZES` (per species), `GROUP_BUDGET` (extra animals in all) | A model's style needs a place for each follower |
-| Longer or shorter lurks and displays | a species' `pause` (`every`, `hold`, `slow`, `burst`, `dash`, `roll`) | Keep `hold + dash + 2` under `every` |
+| Longer or shorter lurks and displays | a species' `pause` (`every`, `hold`, `slow`, `burst`, `dash`, `roll`) | Keep `hold + dash + 2` under `every` (a test checks it) |
 | More or fewer barrel rolls | `barrel.every` (and the 0.6 chance in `barrel()`) | `time` below about 1.2 s reads as a twitch |
 | Looser or tighter groups | a style's `places` and `wander` | Places closer than about 0.55 across make dolphins touch |
 | More or less place trading | `swapEvery`, `swapTime`, `dip` | 0 `swapEvery` means never |
@@ -790,7 +893,8 @@ level.
 ```sh
 npx jest src/lib/__tests__/marine-motion.test.ts src/lib/__tests__/breach.test.ts \
   src/lib/__tests__/marine-groups.test.ts src/lib/__tests__/ocean-growth.test.ts \
-  src/lib/__tests__/reef-life.test.ts
+  src/lib/__tests__/reef-life.test.ts src/lib/__tests__/marine-view.test.ts \
+  src/lib/__tests__/card-framing.test.ts src/lib/__tests__/water-cells.test.ts
 ```
 
 The tests cover:
@@ -804,6 +908,14 @@ The tests cover:
 - pause and background frames;
 - each species' personality and distance offshore;
 - 20 vs 60 fps equivalence;
+- no animal swimming in place: the old stalls (the demo log's reef fish, a garibaldi at levels 1–3, a southern stingray at 5–6, a
+  reef fish at 6), at 60 and 30 steps a second, never under 0.15 units in 20 s at over half their cruise;
+- every pause ending before the next; the pose's speed being what the animal covers, and its thrust and intent the same at any
+  frame rate and cadence; a grey reef shark, a great white and a whale shark leaning visibly into their turns at 60 and 30;
+- the water: only what joins the open sea, every leader starting in it on every island at every level (`water-cells.test.ts`), and
+  the same whatever the frame (`marine-view.test.ts`);
+- the card's framing (`card-framing.test.ts`) and the explorer's options (`marine-view.test.ts`: its taller frame, arrivals against
+  its own view, rising into view where nowhere is out of sight);
 - a great white passing a whale shark;
 - nimbler animals making more room;
 - the preview pair never meeting at the same depth;
@@ -847,6 +959,11 @@ their own program sets them back in depth, cuts the den and holds per-animal col
 touching the open water's programs.
 
 ## Known limitations
+
+- On the Coral Reef's first levels the biggest bodies' deep water starts near the clear view's edge, so the view gives way for them
+  there and they spend 20–40% of their time near the edge of their ocean (which shelf-water.ts widens by up to 15% for them). The
+  tuna school keeps to the frame as it was, centred on the island.
+- After a charge through the tuna school a great white may swing round in one loop before it goes on round.
 
 - With six to eight large animals, the water ring (about 2.5 units wide on the
   sides) is too narrow for every pass to go side by side. Some passes overlap with
