@@ -388,3 +388,59 @@ test('every pause ends: it hangs, dashes off and swims on a while before the nex
     expect([model, m.pause.hold + m.pause.dash + 2 < m.pause.every]).toEqual([model, true]);
   }
 });
+
+describe('an animal\'s pose tells how it really swims', () => {
+  it('its speed and pace are what it covers over the ground; a free cruiser\'s pace is its swimming pace', () => {
+    for (const model of ['great-white-shark', 'whale-shark', 'bottlenose-dolphin', 'reef-manta'] as MarineModel[]) {
+      const motion = createMarineMotion([{ model, lane: 0 }], 1, flat);
+      for (let frame = 0; frame < 20 * 240; frame++) {
+        motion.step(.05, true);
+        const pose = motion.get(0)!, seen = motion.inspect(0)!;
+        if (frame < 100 || seen.leap) continue;
+        expect(Math.abs(pose.pace - seen.speed / MOVEMENT[model].cruise)).toBeLessThan(.1);
+      }
+    }
+    // Among the reef's shallows, what it covers (its place step to step, smoothed over a fifth of a second as the pose is) is what it says.
+    const motion = createMarineMotion(school(['whale-shark', 'garibaldi', 'green-turtle', 'reef-manta', 'reef-fish', 'southern-stingray']), 1, { shape: 'reef', seed: .3 });
+    const was = new Map<number, { x: number; z: number; covered: number }>();
+    let worst = 0;
+    for (let step = 0; step < 60 * 120; step++) {
+      motion.step(1 / 60, true);
+      for (const { lane } of motion.swimmers) {
+        const seen = motion.inspect(lane), pose = motion.get(lane);
+        if (!seen || !pose) continue;
+        const x = seen.x, z = seen.z - seen.shift, last = was.get(lane);
+        const covered = last ? last.covered + (Math.hypot(x - last.x, z - last.z) * 60 - last.covered) * (1 - Math.exp(-5 / 60)) : pose.speed;
+        was.set(lane, { x, z, covered });
+        if (step > 120 && !seen.leap) worst = Math.max(worst, Math.abs(pose.speed - covered) / seen.m.cruise);
+      }
+    }
+    expect(worst).toBeLessThan(.15);
+  });
+
+  it('its thrust and intent change smoothly, the same at any frame rate and at half the steps', () => {
+    const runs = [{ dt: 1 / 20, cadence: 60 }, { dt: 1 / 60, cadence: 60 }, { dt: 1 / 60, cadence: 30 }].map(({ dt, cadence }) => {
+      const motion = createMarineMotion(school(['great-white-shark', 'reef-manta', 'bottlenose-dolphin']), 1, { ...flat, cadence });
+      const series: number[][] = [[], [], [], [], [], []];
+      const every = Math.round(.5 / dt);
+      for (let k = 1; k <= Math.round(120 / dt); k++) {
+        motion.step(dt, true);
+        // (sampled every half second)
+        if (k % every) continue;
+        for (let lane = 0; lane < 3; lane++) { const p = motion.get(lane)!; series[lane * 2].push(p.thrust!); series[lane * 2 + 1].push(p.intent!); }
+      }
+      return series;
+    });
+    for (const run of runs) for (const s of run) {
+      expect(s.every((v) => Number.isFinite(v))).toBe(true);
+      expect(Math.max(...s)).toBeLessThanOrEqual(2);
+      expect(Math.min(...s)).toBeGreaterThanOrEqual(-1);
+    }
+    // (the same moments of the same swim: the mean and spread of each agree)
+    const stats = (s: number[]) => { const mean = s.reduce((a, b) => a + b, 0) / s.length; return [mean, Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / s.length)]; };
+    for (let k = 0; k < 6; k++) {
+      const [m60, s60] = stats(runs[1][k]);
+      for (const other of [runs[0][k], runs[2][k]]) { const [m, sd] = stats(other); expect(Math.abs(m - m60)).toBeLessThan(.05); expect(Math.abs(sd - s60)).toBeLessThan(.05); }
+    }
+  });
+});

@@ -34,6 +34,10 @@ export { followerLane } from './marine-groups';
  * species' cruise and drives procedural rigs. `turn` is the heading change in rad/s
  * (positive toward the animal's left), `speed` in world units/s, `climb` -1..1. `pitch` is the
  * body's pitch (rad, positive nose down) and `air` how far it is out of the water (0..1).
+ * `speed` and `pace` are what it really covers over the ground (an animal held at the edge of its water slows its stroke, never beating its
+ * tail at full pace against nothing). `thrust` is how hard it is speeding up (+) or easing off (-) toward the pace it is aiming for, a share
+ * of its cruise (-1..2), and `intent` the turn it is setting itself to make (rad, -.8 to .8, positive to its left): both change smoothly, for
+ * rigs that lean into what comes next.
  */
 export type MarinePose = {
   x: number; y: number; z: number; heading: number; bank: number; effort: number; pace: number; turn: number; speed: number; climb: number;
@@ -44,6 +48,8 @@ export type MarinePose = {
    * (shares of its length from the tail and from the head).
    */
   rest?: number; jet?: number; ground?: number; tone?: [number, number, number]; hide?: [number, number];
+  /** The open water's animals: see above. */
+  thrust?: number; intent?: number;
   /** A sailfish's sail, 0 (folded flat for a dash) to 1 (raised in a display); its rig's cruising setting unless set. */
   sail?: number;
 };
@@ -785,7 +791,9 @@ type Animal = {
   travel: number; target: number;
   /** Slowing (0..1) and rise (units) while making room for another animal; the pace of one it waits behind; how involved it is with others (0..1). */
   brake: number; lift: number; follow: number; followSpeed: number; busy: number;
-  previous: { x: number; z: number; y: number; heading: number; bank: number; pitch: number; spin: number };
+  previous: { x: number; z: number; y: number; heading: number; bank: number; pitch: number; spin: number; travel: number; thrust: number; intent: number };
+  /** How hard it is speeding up or easing off toward the pace it aims for, and the turn it sets itself to (its pose's `thrust` and `intent`), as of its last step. */
+  thrust: number; intent: number;
   /** Its depth before any breath at the surface (air-breathers rise from it and settle back to it). */
   level: number;
   /** Its body, how it lives in the water and the room it keeps from the bottom (marine-bodies.ts). */
@@ -1222,7 +1230,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       direction, halfTurn: 0,
       want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
       vx: Math.sin(heading) * m.cruise, vz: Math.cos(heading) * m.cruise, swum: m.cruise, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: m.cruise, target: m.cruise,
-      previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0 }, level: y,
+      previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0, travel: m.cruise, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
       hull, stance: stanceOf(member.model, member.speciesId), margin, field: steering, world, factor, free: open, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
       pose: { x, y, z, heading, bank: m.tilt * direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
       steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: target, lane: target, low: 0, high: 0, gives: 0 },
@@ -1254,7 +1262,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         shift: head.shift, allowance, direction: head.direction, halfTurn: 0,
         want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
         vx: head.vx, vz: head.vz, swum: head.swum, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: head.travel, target: head.speed,
-        previous: { x, z, y, heading: head.heading, bank: m.tilt * head.direction, pitch: 0, spin: 0 }, level: y,
+        previous: { x, z, y, heading: head.heading, bank: m.tilt * head.direction, pitch: 0, spin: 0, travel: head.travel, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
         hull, stance: head.stance, margin: head.margin, field: steering, world: { ...head.world }, factor: head.factor, free, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
         pose: { x, y, z, heading: head.heading, bank: m.tilt * head.direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
         steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: 0, lane: 0, low: 0, high: 0, gives: 0 },
@@ -1635,6 +1643,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function remember(a: Animal) {
     const p = a.previous;
     p.x = a.x; p.z = a.z; p.y = a.y; p.heading = a.heading; p.bank = a.bank; p.pitch = a.pitch; p.spin = a.spin;
+    p.travel = a.travel; p.thrust = a.thrust; p.intent = a.intent;
   }
 
   /**
@@ -2044,6 +2053,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const k = ease(1 / STALL.window, STEP), vx = (a.x - fromX) / STEP, vz = (a.z - fromZ) / STEP;
     a.vx += (vx - a.vx) * k; a.vz += (vz - a.vz) * k; a.swum += (a.speed - a.swum) * k;
     a.travel += (Math.sqrt(vx * vx + vz * vz) - a.travel) * ease(TRAVEL_EASE, STEP);
+    a.thrust = clamp((a.target - a.speed) / a.base.cruise, -1, 2); a.intent = clamp(a.want, -.8, .8);
     if (!lead) return;
     // (only swimming about as usual: not on its way in or out of the scene, leaping, or after the school)
     const usual = settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal');
@@ -2315,7 +2325,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       a.heading = heading; a.turn = 0; a.want = 0; a.halfTurn = 0; a.bank = tiltOf(a); a.spin = 0;
       a.speed = a.base.cruise; a.slotX = a.x; a.slotZ = a.z;
       a.vx = hx * a.speed; a.vz = hz * a.speed; a.swum = a.travel = a.target = a.speed; a.stall = 0;
-      a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0;
+      a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0; a.thrust = a.intent = 0;
       a.sunk = sink(a, time);
       a.worldY = a.y + SWIM_LEVEL - a.sunk;
       remember(a);
@@ -2407,10 +2417,13 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       pose.bank = p.bank + (a.bank - p.bank) * t + p.spin + wrap(a.spin - p.spin) * t;
       pose.pitch = p.pitch + (a.pitch - p.pitch) * t;
       pose.turn = a.turn;
-      pose.speed = a.speed;
+      // (what it really covers over the ground, after the land, its water and its frame have had their say: see watch())
+      pose.speed = p.travel + (a.travel - p.travel) * t;
       pose.climb = a.climb;
       pose.air = a.air;
-      pose.pace = a.speed / a.base.cruise;
+      pose.pace = pose.speed / a.base.cruise;
+      pose.thrust = p.thrust + (a.thrust - p.thrust) * t;
+      pose.intent = p.intent + (a.intent - p.intent) * t;
       pose.effort = .65 + .35 * pose.pace;
       if (a.base.pause?.sail) {
         const pause = pausing(a);
