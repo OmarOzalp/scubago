@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Link, router, usePathname, type Href } from 'expo-router';
+import { Link, router, useIsFocused, usePathname, type Href } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -41,7 +42,11 @@ const LOGO = { uri: '/icon-192.png' };
  */
 export function TopBar() {
   const theme = useTheme();
-  const pathname = usePathname();
+  // The page under a dialog keeps its own section lit: the address is the dialog's while it is open.
+  const address = usePathname();
+  const focused = useIsFocused();
+  const [pathname, setPathname] = useState(address);
+  if (focused && pathname !== address) setPathname(address);
   const { gutter, maxWidth, wide } = useLayout();
   if (pathname === '/explore') return null;
   const current = sectionOf(pathname);

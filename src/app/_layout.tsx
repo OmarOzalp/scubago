@@ -118,7 +118,7 @@ export default function RootLayout() {
           headerTitleStyle: { fontFamily: TypeScale.headline.fontFamily, fontSize: TypeScale.headline.fontSize, color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
           // On a phone the system's own back button is 44 pt. The web's is 30 pt, so there it is drawn at 44 (HeaderBack).
-          ...(Platform.OS === 'web'
+          ...(Platform.OS === 'web' && !desktop
             ? { headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <HeaderBack label="Back" onPress={() => leave('/')} /> : null) }
             : null),
           contentStyle: { backgroundColor: colors.background },

@@ -17,8 +17,8 @@ import { useTheme } from '@/hooks/use-theme';
 export const DIALOG_ROUTES = ['log/new', 'add-site', 'auth', 'inspect', 'verify', 'dive/edit', 'dive/sign', 'dive/count'] as const;
 /** The dialogs a little wider (the Log flow's grid of animals, the 3D viewer); these also take the window's height. */
 const WIDE_DIALOGS = new Set<string>(['log/new', 'inspect']);
-/** Dialogs with a list or a form that fills them: as tall as the window allows, whatever is in them. */
-const TALL_DIALOGS = new Set<string>(['log/new', 'inspect', 'add-site', 'dive/edit']);
+/** Dialogs whose list or scene fills them: as tall as the window allows, whatever is in them (the rest fit what they hold). */
+const TALL_DIALOGS = new Set<string>(['log/new', 'inspect']);
 
 export const isDialogRoute = (name: string) => (DIALOG_ROUTES as readonly string[]).includes(name);
 
