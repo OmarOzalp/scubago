@@ -11,7 +11,7 @@ import { SCHOOL_SHELF, shelfWater, type ShelfInput } from './shelf-water';
 import { finish, type Steps } from './slices';
 import { avoidShallows, createSeabed, edgeSide, FIELD_GRID, openedCells, SURFACE_Y, type OceanIsland, type Seabed, type Shallows } from './seabed';
 import type { WaterExtent } from './seabed-lattice';
-import { apparentShift, clamp, ease, frame, OCEAN_GROWTH, roamFor, smoothstep, TAU, variation, viewBounds, viewHeight, WORLD, worldFor, wrap, type World } from './steering';
+import { apparentShift, CARD_FOCUS_Z, clamp, ease, frame, OCEAN_GROWTH, oceanScale, roamFor, smoothstep, TAU, variation, viewBounds, viewHeight, WORLD, worldFor, wrap, type World } from './steering';
 import type { MarineModel } from './swimming';
 import { attackRoll, createTunaSchool, GREAT_WHITE_HUNT, SCHOOL_REACTIONS, SCHOOL_SLACK, SCHOOL_WATER, TUNA_MARGIN, TUNA_SCHOOL, type SchoolNeighbor } from './tuna-school';
 
@@ -621,6 +621,11 @@ const SURFACING_LEAD = 6;
 const START_FREE = .1;
 /** Islets are small sandbars without a wet-sand fringe: animals keep just their footprint plus this much (units) clear of them. */
 const ISLET_MARGIN = .25;
+/**
+ * The world height at which the camera shows a point where an animal's apparent place is (its place shifted toward the viewer by
+ * `apparentShift`, .4 at the swimming level): the view drops .8966 per unit of z for every .4428 per unit of height (steering.ts, viewHeight).
+ */
+const SEEN_Y = SWIM_LEVEL + apparentShift(0) * .8966 / .4428;
 /** The calm surface as a height above the swimming level, like the animals' heights here (see ocean-depth.ts). */
 const SURFACE = OCEAN.surfaceLevel - SWIM_LEVEL;
 /** Seconds each member of a group dives after the one before it. */
@@ -660,7 +665,16 @@ function laneDrift(m: Movement, time: number, lane: number) {
  * animals that would meet in theirs pass, one moving out and the other in (or one over the other where the water is too narrow), and
  * then go back to their lanes.
  */
-const LANE = { least: .12, most: .88, drift: .14, edge: .92 };
+const LANE = { least: .12, most: .88, drift: .14, edge: .82, frameEdge: .92 };
+/**
+ * The clear view the animals keep to (`clear` and `ovalEdge` in createMarineMotion): a soft oval round the island. On the far and near
+ * sides it reaches out to where the card's haze would take `past` more than its start (OCEAN.edgeFade, read when the motion is made),
+ * where an animal is all but clear of it; at the sides, where there is no haze, out past the frame, so that its lanes (`LANE.edge` of it)
+ * reach `sides` of the frame there. An inward pull grows from `pull` of it. Where the water a body fits in leaves it less than `need`
+ * (units) of lane inside it, it gives way for that body there, as far as it needs and no farther than `LANE.frameEdge` of the frame: still
+ * an oval. In the explorer (no haze) it is the frame's own oval.
+ */
+export const CLEAR_VIEW = { past: .04, pull: .8, need: .35, sides: .9 };
 /**
  * An animal's share of the way across its range (0 its nearest, 1 its farthest) where its lane runs now. (The island's species, lanes 0, 1, 2
  * and on, are spread across their ranges by the golden ratio: the first in the middle, the next two near either end, and so on, each new one
@@ -787,7 +801,7 @@ type Animal = {
   /** How fast its swimming height is climbing (units/s, smoothed): the slope it follows, for its pitch. */
   slope: number;
   pose: MarinePose;
-  steering: { roam: [number, number]; island: [number, number]; animals: [number, number]; frame: [number, number]; band: number; lane: number };
+  steering: { roam: [number, number]; island: [number, number]; animals: [number, number]; frame: [number, number]; band: number; lane: number; low: number; high: number; gives: number };
   /** Only for species that hunt the tuna school, when there is one. */
   hunt: Hunt | null;
 };
@@ -890,6 +904,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   seabed?: Seabed;
   /** Simulation steps a second (MOTION_CADENCE unless given; 30 halves the work). */
   cadence?: number;
+  /**
+   * The explorer's (no haze, a camera of its own): how far up and down from the island's middle its animals' frame reaches (units: the
+   * frame's half-height, the level's own unless given), which the clear view they keep to then fills; and what its camera shows now (world
+   * x and z, for arrivals and departures) and where it looks along z when that is not given. Home leaves them out.
+   */
+  frameZ?: number;
+  view?: () => { x: number; top: number; bottom: number };
+  focus?: number;
 } = {}) {
   /** The simulation's step (s), and the tuna school's: it steps every other step (interpolated like the animals): smooth for small fish, half the cost. */
   let STEP = 1 / (options.cadence ?? MOTION_CADENCE), SCHOOL_STEP = STEP * 2;
@@ -915,8 +937,26 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   let population = members.length;
   // The ocean area animals keep to and their extra roaming room: this level's, easing to a new level's after setLevel().
-  const ocean = { world: worldFor(level), roam: roamFor(level) };
-  let goal = { world: worldFor(level), roam: roamFor(level) };
+  /**
+   * The clear view the animals keep to (CLEAR_VIEW), at the ocean's current scale: an oval about (0, `cz`) (apparent places, as the
+   * steering judges them) with half-sizes the frame's across (`x`, a body's own frame's: see `ovalEdge`) and `z` up and down the view.
+   * On the card, up and down it reaches to where the haze begins to take an animal (`clearAt` of the view's half-height, at the height its
+   * apparent place is seen at: `SEEN_Y`), centred where the camera shows the swimming (the frame's middle too); in the explorer, the frame's own.
+   */
+  const focus = options.focus ?? CARD_FOCUS_Z, clearAt = OCEAN.edgeFade.start + CLEAR_VIEW.past;
+  const seen = viewBounds(SEEN_Y, 1, 1, focus), middle = options.frameZ ? 0 : (seen.top + seen.bottom) / 2;
+  /** How far up and down from its middle the clear view reaches at an ocean scale. */
+  const clearZ = (scale: number) => options.frameZ ?? clearAt * (seen.bottom - seen.top) / 2 * scale;
+  const clear = { cz: middle, z: 0 };
+  /**
+   * The frame animals keep to at a level: the level's, centred where the camera shows the swimming, and never lower than the clear view
+   * (a later haze leaves more of the view clear); the explorer's, `frameZ` high. Only the last resort now: the clear view is what they keep to.
+   */
+  const frameFor = (at: number): World => ({ x: worldFor(at).x, z: options.frameZ ?? Math.max(worldFor(at).z, clearZ(oceanScale(at))), cz: middle });
+  const ocean = { world: frameFor(level), roam: roamFor(level) };
+  let goal = { world: frameFor(level), roam: roamFor(level) };
+  const fitClear = () => { clear.z = clearZ(ocean.world.x / WORLD.x); };
+  fitClear();
   const size = typeof options.school === 'number' ? options.school : options.school ? TUNA_SCHOOL.size : 0;
   /**
    * Where the water lets an animal swim, for its body (marine-bodies.ts tooShallow): its steering field, the island's with the
@@ -942,7 +982,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // a place is, which is all that is asked of them, not how far)
     if (!store.side) { const cells = yield* tooShallowSteps(bed, coast, hull, margin, tilt, steepest); store.side ??= edgeSide(cells); yield; }
     const side = store.side, shallow = (x: number, z: number) => side(x, z - SHALLOWS_SHIFT) < 0;
-    const shelf = shelfWater({ world: worldFor(level), fit, shallow });
+    // (judged in the frame the animals keep to: shelf-water.ts looks out from its middle, `middle` along z where the camera shows the swimming)
+    const shelf = shelfWater({ world: frameFor(level), fit, shallow: middle ? (x, z) => shallow(x, z + middle) : shallow });
     // A thin streak of them is no shore (one cell of the field's grid: where the coast's direction turns between two of the field's
     // cells, a body heading along it swings its tail over a slope at one and not the next): the places too shallow are opened by that much,
     // so that what the steering follows is the water's shape, not its specks. (A body passing one is held clear of the bottom as always.)
@@ -1036,6 +1077,16 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const sx = x - into * n.nx * share, sz = z - into * n.nz * share, length = Math.hypot(sx, sz);
     if (length > .2) { slid.x = sx / length; slid.z = sz / length; }
   }
+  /**
+   * Where an apparent place (x, z) sits in an animal's clear view (1 at its edge: CLEAR_VIEW, `clear`), and the inward direction there
+   * (`towardIn`, written in place). Its oval is as wide as its own frame (a big body's ocean may be wider than the usual: `factor`).
+   */
+  const towardIn = { nx: 0, nz: 0 };
+  function ovalEdge(a: Animal, x: number, z: number) {
+    const ex = a.world.x * CLEAR_VIEW.sides / LANE.edge, ez = clear.z * a.factor, u = x / ex, v = (z - clear.cz) / ez, gx = u / ex, gz = v / ez, g = Math.sqrt(gx * gx + gz * gz) || 1;
+    towardIn.nx = -gx / g; towardIn.nz = -gz / g;
+    return Math.sqrt(u * u + v * v);
+  }
   /** The farthest out (a share of the usual frame) it may be: see FRAME_HOLD. */
   const holdOf = (a: Animal) => Math.min(a.index ? FOLLOWER_HOLD : FRAME_HOLD, FRAME_HOLD_OWN * a.factor);
   function leaveShallows(a: Animal) {
@@ -1116,7 +1167,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const count = style ? clamp(Math.round(member.group ?? 1), 1, 1 + style.places.length) : 1;
     const m = count > 1 ? spread(base, style!, count - 1) : base;
     const hull = hullOf(member.model), margin = marginOf(hull), water = waterFor(m.islandClearance, m.roam[0], m.tilt, hull, margin, stanceOf(member.model, member.speciesId)), { field: steering, free: open, factor } = water;
-    const world = { x: ocean.world.x * factor, z: ocean.world.z * factor };
+    const world = { x: ocean.world.x * factor, z: ocean.world.z * factor, cz: middle };
     const shift = apparentShift(m.depth);
     const direction = variation(member.lane, 0) < .68 ? 1 : -1;
     const target = m.islandClearance + (m.roam[0] + m.roam[1]) / 2;
@@ -1162,7 +1213,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0 }, level: y,
       hull, stance: stanceOf(member.model, member.speciesId), margin, field: steering, world, factor, free: open, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
       pose: { x, y, z, heading, bank: m.tilt * direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
-      steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: target, lane: target },
+      steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: target, lane: target, low: 0, high: 0, gives: 0 },
       hunt: school && SCHOOL_REACTIONS[member.model].hunts
         ? { phase: 'normal' as HuntPhase, since: 0, encounters: 0, attack: false, charges: 0, away: true, rested: 0, aimX: 0, aimZ: 0, committed: false, line: 0, waiting: '' }
         : null,
@@ -1194,7 +1245,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         previous: { x, z, y, heading: head.heading, bank: m.tilt * head.direction, pitch: 0, spin: 0 }, level: y,
         hull, stance: head.stance, margin: head.margin, field: steering, world: { ...head.world }, factor: head.factor, free, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
         pose: { x, y, z, heading: head.heading, bank: m.tilt * head.direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
-        steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: 0, lane: 0 },
+        steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: 0, lane: 0, low: 0, high: 0, gives: 0 },
         hunt: null,
         index, place: { from: style.places[index - 1], to: style.places[index - 1], since: Infinity, dip: 0 }, slotX: x, slotZ: z,
         delay: index * DIVE_STAGGER, cycle: NaN, leapt: NaN, waiting: -Infinity, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
@@ -1679,17 +1730,25 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // body), the middle of it, as far as it can be from both sides, is as clear of them as it can keep: its clearance and its nearest lane
       // there are the ridge's, a little short of it, so the two sides never take turns turning it back and forth in a pinch.
       const room = shore.distance + a.ridge, clear = Math.min(m.islandClearance, room - PINCH), low = Math.min(m.islandClearance + .2, Math.max(clear, room - PINCH / 2));
-      // (the frame's edge measure grows outward along the shore field's line at `slope` per unit, never taken as less than a little: where the
-      // field's line bends back in toward the frame, the frame still bounds the lane)
-      const slope = Math.max(.08, (outward - edge) / .5);
-      const high = Math.max(low, Math.min(shore.distance + a.ridge, shore.distance + (LANE.edge - edge) / slope) - spread);
+      // The farthest out its lane goes: `LANE.edge` of its clear view (CLEAR_VIEW), by angle round the island.
+      // (an edge measure grows outward along the shore field's line at `slope` per unit, never taken as less than a little: where the
+      // field's line bends back in toward the edge, the edge still bounds the lane)
+      const oval = ovalEdge(a, x, z), toOval = Math.max(.08, (ovalEdge(a, x + shore.nx * .5, z + shore.nz * .5) - oval) / .5);
+      const inOval = Math.min(shore.distance + a.ridge, shore.distance + (LANE.edge - oval) / toOval) - spread;
+      // Where the water it fits in leaves it less lane than CLEAR_VIEW.need inside that, the clear view gives way for it there, as far out
+      // as it needs and no farther than it went before the clear view (`LANE.frameEdge` of the frame), still an oval.
+      const inFrame = Math.min(shore.distance + a.ridge, shore.distance + (LANE.frameEdge - edge) / Math.max(.08, (outward - edge) / .5)) - spread;
+      const high = Math.max(low, Math.min(Math.max(inOval, low + CLEAR_VIEW.need), Math.max(inOval, inFrame)));
+      // (how far out in its clear view its lane reaches: LANE.edge, or past it where it gives way; its pull in begins there)
+      const limit = Math.max(LANE.edge, oval + (high + spread - shore.distance) * toOval), gives = smoothstep(LANE.edge, LANE.edge + .1, limit);
       // Its lane: its share of its species' range offshore (see LANE), squeezed into the water there is.
       const near = Math.min(high, Math.max(low, m.islandClearance + m.roam[0])), far = Math.min(high, m.islandClearance + m.roam[1] + ocean.roam);
       return {
         x, z, hx, hz, vx: hx * a.speed, vz: hz * a.speed, a: m.halfLength, b: m.halfWidth, space: m.personalSpace, speed: a.speed,
         // How much of the room-making it leaves to others: bigger and less nimble animals move less.
         heft: m.halfLength * m.halfWidth / m.turnRate,
-        shore, low, high, clear, depth: m.depth, presence: presence(a),
+        // (passing another, it may swing out as far as it went before the clear view: `wide`)
+        shore, low, high, wide: Math.max(high, inFrame), clear, gives, limit, oval, toOval, spread, depth: m.depth, presence: presence(a),
         // Its lane (where it would like to be offshore right now), and its position and angular speed around the island.
         band: near + laneShare(m, a.lane, time) * Math.max(0, far - near),
         angle: Math.atan2(z, x), spin: a.speed * (x * hz - z * hx) / r2, radius: Math.sqrt(r2),
@@ -1698,7 +1757,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     /**
      * The lanes of a pair passing, animal i on the outside (`out` +1) or the inside (-1): a body's width apart (with room between), the
      * move shared by heft about the heft-weighted middle of where each would like to be, then fitted between the island and the frame
-     * if possible. Pinned against the island (or the frame), one leaves the other some slack to take up, but never more than as much
+     * if possible (the outer one swinging out past its clear view for the pass, as far as its lane went before it: `wide`). Pinned against the island (or the frame), one leaves the other some slack to take up, but never more than as much
      * again as its own share: a whale shark barely moves aside for a turtle.
      */
     const split = (i: number, j: number, out: number) => {
@@ -1711,7 +1770,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const pinned = Math.max(0, inner.low - innerLane);
       innerLane += pinned;
       outerLane += Math.min(pinned, lateral * outerShare);
-      const crowded = Math.max(0, outerLane - outer.high);
+      const crowded = Math.max(0, outerLane - outer.wide);
       outerLane -= crowded;
       innerLane -= Math.min(crowded, lateral * innerShare, innerLane - inner.low);
       return { mine: out > 0 ? outerLane : innerLane, theirs: out > 0 ? innerLane : outerLane, lateral, gap: outerLane - innerLane };
@@ -1768,7 +1827,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         laneWeight = Math.max(laneWeight, weight);
         // Too narrow to pass side by side: the one swimming higher rises a little, the other sinks a little.
         const shortfall = lateral - lanes.gap;
-        const squeeze = weight * Math.max(smoothstep(0, .35, shortfall), smoothstep(lateral, lateral * .6, Math.abs(now)) * smoothstep(length + .5, length * .8, gap));
+        const squeeze = weight * Math.max(smoothstep(0, .35, shortfall), smoothstep(lateral + .4, lateral * .6, Math.abs(now)) * smoothstep(length + .5, length * .8, gap));
         // (by where each is in the water now: how it lives there, marine-bodies.ts, is not its species' usual depth)
         const other = animals[j], higher = a.y > other.y + 1e-3 || (Math.abs(a.y - other.y) <= 1e-3 && a.lane > other.lane);
         lift = higher ? Math.max(lift, .16 * squeeze) : Math.min(lift, -.1 * squeeze);
@@ -1790,10 +1849,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // never turning back, easing into its lane.
       // (at the edge of the frame, where the shore field's line it would follow runs on out of the view, it follows the frame's edge round
       // instead, the same way round)
-      const usual = frame(px, pz, ocean.world), atFrame = smoothstep(.95, 1.02, edgeHere.edge);
+      // (the same at the edge of its clear view)
+      const ovalHere = ovalEdge(a, px, pz), usual = frame(px, pz, ocean.world), atFrame = smoothstep(.95, 1.02, ovalHere);
       let tx = -here.nz * a.direction, tz = here.nx * a.direction;
       if (atFrame > 0) {
-        const fx = tx + (edgeHere.nz * a.direction - tx) * atFrame, fz = tz + (-edgeHere.nx * a.direction - tz) * atFrame, f = Math.hypot(fx, fz) || 1;
+        const fx = tx + (towardIn.nz * a.direction - tx) * atFrame, fz = tz + (-towardIn.nx * a.direction - tz) * atFrame, f = Math.hypot(fx, fz) || 1;
         tx = fx / f; tz = fz / f;
       }
       // Out to sea briskly, in toward the island gently, so it settles into an inner lane without overshooting (and never so steeply
@@ -1843,7 +1903,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Slide along the coast the way it is already heading (straight at the shore, just push away).
       // (the way it goes round the island, so a bend never turns it back)
       const slide = clamp((nx * tz - nz * tx) * 4, -1, 1);
-      // Frame: before reaching the edge of the view, turn to run along it (and back in if already past it).
+      // The frame ahead (where the clear view gives way to it; and its bound).
       const edgeAhead = frame(px + hx * reach, pz + hz * reach, a.world);
       // Held at the frame's bound with the water too shallow for it close inside (an islet's shelf at the edge of the view): it goes on round
       // along the frame, the shallows no longer turning it (it rides over them there: HOLD_GIVE), though the land still does.
@@ -1855,10 +1915,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         const push = (self.clear + .05 - here.distance) * 8 * (1 - held);
         ix += here.nx * push; iz += here.nz * push;
       }
-      const along = smoothstep(.97, 1.04, edgeAhead.edge) * 1.6, back = smoothstep(.99, 1.03, edgeHere.edge) * 1.5 + Math.max(0, edgeHere.edge - 1) * 10;
-      // (along it the way it goes round the island, so the frame never turns it back: the frame's inward normal is against the shore field's)
-      const skirt = -a.direction;
-      const bx = edgeAhead.nx * (along * .8 + back) - edgeAhead.nz * skirt * along, bz = edgeAhead.nz * (along * .8 + back) + edgeAhead.nx * skirt * along;
+      // Its clear view: a pull straight in (never along its edge, which would run it along a line that isn't there), growing from
+      // CLEAR_VIEW.pull of it ahead of it, firmer at its edge and past it. It goes on round all the same (ONWARD), so it swings round in an oval.
+      // (where its clear view gives way for it, from as far out as its lane reaches: `limit`)
+      // (and from as far out as its lane is for now, swinging out to pass another)
+      const reaches = Math.max(self.limit, self.oval + (target + self.spread - here.distance) * self.toOval);
+      const ovalAhead = ovalEdge(a, px + hx * reach, pz + hz * reach), from = Math.max(CLEAR_VIEW.pull, reaches - .02), edgeOut = Math.max(1, reaches + .12);
+      const pull = smoothstep(from, from + .22, ovalAhead) * 1.2 + smoothstep(edgeOut - .08, edgeOut + .03, ovalHere) * 1.5 + Math.max(0, ovalHere - edgeOut) * 10;
+      const bx = towardIn.nx * pull, bz = towardIn.nz * pull;
 
       // Close calls the lanes do not settle (an animal cutting across, a reversal): find when footprints would
       // touch on the current courses and, if that is soon, step sideways. Each yields by the other's share of heft.
@@ -1948,7 +2012,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Blend toward the new desire rather than jumping to it, so competing influences never flicker.
       a.want += (change - a.want) * ease(2, STEP);
       a.steering.roam = [rx, rz]; a.steering.island = [ix, iz]; a.steering.animals = [ax, az]; a.steering.frame = [bx, bz];
-      a.steering.band = self.band; a.steering.lane = target;
+      a.steering.band = self.band; a.steering.lane = target; a.steering.low = self.low; a.steering.high = self.high; a.steering.gives = self.gives;
     });
     for (const key of encounters.keys()) if (!ongoing.has(key)) encounters.delete(key);
   }
@@ -2302,6 +2366,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     w.x += (goal.world.x - w.x) * k; w.z += (goal.world.z - w.z) * k;
     ocean.roam += (goal.roam - ocean.roam) * k;
     for (const a of everyone) { a.world.x = w.x * a.factor; a.world.z = w.z * a.factor; }
+    fitClear();
     schoolOcean.world.x = w.x * schoolFactor; schoolOcean.world.z = w.z * schoolFactor;
   }
 
@@ -2452,6 +2517,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         factor: a.factor, free: a.free, field: a.field, direction: a.direction,
         // The stall watchdog's view of it: 0 swimming freely, 1 steering for deeper water, 2 turned about; and how much of the way its swimming should take it it is getting.
         stall: { phase: a.stall, ratio: Math.hypot(a.vx, a.vz) / Math.max(a.swum, 1e-6) },
+        // Where it is in its clear view (CLEAR_VIEW: 1 at its edge), and in its frame.
+        clearView: ovalEdge(a, a.x, a.z + a.shift), inFrame: frame(a.x, a.z + a.shift, a.world).edge,
         // What the bottom allows (world y): the lowest its middle may be, the lowest it will need to be shortly, the highest, and the room it has to sink on a dive.
         bottom: { lo: a.lo + SWIM_LEVEL, ahead: a.ahead + SWIM_LEVEL, hi: a.hi + SWIM_LEVEL, room: a.room, level: a.level + SWIM_LEVEL },
         leap: L && { stage: L.stage, since: L.since, locked: L.locked, exit: [L.exitX, L.exitZ] as [number, number], land: [L.landX, L.landZ] as [number, number] },
@@ -2579,7 +2646,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       field = createShoreField(next, shape);
       rebuild();
       reef?.setLevel(next);
-      goal = { world: worldFor(next), roam: roamFor(next) };
+      goal = { world: frameFor(next), roam: roamFor(next) };
     },
     /** The explorer's water reaches another distance (its window changed size): the open sea's floor under the animals is another. */
     setReach(next?: WaterExtent) {

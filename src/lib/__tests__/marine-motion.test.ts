@@ -17,7 +17,7 @@ const school = (models: MarineModel[]): MarineMember[] => models.map((model, lan
  * clear of the island run over the island's own seabed.
  */
 const flat = { seabed: flatSeabed() };
-const frameEdge = (x: number, z: number, world: World = WORLD) => ((x / world.x) ** 6 + (z / world.z) ** 6) ** (1 / 6);
+const frameEdge = (x: number, z: number, world: World = WORLD) => ((x / world.x) ** 6 + ((z - (world.cz ?? 0)) / world.z) ** 6) ** (1 / 6);
 
 /** Separation of two footprint ellipses (negative when they overlap), from projected gaps over many axes. */
 function footprintGap(a: { x: number; z: number; heading: number; m: { halfLength: number; halfWidth: number } }, b: typeof a) {
@@ -45,7 +45,7 @@ test('animals stay in view and clear of the island and islets, at every level an
           expect(Object.values(pose).every(Number.isFinite)).toBe(true);
           // Judged where the camera shows it: inside the frame (a whale shark rounding a level 6 islet may
           // swing briefly into the haze at the corner), and its center well off the beach.
-          expect(frameEdge(seen.x, seen.z, worldFor(level))).toBeLessThan(level > 4 ? 1.35 : 1.15);
+          expect(frameEdge(seen.x, seen.z, motion.ocean.world)).toBeLessThan(level > 4 ? 1.35 : 1.15);
           expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(seen.m.islandClearance - .75);
           expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(seen.m.halfWidth * .85);
           if (islets.length) expect(shoreDistance(islets, seen.x, seen.z)).toBeGreaterThan(seen.m.halfWidth * .5);

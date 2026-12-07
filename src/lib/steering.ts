@@ -21,7 +21,8 @@ export const VIEW_SPAN = 10.8 * VIEW_ZOOM;
  * bottom haze. This is the first level's; the ocean grows with the island (OCEAN_GROWTH).
  */
 export const WORLD = { x: 4.9 * VIEW_ZOOM, z: 4.3 * VIEW_ZOOM };
-export type World = { x: number; z: number };
+/** An ocean area: its half-sizes (units), and where along z its middle is (`cz`, 0 unless given: the card's animals keep to one centred on its clear view). */
+export type World = { x: number; z: number; cz?: number };
 
 /**
  * As the island levels up, the usable ocean around it widens and the camera pulls back to match,
@@ -94,7 +95,7 @@ export const variation = (lane: number, n: number) => { const v = Math.sin(lane 
 
 /** Where (x, z) sits in the ocean area (1 at its edge), and the inward direction there. Products stand in for powers: it is asked often. */
 export function frame(x: number, z: number, world: World = WORLD) {
-  const u = x / world.x, v = z / world.z, u2 = u * u, v2 = v * v, u4 = u2 * u2, v4 = v2 * v2;
+  const u = x / world.x, v = (z - (world.cz ?? 0)) / world.z, u2 = u * u, v2 = v * v, u4 = u2 * u2, v4 = v2 * v2;
   const gx = u4 * u / world.x, gz = v4 * v / world.z, g = Math.sqrt(gx * gx + gz * gz) || 1;
   return { edge: Math.pow(u4 * u2 + v4 * v2, 1 / 6), nx: -gx / g, nz: -gz / g };
 }
