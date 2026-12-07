@@ -2,7 +2,7 @@ import { Children, cloneElement, isValidElement, type ReactElement, type ReactNo
 import { Pressable, StyleSheet, Switch, Text, View, type AccessibilityState, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { pressColorTransition } from '@/components/ui/press';
+import { isHovered, pressColorTransition } from '@/components/ui/press';
 import { continuous, useSurface } from '@/components/ui/surface';
 import { Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -161,11 +161,12 @@ export function ListRow({
       aria-checked={accessibilityRole === 'checkbox' || accessibilityRole === 'radio' ? selected : undefined}
       aria-expanded={expanded}
       accessibilityState={isSwitch ? { checked: switchValue, ...accessibilityState } : { ...(selected ? { selected: true } : null), ...(expanded !== undefined ? { expanded } : null), ...accessibilityState }}
-      style={({ pressed }) => [
+      style={(state) => [
         styles.row,
         grouped && [rowFill(theme), grouped],
         pressColorTransition,
-        { backgroundColor: pressed ? theme.backgroundSelected : grouped ? theme.backgroundElement : 'transparent' },
+        // Under the mouse (web) a row tints a breath; pressed, it takes the pressed colour.
+        { backgroundColor: state.pressed ? theme.backgroundSelected : isHovered(state) ? theme.hover : grouped ? theme.backgroundElement : 'transparent' },
       ]}>
       {body}
     </Pressable>

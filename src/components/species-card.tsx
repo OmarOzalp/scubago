@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChan
 import { Icon } from '@/components/icon';
 import { SpeciesArt } from '@/components/species-art';
 import { mix } from '@/components/ui/color';
-import { usePressScale } from '@/components/ui/press';
+import { isHovered, usePressScale } from '@/components/ui/press';
 import { continuous } from '@/components/ui/surface';
 import { Tag } from '@/components/ui/tag';
 import { OnFill, Radius, Space, TypeScale } from '@/constants/theme';
@@ -22,7 +22,7 @@ export const CARD_GAP = Space.s3;
  */
 export function useCardGrid(inner: number): { columns: number; cardWidth: number } {
   const { fontScale } = useWindowDimensions();
-  const columns = Math.max(fontScale >= 1.3 ? 2 : 3, Math.min(6, Math.floor(inner / 150)));
+  const columns = Math.max(fontScale >= 1.3 ? 2 : 3, Math.min(8, Math.floor(inner / 150)));
   return { columns, cardWidth: cardWidthFor(inner, columns) };
 }
 
@@ -95,7 +95,7 @@ export function SpeciesCard({ species, width, count, isNew = false, nameLines = 
       aria-checked={role === 'checkbox' ? !!selected : undefined}
       aria-selected={selected}
       accessibilityLabel={accessibilityLabel ?? label}
-      style={({ pressed }: { pressed: boolean }) => [styles.card, { width }, onPress ? scale(pressed) : null]}>
+      style={(state: { pressed: boolean }) => [styles.card, { width }, onPress ? scale(state.pressed, isHovered(state)) : null]}>
       <View style={[styles.tile, { width, height: width, backgroundColor: tile }, !seen && { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: theme.cardBorder }]}>
         <SpeciesArt species={species} width={Math.round(width * 0.86)} found={seen} paper={tile} />
         <View testID="rarity-dot" style={[styles.dot, { backgroundColor: colour, borderColor: tile }]} />

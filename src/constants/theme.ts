@@ -62,6 +62,8 @@ export const Colors = {
     wash: '#9FE3DA',
     /** The surface the Logbook's book lies on: a shade under the page, so a sheet's edge and shadow show. */
     desk: '#E4EAEF',
+    /** A row or chip under the mouse (web): a breath of the pressed colour. */
+    hover: '#EFF3F6',
     /** Errors and destructive actions (6.1 / 6.6; 5.8 on dangerSoft). */
     danger: '#B42318',
     dangerSoft: '#FDECEA',
@@ -100,6 +102,7 @@ export const Colors = {
     wash: '#1F6F6A',
     /** The Logbook's desk: deeper than the page. */
     desk: '#070E19',
+    hover: '#172943',
     /** (8.0 / 7.0; 6.5 on dangerSoft) */
     danger: '#FF8A7A',
     dangerSoft: '#3D1F1F',
@@ -322,3 +325,24 @@ export const TabBarHeight = 64;
 /** How far the raised "Log dive" button reaches above the tab bar: tab screens leave this much room. */
 export const TabBarOverhang = 24;
 export const MaxContentWidth = 720;
+
+/**
+ * The web laid out for the window (docs/design.md, "On the web"). `compact` is a phone (and every native
+ * build, whatever its size): the app exactly as it is on a phone. `medium` (a tablet, a small laptop window)
+ * and `wide` (a laptop or desktop) get the top bar, wider pages and dialogs.
+ */
+export const Breakpoints = { medium: 744, wide: 1180 } as const;
+
+/** The page's column, per breakpoint: how wide it may grow, and its side gutter. */
+export const PageLayout = {
+  compact: { maxWidth: MaxContentWidth, gutter: Space.s4 },
+  medium: { maxWidth: 1200, gutter: Space.s6 },
+  wide: { maxWidth: 1200, gutter: Space.s8 },
+} as const;
+
+/** A page meant to be read (You, help, credits, a badge): a comfortable line length on a wide screen. */
+export const ReadingWidth = 720;
+/** The web's top bar (medium and wide): its height under the browser's own chrome. */
+export const TopBarHeight = 64;
+/** A dialog on a wide screen (sign in, a buddy code, a form); the Log flow's is wider, for its grid of animals. */
+export const DialogWidth = { regular: 600, wide: 880 } as const;

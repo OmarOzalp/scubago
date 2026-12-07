@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Pressable, View, type AccessibilityRole, type AccessibilityState, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Space } from '@/constants/theme';
-import { usePressScale } from '@/components/ui/press';
+import { Elevation, Space } from '@/constants/theme';
+import { isHovered, usePressScale } from '@/components/ui/press';
 import { useSurface } from '@/components/ui/surface';
+import { useSchemeName, useTheme } from '@/hooks/use-theme';
 
 export type CardProps = {
   children: ReactNode;
@@ -25,6 +26,10 @@ export type CardProps = {
 export function Card({ children, padded = true, level = 'card', onPress, accessibilityRole, accessibilityLabel, accessibilityHint, accessibilityState, testID, style }: CardProps) {
   const surface = useSurface(level);
   const scale = usePressScale();
+  const scheme = useSchemeName();
+  const theme = useTheme();
+  // Under the mouse (web) a card that goes somewhere lifts: it rises 2 and its shadow deepens (at night, its hairline brightens).
+  const lifted: ViewStyle = Elevation[scheme].cardBorder ? { borderColor: theme.textTertiary } : { boxShadow: Elevation[scheme].raised };
   // No `padding: 0` for a bare card: on the web that shorthand beats the card's own paddingVertical/paddingTop.
   const box: ViewStyle = padded ? { ...surface, padding: Space.s4 } : surface;
   if (!onPress) {
@@ -42,7 +47,7 @@ export function Card({ children, padded = true, level = 'card', onPress, accessi
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={accessibilityState}
-      style={({ pressed }) => [box, scale(pressed), style]}>
+      style={(state) => [box, isHovered(state) && lifted, scale(state.pressed, isHovered(state)), style]}>
       {children}
     </Pressable>
   );
