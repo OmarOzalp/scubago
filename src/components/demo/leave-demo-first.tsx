@@ -57,7 +57,8 @@ export function LeaveDemoFirst({ purpose }: { purpose: Purpose }) {
         <Text accessibilityRole="header" style={[TypeScale.title, styles.center, { color: theme.text }]}>{words.title}</Text>
         <Text style={[TypeScale.callout, styles.center, { color: theme.textSecondary }]}>{words.message}</Text>
       </View>
-      <Button title={words.go} onPress={() => void go()} loading={busy} testID="leave-demo" />
+      {/* Coral is for logging a dive, and only that (docs/design.md). */}
+      <Button title={words.go} variant={purpose === 'log' ? 'log' : 'primary'} onPress={() => void go()} loading={busy} testID="leave-demo" />
       <Button title="Keep exploring" variant="secondary" onPress={() => leave('/')} />
     </Screen>
   );

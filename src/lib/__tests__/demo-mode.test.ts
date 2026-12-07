@@ -141,11 +141,15 @@ describeSqlite('the demo log', () => {
 
   it('“Start your own log” brings back the empty log, with nothing of the demo kept', async () => {
     const { app, storage } = await launch();
+    // A note of the diver's own from before the demo, and a session the sign-in service keeps.
+    await storage.setItem('scubago.privacyChoice', '{"visibility":"private"}');
+    await storage.setItem('sb-test-auth-token', '{}');
     await app().enterDemo();
     // What screens keep under the demo diver while it is on (Home's name, discoveries, badges seen).
     const { DEMO_DIVER_ID } = require('@/lib/demo-log') as typeof import('@/lib/demo-log');
     await storage.setItem(`scubago:home:v1:${DEMO_DIVER_ID}`, '{"name":"Demo Atoll"}');
     await storage.setItem(`scubago:badges-seen:v1:${DEMO_DIVER_ID}`, '{"v":1,"ids":[]}');
+    // A note made during the demo that isn't the demo diver's: the island's one-time tip, shown on the demo island.
     await storage.setItem('scubago.homeTipSeen.v1', '1');
     await app().leaveDemo();
     expect(app().demo).toBe(false);
@@ -154,8 +158,10 @@ describeSqlite('the demo log', () => {
     expect(app().divesBefore).toEqual({});
     const keys = await storage.getAllKeys();
     expect(keys.filter((k) => k.includes(DEMO_DIVER_ID) || k.includes('demo-log'))).toEqual([]);
-    // Not the demo's to take: the diver's own notes stay.
-    expect(keys).toContain('scubago.homeTipSeen.v1');
+    // The tip is the diver's to see on their own island; what was there before the demo stays as it was.
+    expect(keys).not.toContain('scubago.homeTipSeen.v1');
+    expect(await storage.getItem('scubago.privacyChoice')).toBe('{"visibility":"private"}');
+    expect(keys).toContain('sb-test-auth-token');
     // And the log works as a log again.
     await app().logDive({ dive: { number: 1, siteId: site, divedOn: today }, sightings: [] });
     expect(app().dives).toHaveLength(1);

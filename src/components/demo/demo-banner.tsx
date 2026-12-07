@@ -5,7 +5,7 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area
 
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
-import { MaxContentWidth, Size, Space, TypeScale } from '@/constants/theme';
+import { MaxContentWidth, Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
 import { useAppStore } from '@/lib/store';
@@ -43,7 +43,7 @@ export function DemoBanner({ top = 0 }: { top?: number }) {
     <View
       testID="demo-banner"
       accessibilityRole="summary"
-      style={[styles.banner, { paddingTop: top + Space.s2, backgroundColor: theme.lagoonSoft, borderBottomColor: theme.rule }]}>
+      style={[styles.banner, { paddingTop: top + Space.s1, backgroundColor: theme.lagoonSoft, borderBottomColor: theme.rule }]}>
       <View style={styles.row}>
         <View style={styles.message}>
           <Icon name="logbook" size={20} color={theme.tint} />
@@ -60,10 +60,10 @@ export function DemoBanner({ top = 0 }: { top?: number }) {
 
 const styles = StyleSheet.create({
   frame: { flex: 1 },
-  banner: { paddingBottom: Space.s2, paddingHorizontal: Space.s4, borderBottomWidth: StyleSheet.hairlineWidth },
+  banner: { paddingBottom: Space.s1, paddingHorizontal: Space.s4, borderBottomWidth: StyleSheet.hairlineWidth },
   // One line on a wide window; on a phone the buttons go under the message.
-  row: { width: '100%', maxWidth: MaxContentWidth * 2, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Space.s4, rowGap: Space.s1 },
-  message: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: Size.buttonMd, flexShrink: 1 },
+  row: { width: '100%', maxWidth: MaxContentWidth * 2, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Space.s4, rowGap: 0 },
+  message: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, paddingVertical: Space.s1, flexShrink: 1 },
   text: { flexShrink: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, marginLeft: 'auto' },
   action: { paddingHorizontal: Space.s3 },
