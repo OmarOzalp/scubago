@@ -297,7 +297,7 @@ export function buildLiteOceanMap(field: DepthField, config: OceanConfig = OCEAN
     bed.copy(wetSand).lerp(shallowSand, smooth(-.02, .18, wet)).lerp(patch, b * config.seabedPatches).lerp(coral, Math.min(1, a) * .92);
     // Seen through the water's own hue (Beer-Lambert), then fading into the water's colour with depth.
     bed.setRGB(bed.r * Math.exp(-under * absorb[0]), bed.g * Math.exp(-under * absorb[1]), bed.b * Math.exp(-under * absorb[2]))
-      .lerp(water, 1 - Math.exp(-depth / seabed));
+      .lerp(water, (1 - Math.exp(-depth / seabed)) * (1 - .5 * Math.min(1, a)));
     const surf = Math.max(0, a - 1) * .7 * smooth(.22, .06, depth);
     water.lerp(foam, surf);
     const alpha = Math.max(surf, (clearShallow + (clearDeep - clearShallow) * smooth(0, deepStop, depth)) * smooth(0, config.shoreClearDepth, wet));
@@ -639,7 +639,8 @@ void main() {
   // Seen through the water's own hue (Beer-Lambert: red fades first), so the shallows glow aqua rather than milky.
   sand *= exp(-max(depthAt.y, 0.0) * water.absorb);
   // The deeper the seabed, the more it disappears into the water color.
-  float fade = 1.0 - exp(-depthAt.x / water.clarity.x);
+  // (the crest's coral stands proud of the bottom, just under the surface: half as much of the water over it)
+  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - .5 * reef);
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));

@@ -63,7 +63,7 @@ const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
   shark: GREY, 'grey-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'lemon-shark': GREY, 'sand-tiger-shark': GREY, 'thresher-shark': GREY,
   'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE,
   'scalloped-hammerhead': SLATE, 'tiger-shark': SLATE, 'nurse-shark': SLATE, sawfish: SLATE,
-  'whale-shark': SLATE, 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
+  'whale-shark': [1, 1.3, .8], 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
   manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,
   garibaldi: [1.15, 1, 1], clownfish: [1.2, 1, 1], 'king-angelfish': [1.25, 1, 1], lionfish: [1.2, 1, 1], 'reef-fish': [1.2, 1, 1],
   'napoleon-wrasse': [1.2, 1, 1], 'bumphead-parrotfish': [1.2, 1, 1], batfish: [1.15, 1, 1], 'golden-jellyfish': [1.15, 1, 1],
