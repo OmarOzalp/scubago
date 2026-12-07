@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import { SEED_SITES } from '@/data/sites';
 import { CATALOG, UNLISTED_ID } from '@/lib/catalog';
-import { addressOfFile, headTags, indexedPaths, pageMeta, robotsTxt, SHARE_IMAGE, sitemapXml, SITE_ORIGIN, withHeadTags } from '@/lib/site-meta';
+import { addressOfFile, headTags, indexedPaths, pageMeta, robotsTxt, SHARE_IMAGE, sitemapXml, SITE_ORIGIN, withFirstPaintFonts, withHeadTags } from '@/lib/site-meta';
 
 const PUBLIC = path.resolve(process.cwd(), 'public');
 
@@ -76,6 +76,14 @@ describe('the head tags written into each pre-rendered page (scripts/site-head.t
     expect(once).toContain('<meta name="twitter:card" content="summary_large_image" data-site-meta=""/>');
     expect(headTags({ title: 'A "quoted" <b> & co', description: 'x', index: false })).toContain('<title>A &quot;quoted&quot; &lt;b&gt; &amp; co</title>');
     expect(withHeadTags(shell, pageMeta('/no-such-page'))).toContain('<meta name="robots" content="noindex, follow" data-site-meta=""/>');
+  });
+});
+
+describe('the first load', () => {
+  it('preloads only the fonts of the first paint; the others are left to load when used', () => {
+    const font = (face: string) => `<link rel="preload" href="/assets/___node_modules/@expo-google-fonts/x/${face}.0123abcd.ttf" as="font" crossorigin=""/>`;
+    const html = `<head>${['Fraunces_600SemiBold', 'Fraunces_500Medium_Italic', 'Figtree_500Medium', 'CourierPrime_700Bold'].map(font).join('')}<link rel="preload" href="/_expo/static/js/web/entry-1.js" as="script"/></head>`;
+    expect(withFirstPaintFonts(html)).toBe(`<head>${font('Fraunces_600SemiBold')}${font('Figtree_500Medium')}<link rel="preload" href="/_expo/static/js/web/entry-1.js" as="script"/></head>`);
   });
 });
 

@@ -163,3 +163,17 @@ export function addressOfFile(file: string): string {
   const path = `/${file.replace(/\\/g, '/').replace(/\.html$/, '')}`;
   return path === '/index' ? '/' : path.replace(/\/index$/, '');
 }
+
+/**
+ * The faces worth fetching before the app's scripts: the titles (Fraunces 600) and Figtree's reading,
+ * row and button weights. The rest (Fraunces 500 and its italic, Figtree 800, Courier Prime's stamps)
+ * load when a page uses them; preloaded, all eight (452 KB of TTF) went ahead of the scripts the page
+ * needs to work.
+ */
+export const FIRST_PAINT_FONTS = ['Fraunces_600SemiBold', 'Figtree_500Medium', 'Figtree_600SemiBold', 'Figtree_700Bold'] as const;
+
+/** A pre-rendered page's HTML without the font preloads the first paint does not need. */
+export function withFirstPaintFonts(html: string): string {
+  return html.replace(/<link rel="preload" href="([^"]+\.(?:ttf|otf|woff2?))" as="font"[^>]*>/g, (tag, href: string) =>
+    FIRST_PAINT_FONTS.some((face) => href.includes(`/${face}.`)) ? tag : '');
+}
