@@ -155,6 +155,14 @@ export const OCEAN = {
     distortion: 1,
   },
 
+  /**
+   * Caustics: the moving web of sunlight the waves focus on the sand of the shallows and on the backs of animals near the
+   * surface (full quality only, and only while the quality governor is at its first step). `strength` brightens what they fall on
+   * (0 disables them), `scale` is how many of their cells fit in a unit (larger = finer), `speed` how fast they shift, and `depth`
+   * the water depth (units) over which they fade to a third.
+   */
+  caustics: { strength: .42, scale: 4, speed: .55, depth: .55 },
+
   /** Screen-space haze at the top and bottom of the view that blends everything into the card color (0 = center, 1 = edge). */
   edgeFade: { start: .58, end: 1 },
 };

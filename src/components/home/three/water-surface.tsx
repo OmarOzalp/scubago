@@ -5,9 +5,10 @@ import { OCEAN } from '@/lib/ocean';
 import { advanceSwimTime } from '@/lib/swimming';
 import {
   applyOceanPalette, applyRegionPalettes, buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, createWaterMesh,
-  setOceanDepthMap, setOceanLiteMap, setOceanTime, type OceanIsland, type WaterExtent,
+  setOceanCaustics, setOceanDepthMap, setOceanLiteMap, setOceanTime, type OceanIsland, type WaterExtent,
 } from './ocean-mesh';
-import type { SceneQuality } from './scene-quality';
+import { useGovernor } from './governor';
+import { useSceneQuality, type SceneQuality } from './scene-quality';
 
 /**
  * Build the ocean once per level and set of islands; the card's palette follows the habitat without
@@ -42,12 +43,18 @@ export function useOcean(habitat: Habitat, level: number, card: string, quality:
 }
 export type Ocean = ReturnType<typeof useOcean>;
 
-/** Advances the shared water clock (frozen while paused) and draws the ocean's meshes. */
+/**
+ * Advances the shared water clock (frozen while paused or still for Reduce Motion: the caustics hold still with it) and draws the
+ * ocean's meshes. The caustics are on at full quality while the quality governor is at its first step: the first thing a
+ * phone short of GPU time gives up, with the first step down in resolution (quality-governor.ts).
+ */
 export function WaterSurface({ ocean, active }: { ocean: Ocean; active: boolean }) {
   const elapsed = useRef(0);
+  const full = useSceneQuality() === 'full', governor = useGovernor();
   useFrame((_, delta) => {
     elapsed.current = advanceSwimTime(elapsed.current, delta, active);
     setOceanTime(ocean.uniforms, elapsed.current);
+    setOceanCaustics(ocean.uniforms, full && (governor?.level() ?? 0) === 0);
   }, -2);
   return <>{ocean.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} dispose={null} />)}</>;
 }

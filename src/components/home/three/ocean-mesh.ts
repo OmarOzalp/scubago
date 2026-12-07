@@ -68,6 +68,9 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     uOceanUnderwater: { value: new Vector4(u.clearDepth, u.visibility, u.tintStrength, u.desaturation) },
     uOceanDistortion: { value: u.distortion },
     uOceanEdge: { value: new Vector2(config.edgeFade.start, config.edgeFade.end) },
+    // Caustics (OCEAN.caustics): x their strength now (0 until the scene turns them on: full quality, the governor at its first step;
+    // setOceanCaustics), y their scale, z their speed and w the depth they fade over.
+    uOceanCaustics: { value: new Vector4(0, config.caustics.scale, config.caustics.speed, config.caustics.depth) },
     // How far the view has pulled back over the archipelago (0 close up, 1 all the way out): the waves'
     // glints gather into drifting wind patches, the facets soften, and whitecaps fleck the deep water.
     uOceanCalm: { value: 0 },
@@ -149,6 +152,11 @@ const clarityOf = (p: OceanConfig['palettes'][Habitat], config: OceanConfig) =>
 /** Advance the shared water clock (the waves, foam and animal wobble all follow it). */
 export function setOceanTime(uniforms: OceanUniforms, time: number) {
   uniforms.uOceanTime.value = time;
+}
+
+/** Turn the caustics on (at OCEAN.caustics' strength) or off: for every shader sharing these uniforms, the animals' included. */
+export function setOceanCaustics(uniforms: OceanUniforms, on: boolean, config: OceanConfig = OCEAN) {
+  uniforms.uOceanCaustics.value.x = on ? config.caustics.strength : 0;
 }
 
 /** Point the shaders at the current level's depth and region maps, and where they lie. */
@@ -286,6 +294,25 @@ float oceanNoise(vec2 p) {
   return mix(mix(oceanHash(i), oceanHash(i + vec2(1.0, 0.0)), s.x), mix(oceanHash(i + vec2(0.0, 1.0)), oceanHash(i + vec2(1.0)), s.x), s.y);
 }`;
 
+/**
+ * Caustics: the web of bright lines the waves focus onto what lies under them, shifting as they pass. Texture-free and cheap (eight
+ * sines a pixel): two crossing, gently warped wave patterns, bright only where they cancel, which draws a network of thin, curved
+ * lines round rounded cells. 0 to 1. Only for shaders whose caustics are on (\`uOceanCaustics.x\` > 0: full quality).
+ */
+const CAUSTICS_GLSL = /* glsl */ `
+uniform vec4 uOceanCaustics;
+float oceanCaustics(vec2 xz, float time) {
+  vec2 p = xz * uOceanCaustics.y;
+  float t = time * uOceanCaustics.z;
+  vec2 w = p + .55 * vec2(sin(p.y * .9 + t * .5), sin(p.x * .8 - t * .4));
+  float a = sin(w.x * 2.1 + t * .7) + sin(w.y * 2.3 - t * .6);
+  vec2 r = mat2(.8, .6, -.6, .8) * w;
+  float b = sin(r.x * 2.6 - t * .5) + sin(r.y * 1.9 + t * .8);
+  float c = clamp(1.0 - abs(a + b) * .3, 0.0, 1.0);
+  c *= c; c *= c;
+  return c * c * (.75 + .25 * sin(p.x * .37 + p.y * .29 + t * .2));
+}`;
+
 const COLOR_GLSL = /* glsl */ `
 uniform vec3 uOceanShallow; uniform vec3 uOceanMid; uniform vec3 uOceanDeep; uniform vec2 uOceanStops;
 vec3 oceanWaterColor(float d) {
@@ -330,7 +357,7 @@ vec3 oceanWaterColorIn(OceanWater o, float d) {
 }`;
 };
 
-export const OCEAN_SHADER_CHUNKS = { waves: WAVE_GLSL, color: COLOR_GLSL };
+export const OCEAN_SHADER_CHUNKS = { waves: WAVE_GLSL, color: COLOR_GLSL, caustics: CAUSTICS_GLSL };
 
 const WATER_VERTEX = /* glsl */ `
 ${WAVE_GLSL}
@@ -511,9 +538,10 @@ vec3 oceanCoral(vec2 p) {
   c = mix(c, ${glslColor(OCEAN.reefCrest.coral[4])}, smoothstep(.72, .9, oceanNoise(p * 9.0 - 5.1)) * .8);
   return mix(c, ${glslColor(OCEAN.reefCrest.coral[3])}, smoothstep(.62, .88, oceanNoise(p * 4.0 + 8.2)) * .7);
 }
+${CAUSTICS_GLSL}
 uniform vec3 uOceanCard;
 uniform vec3 uOceanSeabed; uniform vec3 uOceanSunDir; uniform vec2 uOceanEdge;
-uniform float uOceanSurface;
+uniform float uOceanSurface; uniform float uOceanTime;
 varying vec3 vWorld;
 varying float vClipY;
 void main() {
@@ -530,6 +558,8 @@ void main() {
   sand = mix(sand, oceanCoral(vWorld.xz), oceanReefAt(vWorld.xz).x * .92);
   // (a wall steeper than the reef's inner slope gets no light and shade of its facets: tall thin ones would read as stripes)
   sand *= 1.0 + uOceanSeabed.y * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 6.0, -1.0, 1.0);
+  // Sunlight the waves focus dances over the sand of the shallows, under water only, fading as it deepens.
+  if (uOceanCaustics.x > 0.0) sand *= 1.0 + uOceanCaustics.x * oceanCaustics(vWorld.xz, uOceanTime) * smoothstep(0.0, .05, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
   // The deeper the seabed, the more it disappears into the water color.
   float fade = 1.0 - exp(-depthAt.x / water.clarity.x);
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
