@@ -78,7 +78,7 @@ export function buildGaribaldi() {
     color: (_p, _v, u) => mix(FIN, ORANGE, .5 * u),
   });
   // Large eyes ringed in orange, and a small mouth at the tip of the snout.
-  ctx.eyes({ s: .088, theta: 1.16, radius: .03, color: EYE, sink: .45 });
+  ctx.eyes({ s: .088, theta: 1.16, radius: .03, color: EYE, sink: .45, glint: false });
   ctx.eyes({ s: .084, theta: 1.14, radius: .014, color: PUPIL, sink: -.25 });
   for (const side of [1, -1]) {
     ctx.ribbon(Array.from({ length: 5 }, (_, i) => [.01 + .026 * i / 4, side * (1.6 + .18 * i / 4)] as const), (t) => .0035 * (.5 + .5 * Math.sin(Math.PI * t)), MOUTH);

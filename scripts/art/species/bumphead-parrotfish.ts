@@ -215,7 +215,7 @@ export function buildBumpheadParrotfish() {
 
   // The small eye, set back from the beak, a brown-orange iris round a black pupil.
   const eyeS = .075, eyeY = -.005;
-  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .0165, color: IRIS, sink: .4 });
+  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .0165, color: IRIS, sink: .4, glint: false });
   ctx.eyes({ s: eyeS - .001, theta: angle(eyeS, eyeY), radius: .0085, color: PUPIL, sink: -.2 });
 
   for (const side of [1, -1]) {

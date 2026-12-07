@@ -277,12 +277,13 @@ export function sharkContext(design: SharkDesign) {
     mesh.end({ closed: false, normals: false, outward: (i) => new Vector3(mesh.normals[i * 3], mesh.normals[i * 3 + 1], mesh.normals[i * 3 + 2]) });
   }
 
-  function eyes(options: { s: number; theta: number; radius: number; color: RGB; sink?: number }) {
+  /** A pair of eyes; `glint: false` for a layer under another (an iris under its pupil): the catch-light goes on the top one. */
+  function eyes(options: { s: number; theta: number; radius: number; color: RGB; sink?: number; glint?: boolean }) {
     for (const side of [1, -1]) {
       const theta = side * options.theta;
       const n = normal(options.s, theta);
       const p = surface(options.s, theta, -(options.sink ?? .25) * options.radius);
-      eye(mesh, p, n, options.radius, options.color, skin(options.s));
+      eye(mesh, p, n, options.radius, options.color, skin(options.s), .55, options.glint ?? true);
     }
   }
 

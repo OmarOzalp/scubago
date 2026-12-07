@@ -204,7 +204,7 @@ export function buildSawfish() {
   });
 
   // Small dark eyes on top of the head, the spiracles just behind them.
-  ctx.eyes({ s: .247, theta: 1.0, radius: .0058, color: IRIS, sink: .35 });
+  ctx.eyes({ s: .247, theta: 1.0, radius: .0058, color: IRIS, sink: .35, glint: false });
   ctx.eyes({ s: .2455, theta: .985, radius: .0034, color: EYE, sink: -.2 });
   for (const side of [1, -1]) {
     const line = Array.from({ length: 5 }, (_, i) => [.27 + .015 * i / 4, side * (.84 - .08 * i / 4)] as const);

@@ -6,7 +6,7 @@
  * margin), so the colour changes within a sliver of fin instead.
  */
 import { Vector3 } from 'three';
-import { blendSkins, curve, MeshBuilder, mix, smoothstep, TAU, type RGB, type Skin } from './kit';
+import { blendSkins, catchLight, curve, MeshBuilder, mix, smoothstep, TAU, type RGB, type Skin } from './kit';
 import type { SharkContext } from './shark';
 
 /** Half-width of a crisp colour edge: in span fraction on midline and paired fins, in height on the caudal fin, in chord fraction along a margin. */
@@ -237,6 +237,8 @@ export function eyeball(
   const base = mesh.vertex(center.clone().addScaledVector(n, -radius * .4), colors.pupil, weights);
   for (let i = 0; i < segments; i++) mesh.tri(base, rows[rows.length - 1][(i + 1) % segments], rows[rows.length - 1][i]);
   mesh.end();
+  // The catch-light, on the pupil.
+  catchLight(mesh, center, n, radius, height, weights, { phi: .3, size: .2 });
 }
 
 /** The precaudal pits: a pair of shallow notches above and below the base of the tail. */

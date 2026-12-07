@@ -10,7 +10,7 @@
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { clamp, hex, mix, noise, smoothstep, TAU, type RGB } from './kit';
+import { catchLight, clamp, hex, mix, noise, smoothstep, TAU, type RGB } from './kit';
 import { sharkContext, type SharkContext, type SharkDesign } from './shark';
 
 // Body: sandy olive-yellow on the back, lighter yellow-tan flanks, a creamy yellow-white belly.
@@ -84,6 +84,8 @@ function eyeball(ctx: SharkContext, s: number, theta: number, radius: number) {
   const base = mesh.vertex(center.clone().addScaledVector(n, -radius * .4), EYE, weights);
   for (let i = 0; i < segments; i++) mesh.tri(base, rows[rows.length - 1][(i + 1) % segments], rows[rows.length - 1][i]);
   mesh.end();
+  // The catch-light, on the pupil.
+  catchLight(mesh, center, n, radius, .6, weights, { phi: .3, size: .2 });
 }
 
 export function buildLemonShark() {

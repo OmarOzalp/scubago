@@ -97,7 +97,7 @@ export function buildSailfish() {
     upperPivot: .03, lowerPivot: .03,
     color: (_p, v) => mix(FIN, BACK, .4 - .2 * v),
   });
-  ctx.eyes({ s: .195, theta: 1.18, radius: .0105, color: EYE, sink: .35 });
+  ctx.eyes({ s: .195, theta: 1.18, radius: .0105, color: EYE, sink: .35, glint: false });
   ctx.eyes({ s: .1935, theta: 1.17, radius: .0058, color: PUPIL, sink: -.35 });
   for (const side of [1, -1]) {
     // The mouth's corner under the eye, where the bill meets the head.

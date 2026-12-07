@@ -87,9 +87,11 @@ export function buildClownfish() {
       return mix(mix(ORANGE, DEEP, .3 * u), BLACK, rim);
     },
   });
-  // Big eyes with an orange-gold iris, and a small mouth at the tip of the snout.
-  ctx.eyes({ s: .085, theta: .98, radius: .03, color: EYE, sink: .42 });
-  ctx.eyes({ s: .081, theta: .96, radius: .017, color: PUPIL, sink: -.42 });
+  // Big eyes with an orange-gold iris, and a small mouth at the tip of the snout. The eyes sit on the side of the head and the
+  // pupil lies in its iris, barely proud of it: set higher, and standing out of the iris, the far eye showed over the top of the
+  // head in a side view.
+  ctx.eyes({ s: .085, theta: 1.14, radius: .03, color: EYE, sink: .42, glint: false });
+  ctx.eyes({ s: .082, theta: 1.13, radius: .02, color: PUPIL, sink: .25 });
   for (const side of [1, -1]) {
     ctx.ribbon(Array.from({ length: 5 }, (_, i) => [.012 + .028 * i / 4, side * (1.6 + .18 * i / 4)] as const), (t) => .0035 * (.5 + .5 * Math.sin(Math.PI * t)), MOUTH);
   }

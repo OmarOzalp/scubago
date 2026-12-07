@@ -135,7 +135,7 @@ export function buildMarineIguana() {
     ctx.spot(s, theta, .0035 + .0015 * ((i * .73) % 1), mix(SALT, GREY, .35 + .3 * ((i * .41) % 1)), 1, .0012);
   }
   // Small eyes ringed with a scaly lid, high on the sides of the head; nostrils; the mouth's line.
-  ctx.eyes({ s: .052, theta: 1.08, radius: .0085, color: LID, sink: .5 });
+  ctx.eyes({ s: .052, theta: 1.08, radius: .0085, color: LID, sink: .5, glint: false });
   ctx.eyes({ s: .052, theta: 1.08, radius: .0052, color: EYE, sink: -.1 });
   for (const side of [1, -1]) {
     ctx.spot(.007, side * .55, .0022, CLAW, 1, .0012);
