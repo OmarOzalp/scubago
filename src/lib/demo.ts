@@ -1,3 +1,7 @@
+/**
+ * Example *community* sightings (`isDemo` rows from made-up divers) so a build without a server still
+ * has a lively map. Not the demo log a visitor can explore on Home: that is src/lib/demo-log.ts.
+ */
 import type { DiveSite, Sighting, Species } from '@/lib/types';
 
 /** Deterministic PRNG so demo data is stable for a given seed. */
