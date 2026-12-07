@@ -602,12 +602,12 @@ ${NOISE_GLSL}
 // The Coral Reef's coral seen from above: a living mottle over two browns of reef rock, lime, ochre, rose and violet (OCEAN.reefCrest.coral).
 vec3 oceanCoral(vec2 p) {
   vec3 c = mix(${glslColor(OCEAN.reefCrest.coral[0])}, ${glslColor(OCEAN.reefCrest.coral[1])}, smoothstep(.3, .7, oceanNoise(p * 6.0)));
-  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[2])}, smoothstep(.55, .8, oceanNoise(p * 15.0 + 3.7)));
+  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[2])}, smoothstep(.5, .72, oceanNoise(p * 5.0 + 3.7)));
   // (rose where one noise is high, violet where the same is low: one more colour for no more noise)
-  float bloom = oceanNoise(p * 9.0 - 5.1);
-  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[4])}, smoothstep(.68, .88, bloom) * .85);
-  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[5])}, smoothstep(.3, .12, bloom) * .8);
-  return mix(c, ${glslColor(OCEAN.reefCrest.coral[3])}, smoothstep(.62, .88, oceanNoise(p * 4.0 + 8.2)) * .7);
+  float bloom = oceanNoise(p * 4.0 - 5.1);
+  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[4])}, smoothstep(.6, .8, bloom));
+  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[5])}, smoothstep(.36, .18, bloom) * .9);
+  return mix(c, ${glslColor(OCEAN.reefCrest.coral[3])}, smoothstep(.62, .85, oceanNoise(p * 3.0 + 8.2)) * .8);
 }
 ${CAUSTICS_GLSL}
 uniform vec3 uOceanCard;

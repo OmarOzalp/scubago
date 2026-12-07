@@ -51,18 +51,19 @@ const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
 /**
  * A model's grade in the water: its saturation, its contrast about its own average shade, and its brightness (1, 1, 1: as painted).
  * A grade only, never a recolour, so the field guide's markings stay true: grey sharks, the whales and the whale shark take more
- * contrast (their pale and dark markings apart) and a little more light, the dark-backed manta and sperm whale more light still, and
+ * contrast (their pale and dark markings apart) and more light (the slate-backed ones, whose backs are no paler than the deep water,
+ * the most, so that they stand clear of it as the paler grey ones do), the dark-backed manta and sperm whale more light too, and
  * the colourful fish and turtles a little more of their own colour, which the water drains as it veils them.
  */
 export type AnimalGrade = readonly [saturation: number, contrast: number, brightness: number];
 /** As painted. */
 export const NO_GRADE: AnimalGrade = [1, 1, 1];
-const GREY: AnimalGrade = [1, 1.25, 1.12], DARK: AnimalGrade = [1, 1.25, 1.15];
+const GREY: AnimalGrade = [1, 1.25, 1.12], SLATE: AnimalGrade = [1, 1.2, 1.3], DARK: AnimalGrade = [1, 1.25, 1.15];
 const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
-  shark: GREY, 'grey-reef-shark': GREY, 'oceanic-whitetip': GREY, 'great-white-shark': GREY, 'bull-shark': GREY, 'galapagos-shark': GREY,
-  'whitetip-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'scalloped-hammerhead': GREY, 'tiger-shark': GREY, 'lemon-shark': GREY,
-  'sand-tiger-shark': GREY, 'nurse-shark': GREY, 'thresher-shark': GREY, sawfish: GREY,
-  'whale-shark': GREY, 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
+  shark: GREY, 'grey-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'lemon-shark': GREY, 'sand-tiger-shark': GREY, 'thresher-shark': GREY,
+  'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE,
+  'scalloped-hammerhead': SLATE, 'tiger-shark': SLATE, 'nurse-shark': SLATE, sawfish: SLATE,
+  'whale-shark': SLATE, 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
   manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,
   garibaldi: [1.15, 1, 1], clownfish: [1.2, 1, 1], 'king-angelfish': [1.25, 1, 1], lionfish: [1.2, 1, 1], 'reef-fish': [1.2, 1, 1],
   'napoleon-wrasse': [1.2, 1, 1], 'bumphead-parrotfish': [1.2, 1, 1], batfish: [1.15, 1, 1], 'golden-jellyfish': [1.15, 1, 1],
