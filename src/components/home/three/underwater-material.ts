@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Material, Object3D, Vector2, Vector3, Vector4, type Color, type Mesh } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Material, Matrix3, Object3D, Vector2, Vector3, Vector4, type Color, type Mesh } from 'three';
 import { OCEAN, waveSlope } from '@/lib/ocean';
 import { animalRimGLSL, gradeOf, lookUniform, NO_GRADE, shadeAnimal, type AnimalLook } from './animal-shading';
 import { createOceanUniforms, hazeGLSL, OCEAN_SHADER_CHUNKS, oceanSlopeTerms, surfaceOver, type OceanUniforms } from './ocean-mesh';
@@ -113,8 +113,11 @@ export const FLOOR_BIAS = 1;
  * With the parsed model a clone came from as `source`, where along its body each vertex is (and its average shade) is measured once
  * for every clone of it (`measured`): under an interpreter that is most of the cost of an animal joining a scene.
  */
-/** Each parsed model's measures (see prepareUnderwater's `source`): its average shade, and where along its body each vertex of each mesh is. */
-const measured = new WeakMap<object, { luma: number; colors: number; along: Float32Array[] }>();
+/**
+ * Each parsed model's measures (see prepareUnderwater's `source`): its average shade (over its vertices, and over its back by area), and where
+ * along its body each vertex of each mesh is.
+ */
+const measured = new WeakMap<object, { luma: number; colors: number; back: number; backArea: number; along: Float32Array[] }>();
 
 export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = createOceanUniforms(), lite = false, reef?: ReefLook, source?: object) {
   const depth = { value: 0 };
@@ -125,11 +128,11 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
   // One program for every animal, reef or open water: the reef's extra work is skipped (not merely neutral) when this is 0, so an
   // open-water animal comes out exactly as it did with a program of its own.
   const reefOn = { value: reef ? 1 : 0 };
-  let luma = 0, colors = 0;
+  let luma = 0, colors = 0, back = 0, backArea = 0;
   const materials = new Map<Material, Material>();
   const geometries: BufferGeometry[] = [];
   const meshes: Mesh[] = [];
-  const point = new Vector3();
+  const point = new Vector3(), edge = new Vector3(), normal = new Vector3(), normalMatrix = new Matrix3();
   let tail = Infinity, head = -Infinity;
   instance.updateMatrixWorld(true);
   const known = source ? measured.get(source) : undefined;
@@ -145,13 +148,32 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
       point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
       tail = Math.min(tail, point.z); head = Math.max(head, point.z);
     }
-    // Its grade's and a color state's contrast work about the model's average shade (its vertex colors times its material's color).
+    // A reef animal's color states work about the model's average shade (its vertex colors times its material's color); any other animal's
+    // grade about the average shade of its back, by area (what the camera above it sees), so that the contrast that parts its markings
+    // never dims the body under them (a whale shark's many small spots, or a whitetip's white tips and belly, would pull a vertex average up).
     const color = mesh.geometry.attributes.color, tint = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material & { color?: Color };
     const [r, g, b] = tint?.color ? [.2126 * tint.color.r, .7152 * tint.color.g, .0722 * tint.color.b] : [.2126, .7152, .0722];
-    if (color) for (let i = 0; i < color.count; i++) { luma += r * color.getX(i) + g * color.getY(i) + b * color.getZ(i); colors++; }
+    if (!color) return;
+    for (let i = 0; i < color.count; i++) { luma += r * color.getX(i) + g * color.getY(i) + b * color.getZ(i); colors++; }
+    const normals = mesh.geometry.attributes.normal, index = mesh.geometry.index;
+    if (!normals) return;
+    normalMatrix.getNormalMatrix(mesh.matrixWorld);
+    const corner = (t: number) => (index ? index.getX(t) : t), count = index ? index.count : positions.count;
+    for (let t = 0; t + 2 < count; t += 3) {
+      const i = corner(t), j = corner(t + 1), k = corner(t + 2);
+      const up = (normal.fromBufferAttribute(normals, i).applyMatrix3(normalMatrix).normalize().y + normal.fromBufferAttribute(normals, j).applyMatrix3(normalMatrix).normalize().y
+        + normal.fromBufferAttribute(normals, k).applyMatrix3(normalMatrix).normalize().y) / 3;
+      if (up < .5) continue;
+      point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      edge.fromBufferAttribute(positions, j).applyMatrix4(mesh.matrixWorld).sub(point);
+      normal.fromBufferAttribute(positions, k).applyMatrix4(mesh.matrixWorld).sub(point);
+      const area = edge.cross(normal).length();
+      const shade = (n: number) => r * color.getX(n) + g * color.getY(n) + b * color.getZ(n);
+      back += area * (shade(i) + shade(j) + shade(k)) / 3; backArea += area;
+    }
   });
-  if (known) ({ luma, colors } = known);
-  if (colors) tone.value.w = luma / colors;
+  if (known) ({ luma, colors, back, backArea } = known);
+  if (colors) tone.value.w = reef || !backArea ? luma / colors : back / backArea;
   // The model's grade (an animal's material carries its look, and so its grade: animal-shading.ts), the color state's starting point.
   let grade = NO_GRADE;
   for (const mesh of meshes) for (const material of [mesh.material].flat()) if (grade === NO_GRADE) grade = gradeOf((material.userData as { animalLook?: AnimalLook }).animalLook);
@@ -248,7 +270,7 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
       };
     }
   });
-  if (source && !known) measured.set(source, { luma, colors, along: alongs });
+  if (source && !known) measured.set(source, { luma, colors, back, backArea, along: alongs });
   return {
     depth, surfacing, setDepth: (value: number, rising = false) => { depth.value = value; surfacing.value = rising ? 1 : 0; },
     /** Reef animals: how much of it is inside a den, from the tail and from the head (shares of its length). */

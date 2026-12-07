@@ -57,7 +57,7 @@ const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
 export type AnimalGrade = readonly [saturation: number, contrast: number, brightness: number];
 /** As painted. */
 export const NO_GRADE: AnimalGrade = [1, 1, 1];
-const GREY: AnimalGrade = [1, 1.25, 1.08], DARK: AnimalGrade = [1, 1.25, 1.12];
+const GREY: AnimalGrade = [1, 1.25, 1.12], DARK: AnimalGrade = [1, 1.25, 1.15];
 const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
   shark: GREY, 'grey-reef-shark': GREY, 'oceanic-whitetip': GREY, 'great-white-shark': GREY, 'bull-shark': GREY, 'galapagos-shark': GREY,
   'whitetip-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'scalloped-hammerhead': GREY, 'tiger-shark': GREY, 'lemon-shark': GREY,
