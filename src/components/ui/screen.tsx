@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
-import type { Ref } from 'react';
+import { createContext, use, type ReactNode, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { MaxContentWidth, Size, Space, TabBarOverhang, TypeScale } from '@/constants/theme';
+import { isHovered } from '@/components/ui/press';
+import { SiteFooter } from '@/components/ui/site-footer';
+import { usePageChrome, type PageChrome } from '@/components/ui/web-frame';
+import { MaxContentWidth, ReadingWidth, Size, Space, TabBarOverhang, TypeScale } from '@/constants/theme';
+import { useLayout } from '@/hooks/use-layout';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ScreenProps = Omit<ScrollViewProps, 'contentContainerStyle' | 'children'> & {
@@ -17,27 +20,90 @@ export type ScreenProps = Omit<ScrollViewProps, 'contentContainerStyle' | 'child
   kind?: 'tab' | 'pushed' | 'modal';
   /** false: the children fill the screen without scrolling (a map, a FlatList of their own). */
   scroll?: boolean;
+  /**
+   * On a website (medium and wide): `reading` (default) keeps the column 720 wide, for a page that is read
+   * (You, help, a badge); `page` lets it grow to 1200, for a page laid out for the width (Home, the field guide,
+   * a species). A phone's column is the same either way.
+   */
+  width?: 'reading' | 'page';
   /** Extra layout for the column (the gutter, the 16 between blocks and the bottom room stay). */
   contentStyle?: StyleProp<ViewStyle>;
   /** The scroll view itself, for a form that scrolls to a field. */
   scrollRef?: Ref<ScrollViewInstance>;
 };
 
+const GutterContext = createContext<number>(Space.s4);
+/** The side gutter of the screen this is in (16 on a phone, 24 or 32 on a website), for a row that bleeds to the edges. */
+export const useScreenGutter = () => use(GutterContext);
+
 /**
  * The page: the page colour, safe areas, a centred column 720 wide at most with the 16 gutter, and 16
  * between blocks (a Section adds 16 more above itself, so sections are 32 apart).
+ *
+ * On a website (medium and wide, docs/design.md "On the web") the column is 720 or 1200 wide with a 24 or 32
+ * gutter, there is no tab bar to leave room for, a pushed page starts with its back link (and the actions its
+ * phone bar had), and a long page ends with the site's footer. In a dialog it fills the dialog.
  */
-export function Screen({ children, kind = 'pushed', scroll = true, contentStyle, scrollRef, ...scrollProps }: ScreenProps) {
+export function Screen({ children, kind = 'pushed', scroll = true, width = 'reading', contentStyle, scrollRef, ...scrollProps }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const top = kind === 'tab' ? insets.top + Space.s3 : kind === 'pushed' ? Space.s2 : Space.s4;
-  const bottom = kind === 'tab' ? TabBarOverhang + Space.s6 : insets.bottom + Space.s8;
-  const column = [styles.column, { paddingTop: top, paddingBottom: bottom }, contentStyle];
-  if (!scroll) return <View style={[styles.fill, { backgroundColor: theme.background }, column]}>{children}</View>;
+  const layout = useLayout();
+  const chrome = usePageChrome();
+  const desktop = layout.desktop;
+  const gutter = desktop ? (kind === 'modal' ? Space.s6 : layout.gutter) : Space.s4;
+  const top = desktop
+    ? kind === 'tab' ? Space.s8 : kind === 'pushed' ? Space.s4 : Space.s5
+    : kind === 'tab' ? insets.top + Space.s3 : kind === 'pushed' ? Space.s2 : Space.s4;
+  const bottom = desktop
+    ? kind === 'modal' ? Space.s6 : Space.s12
+    : kind === 'tab' ? TabBarOverhang + Space.s6 : insets.bottom + Space.s8;
+  const maxWidth = !desktop ? MaxContentWidth : kind === 'modal' ? undefined : width === 'page' ? layout.maxWidth : ReadingWidth;
+  const column = [styles.column, { paddingTop: top, paddingBottom: bottom, paddingHorizontal: gutter, maxWidth: maxWidth === undefined ? undefined : maxWidth + (desktop ? 2 * gutter : 0) }, contentStyle];
+  // A pushed page on a website: the back link and the bar's actions, at the top of its own column.
+  const bar = desktop && kind === 'pushed' && chrome && (chrome.back || chrome.actions) ? <PageBar back={chrome.back} actions={chrome.actions} /> : null;
+  const footer = desktop && kind !== 'modal' && scroll ? <SiteFooter /> : null;
+  if (!scroll) {
+    return (
+      <GutterContext value={gutter}>
+        <View style={[styles.fill, { backgroundColor: theme.background }, column]}>
+          {bar}
+          {children}
+        </View>
+      </GutterContext>
+    );
+  }
   return (
-    <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" {...scrollProps} style={[styles.fill, { backgroundColor: theme.background }, scrollProps.style]} contentContainerStyle={column}>
-      {children}
-    </ScrollView>
+    <GutterContext value={gutter}>
+      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" {...scrollProps} style={[styles.fill, { backgroundColor: theme.background }, scrollProps.style]} contentContainerStyle={desktop ? styles.grow : undefined}>
+        <View style={column}>
+          {bar}
+          {children}
+        </View>
+        {footer}
+      </ScrollView>
+    </GutterContext>
+  );
+}
+
+/** A pushed page's top line on a website: "‹ Back" (or the section it belongs to) on the left, its actions on the right. */
+function PageBar({ back, actions }: { back: PageChrome['back']; actions: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.pageBar}>
+      {back ? (
+        <Pressable onPress={back.onPress} accessibilityRole="link" accessibilityLabel={back.label === 'Back' ? 'Back' : `Back to ${back.label}`} style={styles.back}>
+          {(state) => (
+            <>
+              <Icon name="chevronLeft" size={16} color={theme.tint} weight="bold" />
+              <Text style={[TypeScale.subheadStrong, { color: theme.tint }, isHovered(state) && styles.underline]}>{back.label}</Text>
+            </>
+          )}
+        </Pressable>
+      ) : (
+        <View />
+      )}
+      {actions ? <View style={styles.pageActions}>{actions}</View> : null}
+    </View>
   );
 }
 
@@ -105,8 +171,13 @@ export function SectionLink({ label, onPress, accessibilityLabel, role = 'link' 
   const theme = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole={role} accessibilityLabel={accessibilityLabel ?? label} style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}>
-      <Text style={[TypeScale.subheadStrong, { color: theme.tint }]}>{label}</Text>
-      <Icon name="chevronRight" size={14} color={theme.tint} weight="bold" />
+      {(state) => (
+        <>
+          {/* Under the mouse (web) a link underlines, as a link on a website does. */}
+          <Text style={[TypeScale.subheadStrong, { color: theme.tint }, isHovered(state) && styles.underline]}>{label}</Text>
+          <Icon name="chevronRight" size={14} color={theme.tint} weight="bold" />
+        </>
+      )}
     </Pressable>
   );
 }
@@ -121,6 +192,25 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: Space.s4,
     gap: Space.s4,
+  },
+  pageBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: Size.hit,
+    marginBottom: -Space.s2,
+  },
+  back: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    minHeight: Size.hit,
+    paddingRight: Space.s2,
+  },
+  pageActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.s2,
   },
   titleRow: {
     flexDirection: 'row',
@@ -161,6 +251,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.s3,
     minHeight: 22,
+  },
+  underline: {
+    textDecorationLine: 'underline',
   },
   link: {
     flexDirection: 'row',

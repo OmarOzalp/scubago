@@ -1,12 +1,15 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { TabBar } from '@/components/ui/tab-bar';
+import { useLayout } from '@/hooks/use-layout';
 
 // One tab bar, drawn by the app, on iOS, Android and the web: four tabs and the coral "Log"
-// button in the middle (see TabBar).
+// button in the middle (see TabBar). A website (medium and wide) has no tab bar: its top bar
+// (src/components/ui/top-bar.tsx) holds the same four sections and the Log button.
 export default function TabLayout() {
+  const { desktop } = useLayout();
   return (
-    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={(props) => (desktop ? null : <TabBar {...props} />)} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="map" options={{ title: 'Sites' }} />
       <Tabs.Screen name="logbook" options={{ title: 'Logbook' }} />
