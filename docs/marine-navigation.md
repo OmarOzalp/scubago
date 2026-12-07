@@ -68,7 +68,7 @@ of them decide from the same snapshot:
   (animals go around the outside). Because islets are small sandbars without a
   wet-sand fringe, animals may pass them a little closer: their footprint plus 0.25.
 - **The clear view.** Animals keep to a soft oval fitted to what the card shows clear of its haze, not to the
-  frame's straight edges (see [The clear view](#the-clear-view)). Their lanes reach `LANE.edge` (0.82) of it,
+  frame's straight edges (see [The clear view](#the-clear-view)). Their lanes reach `LANE.edge` (0.86) of it,
   by angle round the island, and a pull straight in grows from there: never along its edge, so they swing round
   in ovals instead of sliding along a line that isn't there. The frame, a rounded rectangle matching the view
   (`WORLD` at the first level, wider at higher ones: see [A growing ocean](#a-growing-ocean)), is now only the
@@ -146,10 +146,12 @@ What the animals keep to is a soft oval (`CLEAR_VIEW`, `clear` and `ovalEdge` in
 
 - **Up and down the view** it reaches to where the card's haze would take `CLEAR_VIEW.past` (0.04) more than its start
   (`OCEAN.edgeFade.start`, read when the motion is made, so it follows the haze: with the haze from 0.70 and animals taking 0.6 of it,
-  an animal at the oval's edge takes under 5%). It is centred where the camera shows the swimming (about 0.32 toward the viewer), and
-  the frame is centred with it (`World.cz`) and never lower than it.
+  an animal at the oval's edge takes under 5%), and never lower than the frame (with the haze starting at 0.58, the lanes at the
+  frame's height are already at its start). It is centred where the camera shows the swimming (about 0.32 toward the viewer), and
+  the frame is centred with it (`World.cz`) and never lower than it. (The plan had the lanes at 0.82 of it: at 0.86 the thresher,
+  which keeps out in the blue, still swims deeper than the Galapagos shark, at the 0.58 haze and at 0.70, and the haze is no nearer.)
 - **At the sides**, where there is no haze, its lanes reach `CLEAR_VIEW.sides` (0.9) of the frame.
-- **Lanes** reach `LANE.edge` (0.82) of it, by angle round the island; a pull straight in grows from there (from `CLEAR_VIEW.pull`,
+- **Lanes** reach `LANE.edge` (0.86) of it, by angle round the island; a pull straight in grows from there (from `CLEAR_VIEW.pull`,
   0.8, at the least), firmer at its edge and past it.
 - **Giving way.** Where the water a body fits in leaves it less than `CLEAR_VIEW.need` (0.35 units) of lane inside the oval (the
   biggest bodies on the Coral Reef's first levels, whose deep water starts near the oval's edge), the oval gives way for that body
@@ -180,6 +182,7 @@ An animal never beats its tail in place against nothing:
   side of its water for 4 s; not yet moving freely then, it turns about and goes round the other way in a smooth half turn
   (`turnAbout`, also on the motion for a scene to ask for). Both are counted in the performance report ("animals unstuck") and shown
   by `inspect()` (`stall`).
+- **After a charge** through the tuna school, the pull of the clear view leaves the great white to run its line, as the frame did.
 - **Every rest ends.** A pause's hold, dash and the two seconds they ease out over end before the next pause comes round
   (`hold + dash + 2 < every`, checked for every species): the goliath grouper, wobbegong, nurse shark and lionfish used to rest again
   before they had moved on.
@@ -801,7 +804,7 @@ start above their bands.
 | More banking | raise `bank` (roll per rad/s of turn) and `bankMax` | The manta uses 1.9 / 0.38 |
 | Less banking | lower `bankMax` | 0.07–0.09 reads as nearly level (sunfish, whale shark) |
 | More depth separation | raise the 0.16 / −0.1 lift in `steer()` | Keep it small, so depth stays a last resort |
-| Lanes nearer the middle of each range, or spread wider | `LANE.least` / `LANE.most` (shares of the range), `LANE.drift` | `LANE.edge` is how far out in the clear view a lane may run (0.82 of it) |
+| Lanes nearer the middle of each range, or spread wider | `LANE.least` / `LANE.most` (shares of the range), `LANE.drift` | `LANE.edge` is how far out in the clear view a lane may run (0.86 of it) |
 | Animals farther from the top and bottom haze | lower `CLEAR_VIEW.past`, or `LANE.edge` | It follows `OCEAN.edgeFade.start`; the biggest bodies give way where their water needs (`CLEAR_VIEW.need`) |
 | The island higher or lower on the card | `CARD_FOCUS_Z` (0.3–0.7) | Re-check the far and near bands with the framing script, and re-make the starter picture |
 | A stalled animal freed sooner or later | `STALL.window`, `ratio`, `push`, `long` | Steps of a fixed length: the same at any cadence |

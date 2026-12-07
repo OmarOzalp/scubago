@@ -691,7 +691,7 @@ function laneDrift(m: Movement, time: number, lane: number) {
  * animals that would meet in theirs pass, one moving out and the other in (or one over the other where the water is too narrow), and
  * then go back to their lanes.
  */
-const LANE = { least: .12, most: .88, drift: .14, edge: .82, frameEdge: .92 };
+const LANE = { least: .12, most: .88, drift: .14, edge: .86, frameEdge: .92 };
 /**
  * The clear view the animals keep to (`clear` and `ovalEdge` in createMarineMotion): a soft oval round the island. On the far and near
  * sides it reaches out to where the card's haze would take `past` more than its start (OCEAN.edgeFade, read when the motion is made),
@@ -976,7 +976,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const focus = options.focus ?? CARD_FOCUS_Z, clearAt = OCEAN.edgeFade.start + CLEAR_VIEW.past;
   const seen = viewBounds(SEEN_Y, 1, 1, focus), middle = options.frameZ ? 0 : (seen.top + seen.bottom) / 2;
   /** How far up and down from its middle the clear view reaches at an ocean scale. */
-  const clearZ = (scale: number) => options.frameZ ?? clearAt * (seen.bottom - seen.top) / 2 * scale;
+  // (never lower than the frame: with the haze starting low, the clear view's lanes at the frame's height are already at its start)
+  const clearZ = (scale: number) => options.frameZ ?? Math.max(clearAt * (seen.bottom - seen.top) / 2, WORLD.z) * scale;
   const clear = { cz: middle, z: 0 };
   /**
    * The frame animals keep to at a level: the level's, centred where the camera shows the swimming, and never lower than the clear view
@@ -1624,7 +1625,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const at = time + a.lane * 3.7, index = Math.floor(at / b.every), into = at - index * b.every;
     // Only where there is water to roll in (its span over the bottom and under the surface), decided as the roll's time comes round:
     // the water under it changes as it swims, and a roll never stops half way round.
-    if (a.rolled.index !== index) { a.rolled.index = index; a.rolled.room = a.hi - a.lo >= 2 * a.hull.width; }
+    // (judged as the body lies level, whatever it is banked at now: a roll turns it through every angle)
+    if (a.rolled.index !== index) {
+      a.rolled.index = index;
+      const lo = lowestMiddle(seabed, a.hull, a.margin, a.x, a.z, a.heading, a.pitch, 0), hi = SURFACE_Y - hullTop(a.hull, a.pitch, 0);
+      a.rolled.room = hi - lo >= 2 * a.hull.width;
+    }
     if (!settled(a) || a.leap || breathing(a) > 0 || !a.rolled.room) return 0;
     if (into > b.time || variation(a.lane + 31, index) > .6 || diveOf(a, time - into).depth > 0) return 0;
     return (variation(a.lane + 47, index) < .5 ? 1 : -1) * TAU * smoothstep(0, b.time, into);
@@ -1975,7 +1981,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // (and from as far out as its lane is for now, swinging out to pass another)
       const reaches = Math.max(self.limit, self.oval + (target + self.spread - here.distance) * self.toOval);
       const ovalAhead = ovalEdge(a, px + hx * reach, pz + hz * reach), from = Math.max(CLEAR_VIEW.pull, reaches - .02), edgeOut = Math.max(1, reaches + .12);
-      const pull = smoothstep(from, from + .22, ovalAhead) * 1.2 + smoothstep(edgeOut - .08, edgeOut + .03, ovalHere) * 1.5 + Math.max(0, ovalHere - edgeOut) * 10;
+      // (charging the school it runs its line, and is only turned back at the clear view's edge, as at the frame's before)
+      const charging = a.hunt?.phase === 'charge', ahead = charging ? 0 : smoothstep(from, from + .22, ovalAhead) * 1.2;
+      const pull = ahead + smoothstep(edgeOut - .08, edgeOut + .03, ovalHere) * 1.5 + Math.max(0, ovalHere - edgeOut) * 10;
       const bx = towardIn.nx * pull, bz = towardIn.nz * pull;
 
       // Close calls the lanes do not settle (an animal cutting across, a reversal): find when footprints would
