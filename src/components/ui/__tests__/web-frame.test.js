@@ -5,7 +5,7 @@ import { create } from 'react-test-renderer';
 
 import { Screen } from '@/components/ui/screen';
 import { sectionOf } from '@/components/ui/top-bar';
-import { documentTitle, WebFrame } from '@/components/ui/web-frame';
+import { WebFrame } from '@/components/ui/web-frame';
 
 jest.mock('@/global.css', () => ({}));
 let mockDesktop = true;
@@ -24,7 +24,6 @@ jest.mock('expo-router', () => {
     Link: ({ children, href }) => R.cloneElement(children, { href }),
   };
 });
-jest.mock('expo-router/head', () => ({ __esModule: true, default: () => null }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/lib/store', () => ({ useAppStore: (pick) => pick({ user: { id: 'u1', username: 'reefdiver' } }) }));
@@ -99,15 +98,6 @@ test('opened from a link (nothing under it), a page goes back to its section', a
   await render(<WebFrame route={{ name: 'site/[id]' }} navigation={nav({ canGoBack: () => false })} options={{}}><Screen><Text>body</Text></Screen></WebFrame>);
   expect(texts()).toContain('Sites');
   expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Back to Sites').length).toBeGreaterThan(0);
-});
-
-test('every page names itself in the browser tab', () => {
-  expect(documentTitle('(tabs)', undefined, '/')).toBe('ScubaGo · your dive log and island');
-  expect(documentTitle('(tabs)', undefined, '/field-guide')).toBe('Field guide · ScubaGo');
-  expect(documentTitle('(tabs)', undefined, '/map')).toBe('Dive sites · ScubaGo');
-  expect(documentTitle('species/[id]', 'Whale Shark', '/species/whale-shark')).toBe('Whale Shark · ScubaGo');
-  expect(documentTitle('rewards/islands', '', '/rewards/islands')).toBe('Your islands · ScubaGo');
-  expect(documentTitle('log/new', 'Log a dive', '/log/new')).toBe('Log a dive · ScubaGo');
 });
 
 test('the section a page belongs to', () => {

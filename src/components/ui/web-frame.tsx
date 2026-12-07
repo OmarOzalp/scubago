@@ -1,5 +1,4 @@
 import { router, usePathname } from 'expo-router';
-import Head from 'expo-router/head';
 import { createContext, use, useEffect, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -44,27 +43,6 @@ function homeOf(name: string): { label: string; href: '/' | '/map' | '/logbook' 
   return { label: 'Home', href: '/' };
 }
 
-/** The tab screens' names in the browser's tab (the window title). */
-const TAB_TITLES: Record<string, string> = { '/map': 'Dive sites', '/logbook': 'Logbook', '/field-guide': 'Field guide', '/explore': 'Explore your ocean' };
-/** Pages whose stack title is left empty (they print their own name) and say nothing better themselves. */
-const ROUTE_TITLES: Record<string, string> = { 'rewards/islands': 'Your islands', 'rewards/passport': 'Passport', 'rewards/index': 'Badges', 'dive/[id]': 'Logbook page', 'sighting/[id]': 'Sighting', '+not-found': 'Page not found' };
-
-/** "Whale Shark · ScubaGo": the page's own title first, as a browser tab shows it; Home is just ScubaGo. */
-export function documentTitle(routeName: string, optionsTitle: string | undefined, pathname: string): string {
-  const own = routeName === '(tabs)' ? TAB_TITLES[pathname] : optionsTitle?.trim() || ROUTE_TITLES[routeName];
-  return own ? `${own} · ScubaGo` : 'ScubaGo · your dive log and island';
-}
-
-/** The window title of the page on show (Head only speaks for the focused screen). */
-function DocumentTitle({ routeName, title }: { routeName: string; title?: string }) {
-  const pathname = usePathname();
-  return (
-    <Head>
-      <title>{documentTitle(routeName, title, pathname)}</title>
-    </Head>
-  );
-}
-
 /**
  * Every screen of the root stack, on the web (the stack's `screenLayout`). On a phone-sized window it adds
  * nothing. At medium and wide it lays the screen out as a website's page: the top bar over every page, and a
@@ -73,12 +51,10 @@ function DocumentTitle({ routeName, title }: { routeName: string; title?: string
  */
 export function WebFrame({ route, navigation, options, children }: { route: { name: string }; navigation: FrameNavigation; options: FrameOptions; children: ReactNode }) {
   const { desktop } = useLayout();
-  const title = typeof options.title === 'string' ? options.title : undefined;
   if (isDialogRoute(route.name)) {
     return (
       <Dialog name={route.name} navigation={navigation} options={options} desktop={desktop}>
         {children}
-        <DocumentTitle routeName={route.name} title={title} />
       </Dialog>
     );
   }
@@ -98,7 +74,6 @@ export function WebFrame({ route, navigation, options, children }: { route: { na
       <PageChromeContext value={chrome}>
         <View style={styles.fill}>{children}</View>
       </PageChromeContext>
-      <DocumentTitle routeName={route.name} title={title} />
     </View>
   );
 }

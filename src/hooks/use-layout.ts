@@ -1,7 +1,7 @@
-import { useSyncExternalStore } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
 import { Breakpoints, PageLayout } from '@/constants/theme';
+import { useHydrated } from '@/hooks/use-hydrated';
 
 /**
  * How the app is laid out for the window (docs/design.md, "On the web"):
@@ -19,12 +19,8 @@ export function breakpointFor(width: number): Breakpoint {
   return 'compact';
 }
 
-const noSubscription = () => () => undefined;
-
 /** False while React hydrates the web's pre-rendered HTML (and on the server), true from then on. */
-export function useHydrated(): boolean {
-  return useSyncExternalStore(noSubscription, () => true, () => false);
-}
+export { useHydrated };
 
 /**
  * The breakpoint, following the window as it is resized. On a phone (iOS and Android) it is always `compact`.
