@@ -54,14 +54,15 @@ export const OCEAN = {
   facetSize: .42,
 
   palettes: {
-    island: { shallow: '#45D3CA', mid: '#2DA5C0', deep: '#1F84A2', sandShallow: '#EEE5C4', sandWet: '#D9CEAB', patch: '#8FB29B', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
+    // A jewel sea: luminous aqua over the sand, a clear cerulean drop-off and a deep sapphire offshore, dark enough for the animals to stand out on.
+    island: { shallow: '#3ED8CE', mid: '#1C9AC2', deep: '#0E6190', sandShallow: '#EEE5C4', sandWet: '#D9CEAB', patch: '#8FB29B', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
     lagoon: { shallow: '#4DDAC9', mid: '#33AEC2', deep: '#2189A5', sandShallow: '#F1E9CB', sandWet: '#DBD1AE', patch: '#93B8A0', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
     cove: { shallow: '#52CDBB', mid: '#34A2AE', deep: '#217C90', sandShallow: '#E3E1C2', sandWet: '#CFCBA8', patch: '#86A896', sky: '#E8F3EF', sun: '#FFF8E4', foam: '#F4FAF6' },
     // Cold, plankton-rich water over a rocky reef: green-teal shallows over pale rock and coralline
     // pink, deepening to a dark blue-green; murkier than the tropics, so the kelp and the animals fade
     // into it with depth.
     kelp: {
-      shallow: '#3D8475', mid: '#2A6F6B', deep: '#1A4F58', sandShallow: '#726D5C', sandWet: '#55514A', patch: '#866C66', sky: '#E2ECE8', sun: '#FFF6E2', foam: '#F2F7F4',
+      shallow: '#3D8475', mid: '#2A6F6B', deep: '#133F4B', sandShallow: '#726D5C', sandWet: '#55514A', patch: '#866C66', sky: '#E2ECE8', sun: '#FFF6E2', foam: '#F2F7F4',
       clarity: { visibility: 1.5, seabed: .32, opacity: [.2, .38] },
     },
     // Clear, current-swept oceanic water over black volcanic sand and rock: bright blue-teal shallows
@@ -95,6 +96,16 @@ export const OCEAN = {
   shoreClearDepth: .09,
   /** Brightness variation between wave facets (0 = flat, 1 = strongly faceted). */
   facetShading: .4,
+  /**
+   * Out over deep water, where the animals swim, the facets and the glints calm by up to `amount`, from `from` to `to` water depth, so the
+   * sea behind them is a quiet backdrop rather than a field of bright shards as busy as they are.
+   */
+  deepCalm: { amount: .55, from: 1.2, to: 2.6 },
+  /**
+   * How the sand of the shallows is seen through the water (Beer-Lambert): each colour fades by its own share of the water's own hue
+   * over this much depth (per unit), red first, so the lagoon glows a saturated aqua rather than a milky mint of sand and turquoise.
+   */
+  absorption: 1.6,
   /** Sky reflection: overall strength and the Fresnel curve (higher power = only grazing facets reflect). */
   reflection: { strength: .5, power: 3, base: .04 },
   /** Direction toward the sun, shared with the island's light: facets tilted toward it read brighter. */
@@ -124,7 +135,8 @@ export const OCEAN = {
    */
   reefCrest: {
     rise: 1.32, top: 1.48, edge: 1.8, foot: 2.75, wall: [1.96, 2.16] as readonly [number, number], isletWall: [1.84, 1.96] as readonly [number, number], drop: .6, height: -.212,
-    coral: ['#9A7A55', '#7D6A5E', '#8A8C5C', '#BBA57E', '#B98272'],
+    // A living crest: two browns of the reef rock, then lime, ochre, rose and violet (in the order the seabed's mottle lays them).
+    coral: ['#9A7A55', '#7D6A5E', '#9CCB5A', '#D9A441', '#D97A8C', '#9C7BD0'],
   },
   /**
    * The crest is never a neat ring: it wanders in and out (shelf reach), its outer edge is cut into
@@ -153,6 +165,13 @@ export const OCEAN = {
     desaturation: .35,
     /** Apparent wobble of animals seen through moving waves (units per unit of depth). */
     distortion: 1,
+    /**
+     * How much of the surface layer's veil an animal under it takes back out of itself (full quality), and so how much less of the
+     * lite tier's own veil it takes: enough that its markings read through the blue, little enough that it stays in the water.
+     */
+    unveil: .6,
+    /** How much of the view's top and bottom haze (edgeFade) an animal takes: it stays in sight round the whole island. */
+    hazeShare: .6,
   },
 
   /**
@@ -163,9 +182,29 @@ export const OCEAN = {
    */
   caustics: { strength: .42, scale: 4, speed: .55, depth: .55 },
 
-  /** Screen-space haze at the top and bottom of the view that blends everything into the card color (0 = center, 1 = edge). */
-  edgeFade: { start: .58, end: 1 },
+  /**
+   * Screen-space haze at the top and bottom of the view that blends everything into the card color (0 = center, 1 = edge): from
+   * `start` to `end`, a quarter of the way there halfway through the band and all of it at the edge (two stops, easing in: hazeAt), so
+   * it is short, and soft where it begins. Animals take only some of it (underwater-material.ts).
+   */
+  edgeFade: { start: .7, end: 1 },
 };
+
+/** How much of the haze (OCEAN.edgeFade) there is at `y` (|clip y|: 0 the middle of the view, 1 its top or bottom edge): the shaders' hazeGLSL. */
+export function hazeAt(y: number, config: OceanConfig = OCEAN) {
+  const t = Math.min(1, Math.max(0, (y - config.edgeFade.start) / (config.edgeFade.end - config.edgeFade.start)));
+  return t * t;
+}
+
+/**
+ * How fast each colour (linear red, green, blue) of the sand under the shallows fades per unit of water depth (Beer-Lambert): the
+ * water's own hue (its shallow colour, its brightest channel 1) as an absorption, so what it lets through least fades first.
+ */
+export function waterAbsorption(palette: OceanPalette, config: OceanConfig = OCEAN): [number, number, number] {
+  const linear = [1, 3, 5].map((i) => { const c = parseInt(palette.shallow.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+  const brightest = Math.max(...linear);
+  return linear.map((c) => Math.max(0, -config.absorption * Math.log(Math.max(c / brightest, .02)))) as [number, number, number];
+}
 
 export type OceanConfig = typeof OCEAN;
 

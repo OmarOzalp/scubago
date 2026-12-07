@@ -3,7 +3,7 @@ import {
   Uint16BufferAttribute, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three';
 import type { Habitat } from '@/lib/home';
-import { OCEAN, SLOPE_STRIDE, waveTerms, type OceanConfig } from '@/lib/ocean';
+import { OCEAN, SLOPE_STRIDE, waterAbsorption, waveTerms, type OceanConfig } from '@/lib/ocean';
 import type { OceanIsland } from '@/lib/seabed';
 import { DEPTH, depthTexels, OCEAN_REGIONS, waterVertices } from '@/lib/seabed-depth';
 import { hash, type WaterExtent } from '@/lib/seabed-lattice';
@@ -89,6 +89,8 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     uOceanRegionMap: { value: null as DataTexture | null }, uOceanRegionMore: { value: null as DataTexture | null },
     uOceanRegion: { value: Array.from({ length: OCEAN_REGIONS * REGION_COLORS.length }, () => new Color()) },
     uOceanRegionClarity: { value: Array.from({ length: OCEAN_REGIONS }, () => new Vector4()) },
+    // Each water's absorption (waterAbsorption, worked out here on the CPU): how fast each colour of the sand fades under it.
+    uOceanRegionAbsorb: { value: Array.from({ length: OCEAN_REGIONS }, () => new Vector3()) },
   };
   applyOceanPalette(uniforms, habitat, card, config);
   applyRegionPalettes(uniforms, [habitat], config);
@@ -132,6 +134,7 @@ export function applyRegionPalettes(uniforms: OceanUniforms, habitats: readonly 
     const p = config.palettes[habitats[Math.min(slot, habitats.length - 1)]], clarity = clarityOf(p, config);
     REGION_COLORS.forEach((key, k) => uniforms.uOceanRegion.value[slot * REGION_COLORS.length + k].copy(linear(p[key])));
     uniforms.uOceanRegionClarity.value[slot].set(clarity.seabed, clarity.opacity[0], clarity.opacity[1], 0);
+    uniforms.uOceanRegionAbsorb.value[slot].fromArray(waterAbsorption(p, config));
   }
 }
 
@@ -237,30 +240,35 @@ export function buildLiteOceanMap(field: DepthField, config: OceanConfig = OCEAN
   const data = new Uint8Array(columns * rows * 4);
   const palettes = field.habitats.map((habitat) => {
     const p = config.palettes[habitat];
-    return { colors: [p.shallow, p.mid, p.deep, p.sandWet, p.sandShallow, p.patch].map(linear), clarity: clarityOf(p, config) };
+    return { colors: [p.shallow, p.mid, p.deep, p.sandWet, p.sandShallow, p.patch].map(linear), clarity: clarityOf(p, config), absorb: waterAbsorption(p, config) };
   });
   const { mid: midStop, deep: deepStop } = config.shoreDepthRange;
   const [shallow, mid, deep, wetSand, shallowSand, patch] = Array.from({ length: 6 }, () => new Color());
   const bed = new Color(), water = new Color(), foam = linear(config.palettes.island.foam);
-  const corals = config.reefCrest.coral.map(linear), coral = new Color();
+  const corals = config.reefCrest.coral.map(linear), coral = new Color(), absorb = [0, 0, 0];
   for (let k = 0; k < columns * rows; k++) {
     const r = source[k * 4] / 255, g = source[k * 4 + 1] / 255, b = source[k * 4 + 2] / 255, a = source[k * 4 + 3] / 255 * 2;
     // This texel's water: its islands' palettes, by their shares.
     [shallow, mid, deep, wetSand, shallowSand, patch].forEach((color) => color.setRGB(0, 0, 0));
     let seabed = 0, clearShallow = 0, clearDeep = 0, total = 0;
-    palettes.forEach(({ colors, clarity }, slot) => {
+    absorb.fill(0);
+    palettes.forEach(({ colors, clarity, absorb: own }, slot) => {
       const w = shares[slot >> 2][k * 4 + (slot & 3)] / 255;
       [shallow, mid, deep, wetSand, shallowSand, patch].forEach((color, c) => { color.r += colors[c].r * w; color.g += colors[c].g * w; color.b += colors[c].b * w; });
       seabed += clarity.seabed * w; clearShallow += clarity.opacity[0] * w; clearDeep += clarity.opacity[1] * w; total += w;
+      for (let c = 0; c < 3; c++) absorb[c] += own[c] * w;
     });
     [shallow, mid, deep, wetSand, shallowSand, patch].forEach((color) => color.multiplyScalar(1 / total));
     seabed /= total; clearShallow /= total; clearDeep /= total;
+    for (let c = 0; c < 3; c++) absorb[c] /= total;
     // Same decoding and color math as DEPTH_GLSL, seabedFragment and waterFragment.
-    const depth = r * r * DEPTH.maxDepth, wet = depth - g * .2;
+    const depth = r * r * DEPTH.maxDepth, wet = depth - g * .2, under = Math.max(0, wet);
     water.copy(shallow).lerp(mid, smooth(0, midStop, depth)).lerp(deep, smooth(midStop * .5, deepStop, depth));
     // The Coral Reef's coral, mottled texel by texel, and its surf, held still.
     coral.copy(corals[Math.floor(hash(k % columns, Math.floor(k / columns)) * corals.length)]);
-    bed.copy(wetSand).lerp(shallowSand, smooth(-.02, .18, wet)).lerp(patch, b * config.seabedPatches).lerp(coral, Math.min(1, a) * .92)
+    bed.copy(wetSand).lerp(shallowSand, smooth(-.02, .18, wet)).lerp(patch, b * config.seabedPatches).lerp(coral, Math.min(1, a) * .92);
+    // Seen through the water's own hue (Beer-Lambert), then fading into the water's colour with depth.
+    bed.setRGB(bed.r * Math.exp(-under * absorb[0]), bed.g * Math.exp(-under * absorb[1]), bed.b * Math.exp(-under * absorb[2]))
       .lerp(water, 1 - Math.exp(-depth / seabed));
     const surf = Math.max(0, a - 1) * .7 * smooth(.22, .06, depth);
     water.lerp(foam, surf);
@@ -333,27 +341,37 @@ vec3 oceanWaterColor(float d) {
   return mix(c, uOceanDeep, smoothstep(uOceanStops.x * .5, uOceanStops.y, d));
 }`;
 
+// (one fetch of the depth map a pixel: its texel, then what it says)
 const DEPTH_GLSL = /* glsl */ `
 uniform sampler2D uOceanDepthMap; uniform vec4 uOceanDepthArea;
+vec4 oceanDepthTexel(vec2 xz) { return texture2D(uOceanDepthMap, (xz - uOceanDepthArea.xy) / uOceanDepthArea.zw); }
 // x: water depth for color; y: signed depth at the shore (negative where the beach is above water); z: seagrass.
-vec3 oceanDepthAt(vec2 xz) {
-  vec4 t = texture2D(uOceanDepthMap, (xz - uOceanDepthArea.xy) / uOceanDepthArea.zw);
+vec3 oceanDepthOf(vec4 t) {
   float depth = t.r * t.r * ${DEPTH.maxDepth.toFixed(1)};
   return vec3(depth, depth - t.g * .2, t.b);
 }
 // The Coral Reef's coral (x, 0 to 1) and where the swell breaks on its crest (y, 0 to 1).
-vec2 oceanReefAt(vec2 xz) {
-  float a = texture2D(uOceanDepthMap, (xz - uOceanDepthArea.xy) / uOceanDepthArea.zw).a * 2.0;
+vec2 oceanReefOf(vec4 t) {
+  float a = t.a * 2.0;
   return vec2(min(1.0, a), max(0.0, a - 1.0));
 }`;
+
+/**
+ * GLSL: how much of the view's top and bottom haze there is at `y` (|clip y|, a GLSL expression), as hazeAt (ocean.ts) works it out:
+ * none to the edge's start (uOceanEdge.x), easing in, a quarter halfway, all of it at its end (uOceanEdge.y).
+ */
+export const hazeGLSL = (y: string) => {
+  const t = `clamp((${y} - uOceanEdge.x) / (uOceanEdge.y - uOceanEdge.x), 0.0, 1.0)`;
+  return `(${t} * ${t})`;
+};
 
 // Whose water this is: each island's palette (REGION_COLORS) and clarity, by its share of the region maps
 // here (only as many waters as the ocean has, `regions`; the second map only past four).
 const regionGlsl = (regions: number) => {
   const n = Math.max(1, Math.min(OCEAN_REGIONS, regions)), weight = (slot: number) => (slot < 4 ? `w[${slot}]` : `v[${slot - 4}]`);
   return /* glsl */ `
-uniform sampler2D uOceanRegionMap; uniform sampler2D uOceanRegionMore; uniform vec3 uOceanRegion[${n * REGION_COLORS.length}]; uniform vec4 uOceanRegionClarity[${n}];
-struct OceanWater { ${REGION_NAMES.map((name) => `vec3 ${name};`).join(' ')} vec3 clarity; };
+uniform sampler2D uOceanRegionMap; uniform sampler2D uOceanRegionMore; uniform vec3 uOceanRegion[${n * REGION_COLORS.length}]; uniform vec4 uOceanRegionClarity[${n}]; uniform vec3 uOceanRegionAbsorb[${n}];
+struct OceanWater { ${REGION_NAMES.map((name) => `vec3 ${name};`).join(' ')} vec3 clarity; vec3 absorb; };
 OceanWater oceanWaterAt(vec2 xz) {
   vec2 uv = (xz - uOceanDepthArea.xy) / uOceanDepthArea.zw;
   vec4 w = texture2D(uOceanRegionMap, uv), v = ${n > 4 ? 'texture2D(uOceanRegionMore, uv)' : 'vec4(0.0)'};
@@ -362,6 +380,7 @@ OceanWater oceanWaterAt(vec2 xz) {
   OceanWater o;
 ${REGION_NAMES.map((name, k) => `  o.${name} = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegion[${slot * REGION_COLORS.length + k}]`).join(' + ')};`).join('\n')}
   o.clarity = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionClarity[${slot}].xyz`).join(' + ')};
+  o.absorb = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionAbsorb[${slot}]`).join(' + ')};
   return o;
 }
 vec3 oceanWaterColorIn(OceanWater o, float d) {
@@ -448,18 +467,21 @@ void main() {
   // One normal per facet keeps the low-poly character as the waves move.
   vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   if (n.y < 0.0) n = -n;
-  vec3 depthAt = oceanDepthAt(vWorld.xz);
+  vec4 depthTexel = oceanDepthTexel(vWorld.xz);
+  vec3 depthAt = oceanDepthOf(depthTexel);
   OceanWater water = oceanWaterAt(vWorld.xz);
   float wet = depthAt.y + vWave;
   // No water above the exposed beach; fully clear right at the waterline.
   float shore = smoothstep(0.0, uOceanShoreClear, wet);
+  // Out over deep water, where the animals swim, the facets and glints calm (OCEAN.deepCalm): a quiet backdrop for them.
+  float deepCalm = 1.0 - ${OCEAN.deepCalm.amount.toFixed(2)} * smoothstep(${OCEAN.deepCalm.from.toFixed(2)}, ${OCEAN.deepCalm.to.toFixed(2)}, depthAt.x);
   // Facets tilted toward the sun read a little brighter, away a little darker.
-  float facet = clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 14.0, -1.0, 1.0) * (1.0 - .45 * uOceanCalm);
+  float facet = clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 14.0, -1.0, 1.0) * (1.0 - .45 * uOceanCalm) * deepCalm;
   vec3 color = mix(oceanWaterColorIn(water, depthAt.x) * (1.0 + uOceanFacet * facet), water.sky, vReflection);
   // Soft daylight on the few facets tipped furthest toward the sun; the smooth wave normal
   // rounds off each highlight so facets catch the light without sparkling.
   vec3 glintNormal = normalize(mix(n, normalize(vSmoothNormal), uOceanSpecular.z));
-  float glint = uOceanSpecular.x * pow(max(dot(glintNormal, uOceanSpecularDir), 0.0), uOceanSpecular.y);
+  float glint = uOceanSpecular.x * deepCalm * pow(max(dot(glintNormal, uOceanSpecularDir), 0.0), uOceanSpecular.y);
   float wind = uOceanCalm > 0.0 ? oceanWind(vWorld.xz) : 1.0;
   glint *= mix(1.0, wind * .75, uOceanCalm);
   // Clear in the shallows, richer farther out, so the life below stays visible.
@@ -469,10 +491,10 @@ void main() {
   // Whitecaps out over deep water, as the view pulls back.
   float cap = uOceanCalm > 0.0 ? oceanWhitecap(vWorld.xz) * uOceanCalm * smoothstep(1.4, 2.4, depthAt.x) * (.55 + .45 * wind) : 0.0;
   foam = max(foam, cap * .85);
-  foam = max(foam, oceanSurf(vWorld.xz, oceanReefAt(vWorld.xz).y) * smoothstep(.22, .06, depthAt.x));
+  foam = max(foam, oceanSurf(vWorld.xz, oceanReefOf(depthTexel).y) * smoothstep(.22, .06, depthAt.x));
   color = mix(color, uOceanFoam, foam);
   alpha = max(alpha, foam);
-  float edge = 1.0 - smoothstep(uOceanEdge.x, uOceanEdge.y, abs(vClipY));
+  float edge = 1.0 - ${hazeGLSL('abs(vClipY)')};
   alpha *= edge;
   // Premultiplied: the surface transmits what is below and adds its own light on top. Blending
   // happens on display values, so the highlight (uOceanSun is display-space) is added as is.
@@ -515,6 +537,9 @@ void main() {
   vFacet = uOceanFacet * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 14.0, -1.0, 1.0) * (1.0 - .45 * uOceanCalm);
 }`;
 
+/** The lite map's alpha (the surface's opacity, which grows with depth) at the deep calm's depths (OCEAN.deepCalm): the lite tier's measure of how deep the water is. */
+const LITE_CALM = [OCEAN.deepCalm.from, OCEAN.deepCalm.to].map((depth) => OCEAN.opacity.shallow + (OCEAN.opacity.deep - OCEAN.opacity.shallow) * smooth(0, OCEAN.shoreDepthRange.deep, depth));
+
 const LITE_FRAGMENT = /* glsl */ `
 uniform sampler2D uOceanLiteMap; uniform vec3 uOceanSun; uniform vec3 uOceanSkyDisplay; uniform vec3 uOceanCardDisplay; uniform vec2 uOceanEdge;
 varying vec2 vMapUv;
@@ -524,9 +549,11 @@ flat varying float vFacet;
 void main() {
   vec4 baked = texture2D(uOceanLiteMap, vMapUv);
   float water = smoothstep(0.0, .12, baked.a);
-  vec3 color = baked.rgb * (1.0 + vFacet * baked.a);
-  color = mix(color, uOceanSkyDisplay, vReflectionGlint.x * .7 * water) + uOceanSun * (vReflectionGlint.y * water);
-  gl_FragColor = vec4(mix(color, uOceanCardDisplay, smoothstep(uOceanEdge.x, uOceanEdge.y, abs(vClipY))), 1.0);
+  // Calmer facets and glints over deep water (its depth read from the surface's baked opacity), as on the full surface.
+  float deepCalm = 1.0 - ${OCEAN.deepCalm.amount.toFixed(2)} * smoothstep(${LITE_CALM[0].toFixed(3)}, ${LITE_CALM[1].toFixed(3)}, baked.a);
+  vec3 color = baked.rgb * (1.0 + vFacet * baked.a * deepCalm);
+  color = mix(color, uOceanSkyDisplay, vReflectionGlint.x * .7 * water) + uOceanSun * (vReflectionGlint.y * water * deepCalm);
+  gl_FragColor = vec4(mix(color, uOceanCardDisplay, ${hazeGLSL('abs(vClipY)')}), 1.0);
 }`;
 
 const SEABED_VERTEX = /* glsl */ `
@@ -544,11 +571,14 @@ uniform vec2 uOceanStops;
 ${DEPTH_GLSL}
 ${regionGlsl(regions)}
 ${NOISE_GLSL}
-// The Coral Reef's coral seen from above: a mottle of browns, olive and rose, with pale rubble between.
+// The Coral Reef's coral seen from above: a living mottle over two browns of reef rock, lime, ochre, rose and violet (OCEAN.reefCrest.coral).
 vec3 oceanCoral(vec2 p) {
   vec3 c = mix(${glslColor(OCEAN.reefCrest.coral[0])}, ${glslColor(OCEAN.reefCrest.coral[1])}, smoothstep(.3, .7, oceanNoise(p * 6.0)));
   c = mix(c, ${glslColor(OCEAN.reefCrest.coral[2])}, smoothstep(.55, .8, oceanNoise(p * 15.0 + 3.7)));
-  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[4])}, smoothstep(.72, .9, oceanNoise(p * 9.0 - 5.1)) * .8);
+  // (rose where one noise is high, violet where the same is low: one more colour for no more noise)
+  float bloom = oceanNoise(p * 9.0 - 5.1);
+  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[4])}, smoothstep(.68, .88, bloom) * .85);
+  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[5])}, smoothstep(.3, .12, bloom) * .8);
   return mix(c, ${glslColor(OCEAN.reefCrest.coral[3])}, smoothstep(.62, .88, oceanNoise(p * 4.0 + 8.2)) * .7);
 }
 ${CAUSTICS_GLSL}
@@ -560,23 +590,30 @@ varying float vClipY;
 void main() {
   vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   if (n.y < 0.0) n = -n;
-  vec3 depthAt = oceanDepthAt(vWorld.xz);
+  vec4 depthTexel = oceanDepthTexel(vWorld.xz);
+  vec3 depthAt = oceanDepthOf(depthTexel);
   // The depth map is read from above, so a wall (the Coral Reef's outer slope) would keep the depth of its top all the way down it: the
   // deeper it really is here than the map says (by more than the seabed's own relief and a facet's sag from the profile, .3), the deeper the water over it reads (and the sooner it is all water color).
-  depthAt.x += 8.0 * max(0.0, uOceanSurface - vWorld.y - depthAt.x - .3);
+  // A steep facet (the wall's) reads the water's true depth over it, so the wall fades evenly into the blue as it falls, with no pale streaks down it.
+  float trueDepth = max(0.0, uOceanSurface - vWorld.y);
+  depthAt.x = mix(depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3), max(depthAt.x, trueDepth), 1.0 - smoothstep(.35, .75, n.y));
   OceanWater water = oceanWaterAt(vWorld.xz);
   // Wet sand at the waterline brightens to clean sand under the shallows, broken by seagrass.
   vec3 sand = mix(water.sandWet, water.sandShallow, smoothstep(-.02, .18, depthAt.y));
   sand = mix(sand, water.seagrass, depthAt.z * uOceanSeabed.z);
-  sand = mix(sand, oceanCoral(vWorld.xz), oceanReefAt(vWorld.xz).x * .92);
+  // (the coral's noise only where there is coral)
+  float reef = oceanReefOf(depthTexel).x;
+  if (reef > 0.0) sand = mix(sand, oceanCoral(vWorld.xz), reef * .92);
   // (a wall steeper than the reef's inner slope gets no light and shade of its facets: tall thin ones would read as stripes)
   sand *= 1.0 + uOceanSeabed.y * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 6.0, -1.0, 1.0);
-  // Sunlight the waves focus dances over the sand of the shallows, under water only, fading as it deepens.
-  if (uOceanCaustics.x > 0.0) sand *= 1.0 + uOceanCaustics.x * oceanCaustics(vWorld.xz, uOceanTime) * smoothstep(0.0, .05, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
+  // Sunlight the waves focus dances over the sand of the shallows, under water only, fading as it deepens (none worked out where it has faded to almost nothing).
+  if (uOceanCaustics.x > 0.0 && depthAt.y > 0.0 && depthAt.x < 3.0 * uOceanCaustics.w) sand *= 1.0 + uOceanCaustics.x * oceanCaustics(vWorld.xz, uOceanTime) * smoothstep(0.0, .05, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
+  // Seen through the water's own hue (Beer-Lambert: red fades first), so the shallows glow aqua rather than milky.
+  sand *= exp(-max(depthAt.y, 0.0) * water.absorb);
   // The deeper the seabed, the more it disappears into the water color.
   float fade = 1.0 - exp(-depthAt.x / water.clarity.x);
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
-  color = mix(color, uOceanCard, smoothstep(uOceanEdge.x, uOceanEdge.y, abs(vClipY)));
+  color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
 }`;
 

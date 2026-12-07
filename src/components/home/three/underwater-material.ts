@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Material, Object3D, Vector2, Vector3, Vector4, type Color, type Mesh } from 'three';
-import { waveSlope } from '@/lib/ocean';
+import { OCEAN, waveSlope } from '@/lib/ocean';
 import { animalRimGLSL, gradeOf, lookUniform, NO_GRADE, shadeAnimal, type AnimalLook } from './animal-shading';
-import { createOceanUniforms, OCEAN_SHADER_CHUNKS, oceanSlopeTerms, type OceanUniforms } from './ocean-mesh';
+import { createOceanUniforms, hazeGLSL, OCEAN_SHADER_CHUNKS, oceanSlopeTerms, type OceanUniforms } from './ocean-mesh';
 
 /**
  * Vertex GLSL, after `#include <project_vertex>` with the vertex's world position in
@@ -20,16 +20,16 @@ export const underwaterVertexGLSL = (lite: boolean, slope = 'oceanSlope(oceanWor
               mvPosition.xyz += (viewMatrix * vec4(oceanShift.x, 0.0, oceanShift.y, 0.0)).xyz;
               gl_Position = projectionMatrix * mvPosition;`}
               // The same haze as the water at the top and bottom of the view.
-              vOceanHaze = smoothstep(uOceanEdge.x, uOceanEdge.y, abs(gl_Position.y / gl_Position.w));`;
+              vOceanHaze = ${hazeGLSL('abs(gl_Position.y / gl_Position.w)')};`;
 
 /**
  * How much of the surface layer's veil an animal under it takes back out of itself (full quality: underwaterUnveilGLSL), and so how
- * much less of the lite tier's own veil it takes. About .6: enough that its markings read through the blue, little enough that it is
- * seen in the water rather than laid on top of it.
+ * much less of the lite tier's own veil it takes (OCEAN.underwater.unveil). About .6: enough that its markings read through the blue,
+ * little enough that it is seen in the water rather than laid on top of it.
  */
-export const UNVEIL = .6;
+export const UNVEIL = OCEAN.underwater.unveil;
 /** How much of the view's top and bottom haze an animal takes (the water takes all of it): it stays in sight round the whole island. */
-export const HAZE_SHARE = .6;
+export const HAZE_SHARE = OCEAN.underwater.hazeShare;
 /** The lite tier's surface tint over an animal, as a share of the surface's opacity (props keep the whole of it, LITE_VEIL_PROP). */
 export const LITE_VEIL = .4, LITE_VEIL_PROP = .85;
 /** A tuning number as a GLSL float literal, as the shaders write them ('.6' as '.60'). */
