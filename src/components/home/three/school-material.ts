@@ -20,7 +20,7 @@ const TUNA_LOOK = [1, 0, 1, .55] as const;
  * dive, so unlike the other animals they need no fade and can stay opaque: one draw call for the whole school.
  */
 export function createSchoolMaterial(ocean: OceanUniforms, lite = false) {
-  const material = new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, specular: new Color('#141b22'), shininess: 30 });
+  const material = new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, specular: new Color('#3c4c5c'), shininess: 40 });
   const look = { value: new Vector4(...TUNA_LOOK) };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, ocean);

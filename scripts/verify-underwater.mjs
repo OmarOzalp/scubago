@@ -263,6 +263,13 @@ for (const lite of [false, true]) {
   assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * .60)'), 'the tuna must take .6 of the haze');
   // Keyed by the water's key light: the rim, and the Phong glint that flashes along a flank as a fish banks.
   assert(shader.fragmentShader.includes('float animalSunward = dot( normal, animalKey )') && shader.fragmentShader.includes('BRDF_BlinnPhong( ANIMAL_KEY,'), 'the tuna\'s glint is not the key light\'s');
+  // A glint bright and sharp enough to flash as a fish banks, over a back blue enough to read against the deep water.
+  assert.equal(material.shininess, 40);
+  assert.equal(material.specular.getHexString(), '3c4c5c');
+  const colors = geometry.attributes.color, up = [];
+  for (let i = 0; i < colors.count; i++) if (normals.getY(i) > .8 && Math.abs(positions.getZ(i)) < .3) up.push([colors.getX(i), colors.getY(i), colors.getZ(i)]);
+  const back = up.reduce((sum, c) => sum.map((v, k) => v + c[k] / up.length), [0, 0, 0]);
+  assert(back[2] > back[0] * 2.5 && .2126 * back[0] + .7152 * back[1] + .0722 * back[2] > .05, `tuna${lite ? ' (lite)' : ''}: back ${back.map((v) => v.toFixed(3))} not a readable blue`);
   if (lite) {
     assert(shader.vertexShader.includes('vOceanDepth = max(0.0, uOceanSurface - oceanWorld.y)'));
     assert(!shader.vertexShader.includes('uOceanSurface + oceanWave('), 'lite tuna still evaluate waves per vertex');
