@@ -1075,8 +1075,8 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     /** How many dens (pairs, one per moray), octopus rocks and anemones are taken now: up to the last place taken. */
     get counts() { const n = counts(); return { morays: n.moray, octopuses: n.octopus, anemones: n.clownfish }; },
     /**
-     * How many the scene draws: every place laid out over the scene's life, so a rock, den or anemone stays put when its animal's
-     * turn ends (and the reef animals keep clear of it).
+     * How many the scene should draw: every place laid out over the scene's life, so a rock, den or anemone stays put when its
+     * animal's turn ends (and the reef animals keep clear of it). marine-swimmers.tsx still mounts from `counts` (docs/island-cast.md).
      */
     get placed() { return { morays: placed.moray, octopuses: placed.octopus, anemones: placed.clownfish }; },
     /** Counts the changes to who is on the reef (`swimmers`). */

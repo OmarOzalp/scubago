@@ -361,7 +361,7 @@ test("a rock, den or anemone, once placed, stays laid out for the scene's life; 
   const rocks = reef.rocks.map(({ x, z }) => [x, z]);
   expect(reef.placed).toEqual({ morays: 1, octopuses: 1, anemones: 1 });
   for (const lane of [0, 1, 2]) expect(reef.depart(lane, { instant: true })).toBe(true);
-  // No one lives there now, but every place is still laid out (what the scene draws: `placed`), and the rocks are where they were.
+  // No one lives there now, but every place is still laid out (`placed`: what the scene should draw), and the rocks are where they were.
   expect(reef.counts).toEqual({ morays: 0, octopuses: 0, anemones: 0 });
   expect(reef.placed).toEqual({ morays: 1, octopuses: 1, anemones: 1 });
   expect(reef.rocks.map(({ x, z }) => [x, z])).toEqual(rocks);
