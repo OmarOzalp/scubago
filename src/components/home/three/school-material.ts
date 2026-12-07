@@ -4,7 +4,7 @@ import { OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
 import { underwaterCausticsGLSL, underwaterRimGLSL, underwaterTintGLSL, underwaterVertexGLSL } from './underwater-material';
 
 /** The tuna's look (animal-shading.ts): no sheen of the look's own, the Phong glint below is theirs; a rim like every animal's. */
-const TUNA_LOOK = [1, 0, 1, .45] as const;
+const TUNA_LOOK = [1, 0, 1, .55] as const;
 
 /**
  * The tuna school's material: one opaque, vertex-colored material for every fish in the instanced

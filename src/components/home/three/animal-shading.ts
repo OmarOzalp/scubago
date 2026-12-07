@@ -25,7 +25,7 @@ import type { MarineModel } from '@/lib/swimming';
 export type AnimalLook = readonly [amount: number, sheen: number, shininess: number, rim: number];
 
 /** The look of an animal with nothing of its own: a little wet sheen and a soft rim. */
-export const ANIMAL_LOOK: AnimalLook = [1, .18, 18, .45];
+export const ANIMAL_LOOK: AnimalLook = [1, .18, 18, .55];
 /** Not an animal (a rock, coral or the wreck sharing the animals' program): plain diffuse, as before. */
 export const PROP_LOOK: AnimalLook = [0, 0, 1, 0];
 
