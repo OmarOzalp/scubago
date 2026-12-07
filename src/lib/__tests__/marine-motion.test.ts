@@ -380,3 +380,11 @@ describe('no animal swims in place', () => {
       expect(worst).toBeGreaterThan(.15);
     });
 });
+
+test('every pause ends: it hangs, dashes off and swims on a while before the next one comes round', () => {
+  // (the pause's slowing eases out over half a second after `hold`, and its dash over 1.6 s after `dash`)
+  for (const [model, m] of Object.entries(MOVEMENT)) {
+    if (!m.pause) continue;
+    expect([model, m.pause.hold + m.pause.dash + 2 < m.pause.every]).toEqual([model, true]);
+  }
+});

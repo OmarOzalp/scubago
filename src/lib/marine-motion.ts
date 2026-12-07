@@ -86,7 +86,7 @@ export type Movement = {
   breach?: BreachConfig;
   /**
    * Now and then it stops, then dashes away: every `every` seconds it slows to `slow` of its cruise
-   * and hangs there for `hold` seconds (a barracuda lurking; a sailfish rolling `roll` rad onto its side
+   * and hangs there for `hold` seconds (a pause ends and it swims on a while before the next: `hold + dash + 2 < every`) (a barracuda lurking; a sailfish rolling `roll` rad onto its side
    * to show off its sail), then dashes off at `burst` times its cruise for `dash` seconds. With `sail`
    * the sail stands fully raised while it slows and folds flat for the dash. A group pauses with its leader.
    */
@@ -416,7 +416,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .2, swing: .1, swingPeriod: 28, surge: 0, turnRate: .35, turnEase: .5, bank: .2, bankMax: .08, bankEase: 1.2, lazyRoll: 0, tilt: 0,
     halfLength: 1, halfWidth: .34, personalSpace: .26, avoidance: .85, islandClearance: .8, roam: [.05, .6], roamPeriod: 50, patrol: .1,
     depth: -.3, bob: .01, bobPeriod: 22,
-    pause: { every: 20, hold: 18, slow: .02, burst: 1.3, dash: 1 },
+    pause: { every: 28, hold: 14, slow: .02, burst: 1.3, dash: 1 },
   },
   // A zebra shark rests on the sand, propped on its pectorals, then glides off on long, slow sweeps of its tail.
   'zebra-shark': {
@@ -425,12 +425,12 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.3, bob: .012, bobPeriod: 22,
     pause: { every: 22, hold: 16, slow: .02, burst: 1.3, dash: 1 },
   },
-  // A wobbegong lies like a rug on the reef nearly all the time, and only now and then crawls to a new spot.
+  // A wobbegong lies like a rug on the reef for long spells, then crawls on to a new spot.
   'tasselled-wobbegong': {
     cruise: .12, swing: .08, swingPeriod: 30, surge: 0, turnRate: .3, turnEase: .45, bank: .1, bankMax: .05, bankEase: 1, lazyRoll: 0, tilt: 0,
     halfLength: .72, halfWidth: .34, personalSpace: .2, avoidance: .9, islandClearance: .7, roam: [.05, .5], roamPeriod: 60, patrol: 0,
     depth: -.4, bob: .005, bobPeriod: 24,
-    pause: { every: 24, hold: 26, slow: .01, burst: 1.2, dash: 1 },
+    pause: { every: 34, hold: 18, slow: .01, burst: 1.2, dash: 1 },
   },
   // Heavy and steady, round the wreck and out over the sand, up for a breath now and then.
   'loggerhead-turtle': {
@@ -443,14 +443,14 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .14, swing: .1, swingPeriod: 20, surge: 0, turnRate: .3, turnEase: .4, bank: .2, bankMax: .08, bankEase: 1, lazyRoll: 0, tilt: 0,
     halfLength: .8, halfWidth: .3, personalSpace: .26, avoidance: .9, islandClearance: .7, roam: [0, .45], roamPeriod: 50, patrol: 0,
     depth: -.18, bob: .015, bobPeriod: 18,
-    pause: { every: 12, hold: 12, slow: .05, burst: 1.2, dash: .6 },
+    pause: { every: 20, hold: 9, slow: .05, burst: 1.2, dash: .6 },
   },
   // Hovers by the wreck with its fins spread, edging along it now and then.
   lionfish: {
     cruise: .08, swing: .25, swingPeriod: 9, surge: 0, turnRate: .8, turnEase: .9, bank: .2, bankMax: .1, bankEase: 2, lazyRoll: 0, tilt: 0,
     halfLength: .23, halfWidth: .25, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .35], roamPeriod: 24, patrol: 0,
     depth: -.15, bob: .02, bobPeriod: 8,
-    pause: { every: 8, hold: 6, slow: .05, burst: 1.5, dash: .5 },
+    pause: { every: 12, hold: 6, slow: .05, burst: 1.5, dash: .5 },
   },
   // A small school gliding gently round the wreck, close together.
   batfish: {
