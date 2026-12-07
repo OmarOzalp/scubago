@@ -1,4 +1,5 @@
 import { BufferAttribute, MeshLambertMaterial, type BufferGeometry, type Color, type InterleavedBufferAttribute, type Mesh, type Object3D, type Side } from 'three';
+import { ANIMAL_LOOK, lookUniform, shadeAnimal, type AnimalLook } from './animal-shading';
 
 /**
  * Gives every mesh under `root` vertex colors with an alpha: white and opaque where it had none (the eyes of the first three
@@ -41,11 +42,18 @@ export function standardizeVertexColors(root: Object3D): void {
 
 /**
  * The material a parsed model's meshes are given in place of the glTF's: diffuse shading and vertex colors (every mesh has them now,
- * see above), and what of the glTF material Lambert has too. Made here so that the warm-up (warm-up.ts) draws its stand-in animal with exactly the same.
+ * see above), and what of the glTF material Lambert has too, with the animals' own light (animal-shading.ts: wrapped diffuse,
+ * counter-shading, the species' sheen in `look`, and a rim). The look is kept in `userData`, so the copies the water makes of it
+ * (prepareUnderwater) keep it too. Made here so that the warm-up (warm-up.ts) draws its stand-in animal with exactly the same.
  */
-export function animalMaterial(source: { color: Color; side: Side; transparent: boolean; opacity: number; alphaTest: number; depthWrite: boolean; depthTest: boolean }) {
-  return new MeshLambertMaterial({
+export function animalMaterial(source: { color: Color; side: Side; transparent: boolean; opacity: number; alphaTest: number; depthWrite: boolean; depthTest: boolean }, look: AnimalLook = ANIMAL_LOOK) {
+  const material = new MeshLambertMaterial({
     color: source.color, vertexColors: true, side: source.side, transparent: source.transparent, opacity: source.opacity,
     alphaTest: source.alphaTest, depthWrite: source.depthWrite, depthTest: source.depthTest,
   });
+  material.userData.animalLook = look;
+  // As drawn in the close-up, out of the water (in a scene the water's copy replaces this): one program for every animal, the look per material.
+  material.onBeforeCompile = (shader) => shadeAnimal(shader, lookUniform(material.userData));
+  material.customProgramCacheKey = () => 'marine-animal-v1';
+  return material;
 }

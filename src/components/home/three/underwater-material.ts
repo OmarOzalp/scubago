@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Material, Object3D, Vector2, Vector3, Vector4, type Mesh } from 'three';
+import { animalRimGLSL, lookUniform, shadeAnimal } from './animal-shading';
 import { createOceanUniforms, OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
 
 /**
@@ -33,6 +34,23 @@ export const underwaterTintGLSL = (lite: boolean) => `
               // The surface layer's own tint (the full ocean draws it over the animals as a separate pass),
               // below the surface only: a dolphin's fin breaking it stays clear, as in full quality.
               outgoingLight = mix(outgoingLight, oceanWaterColor(1.8), uOceanOpacity.y * .85 * smoothstep(0.0, .03, vOceanDepth));` : ''}`;
+
+/**
+ * Fragment GLSL, before the water's tint (full quality only): the caustics' moving light on what faces up, near the surface
+ * (fading with depth below it, OCEAN.caustics), lighting the surface's own color. Needs `vOceanXZ` (world x and z), `normal`
+ * and `animalUp` (animal-shading.ts) in scope. Shared with the tuna school.
+ */
+export const underwaterCausticsGLSL = /* glsl */ `
+              if (uOceanCaustics.x > 0.0) {
+                float caustic = oceanCaustics(vOceanXZ, uOceanTime) * exp(-vOceanDepth / uOceanCaustics.w) * smoothstep(-.2, .7, dot(normal, animalUp));
+                outgoingLight += diffuseColor.rgb * (uOceanCaustics.x * 1.1 * caustic);
+              }`;
+
+/**
+ * Fragment GLSL, after the water's tint: the animals' rim (animal-shading.ts) in a pale tint of the island's shallow water, less of
+ * it the murkier the water it is seen through. Shared with the tuna school.
+ */
+export const underwaterRimGLSL = animalRimGLSL('mix(uOceanShallow, vec3(1.0), .55)', '1.0 - .5 * oceanMurk');
 
 /**
  * The reef's animals and rocks (reef-life.ts) draw a little differently. `bias` (world units) puts
@@ -123,9 +141,12 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
         const material = source.clone();
         material.transparent = true;
         material.forceSinglePass = true;
+        // The animals' own light (animal-shading.ts): an animal's look comes with its material (animalMaterial); a rock's is none.
+        const look = lookUniform(material.userData);
         material.onBeforeCompile = (shader) => {
           // The water's uniforms are shared objects, so every animal follows the same waves and palette.
           Object.assign(shader.uniforms, ocean, { diveDepth: depth, surfacing, diveReef: reefOn, diveHide: hide, diveTone: tone, diveBias: bias, diveSeabed: seabed });
+          shadeAnimal(shader, look);
           shader.vertexShader = `attribute float diveAlong;\nuniform float diveDepth;\nuniform float surfacing;\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
 varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.waves}\n${shader.vertexShader}`
             .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -138,8 +159,9 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
               vec4 oceanWorld = modelMatrix * vec4(transformed, 1.0);${underwaterVertexGLSL(lite, '(modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz')}
               // Reef: drawn farther back than it is (see ReefLook), and where along its body each fragment is.
               if (diveReef > .5) gl_Position.z -= projectionMatrix[2][2] * diveBias * gl_Position.w;
-              vDiveAlong = diveAlong;`);
-          shader.vertexShader = `uniform float diveReef;\nuniform float diveBias;\nvarying float vDiveAlong;\n${shader.vertexShader}`;
+              vDiveAlong = diveAlong;${lite ? '' : `
+              vOceanXZ = oceanWorld.xz;`}`);
+          shader.vertexShader = `uniform float diveReef;\nuniform float diveBias;\nvarying float vDiveAlong;\n${lite ? '' : 'varying vec2 vOceanXZ;\n'}${shader.vertexShader}`;
           shader.fragmentShader = `uniform float diveReef;\nuniform vec2 diveHide;\nuniform vec4 diveTone;\nuniform float diveSeabed;\nuniform vec3 uOceanSeabed;\nvarying float vDiveAlong;\n${shader.fragmentShader}`
             .replace('#include <color_fragment>', `#include <color_fragment>
               if (diveReef > .5) {
@@ -149,17 +171,17 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
                 float toneLuma = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
                 diffuseColor.rgb = max(vec3(0.0), (mix(vec3(toneLuma), diffuseColor.rgb, diveTone.y) - diveTone.w) * diveTone.z + diveTone.w) * diveTone.x;
               }`);
-          shader.fragmentShader = `uniform vec4 uOceanUnderwater;\nuniform vec3 uOceanCard;\nuniform vec2 uOceanOpacity;\nvarying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.color}\n${shader.fragmentShader}`
-            .replace('#include <opaque_fragment>', `${underwaterTintGLSL(lite)}
+          shader.fragmentShader = `uniform vec4 uOceanUnderwater;\nuniform vec3 uOceanCard;\nuniform vec2 uOceanOpacity;\nvarying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.color}\n${lite ? '' : `uniform float uOceanTime;\nvarying vec2 vOceanXZ;\n${OCEAN_SHADER_CHUNKS.caustics}\n`}${shader.fragmentShader}`
+            .replace('#include <opaque_fragment>', `${lite ? '' : underwaterCausticsGLSL}${underwaterTintGLSL(lite)}
               // A reef rock takes on the water above it like the seabed's props.
-              if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed * (1.0 - exp(-max(0.0, vOceanDepth - .15) / uOceanSeabed.x)));
+              if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed * (1.0 - exp(-max(0.0, vOceanDepth - .15) / uOceanSeabed.x)));${underwaterRimGLSL}
               outgoingLight = mix(outgoingLight, oceanTone, submersion * .8);
               outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze);
               diffuseColor.a *= 1.0 - submersion;
               if (diffuseColor.a < .005) discard;
               #include <opaque_fragment>`);
         };
-        material.customProgramCacheKey = () => `marine-ocean-water-v4${lite ? '-lite' : ''}`;
+        material.customProgramCacheKey = () => `marine-ocean-water-v5${lite ? '-lite' : ''}`;
         materials.set(source, material);
       }
       return materials.get(source)!;
