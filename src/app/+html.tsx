@@ -35,6 +35,8 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" media="(prefers-color-scheme: light)" content={PageColor.light} />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content={PageColor.dark} />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        {/* The build adds favicon.ico (16 and 32); a sharper icon for high-density tabs and bookmarks. */}
+        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
 
         <ScrollViewStyleReset />
