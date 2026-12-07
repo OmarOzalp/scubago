@@ -8,7 +8,7 @@ import { Box3, CircleGeometry, Color, DoubleSide, Group, Mesh, OrthographicCamer
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createOceanUniforms } from '../src/components/home/three/ocean-mesh.ts';
-import { animalLook, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
+import { animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
 import { animalMaterial } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/three/school-hit-area.ts';
@@ -84,6 +84,24 @@ for (const name of MODELS) {
     assert(shader.fragmentShader.includes('float animalRim = 1.0 - saturate('), `${name}: no rim`);
     assert(shader.fragmentShader.indexOf('oceanCaustics(vOceanXZ, uOceanTime)') < shader.fragmentShader.indexOf('vec3 oceanTone = oceanWaterColor(vOceanDepth)'), `${name}: caustics must light the animal before the water tints it`);
     assert(shader.fragmentShader.indexOf('vec3 oceanTone = oceanWaterColor(vOceanDepth)') < shader.fragmentShader.indexOf('float animalRim = 1.0 - saturate('), `${name}: the rim comes after the tint`);
+    // The water's key light (animal-shading.ts): the rim and the sheen keyed off the camera's axis, the back's own darkening dropped.
+    assert(shader.fragmentShader.includes('#define ANIMAL_WATER') && shader.fragmentShader.includes('float animalSunward = dot( normal, animalKey )')
+      && shader.fragmentShader.includes('vec3 animalHalf = normalize( animalKey + geometryViewDir )') && !shader.fragmentShader.includes('reflectedLight.directDiffuse *= 1.0 - .12'), `${name}: not keyed by the water's key light`);
+    // The unveil (underwaterUnveilGLSL): after the output's color conversion, and only under the surface (none for a leap, a breath or a fin).
+    const unveil = shader.fragmentShader.indexOf('float oceanUnveil = ');
+    assert(unveil > shader.fragmentShader.indexOf('#include <colorspace_fragment>') && shader.fragmentShader.indexOf('#include <colorspace_fragment>') > 0, `${name}: the unveil must come after the color conversion`);
+    const unveilLine = shader.fragmentShader.slice(unveil, shader.fragmentShader.indexOf(';', unveil));
+    assert(unveilLine.includes('smoothstep(0.0, .03, vOceanDepth)') && unveilLine.includes('(1.0 - vOceanHaze)') && unveilLine.includes('animalLook.x'), `${name}: the unveil must wait on the depth below the surface (${unveilLine})`);
+    assert(shader.fragmentShader.includes('gl_FragColor.rgb = max(vec3(0.0), (gl_FragColor.rgb - oceanUnveil * (diveReef > .5 ? uOceanShallowDisplay : uOceanDeepDisplay)) / (1.0 - oceanUnveil))'), `${name}: no unveil`);
+    assert.equal(shader.uniforms.uOceanDeepDisplay, ocean.uOceanDeepDisplay, `${name}: the unveil must follow the island's palette`);
+    // Animals take only a share of the haze (a prop, all of it).
+    assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * mix(1.0, .60, animalLook.x))'), `${name}: animals must take .6 of the haze`);
+    // Its grade, for every animal (not only the reef's): its model's, at its own average shade.
+    assert(/\}\s*\/\/ Its model's grade[^\n]*\n\s*float toneLuma[^\n]*\n\s*diffuseColor\.rgb = max\(vec3\(0\.0\), \(mix\(vec3\(toneLuma\), diffuseColor\.rgb, diveTone\.y\) - diveTone\.w\) \* diveTone\.z \+ diveTone\.w\) \* diveTone\.x;/.test(shader.fragmentShader), `${name}: the grade must apply to every animal`);
+    // (the loader's material carries the model's look, and so its grade; the water's copy carries a copy of it)
+    const grade = gradeOf([original.material].flat()[0].userData.animalLook);
+    assert.deepEqual([shader.uniforms.diveTone.value.y, shader.uniforms.diveTone.value.z, shader.uniforms.diveTone.value.x], [...grade], `${name}: not its model's grade`);
+    assert(shader.uniforms.diveTone.value.w > .005 && shader.uniforms.diveTone.value.w < .95, `${name}: average shade ${shader.uniforms.diveTone.value.w}`);
     assert(shader.vertexShader.includes('vOceanXZ = oceanWorld.xz;'));
     assert.equal(shader.uniforms.uOceanCaustics, ocean.uOceanCaustics, `${name}: caustics must follow the scene's switch`);
     assert.equal(shader.uniforms.uOceanDeep, ocean.uOceanDeep);
@@ -99,12 +117,14 @@ for (const name of MODELS) {
     material.onBeforeCompile(shader, null);
     assert(shader.vertexShader.includes('vOceanDepth = max(0.0, uOceanSurface - oceanWorld.y)'));
     assert(!shader.vertexShader.includes('uOceanSurface + oceanWave('), `${name}: lite animals still evaluate waves per vertex`);
-    assert(shader.fragmentShader.includes('uOceanOpacity.y * .85'));
+    // Lite has no surface layer to unveil from: it lays less of its own veil on an animal instead (a prop keeps all of it).
+    assert(shader.fragmentShader.includes('uOceanOpacity.y * mix(.85, .40, animalLook.x)') && !shader.fragmentShader.includes('oceanUnveil'), `${name}: lite's veil`);
+    assert(shader.fragmentShader.includes('vOceanHaze * mix(1.0, .60, animalLook.x)'), `${name}: lite animals must take .6 of the haze`);
     assert(shader.fragmentShader.includes('diffuseColor.a *= 1.0 - submersion'));
     // Lite animals have the animals' light but no caustics (the lite ocean has none either).
     assert(shader.fragmentShader.includes('float animalRim = 1.0 - saturate(') && !shader.fragmentShader.includes('oceanCaustics('), `${name}: lite animals must not draw caustics`);
     // A separate program key, so three.js never reuses the full-quality program for lite animals.
-    assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v5-lite');
+    assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v6-lite');
   });
   lite.dispose();
   assert.equal(min, 0); assert.equal(max, 1);
@@ -135,14 +155,16 @@ for (const name of MODELS) {
         assert(shader.fragmentShader.includes('if (vDiveAlong < diveHide.x || vDiveAlong > 1.0 - diveHide.y) discard;'), `${name}: no den cut`);
         assert(shader.fragmentShader.includes('* diveTone.z + diveTone.w) * diveTone.x'), `${name}: no color state`);
         assert.deepEqual([shader.uniforms.diveHide.value.x, shader.uniforms.diveHide.value.y], [.5, .1]);
-        assert.equal(shader.uniforms.diveTone.value.x, .7);
+        // (its color state on top of its model's grade)
+        const grade = gradeOf([source.scene.getObjectByName(object.name).material].flat()[0].userData.animalLook);
+        assert(Math.abs(shader.uniforms.diveTone.value.x - .7 * grade[2]) < 1e-12 && Math.abs(shader.uniforms.diveTone.value.y - .8 * grade[0]) < 1e-12 && Math.abs(shader.uniforms.diveTone.value.z - 1.2 * grade[1]) < 1e-12, `${name}: color state not on its grade`);
         assert.equal(shader.uniforms.diveBias.value, FLOOR_BIAS);
         // Its contrast works about its own average shade.
         assert(shader.uniforms.diveTone.value.w > .02 && shader.uniforms.diveTone.value.w < .8, `${name}: average shade ${shader.uniforms.diveTone.value.w}`);
         assert.equal(shader.uniforms.diveReef.value, 1, `${name}: the reef's extra work is off for a reef animal`);
         assert(shader.vertexShader.includes('if (diveReef > .5) gl_Position.z'), `${name}: the set-back must wait on the reef flag`);
         // One program for every animal, reef or open water (the reef's work is behind the flag).
-        assert.equal(material.customProgramCacheKey(), lite ? 'marine-ocean-water-v5-lite' : 'marine-ocean-water-v5');
+        assert.equal(material.customProgramCacheKey(), lite ? 'marine-ocean-water-v6-lite' : 'marine-ocean-water-v6');
       });
       b.traverse((object) => {
         if (!object.isMesh) return;
@@ -150,7 +172,7 @@ for (const name of MODELS) {
         const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
         material.onBeforeCompile(shader, null);
         assert.deepEqual([shader.uniforms.diveHide.value.x, shader.uniforms.diveHide.value.y], [0, 0], `${name}: den cut leaks between animals`);
-        assert.equal(shader.uniforms.diveTone.value.x, 1, `${name}: color state leaks between animals`);
+        assert.equal(shader.uniforms.diveTone.value.x, gradeOf([source.scene.getObjectByName(object.name).material].flat()[0].userData.animalLook)[2], `${name}: color state leaks between animals`);
       });
       first.dispose(); second.dispose();
     }
@@ -163,11 +185,11 @@ for (const name of MODELS) {
       const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
       material.onBeforeCompile(shader, null);
       assert.equal(shader.uniforms.diveReef.value, 0, `${name}: an open-water animal must have the reef's work switched off`);
-      assert(/if \(diveReef > \.5\) \{\s*\/\/ The part of it inside a den/.test(shader.fragmentShader), `${name}: the den cut and color state must wait on the reef flag`);
+      assert(/if \(diveReef > \.5\) \{\s*\/\/ The part of it inside a den[^\n]*\n[^\n]*discard;\s*\}/.test(shader.fragmentShader), `${name}: the den cut must wait on the reef flag`);
       assert(shader.fragmentShader.includes('if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed'));
       // The waves refract the whole animal together: their slope is read at its middle, never per vertex (which bent long bodies).
       assert(shader.vertexShader.includes('oceanSlope((modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz)') && !shader.vertexShader.includes('oceanSlope(oceanWorld.xz)'));
-      assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v5');
+      assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v6');
     });
   }
   // Set back far enough: an octopus on the shelf is drawn behind a whale shark at the bottom of its swimming
@@ -192,6 +214,7 @@ for (const name of MODELS) {
   rock.material.onBeforeCompile(shader, null);
   assert.equal(shader.uniforms.diveSeabed.value, .45);
   assert.deepEqual(shader.uniforms.animalLook.value.toArray(), [...PROP_LOOK], 'a rock must keep plain diffuse');
+  assert.deepEqual([shader.uniforms.diveTone.value.y, shader.uniforms.diveTone.value.z, shader.uniforms.diveTone.value.x], [...NO_GRADE], 'a rock has no grade');
   assert(shader.fragmentShader.includes('diveSeabed * (1.0 - exp(-max(0.0, vOceanDepth - .15) / uOceanSeabed.x))'));
   look.dispose();
 }
@@ -204,6 +227,9 @@ for (const name of MODELS) {
   assert.deepEqual(closeUp.uniforms.animalLook.value.toArray(), [...animalLook('bottlenose-dolphin')]);
   assert(!closeUp.fragmentShader.includes('float animalRim') && !closeUp.fragmentShader.includes('oceanCaustics('), 'the close-up has neither the water\'s rim nor its caustics');
   assert(closeUp.fragmentShader.includes('animalHalf'), 'the close-up keeps the sheen');
+  // The close-up is lit as it always was: the sun's sheen and the back's darkening, none of the water's key light, grade or unveil.
+  assert(!closeUp.fragmentShader.includes('ANIMAL_WATER') && !closeUp.fragmentShader.includes('animalKey') && !closeUp.fragmentShader.includes('oceanUnveil') && !closeUp.fragmentShader.includes('diveTone'), 'the close-up must not take the water\'s look');
+  assert(closeUp.fragmentShader.includes('vec3 animalHalf = normalize( directionalLights[ 0 ].direction + geometryViewDir )') && closeUp.fragmentShader.includes('reflectedLight.directDiffuse *= 1.0 - .12 * animalLook.x'), 'the close-up\'s light changed');
   assert.equal(dolphin.customProgramCacheKey(), 'marine-animal-v1');
   assert(animalLook('bottlenose-dolphin')[1] > animalLook('day-octopus')[1], 'a dolphin is glossier than an octopus');
   const body = new Mesh(new CircleGeometry(1, 8), dolphin);
@@ -234,13 +260,20 @@ for (const lite of [false, true]) {
   assert(shader.vertexShader.includes('modelMatrix * instanceMatrix * vec4(transformed, 1.0)'));
   assert.equal(shader.uniforms.uOceanTime, ocean.uOceanTime);
   assert(shader.fragmentShader.includes('oceanWaterColor(vOceanDepth)'));
-  assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze)'));
+  assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * .60)'), 'the tuna must take .6 of the haze');
+  // Keyed by the water's key light: the rim, and the Phong glint that flashes along a flank as a fish banks.
+  assert(shader.fragmentShader.includes('float animalSunward = dot( normal, animalKey )') && shader.fragmentShader.includes('BRDF_BlinnPhong( ANIMAL_KEY,'), 'the tuna\'s glint is not the key light\'s');
   if (lite) {
     assert(shader.vertexShader.includes('vOceanDepth = max(0.0, uOceanSurface - oceanWorld.y)'));
     assert(!shader.vertexShader.includes('uOceanSurface + oceanWave('), 'lite tuna still evaluate waves per vertex');
-    assert(shader.fragmentShader.includes('uOceanOpacity.y * .85'));
-  } else assert(shader.vertexShader.includes('uOceanSurface + oceanWave('));
-  assert.equal(material.customProgramCacheKey(), lite ? 'marine-school-v2-lite' : 'marine-school-v2');
+    assert(shader.fragmentShader.includes('uOceanOpacity.y * .40') && !shader.fragmentShader.includes('oceanUnveil'));
+  } else {
+    assert(shader.vertexShader.includes('uOceanSurface + oceanWave('));
+    const unveil = shader.fragmentShader.indexOf('float oceanUnveil = ');
+    assert(unveil > shader.fragmentShader.indexOf('#include <colorspace_fragment>') && shader.fragmentShader.slice(unveil, shader.fragmentShader.indexOf(';', unveil)).includes('smoothstep(0.0, .03, vOceanDepth)'), 'the tuna\'s unveil must come after the color conversion, under the surface only');
+    assert(shader.fragmentShader.includes('(gl_FragColor.rgb - oceanUnveil * uOceanDeepDisplay)'));
+  }
+  assert.equal(material.customProgramCacheKey(), lite ? 'marine-school-v3-lite' : 'marine-school-v3');
   assert(!material.transparent, 'the school is opaque: one draw call, no sorting');
   material.dispose(); geometry.dispose();
   console.log(`tuna school${lite ? ' (lite)' : ''}: ${triangles} triangles, swim deformation, instanced water depth and shared uniforms verified`);

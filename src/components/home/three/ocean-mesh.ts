@@ -78,6 +78,9 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     // Lite tier: the static seabed-and-water colors baked per level (display values), plus display-space sky and card.
     uOceanLiteMap: { value: null as DataTexture | null },
     uOceanSkyDisplay: { value: new Color() }, uOceanCardDisplay: { value: new Color() },
+    // The island's shallow and deep water as display values: the surface layer's colour over a reef animal and an open-water one,
+    // which their shaders take back out of themselves (underwaterUnveilGLSL), at no cost per pixel.
+    uOceanShallowDisplay: { value: new Color() }, uOceanDeepDisplay: { value: new Color() },
     // Where the depth map lies (x0, z0, then its width and depth, world units).
     uOceanDepthArea: { value: new Vector4(-DEPTH.margin, -DEPTH.margin, 2 * DEPTH.margin, 2 * DEPTH.margin) },
     // The waters the surface and seabed blend (OCEAN_REGIONS palettes, REGION_COLORS each), how much of
@@ -99,6 +102,8 @@ function applyWaterPalette(uniforms: OceanUniforms, habitat: Habitat, config: Oc
   uniforms.uOceanShallow.value.copy(linear(p.shallow));
   uniforms.uOceanMid.value.copy(linear(p.mid));
   uniforms.uOceanDeep.value.copy(linear(p.deep));
+  uniforms.uOceanShallowDisplay.value.copy(linear(p.shallow).convertLinearToSRGB());
+  uniforms.uOceanDeepDisplay.value.copy(linear(p.deep).convertLinearToSRGB());
   uniforms.uOceanSandShallow.value.copy(linear(p.sandShallow));
   uniforms.uOceanSandWet.value.copy(linear(p.sandWet));
   uniforms.uOceanPatch.value.copy(linear(p.patch));
@@ -139,6 +144,7 @@ export function islandOceanUniforms(ocean: OceanUniforms, habitat: Habitat, conf
   const own: OceanUniforms = {
     ...ocean,
     uOceanShallow: { value: new Color() }, uOceanMid: { value: new Color() }, uOceanDeep: { value: new Color() },
+    uOceanShallowDisplay: { value: new Color() }, uOceanDeepDisplay: { value: new Color() },
     uOceanSandShallow: { value: new Color() }, uOceanSandWet: { value: new Color() }, uOceanPatch: { value: new Color() }, uOceanFoam: { value: new Color() },
     uOceanUnderwater: { value: ocean.uOceanUnderwater.value.clone() }, uOceanSeabed: { value: ocean.uOceanSeabed.value.clone() },
     uOceanOpacity: { value: ocean.uOceanOpacity.value.clone() },

@@ -14,8 +14,13 @@ import type { MarineModel } from '@/lib/swimming';
  * - **Sheen.** A narrow highlight of the sun on wet skin (Blinn), per species: strong on a dolphin,
  *   an orca or a silver trevally, faint on a shark's matte hide, all but none on an octopus.
  * - **Rim.** The silhouette's edge catches the light in a pale tint of the water on the side toward the
- *   sun and darkens a shade on the side away from it, so a body separates from the blue behind it,
+ *   key light and darkens on the side away from it, so a body separates from the blue behind it,
  *   deep down too. Mixed in, never added, so it never glows.
+ *
+ * In the water (`shadeAnimal`'s `water`: the water's copy of an animal, and the tuna) the sheen and the rim
+ * follow a key light of their own (ANIMAL_KEY), high and off to the back left, rather than the island's sun,
+ * which shines from almost behind the camera, so every back has one bright edge and one dark edge and a
+ * glint that slides along it rather than a dot in its middle. The close-up (no water) is lit as it always was.
  *
  * Props drawn with the animals' program (the reef's rocks, coral and wreck: prepareUnderwater) have an
  * amount of 0, which leaves them exactly as they were.
@@ -43,46 +48,103 @@ const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
   shark: [.12, 16], 'whale-shark': [.12, 14], 'tiger-shark': [.12, 16], 'great-white-shark': [.14, 16], 'scalloped-hammerhead': [.12, 16],
 };
 
+/**
+ * A model's grade in the water: its saturation, its contrast about its own average shade, and its brightness (1, 1, 1: as painted).
+ * A grade only, never a recolour, so the field guide's markings stay true: grey sharks, the whales and the whale shark take more
+ * contrast (their pale and dark markings apart) and a little more light, the dark-backed manta and sperm whale more light still, and
+ * the colourful fish and turtles a little more of their own colour, which the water drains as it veils them.
+ */
+export type AnimalGrade = readonly [saturation: number, contrast: number, brightness: number];
+/** As painted. */
+export const NO_GRADE: AnimalGrade = [1, 1, 1];
+const GREY: AnimalGrade = [1, 1.25, 1.08], DARK: AnimalGrade = [1, 1.25, 1.12];
+const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
+  shark: GREY, 'grey-reef-shark': GREY, 'oceanic-whitetip': GREY, 'great-white-shark': GREY, 'bull-shark': GREY, 'galapagos-shark': GREY,
+  'whitetip-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'scalloped-hammerhead': GREY, 'tiger-shark': GREY, 'lemon-shark': GREY,
+  'sand-tiger-shark': GREY, 'nurse-shark': GREY, 'thresher-shark': GREY, sawfish: GREY,
+  'whale-shark': GREY, 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
+  manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,
+  garibaldi: [1.15, 1, 1], clownfish: [1.2, 1, 1], 'king-angelfish': [1.25, 1, 1], lionfish: [1.2, 1, 1], 'reef-fish': [1.2, 1, 1],
+  'napoleon-wrasse': [1.2, 1, 1], 'bumphead-parrotfish': [1.2, 1, 1], batfish: [1.15, 1, 1], 'golden-jellyfish': [1.15, 1, 1],
+  'leafy-seadragon': [1.2, 1, 1], sailfish: [1.2, 1, 1], 'giant-trevally': [1.15, 1.1, 1.04], tarpon: [1.15, 1.1, 1.04],
+  'green-turtle': [1.2, 1, 1], 'hawksbill-turtle': [1.2, 1, 1], 'loggerhead-turtle': [1.2, 1, 1], 'leatherback-turtle': [1.15, 1.15, 1.04],
+};
+
+/** Each model's look, made once, so the look a material carries also says whose grade it is (gradeOf). */
+const looks = new Map<MarineModel, AnimalLook>();
+const grades = new WeakMap<AnimalLook, AnimalGrade>();
+
 /** The look an animal of this model is drawn with (`undefined`: a model with nothing of its own). */
 export function animalLook(model?: MarineModel): AnimalLook {
-  const sheen = model ? SHEEN[model] : undefined;
-  return sheen ? [ANIMAL_LOOK[0], sheen[0], sheen[1], ANIMAL_LOOK[3]] : ANIMAL_LOOK;
+  if (!model) return ANIMAL_LOOK;
+  let look = looks.get(model);
+  if (!look) {
+    const sheen = SHEEN[model];
+    look = Object.freeze(sheen ? [ANIMAL_LOOK[0], sheen[0], sheen[1], ANIMAL_LOOK[3]] : [...ANIMAL_LOOK]) as unknown as AnimalLook;
+    looks.set(model, look);
+    grades.set(look, animalGrade(model));
+  }
+  return look;
 }
+
+/** A model's grade in the water (AnimalGrade). */
+export const animalGrade = (model?: MarineModel): AnimalGrade => (model && GRADE[model]) || NO_GRADE;
+/**
+ * The grade for an animal's material, from the look it carries (animalMaterial keeps animalLook(model) in its userData; marine-loader.ts):
+ * none for a look that is not a model's own (a prop's, the warm-up's stand-in).
+ */
+export const gradeOf = (look: AnimalLook | undefined): AnimalGrade => (look && grades.get(look)) || NO_GRADE;
+
+/**
+ * The key light the animals in the water are modelled by (toward it, world space): high and off to the back left, well off the
+ * camera's axis, where the island's sun is almost behind the camera (18.6° off it, so its rim and sheen fell flat in the middle of every back).
+ */
+export const ANIMAL_KEY = [-.5, .6, -.62] as const;
 
 /** How far past a body's shoulder the sun reaches (in the cosine of its angle: 0 is plain Lambert's edge), and where it is full. */
 const WRAP = .1, STEP = .75;
 
 /** Declarations the animals' fragment shader needs (once, at its top). */
 export const ANIMAL_PARS = 'uniform vec4 animalLook;\n';
+/** In the water only: the define the water's chunks are written for, and the key light in view space (ANIMAL_KEY). */
+const WATER_PARS = `#define ANIMAL_WATER\n#define ANIMAL_KEY normalize( ( viewMatrix * vec4( ${ANIMAL_KEY.map((v) => v.toFixed(2)).join(', ')}, 0.0 ) ).xyz )\n`;
 
 /**
  * The renderer's direct light with its terminator wrapped (Lambert's and Phong's chunks share the line), weighted by the look's
  * amount so a prop keeps plain Lambert.
  */
-function wrappedLights(chunk: 'lights_lambert_pars_fragment' | 'lights_phong_pars_fragment') {
+function wrappedLights(chunk: 'lights_lambert_pars_fragment' | 'lights_phong_pars_fragment', water: boolean) {
   const plain = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
   const source = ShaderChunk[chunk];
   if (!source.includes(plain)) throw new Error(`animal-shading: ${chunk} no longer has the line it wraps`);
-  return source.replace(plain, `float dotNL = dot( geometryNormal, directLight.direction );
+  const wrapped = source.replace(plain, `float dotNL = dot( geometryNormal, directLight.direction );
 	// A soft, wrapped step: the sun reaches a little past the shoulder, then the shade falls off over a short band, as a brush lays it.
 	dotNL = mix( saturate( dotNL ), smoothstep( ${(-WRAP).toFixed(2)}, ${STEP.toFixed(2)}, dotNL ), .5 * animalLook.x );`);
+  if (chunk !== 'lights_phong_pars_fragment' || !water) return wrapped;
+  // (Phong, the tuna, in the water: the glint is the key light's, so it flashes along a fish's flank as it banks into a turn)
+  const glint = 'BRDF_BlinnPhong( directLight.direction,';
+  if (!wrapped.includes(glint)) throw new Error(`animal-shading: ${chunk} no longer has the glint it keys`);
+  return wrapped.replace(glint, 'BRDF_BlinnPhong( ANIMAL_KEY,');
 }
 
 /**
  * GLSL after the lights are summed (`reflectedLight`, `normal` and `geometryViewDir` in scope): counter-shading on the summed light,
- * then the sheen added on top. Declares `animalUp` (world up, in view space) for what follows.
+ * then the sheen added on top. Declares `animalUp` (world up, in view space) for what follows, and in the water `animalKey` (the key
+ * light, view space). In the water the back keeps all its light: the key light's edges model it, and the water darkens it enough.
  */
-const AFTER_LIGHTS = /* glsl */ `
+const afterLights = (water: boolean) => /* glsl */ `
 	vec3 animalUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
 	float animalUpness = dot( normal, animalUp );
 	// Counter-shading: the belly paler (light bounced up off the sand), the back a touch darker.
-	reflectedLight.indirectDiffuse *= 1.0 + .35 * animalLook.x * smoothstep( .1, -.7, animalUpness );
-	reflectedLight.directDiffuse *= 1.0 - .12 * animalLook.x * smoothstep( .3, 1.0, animalUpness );`;
+	reflectedLight.indirectDiffuse *= 1.0 + .35 * animalLook.x * smoothstep( .1, -.7, animalUpness );${water ? `
+	vec3 animalKey = ANIMAL_KEY;` : `
+	reflectedLight.directDiffuse *= 1.0 - .12 * animalLook.x * smoothstep( .3, 1.0, animalUpness );`}`;
 
-const SHEEN_GLSL = /* glsl */ `
+/** The narrow highlight on wet skin: the sun's in the close-up, the key light's in the water. */
+const sheenGLSL = (water: boolean) => /* glsl */ `
 	#if NUM_DIR_LIGHTS > 0
-		// The sun's narrow highlight on wet skin.
-		vec3 animalHalf = normalize( directionalLights[ 0 ].direction + geometryViewDir );
+		// The sun's narrow highlight on wet skin${water ? ' (in the water, at the key light)' : ''}.
+		vec3 animalHalf = normalize( ${water ? 'animalKey' : 'directionalLights[ 0 ].direction'} + geometryViewDir );
 		outgoingLight += directionalLights[ 0 ].color * ( animalLook.y * pow( saturate( dot( normal, animalHalf ) ), animalLook.z ) * RECIPROCAL_PI );
 	#endif`;
 
@@ -91,30 +153,27 @@ const SHEEN_GLSL = /* glsl */ `
  * fading out of sight). Mixed toward a pale tint of the water rather than added, so an edge lightens but never glows.
  */
 export const animalRimGLSL = (color: string, keep = '1.0') => /* glsl */ `
-	// The silhouette's edge: catching the light in a pale tint of the water on the side toward the sun, a shade darker on the side away
-	// from it, so the body stands out from the blue behind it as a rounded form.
+	// The silhouette's edge: catching the key light in a pale tint of the water on the side toward it, darker on the side away from it,
+	// so the body stands out from the blue behind it as a rounded form lit from one side (in the water only: shadeAnimal's water).
 	float animalRim = 1.0 - saturate( dot( normal, geometryViewDir ) );
-	animalRim *= animalRim * animalRim * animalLook.w * (${keep});
-	#if NUM_DIR_LIGHTS > 0
-		float animalSunward = dot( normal, directionalLights[ 0 ].direction );
-	#else
-		float animalSunward = dot( normal, animalUp );
-	#endif
+	animalRim *= animalRim * animalLook.w * (${keep});
+	float animalSunward = dot( normal, animalKey );
 	outgoingLight = mix( outgoingLight, ${color}, animalRim * smoothstep( -.15, .55, animalSunward ) );
-	outgoingLight *= 1.0 - .4 * animalRim * smoothstep( .05, -.6, animalSunward );`;
+	outgoingLight *= 1.0 - .55 * animalRim * smoothstep( .05, -.6, animalSunward );`;
 
 /**
  * Give a Lambert (or, for the tuna school, Phong) shader the animals' light: wrapped diffuse, counter-shading and the sheen. `look` is
  * the uniform holding its AnimalLook. The rim is the water's (animalRimGLSL, placed by the caller after its tint): the close-up, out of
- * the water and seen from the side across broad surfaces, has none (there it only greyed a turtle's shell or a manta's back).
+ * the water and seen from the side across broad surfaces, has none (there it only greyed a turtle's shell or a manta's back). `water`:
+ * an animal in the water, keyed by ANIMAL_KEY (the close-up's program, marine-animal-v1, is left exactly as it was).
  */
-export function shadeAnimal(shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }, look: { value: Vector4 }, phong = false) {
+export function shadeAnimal(shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }, look: { value: Vector4 }, phong = false, water = false) {
   const chunk = phong ? 'lights_phong_pars_fragment' : 'lights_lambert_pars_fragment';
   shader.uniforms.animalLook = look;
-  shader.fragmentShader = `${ANIMAL_PARS}${shader.fragmentShader}`
-    .replace(`#include <${chunk}>`, wrappedLights(chunk))
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${AFTER_LIGHTS}`)
-    .replace('#include <envmap_fragment>', `${SHEEN_GLSL}\n\t#include <envmap_fragment>`);
+  shader.fragmentShader = `${ANIMAL_PARS}${water ? WATER_PARS : ''}${shader.fragmentShader}`
+    .replace(`#include <${chunk}>`, wrappedLights(chunk, water))
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${afterLights(water)}`)
+    .replace('#include <envmap_fragment>', `${sheenGLSL(water)}\n\t#include <envmap_fragment>`);
 }
 
 /** The uniform for a material's look: its own (userData.animalLook, set by animalMaterial) or, for anything else, a prop's. */
