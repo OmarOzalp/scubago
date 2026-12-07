@@ -504,10 +504,22 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
   'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9,
 };
+/**
+ * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from
+ * `top` (far) to `bottom` (near). steering.ts's viewBounds is the card's.
+ */
+export type ShownView = { x: number; top: number; bottom: number; cx?: number };
+/** How long (s) a newcomer with nowhere out of sight near enough to swim in from takes to rise into view where it lives (`arrive`). */
+export const EMERGE_SECONDS = 3;
 /** An arrival that takes longer than this (s) counts as arrived anyway. */
 const ARRIVAL_LIMIT = 30;
 /** How far outside the view (units, beyond its body) an arriving animal starts; the view's edges are hazy anyway. */
 const ARRIVAL_MARGIN = .25;
+/**
+ * How far from its place (units) an arriving animal may start out of sight, and the ways round it looks for somewhere to (turns, rad, from
+ * straight out from the island's middle: the first alone on the card, where straight out always leaves the view).
+ */
+const ARRIVAL_REACH = 20, ARRIVAL_WAYS = [0, .5, -.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI];
 /** Out of sight, an arriving animal covers the distance this much quicker (nothing to see until it's in view). */
 const UNSEEN_PACE = 1.5;
 /**
@@ -732,8 +744,8 @@ type Group = {
   lastLeap: number; nextSwap: number; swaps: number; traded: number;
   /** A follower's place ran up against the island: the group swings its places to the open side. */
   blocked: boolean;
-  /** Arriving as a new discovery (null for the rest), and how far its dive clock is shifted after arriving (s). */
-  arrival: Arrival | null; diveShift: number;
+  /** Arriving as a new discovery (null for the rest), and how far its dive clock is shifted after arriving (s); when it began to rise into view where it lives, if it did (`arrive`). */
+  arrival: Arrival | null; diveShift: number; emerged: number;
   /** Leaving the island (null for the rest). */
   departure: Departure | null;
 };
@@ -910,7 +922,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * x and z, for arrivals and departures) and where it looks along z when that is not given. Home leaves them out.
    */
   frameZ?: number;
-  view?: () => { x: number; top: number; bottom: number };
+  view?: (y: number) => ShownView;
   focus?: number;
 } = {}) {
   /** The simulation's step (s), and the tuna school's: it steps every other step (interpolated like the animals): smooth for small fish, half the cost. */
@@ -1083,7 +1095,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   const towardIn = { nx: 0, nz: 0 };
   function ovalEdge(a: Animal, x: number, z: number) {
-    const ex = a.world.x * CLEAR_VIEW.sides / LANE.edge, ez = clear.z * a.factor, u = x / ex, v = (z - clear.cz) / ez, gx = u / ex, gz = v / ez, g = Math.sqrt(gx * gx + gz * gz) || 1;
+    const ex = a.world.x * (options.frameZ ? 1 : CLEAR_VIEW.sides / LANE.edge), ez = clear.z * a.factor, u = x / ex, v = (z - clear.cz) / ez, gx = u / ex, gz = v / ez, g = Math.sqrt(gx * gx + gz * gz) || 1;
     towardIn.nx = -gx / g; towardIn.nz = -gz / g;
     return Math.sqrt(u * u + v * v);
   }
@@ -1203,7 +1215,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const y = -.02 + m.depth + Math.sin(member.lane * 1.7) * m.bob;
     const group: Group = {
       style: count > 1 ? style : null, size: count, members: [], lastLeap: -Infinity, nextSwap: Infinity, swaps: 0, traded: -Infinity, blocked: false,
-      arrival: arriving ? { stage: 'offstage', since: 0, homeX: x, homeZ: z, aspect: 1 } : null, diveShift: 0, departure: null,
+      arrival: arriving ? { stage: 'offstage', since: 0, homeX: x, homeZ: z, aspect: 1 } : null, diveShift: 0, emerged: -Infinity, departure: null,
     };
     const animal: Animal = {
       model: member.model, lane: member.lane, group, m, base, x, z, y, heading, speed: m.cruise, turn: 0, bank: m.tilt * direction, climb: 0, shift, allowance,
@@ -1298,7 +1310,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const g = a.group, stage = g.arrival?.stage;
     if (stage === 'offstage') return OFFSTAGE_DIVE;
     if (stage === 'entering') return ENTERING_DIVE;
-    const dive = sampleDive(at - a.delay - g.diveShift, g.members[0].lane, population), D = g.departure;
+    let dive = sampleDive(at - a.delay - g.diveShift, g.members[0].lane, population);
+    const D = g.departure;
+    // Rising into view where it lives (an arrival with nowhere out of sight to come in from): up out of the deep over EMERGE_SECONDS.
+    const rising = 1 - smoothstep(0, EMERGE_SECONDS, at - a.delay - g.emerged);
+    if (rising > dive.depth) dive = { depth: rising, surfacing: true, y: SWIM_LEVEL - rising * DIVE_DEPTH, opacity: 1 - smoothstep(0, 1, rising), visible: rising < .995 };
     if (!D) return dive;
     // Leaving: it fades into the deep as it goes on past the frame (or, taking too long about it, where it is).
     const fade = Math.max(smoothstep(DEPART_FADE[0], DEPART_FADE[1], frame(a.x, a.z + a.shift, ocean.world).edge),
@@ -1411,7 +1427,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (k >= 0 && OCEAN.surfaceLevel - seabed.floor(x, z - a.shift) < c.water) return false;
       // The arc and the splashes stay in the clear middle of the view (judged at the leap's height).
       const air = Math.min(Math.max(t, 0), c.length) / speed;
-      if (k >= 0 && Math.abs(viewHeight(OCEAN.surfaceLevel + Math.max(0, rise * air - gravity * air * air / 2), ez + hz * t, scale)) > view) return false;
+      if (k >= 0 && Math.abs(viewHeight(OCEAN.surfaceLevel + Math.max(0, rise * air - gravity * air * air / 2), ez + hz * t, scale, focus)) > view) return false;
     }
     for (let k = 0; k <= 6; k++) {
       // Where the leap is at this point, and when (s from now): the arc at the leap's speed, the plunge slowing.
@@ -2094,8 +2110,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Arriving: the species' own entrance (ARRIVAL_PACE), easing to its cruise as it nears its place.
       else if (a.group.arrival?.stage === 'entering') {
         const A = a.group.arrival, near = smoothstep(.8, 2.5, Math.hypot(A.homeX - a.x, A.homeZ - a.z));
-        const view = viewBounds(SWIM_LEVEL + a.y, ocean.world.x / WORLD.x, A.aspect), r = m.halfLength, z = a.z + a.shift;
-        const unseen = Math.abs(a.x) - r > view.x || z + r < view.top || z - r > view.bottom;
+        const unseen = unseenAt(a.x, a.z, a.shift, m.halfLength, SWIM_LEVEL + a.y, A.aspect);
         target *= (1 + ((ARRIVAL_PACE[a.model] ?? 1) - 1) * near) * (unseen ? UNSEEN_PACE : 1);
       } else if (a.group.departure) {
         // Leaving: its entrance's pace, and quicker once nothing of it is seen.
@@ -2325,10 +2340,19 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if ((inside && Math.hypot(A.homeX - head.x, A.homeZ - head.z) < 1.2) || A.since > ARRIVAL_LIMIT) settle(g);
   }
 
+  /**
+   * Whether a body reaching `r` round (x, z) (its place; `shift` toward the viewer as the card judges it) at world height `y` is wholly out
+   * of what the camera shows: the explorer's view when it gives one (`options.view`, judged where the body is), or the card's
+   * (`aspect`: its canvas's width / height).
+   */
+  function unseenAt(x: number, z: number, shift: number, r: number, y: number, aspect: number) {
+    if (options.view) { const v = options.view(y); return Math.abs(x - (v.cx ?? 0)) - r > v.x || z + r < v.top || z - r > v.bottom; }
+    const v = viewBounds(y, ocean.world.x / WORLD.x, aspect, focus), seen = z + shift;
+    return Math.abs(x) - r > v.x || seen + r < v.top || seen - r > v.bottom;
+  }
   /** Whether nothing of an animal is in the camera's view (`aspect`: the canvas's width / height), at the height it swims at. */
   function outOfView(a: Animal, aspect: number) {
-    const view = viewBounds(SWIM_LEVEL + a.y, ocean.world.x / WORLD.x, aspect), r = Math.max(a.m.halfLength, a.m.halfWidth), z = a.z + a.shift;
-    return Math.abs(a.x) - r > view.x || z + r < view.top || z - r > view.bottom;
+    return unseenAt(a.x, a.z, a.shift, Math.max(a.m.halfLength, a.m.halfWidth), SWIM_LEVEL + a.y, aspect);
   }
   /** A leaving group is gone once nothing of it is to be seen: all of it out of the view or faded into the deep (or after DEPART_LIMIT and its sinking). */
   function progressDeparture(g: Group) {
@@ -2468,16 +2492,33 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       return true;
     }
     A.aspect = how.aspect ?? 1;
-    const view = viewBounds(SWIM_LEVEL + head.y, ocean.world.x / WORLD.x, A.aspect);
-    const ax = A.homeX, az = A.homeZ + head.shift, r = Math.hypot(ax, az) || 1, ux = ax / r, uz = az / r;
+    const ax = A.homeX, az = A.homeZ + head.shift, r = Math.hypot(ax, az) || 1, y = SWIM_LEVEL + head.y;
     // The leader's footprint takes in its group's places.
     const reach = Math.max(head.m.halfLength, head.m.halfWidth) + ARRIVAL_MARGIN;
-    let t = r;
-    for (; t < r + 20; t += .1) {
-      const x = ux * t, z = uz * t;
-      if (Math.abs(x) - reach > view.x || z + reach < view.top || z - reach > view.bottom) break;
+    // Straight out from the island past its place to the first point out of sight; or, with the explorer's own view, out along the nearest
+    // way round that has one within ARRIVAL_REACH of its place.
+    const ways = options.view ? ARRIVAL_WAYS : ARRIVAL_WAYS.slice(0, 1), home = Math.atan2(az, ax);
+    for (const turn of ways) {
+      const ux = Math.cos(home + turn), uz = Math.sin(home + turn);
+      for (let t = turn ? 0 : r; t < (turn ? 0 : r) + ARRIVAL_REACH; t += .1) {
+        const x = (turn ? ax : 0) + ux * t, z = (turn ? az : 0) + uz * t - head.shift;
+        if (!unseenAt(x, z, head.shift, reach, y, A.aspect)) continue;
+        place(g, x, z, Math.atan2(A.homeX - x, A.homeZ - z));
+        A.stage = 'entering'; A.since = 0;
+        return true;
+      }
     }
-    const x = ux * t, z = uz * t - head.shift;
+    // Nowhere out of sight near enough (the explorer's view of the whole archipelago, say: swimming in from far off it would arrive long
+    // after its turn began, and in plain sight): it rises into view where it lives instead, out of the deep.
+    if (options.view) {
+      place(g, A.homeX, A.homeZ, head.heading);
+      settle(g);
+      g.emerged = time;
+      for (const a of g.members) { a.sunk = sink(a, time); a.worldY = a.y + SWIM_LEVEL - a.sunk; }
+      return true;
+    }
+    // (the card's view always has somewhere: straight out past the edge of the view)
+    const x = ax / r * (r + ARRIVAL_REACH), z = az / r * (r + ARRIVAL_REACH) - head.shift;
     place(g, x, z, Math.atan2(A.homeX - x, A.homeZ - z));
     A.stage = 'entering'; A.since = 0;
     return true;
@@ -2607,12 +2648,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     holdSchool(aspect = 1) {
       if (!school) return false;
       const lead = school.lead, r = Math.hypot(lead.x, lead.z) || 1, ux = lead.x / r, uz = lead.z / r;
-      const view = viewBounds(TUNA_SCHOOL.depth, ocean.world.x / WORLD.x, aspect), reach = TUNA_SCHOOL.shape[0] + ARRIVAL_MARGIN;
+      const reach = TUNA_SCHOOL.shape[0] + ARRIVAL_MARGIN;
       let t = r;
-      for (; t < r + 20; t += .1) {
-        const x = ux * t, z = uz * t;
-        if (Math.abs(x) - reach > view.x || z + reach < view.top || z - reach > view.bottom) break;
-      }
+      for (; t < r + ARRIVAL_REACH; t += .1) if (unseenAt(ux * t, uz * t, 0, reach, TUNA_SCHOOL.depth, aspect)) break;
       school.hold({ x: ux * t, z: uz * t, heading: Math.atan2(-ux, -uz), goalX: lead.x, goalZ: lead.z });
       return true;
     },
