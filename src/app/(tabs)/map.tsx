@@ -27,7 +27,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
 import { confirmAction } from '@/lib/confirm';
 import { sortDives } from '@/lib/dives';
-import { useAllSites, useAppStore, useMyDives, useMyUserId, useSiteById } from '@/lib/store';
+import { useAllSites, useAppStore, useMyDives, useMySightings, useMyUserId, useSiteById } from '@/lib/store';
 import type { DiveSite, Species } from '@/lib/types';
 
 /** How many sightings of an animal are the diver's own and how many are other divers'. */
@@ -43,7 +43,7 @@ function whose({ mine, others }: Seen): string {
 type Show = 'all' | 'dived';
 
 /** On a website: the list of sites (and the search over it) is this wide, and the chosen site's details fill the rest. */
-const LIST_WIDTH = 440;
+const LIST_WIDTH = { medium: 360, wide: 440 } as const;
 
 /**
  * The Sites tab: every dive site on a map (a list on the web), and one search for dive sites,
@@ -60,6 +60,7 @@ export default function ExploreScreen() {
   const layout = useLayout();
   const desktop = layout.desktop;
   const column = desktop ? { maxWidth: layout.maxWidth + 2 * layout.gutter, paddingHorizontal: layout.gutter } : null;
+  const listWidth = desktop ? { width: layout.wide ? LIST_WIDTH.wide : LIST_WIDTH.medium, maxWidth: '100%' as const } : null;
   const { height: windowHeight } = useWindowDimensions();
   const allSites = useAllSites();
   // A to Z: the list (the web's map, and the phone's list view) otherwise follows the order the sites were added in.
@@ -274,7 +275,7 @@ export default function ExploreScreen() {
           }
         />
 
-        <View style={desktop && styles.listWidth} onLayout={(e) => setBarBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+        <View style={listWidth} onLayout={(e) => setBarBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           <SearchBar
             searching={searching}
             query={query}
@@ -313,7 +314,7 @@ export default function ExploreScreen() {
       </View>
 
       <View style={[styles.body, desktop && [styles.column, column, styles.split]]}>
-        <View style={[styles.body, desktop && styles.listWidth]}>
+        <View style={[styles.body, listWidth]}>
         {listView && Platform.OS !== 'web' ? (
           <SiteList sites={sites} highlightedSiteIds={highlightedSiteIds} onSelectSite={selectSite} reveal={focus} selectedSiteId={selectedSiteId} stamps={stamps} />
         ) : mapShown ? (
@@ -356,7 +357,7 @@ export default function ExploreScreen() {
       {searching ? (
         <View style={[styles.overlay, { top: barBottom + Space.s2, pointerEvents: 'box-none' }]}>
           <View style={[styles.column, column, { pointerEvents: 'box-none' }]}>
-            <View style={desktop && styles.listWidth}>
+            <View style={listWidth}>
             <SearchPanel
               results={results}
               maxHeight={panelMaxHeight}
@@ -384,6 +385,13 @@ export default function ExploreScreen() {
 function SitePanel({ site, topSpecies, onClose }: { site: DiveSite; topSpecies: TopSpecies[]; onClose: () => void }) {
   const theme = useTheme();
   const [inner, setInner] = useState(0);
+  // The diver's own count of each animal, so one they have seen is drawn in colour, as everywhere else.
+  const mine = useMySightings();
+  const myCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of mine) counts.set(s.speciesId, (counts.get(s.speciesId) ?? 0) + 1);
+    return counts;
+  }, [mine]);
   const notable = useMemo(() => site.notableSpecies.map((id) => CATALOG_BY_ID.get(id)).filter((sp): sp is Species => !!sp), [site]);
   const columns = Math.max(3, Math.min(6, Math.floor(inner / 130)));
   const cardWidth = cardWidthFor(inner, columns);
@@ -425,7 +433,7 @@ function SitePanel({ site, topSpecies, onClose }: { site: DiveSite; topSpecies: 
         {notable.length > 0 ? (
           <Section title="What divers see here">
             <View style={styles.grid} onLayout={onGridLayout(setInner)}>
-              {inner > 0 ? notable.map((sp) => <SpeciesCard key={sp.id} species={sp} width={cardWidth} count={0} onPress={() => router.push(`/species/${sp.id}`)} />) : null}
+              {inner > 0 ? notable.map((sp) => <SpeciesCard key={sp.id} species={sp} width={cardWidth} count={myCounts.get(sp.id) ?? 0} onPress={() => router.push(`/species/${sp.id}`)} />) : null}
             </View>
           </Section>
         ) : null}
@@ -522,10 +530,6 @@ const styles = StyleSheet.create({
   header: {
     gap: Space.s4,
     paddingBottom: Space.s4,
-  },
-  listWidth: {
-    width: LIST_WIDTH,
-    maxWidth: '100%',
   },
   // The list, and the pane beside it: each scrolls on its own, under the page's head.
   split: {

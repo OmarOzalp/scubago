@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { HomeEditor } from '@/components/home/home-editor';
+import { homeColumns } from '@/components/home/home-layout';
 import { useOceanAhead } from '@/components/home/ocean-ahead';
 import { useTip } from '@/components/home/use-tip';
 import { SanctuaryScene } from '@/components/home/sanctuary-scene';
@@ -41,26 +42,6 @@ const HOME_TIP_MS = 10000;
 const NEWEST = 8;
 /** A newest animal's card: three and a bit across a phone, so the row says it scrolls. */
 const RESIDENT_WIDTH = 104;
-
-/** On a website: the side column beside the island (the progress, the newest animals, the ways on) is this wide at most, and this wide at least to sit beside it. */
-const SIDE_MAX = 420;
-const SIDE_MIN = 320;
-/** The island card's shape (sanctuary-scene.tsx): it is as tall as it is wide, near enough. */
-const SCENE_ASPECT = 420 / 390;
-/** On a website, what stands above and below the island in the window (the top bar, the title, the chips under the island). */
-const AROUND_HERO = 236;
-
-/**
- * Home on a website (docs/design.md, "On the web"): the island as a large card, sized so it fits the window's
- * height, and beside it (or under it, when the window is narrow) a side column. On a phone, none of this: the
- * island is as wide as the screen and the rest follows under it.
- */
-export function homeColumns(available: number, windowHeight: number): { hero: number; side: number; beside: boolean } {
-  const hero = Math.min(available, Math.max(480, Math.round((windowHeight - AROUND_HERO) * SCENE_ASPECT)));
-  const room = available - hero - Space.s8;
-  if (room >= SIDE_MIN) return { hero, side: Math.min(SIDE_MAX, room), beside: true };
-  return { hero, side: available, beside: false };
-}
 
 /** The share card's hero: a fresh picture of the island as it is on this card, or null (the card then draws its illustration). */
 const captureHeroSnapshot = () => captureScene('home', HERO_SNAPSHOT);

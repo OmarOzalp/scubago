@@ -33,6 +33,8 @@ const SIDE = Space.s3;
 /** How far either side of the open page a page is drawn in full; a little further, its blank sheet. */
 const LIVE_PAGES = 1;
 const SHEET_PAGES = 2;
+/** A website's window at least this wide lays the book open as a spread, the contents beside the open page. */
+const SPREAD_MIN = 960;
 
 /**
  * The Logbook as a book you swipe through: the cover, then a page per dive, opening at the newest
@@ -67,7 +69,7 @@ export function Book({
   const theme = useTheme();
   const reduced = useReducedMotion();
   // On a website the book lies open as a spread: the contents on the left-hand page, the open page on the right.
-  const { desktop, gutter } = useLayout();
+  const { desktop, wide, gutter } = useLayout();
   const window = useWindowDimensions();
   // The room for the pages, measured; the window's width (and a guess at the height) until then.
   // On the web the page is first drawn ahead of time, with no window to measure, and the browser keeps what was
@@ -215,7 +217,8 @@ export function Book({
       ) : null}
     </View>
   );
-  const spread = desktop && hasPages && !loading;
+  // The spread needs room for two pages: a narrower website (a tablet held upright) turns pages one at a time, as a phone does.
+  const spread = desktop && hasPages && !loading && window.width >= SPREAD_MIN;
 
   return (
     <View style={[styles.desk, { backgroundColor: theme.desk, paddingTop: desktop ? Space.s6 : insets.top + Space.s2 }]}>
@@ -230,13 +233,13 @@ export function Book({
           canOn={current < last}
           onBack={() => turnTo(current - 1, true)}
           onOn={() => turnTo(current + 1, true)}
-          onContents={hasPages && !desktop ? () => setContentsOpen(true) : undefined}
+          onContents={hasPages && !spread ? () => setContentsOpen(true) : undefined}
         />
       )}
       {spread ? (
         <View style={styles.spread}>
           {/* The left-hand page: every page of the log, the one open marked, a click away. */}
-          <View style={styles.contentsPage}>
+          <View style={[styles.contentsPage, { width: wide ? 400 : 340 }]}>
             <Sheet before={0} after={0}>
               <Contents leaves={leaves} currentKey={leaf?.key ?? null} siteName={siteName} speciesByDive={speciesByDive} pending={pending} onPick={pick} onClose={() => undefined} inline />
             </Sheet>
@@ -334,7 +337,7 @@ const styles = StyleSheet.create({
   // A website's desk: the bar and the book in a centred column as wide as a spread.
   spreadArea: { width: '100%', maxWidth: 1200 + 2 * Space.s8, alignSelf: 'center' },
   spread: { flex: 1, flexDirection: 'row', gap: Space.s2 },
-  contentsPage: { width: 400, paddingLeft: SIDE, paddingTop: 2, paddingBottom: Space.s6 },
+  contentsPage: { paddingLeft: SIDE, paddingTop: 2, paddingBottom: Space.s6 },
   leafDesktop: { paddingBottom: Space.s6 },
   pages: { flex: 1 },
   // The bar's height while the log loads, so the pages don't move down when it comes.
