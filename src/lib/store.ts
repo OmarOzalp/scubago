@@ -6,6 +6,8 @@ import { SITES, SITES_BY_ID } from '@/data/sites';
 import { deleteAccount as deleteRemoteAccount } from '@/lib/account';
 import { ensureProfile, getSessionUserId, signOut as authSignOut, usernameForUser } from '@/lib/auth';
 import { claimSeenBadges } from '@/lib/badges-seen';
+import { buildDemoLog, DEMO_DIVER_ID } from '@/lib/demo-log';
+import { DemoLogError, forgetDemo, rememberDemoOn, wasDemoOn } from '@/lib/demo-mode';
 import { CATALOG_BY_ID, UNLISTED_ID } from '@/lib/catalog';
 import {
   bindSightingsToDives,
@@ -130,6 +132,36 @@ interface StoreState {
   signOutUser: () => Promise<void>;
   /** Permanently deletes the signed-in account, its sightings and photos (server and device). Throws on failure. */
   deleteAccount: () => Promise<void>;
+  /**
+   * The demo log is on (src/lib/demo-mode.ts): the rows are the demo diver's (src/lib/demo-log.ts), held
+   * here in memory only. While it is, every change to the log is refused (DemoLogError) before it reaches
+   * the database, and nothing syncs. The diver's real log stays in the database, untouched.
+   */
+  demo: boolean;
+  /** Opens the demo log: only signed out, with an empty log of one's own. */
+  enterDemo: () => Promise<void>;
+  /** Puts the demo log away (nothing from it is kept) and shows the real log again. */
+  leaveDemo: () => Promise<void>;
+}
+
+/** Whether the device's own diver (signed out: 'local') has anything in their log. */
+function hasOwnLog(local: Pick<LocalData, 'sightings' | 'dives'>, ownerId: string): boolean {
+  return local.dives.some((d) => d.userId === ownerId) || local.sightings.some((s) => s.userId === ownerId && !s.isDemo);
+}
+
+/** The store's rows while the demo is on: the demo diver's log and nothing else. */
+function demoRows(today: string) {
+  const log = buildDemoLog(today);
+  return {
+    demo: true,
+    sightings: log.sightings,
+    dives: log.dives,
+    divesBefore: { [DEMO_DIVER_ID]: log.divesBefore },
+    userSites: [] as DiveSite[],
+    deletions: [] as PendingDeletion[],
+    diveDeletions: [] as PendingDeletion[],
+    syncProblem: null,
+  };
 }
 
 /**
@@ -149,8 +181,16 @@ export const useAppStore = create<StoreState>((set, get) => {
   /** Owner of "my" rows: the signed-in user, or the device before sign-in. */
   const ownerId = () => get().user?.id ?? LOCAL_USER_ID;
 
-  /** Read the database again, as the diver now using the app may see it. */
-  const reload = async () => set(forViewer(await loadAll(), ownerId()));
+  /** Read the database again, as the diver now using the app may see it (not while the demo log is on show). */
+  const reload = async () => {
+    const local = forViewer(await loadAll(), ownerId());
+    if (!get().demo) set(local);
+  };
+
+  /** Every change to the log starts here: the demo log is never saved, so it can't be changed. */
+  const refuseInDemo = () => {
+    if (get().demo) throw new DemoLogError();
+  };
 
   const checkInput = (input: NewSighting) => {
     const problem = validateSightingInput(input, {
@@ -163,6 +203,8 @@ export const useAppStore = create<StoreState>((set, get) => {
 
   // One sync at a time, retried with backoff until the outbox is empty (sync-scheduler.ts).
   const scheduler = createSyncScheduler(async () => {
+    // The demo log never syncs (and the demo is only on signed out).
+    if (get().demo) return { ok: true };
     const client = getSupabase();
     const owner = get().user;
     if (!client || !owner) return { ok: true };
@@ -177,7 +219,8 @@ export const useAppStore = create<StoreState>((set, get) => {
     } finally {
       // Signed out while this ran: what it pulled for them goes too.
       if (get().user?.id !== owner.id) await forgetSyncedUserData(owner.id).catch(() => undefined);
-      set({ syncing: false, ...forViewer(await loadAll(), ownerId()) });
+      const local = forViewer(await loadAll(), ownerId());
+      set(get().demo ? { syncing: false } : { syncing: false, ...local });
       // Sightings from an older version of the app on another phone get their pages here.
       if (await bindLoose().catch(() => false)) void scheduler.request();
     }
@@ -188,6 +231,7 @@ export const useAppStore = create<StoreState>((set, get) => {
    * the app) onto past pages, one per site and day. Returns whether anything changed.
    */
   const bindLoose = async (): Promise<boolean> => {
+    if (get().demo) return false;
     const owner = ownerId();
     const { sightings, dives, divesBefore } = get();
     const bound = bindPastSightings(owner, sightings, dives.filter((d) => d.userId === owner), divesBefore[owner] ?? 0, new Date().toISOString());
@@ -224,6 +268,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     syncing: false,
     syncProblem: null,
     storageProblem: null,
+    demo: false,
 
     init: async () => {
       if (get().ready) return;
@@ -236,7 +281,13 @@ export const useAppStore = create<StoreState>((set, get) => {
         set({ storageProblem: e instanceof DatabaseBusyError ? 'busy' : errorMessage(e) });
         return;
       }
-      set({ ...forViewer(local, ownerId()), ready: true, storageProblem: null });
+      // A refresh during the demo stays in it, unless the device has a log of its own by now.
+      const resumeDemo = (await wasDemoOn()) && !get().user && !hasOwnLog(local, LOCAL_USER_ID);
+      if (resumeDemo) set({ ...demoRows(localIsoDate(new Date())), ready: true, storageProblem: null });
+      else {
+        set({ ...forViewer(local, ownerId()), ready: true, storageProblem: null });
+        void forgetDemo();
+      }
       perfMark('store-ready');
       // Sightings from before the dive log become past pages (once; new sightings always have a page).
       try {
@@ -276,6 +327,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     addSightings: async (inputs) => {
+      refuseInDemo();
       // A sighting on a page takes the page's site and date.
       inputs = inputs.map((input) => {
         if (!input.diveId) return input;
@@ -318,6 +370,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     updateSighting: async (id, input) => {
+      refuseInDemo();
       const before = get().sightings.find((s) => s.id === id);
       if (!before || !canEditSighting(before, ownerId())) throw new Error('You can only edit your own sightings.');
       checkInput(input);
@@ -334,6 +387,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     deleteSighting: async (id) => {
+      refuseInDemo();
       const target = get().sightings.find((s) => s.id === id);
       if (!target || !canEditSighting(target, ownerId())) throw new Error('You can only delete your own sightings.');
       // Signed in, the server has to hear about it: keep a tombstone until it confirms. A log that
@@ -349,6 +403,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     deleteSpeciesLog: async (speciesId) => {
+      refuseInDemo();
       const owner = ownerId();
       const targets = get().sightings.filter((s) => s.speciesId === speciesId && canEditSighting(s, owner));
       if (targets.length === 0) return 0;
@@ -367,6 +422,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     logDive: async ({ dive: fields, sightings: picks }) => {
+      refuseInDemo();
       const owner = ownerId();
       const clean = cleanDive(fields);
       checkDive(clean);
@@ -404,6 +460,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     updateDive: async (id, fields) => {
+      refuseInDemo();
       const before = myDive(id);
       // A page moved to another site or day loses its signatures: they were given for the old facts
       // (the server does the same, migration 0009). A new number keeps them.
@@ -434,12 +491,14 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     signDive: async (id, signature) => {
+      refuseInDemo();
       const before = myDive(id);
       const { id: _id, userId: _u, synced: _s, createdAt: _c, updatedAt: _up, syncError: _e, remoteSignatures: _r, ...fields } = before;
       return get().updateDive(id, { ...fields, signature: signature ?? undefined });
     },
 
     deleteDive: async (id) => {
+      refuseInDemo();
       const target = myDive(id);
       const sightingIds = get().sightings.filter((s) => s.diveId === id && canEditSighting(s, ownerId())).map((s) => s.id);
       const pendingSync = get().user !== null;
@@ -458,6 +517,7 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     setDivesBefore: async (count) => {
+      refuseInDemo();
       const owner = ownerId();
       const value = Math.max(0, Math.min(99000, Math.floor(count)));
       const delta = value - (get().divesBefore[owner] ?? 0);
@@ -469,9 +529,10 @@ export const useAppStore = create<StoreState>((set, get) => {
       void get().requestSync();
     },
 
-    requestSync: () => scheduler.request(),
+    requestSync: () => (get().demo ? Promise.resolve() : scheduler.request()),
 
     addSite: async (input) => {
+      refuseInDemo();
       const site: DiveSite = {
         id: uid('site'),
         name: input.name,
@@ -491,6 +552,8 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     onSignedIn: async (user) => {
+      // Signing in ends the demo first (the screens that sign in ask before they do): the account's log takes over.
+      if (get().demo) await get().leaveDemo();
       set({ user });
       await claimLocalSightings(user.id, user.username);
       await claimSeenBadges(LOCAL_USER_ID, user.id);
@@ -521,12 +584,30 @@ export const useAppStore = create<StoreState>((set, get) => {
     },
 
     deleteAccount: async () => {
+      refuseInDemo();
       const client = getSupabase();
       const owner = get().user;
       if (!client || !owner) return;
       await deleteRemoteAccount(client, owner.id);
       await deleteLocalUserData(owner.id);
       set({ user: null, ...forViewer(await loadAll(), LOCAL_USER_ID) });
+    },
+
+    enterDemo: async () => {
+      if (get().demo) return;
+      if (!get().ready) throw new Error('Your log is still loading.');
+      if (get().user) throw new Error('Sign out to explore the demo log.');
+      if (hasOwnLog(get(), LOCAL_USER_ID)) throw new Error('There are dives in your log, so the demo log stays closed.');
+      await rememberDemoOn();
+      set(demoRows(localIsoDate(new Date())));
+    },
+
+    leaveDemo: async () => {
+      await forgetDemo();
+      if (!get().demo) return;
+      // Straight back to the log in the database (untouched while the demo was on), with no demo row left in view.
+      const local = forViewer(await loadAll(), ownerId());
+      set({ ...local, demo: false, syncProblem: null });
     },
   };
 });
@@ -546,9 +627,14 @@ export function useSiteById(): (id: string | null | undefined) => DiveSite | und
   return useCallback((id: string | null | undefined) => (id == null ? undefined : SITES_BY_ID.get(id) ?? userSites.find((s) => s.id === id)), [userSites]);
 }
 
-/** The id that owns "my" rows: the signed-in user, or the device before sign-in. */
+/** The id that owns "my" rows: the signed-in user, or the device before sign-in (the demo diver while the demo log is on). */
 export function useMyUserId(): string {
-  return useAppStore((s) => s.user?.id) ?? LOCAL_USER_ID;
+  return useAppStore((s) => (s.demo ? DEMO_DIVER_ID : s.user?.id)) ?? LOCAL_USER_ID;
+}
+
+/** Whether the demo log is on show (store.ts `demo`, src/lib/demo-mode.ts). */
+export function useDemoOn(): boolean {
+  return useAppStore((s) => s.demo);
 }
 
 /** The signed-in user's sightings, or the device-local ones before sign-in. */
