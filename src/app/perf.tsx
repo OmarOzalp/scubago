@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { Screen, ScreenTitle, Section } from '@/components/ui/screen';
 import { Space } from '@/constants/theme';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { buildLine, formatReport, perfReport, reportSections, type ReportEnv } from '@/lib/perf-report';
 
 /** Where the JavaScript runs: Expo Go, a development build or a standalone (store or TestFlight) build. */
@@ -40,6 +41,8 @@ function startup(): ReportEnv['startup'] {
  */
 export default function PerfScreen() {
   const window = useWindowDimensions();
+  // The numbers are this browser's: the page pre-rendered for the web has none, so they appear once it has taken over.
+  const hydrated = useHydrated();
   const env: ReportEnv = {
     dev: __DEV__, environment: environment(), platform: Platform.OS, os: Device.osVersion ?? String(Platform.Version ?? ''),
     device: [Device.modelName, Device.isDevice ? null : '(simulator)'].filter(Boolean).join(' ') || 'unknown',
@@ -55,7 +58,7 @@ export default function PerfScreen() {
   const [sent, setSent] = useState('');
   const text = formatReport(perfReport, env);
   // The web can copy; a phone has no clipboard without another package, so it hands the text to the share sheet (Copy is one of its actions).
-  const canCopy = Platform.OS === 'web' && typeof navigator !== 'undefined' && !!navigator.clipboard;
+  const canCopy = hydrated && Platform.OS === 'web' && typeof navigator !== 'undefined' && !!navigator.clipboard;
   const send = async () => {
     try {
       if (canCopy) { await navigator.clipboard.writeText(text); setSent('Copied.'); return; }
@@ -68,7 +71,7 @@ export default function PerfScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Performance report', headerTitle: '' }} />
-      <ScreenTitle title="Performance report" subtitle={buildLine(env)} />
+      <ScreenTitle title="Performance report" subtitle={hydrated ? buildLine(env) : undefined} />
       {__DEV__ ? (
         <Notice icon="info">
           This is a development run, which is much slower than the released app. For real numbers, start it with
@@ -77,7 +80,7 @@ export default function PerfScreen() {
       ) : null}
       <Button title={canCopy ? 'Copy report' : 'Share report'} icon="share" onPress={send} />
       {sent ? <ThemedText type="footnote" themeColor="textSecondary" accessibilityLiveRegion="polite">{sent}</ThemedText> : null}
-      {reportSections(perfReport, env).map((section) => (
+      {!hydrated ? null : reportSections(perfReport, env).map((section) => (
         <Section key={section.title} title={section.title}>
           <Card>
             <View style={styles.rows}>
