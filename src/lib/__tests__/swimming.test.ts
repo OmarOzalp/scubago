@@ -1,5 +1,17 @@
 import { expect, test } from '@jest/globals';
-import { sampleSwimPath, advanceSwimTime, ageLineup, hasSchool, islandPresence, lineupSwimmers, marineModelFor, pickSwimmers, schoolSpeciesFor, noneSwim, speciesMarineModel, startLineup, swimmerPages, swimsInSchool, syncLineup, takeTurn, MAX_ANIMATED, TURNS } from '@/lib/swimming';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { islandResidents } from '@/lib/archipelago';
+import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
+import { buildDemoLog } from '@/lib/demo-log';
+import { deriveHome } from '@/lib/home';
+import { isVivid } from '@/lib/marine-vividness';
+import { variation } from '@/lib/steering';
+import {
+  sampleSwimPath, advanceSwimTime, ageLineup, castRole, hasSchool, islandPresence, lineupSwimmers, marineModelFor, onIslandFor, pickSwimmers, reefBound,
+  schoolSpeciesFor, noneSwim, speciesMarineModel, startLineup, swimmerPages, swimsInSchool, syncLineup, takeTurn, turnAfter, CAST, MAX_ANIMATED, TURNS,
+  type Lineup, type Swimmer,
+} from '@/lib/swimming';
 import { TUNA_SCHOOL } from '@/lib/tuna-school';
 import type { DexEntry, Species } from '@/lib/types';
 
@@ -63,62 +75,246 @@ test('large collections are bounded and page deterministically, wrapping around'
   expect(swimmerPages([entry('t', 'turtle')])).toBe(1);
 });
 
-test('a large collection takes turns one at a time: the longest on the island leaves, the next comes on, round robin, everyone in turn', () => {
-  const residents = Array.from({ length: 13 }, (_, i) => entry(`fish-${i}`, 'fish'));
-  let lineup = startLineup(residents);
-  expect(lineup.shown.map((s) => s.species.id)).toEqual(pickSwimmers(residents).map((s) => s.species.id));
-  const onIsland = new Map(lineup.shown.map((s) => [s.species.id, s.lane]));
-  const turnsOn = new Map<string, number>();
-  for (let turn = 1; turn <= 26; turn++) {
-    const before = lineup;
-    lineup = ageLineup(takeTurn(lineup, residents), TURNS.every);
-    // One leaves (the one longest on the island) and one comes on; nobody else changes, nor their lanes.
-    const left = before.shown.filter((s) => !lineup.shown.includes(s)), came = lineup.shown.filter((s) => !before.shown.includes(s));
-    expect(left).toEqual([before.shown[0]]);
-    expect(came).toHaveLength(1);
-    expect(lineup.shown).toHaveLength(MAX_ANIMATED);
-    for (const s of lineup.shown) if (s !== came[0]) expect(s.lane).toBe(onIsland.get(s.species.id));
-    // The newcomer's lane is no one else's on the island, nor the leaver's while it swims off.
-    expect(lineupSwimmers(lineup).filter((s) => s.lane === came[0].lane)).toHaveLength(1);
-    onIsland.delete(left[0].species.id);
-    onIsland.set(came[0].species.id, came[0].lane);
-    turnsOn.set(came[0].species.id, (turnsOn.get(came[0].species.id) ?? 0) + 1);
+/** A collection of real species (with models) of `size`, drawn by `seed` from the catalogue, deterministically. */
+function seeded(seed: number, size: number): DexEntry[] {
+  const withModel = CATALOG.filter((s) => marineModelFor(s));
+  return withModel.map((species, i) => ({ species, k: variation(seed * 7 + 3, i) })).sort((a, b) => a.k - b.k).slice(0, size)
+    .map(({ species }) => ({ species, count: 1, firstSeenOn: '2026-01-01', firstSeenSiteId: 'x', lastSeenOn: '2026-01-01' }));
+}
+const eligibleOf = (residents: DexEntry[]) => residents.filter((r) => !swimsInSchool(r.species.id) && marineModelFor(r.species));
+const ids = (swimmers: readonly Swimmer[]) => swimmers.map((s) => s.species.id);
+const roleIn = (s: Swimmer) => castRole(s.model, s.species.id);
+/** The demo log's Home (its Coral Reef), 23 species that swim. */
+const demoHome = () => islandResidents(deriveHome(buildDemoLog('2026-12-07').sightings, CATALOG_BY_ID).residents, 'coral-reef') as DexEntry[];
+
+/**
+ * A visit of `turns` turns, each taken as the scene does (sanctuary-scene.tsx): at turnAfter's times, the lineup aged between them.
+ * Every turn's leaver and newcomer, when, and the lineup after it.
+ */
+function visit(residents: DexEntry[], turns: number, island = 0, keep: readonly string[] = []) {
+  let lineup = startLineup(residents, MAX_ANIMATED, keep), time = 0;
+  const steps: { turn: number; time: number; out: Swimmer; came: Swimmer; before: Lineup; after: Lineup }[] = [];
+  for (let turn = 1; turn <= turns; turn++) {
+    time += turnAfter(island, turn - 1);
+    const next = takeTurn(lineup, residents, keep);
+    if (next === lineup) break;
+    steps.push({ turn, time, out: lineup.shown.find((s) => !next.shown.includes(s))!, came: next.shown[next.shown.length - 1], before: lineup, after: next });
+    lineup = ageLineup(next, turnAfter(island, turn));
   }
-  // Round robin: in 26 turns, every species of the 13 has come back on twice (no one skipped, no one twice in a row).
-  expect(residents.every((r) => (turnsOn.get(r.species.id) ?? 0) === 2)).toBe(true);
-  // Lanes stay few: those on the island and the one swimming off.
-  expect(Math.max(...lineupSwimmers(lineup).map((s) => s.lane))).toBeLessThanOrEqual(MAX_ANIMATED);
+  return { opening: startLineup(residents, MAX_ANIMATED, keep), steps, lineup };
+}
+
+test('a turn: one leaves and one comes on, in a lane no one else has; nobody else changes, nor their lanes; the leaver holds its lane while it swims off', () => {
+  for (const seed of [1, 2, 3]) {
+    const residents = seeded(seed, 20 + seed * 5);
+    const { steps } = visit(residents, 40);
+    expect(steps).toHaveLength(40);
+    for (const { before, after, out, came } of steps) {
+      expect(before.shown.filter((s) => !after.shown.includes(s))).toEqual([out]);
+      expect(after.shown.filter((s) => !before.shown.includes(s))).toEqual([came]);
+      expect(after.shown).toHaveLength(MAX_ANIMATED);
+      expect(after.leaving.map((l) => l.swimmer)).toContain(out);
+      expect(after.turns).toBe(before.turns + 1);
+      // The newcomer's lane is no one else's on the island, nor the leaver's while it swims off.
+      expect(lineupSwimmers(after).filter((s) => s.lane === came.lane)).toHaveLength(1);
+      for (const s of after.shown) if (s !== came) expect(s.lane).toBe(before.shown.find((t) => t.species.id === s.species.id)!.lane);
+      // Lanes stay few: those on the island and the one swimming off.
+      expect(Math.max(...lineupSwimmers(after).map((s) => s.lane))).toBeLessThanOrEqual(MAX_ANIMATED);
+    }
+  }
+});
+
+test('fairness: every species comes on within E - 8 + 3 turns of a visit beginning, and back within 2 (E - 8) + 3 turns of leaving; in time too', () => {
+  const late: string[] = [];
+  let judged = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const residents = seeded(seed, 9 + Math.floor(variation(seed, 1) * 40)), island = seed % 5;
+    const E = eligibleOf(residents).length, spare = E - MAX_ANIMATED;
+    if (spare <= 0) continue;
+    const { opening, steps } = visit(residents, Math.max(30, 3 * E), island);
+    const firstOn = new Map(ids(opening.shown).map((id) => [id, 0])), firstTime = new Map(ids(opening.shown).map((id) => [id, 0]));
+    const left = new Map<string, number>();
+    let longest = 0;
+    for (const { turn, time, out, came } of steps) {
+      if (!firstOn.has(came.species.id)) { firstOn.set(came.species.id, turn); firstTime.set(came.species.id, time); }
+      if (left.has(came.species.id)) longest = Math.max(longest, turn - left.get(came.species.id)!);
+      left.set(out.species.id, turn);
+      left.delete(came.species.id);
+    }
+    // (those still away at the end have waited too)
+    const last = steps[steps.length - 1].turn;
+    for (const turn of left.values()) longest = Math.max(longest, last - turn);
+    judged++;
+    if (firstOn.size !== E) late.push(`seed ${seed}: ${E - firstOn.size} of ${E} never on`);
+    if (Math.max(...firstOn.values()) > spare + 3) late.push(`seed ${seed}: first on at turn ${Math.max(...firstOn.values())}, over ${spare + 3}`);
+    if (longest > 2 * spare + 3) late.push(`seed ${seed}: away ${longest} turns, over ${2 * spare + 3}`);
+    // In time: the first turn, then every turn at its longest.
+    const bound = turnAfter(island, 0) + (spare + 3) * TURNS.every * (1 + TURNS.jitter);
+    if (Math.max(...firstTime.values()) > bound) late.push(`seed ${seed}: first on at ${Math.max(...firstTime.values())} s, over ${bound} s`);
+  }
+  expect(judged).toBeGreaterThan(50);
+  expect(late).toEqual([]);
+});
+
+test("the demo Home: a varied opening cast, and over 30 turns at least 6 models, at most one generic and two heroes or more nearly always; everyone within 14 minutes", () => {
+  const residents = demoHome();
+  const E = eligibleOf(residents).length;
+  expect(E).toBe(23);
+  const { opening, steps } = visit(residents, 30);
+  const models = opening.shown.map((s) => s.model);
+  expect(new Set(models).size).toBe(models.length);
+  expect(new Set(models).size).toBeGreaterThanOrEqual(7);
+  expect(opening.shown.filter((s) => roleIn(s) === 'generic').length).toBeLessThanOrEqual(1);
+  expect(opening.shown.filter((s) => roleIn(s) === 'hero').length).toBeGreaterThanOrEqual(2);
+  expect(new Set(models.filter(isVivid)).size).toBeGreaterThanOrEqual(2);
+  expect(steps).toHaveLength(30);
+  const good = steps.filter(({ after }) => new Set(after.shown.map((s) => s.model)).size >= 6
+    && after.shown.filter((s) => roleIn(s) === 'generic').length <= 1 && after.shown.filter((s) => roleIn(s) === 'hero').length >= 2);
+  expect(good.length / steps.length).toBeGreaterThanOrEqual(.9);
+  // Never two of the octopus model, nor a row of generic fish.
+  for (const { after } of steps) expect(after.shown.filter((s) => s.model === 'day-octopus').length).toBeLessThanOrEqual(1);
+  // Every one of the 23 on within E - 8 + 3 turns, under 14 minutes.
+  const seen = new Set(ids(opening.shown));
+  const allOn = steps.find(({ came }) => { seen.add(came.species.id); return seen.size === E; })!;
+  expect(allOn.turn).toBeLessThanOrEqual(E - MAX_ANIMATED + 3);
+  expect(allOn.time).toBeLessThan(14 * 60);
+});
+
+test('the composition holds wherever the collection allows it', () => {
+  const weak: string[] = [];
+  let judged = 0;
+  for (let seed = 100; seed < 160; seed++) {
+    const residents = eligibleOf(seeded(seed, 9 + Math.floor(variation(seed, 1) * 40)));
+    if (residents.length <= MAX_ANIMATED) continue;
+    const swimmers = residents.map((r) => ({ species: r.species, model: marineModelFor(r.species)!, lane: 0 }));
+    // Allowed: seven species neither generic nor beyond two of the reef's own, eight models (one of them a generic's), four heroes.
+    const plain = swimmers.filter((s) => roleIn(s) !== 'generic');
+    const placeable = plain.filter((s) => !reefBound(s.model)).length + Math.min(2, plain.filter((s) => reefBound(s.model)).length);
+    const models = new Set(plain.map((s) => s.model)).size + (swimmers.some((s) => roleIn(s) === 'generic') ? 1 : 0);
+    if (placeable < 7 || models < 8 || swimmers.filter((s) => roleIn(s) === 'hero').length < 4) continue;
+    judged++;
+    const { steps } = visit(residents, 30, seed % 5);
+    const good = steps.filter(({ after }) => new Set(after.shown.map((s) => s.model)).size >= 6
+      && after.shown.filter((s) => roleIn(s) === 'generic').length <= 1 && after.shown.filter((s) => roleIn(s) === 'hero').length >= 2);
+    if (good.length < .9 * steps.length) weak.push(`seed ${seed}: ${good.length} of ${steps.length} turns`);
+  }
+  expect(judged).toBeGreaterThan(30);
+  expect(weak).toEqual([]);
+});
+
+test('a hero leaves only after 2 x every on the island, and only while another hero waits (or more than heroesMost are on)', () => {
+  const wrong: string[] = [];
+  let heroLeaves = 0;
+  for (const [seed, residents] of [[-1, demoHome()], ...Array.from({ length: 40 }, (_, k) => [k, seeded(200 + k, 15 + k)] as const)] as const) {
+    const eligible = eligibleOf(residents as DexEntry[]);
+    const { steps } = visit(residents as DexEntry[], 40);
+    for (const { turn, out, before } of steps) {
+      if (roleIn(out) !== 'hero') continue;
+      heroLeaves++;
+      const since = Object.hasOwn(before.since, out.species.id) ? before.since[out.species.id] : 0;
+      if (onIslandFor(since, turn) < TURNS.heroStay * TURNS.every) wrong.push(`seed ${seed} turn ${turn}: ${out.species.id} left early`);
+      const busy = new Set(ids(lineupSwimmers(before)));
+      const heroWaiting = eligible.some((r) => !busy.has(r.species.id) && castRole(marineModelFor(r.species)!, r.species.id) === 'hero');
+      const crowded = before.shown.filter((s) => roleIn(s) === 'hero').length > CAST.heroesMost;
+      // (or nobody else could have made way: every species on the island a hero)
+      const allHeroes = before.shown.every((s) => roleIn(s) === 'hero');
+      if (!(heroWaiting || crowded || allHeroes)) wrong.push(`seed ${seed} turn ${turn}: ${out.species.id} left with no hero waiting`);
+      // On the demo Home, strictly while another hero waits.
+      if (seed === -1 && !heroWaiting) wrong.push(`demo Home turn ${turn}: ${out.species.id} left with no hero waiting`);
+    }
+  }
+  expect(heroLeaves).toBeGreaterThan(50);
+  expect(wrong).toEqual([]);
+  // The least time on the island counts the long first turn of a visit, and every later one at its shortest.
+  expect(onIslandFor(0, 1)).toBeCloseTo(TURNS.every * TURNS.first);
+  expect(onIslandFor(0, 1)).toBeLessThan(TURNS.heroStay * TURNS.every);
+  expect(onIslandFor(0, 2)).toBeGreaterThanOrEqual(TURNS.heroStay * TURNS.every);
+  expect(onIslandFor(4, 6)).toBeLessThan(TURNS.heroStay * TURNS.every);
+  expect(onIslandFor(4, 7)).toBeGreaterThanOrEqual(TURNS.heroStay * TURNS.every);
+});
+
+test('determinism: the same collection gives the same opening cast, lanes and turns', () => {
+  for (const residents of [demoHome(), seeded(7, 30), seeded(8, 12)]) {
+    const a = visit(residents, 30), b = visit(residents.map((r) => ({ ...r })), 30);
+    expect(a.opening.shown.map((s) => [s.species.id, s.lane])).toEqual(b.opening.shown.map((s) => [s.species.id, s.lane]));
+    expect(a.steps.map(({ out, came }) => [out.species.id, came.species.id, came.lane])).toEqual(b.steps.map(({ out, came }) => [out.species.id, came.species.id, came.lane]));
+  }
+});
+
+test('small collections: 0, 1, 3 and 8 species all swim, in collection order, with no turns; 9 take turns, one away at a time; an empty island stays empty', () => {
+  for (const n of [0, 1, 3, 8]) {
+    const residents = seeded(11, 60).filter((r) => !swimsInSchool(r.species.id)).slice(0, n);
+    const lineup = startLineup(residents);
+    expect(lineup.shown).toEqual(pickSwimmers(residents));
+    expect(lineup.shown).toHaveLength(n);
+    expect(takeTurn(lineup, residents)).toBe(lineup);
+    expect(syncLineup(lineup, residents)).toBe(lineup);
+  }
+  expect(lineupSwimmers(startLineup([]))).toEqual([]);
+  const nine = seeded(12, 60).filter((r) => !swimsInSchool(r.species.id)).slice(0, 9);
+  const { opening, steps } = visit(nine, 18);
+  expect(opening.shown).toHaveLength(MAX_ANIMATED);
+  expect(steps).toHaveLength(18);
+  // With one place short, the one away comes back at the next turn: every species away for one turn at a time.
+  for (const [k, { came }] of steps.entries()) if (k > 0) expect(came.species.id).toBe(steps[k - 1].out.species.id);
+  expect(new Set([...ids(opening.shown), ...steps.map(({ came }) => came.species.id)]).size).toBe(9);
 });
 
 test('turns keep a new discovery on the island, and follow the collection: everyone fits, a deletion, a new species', () => {
-  const residents = Array.from({ length: 10 }, (_, i) => entry(`fish-${i}`, 'fish'));
+  const residents = seeded(21, 24);
   // A small collection fits: no turns.
   const few = startLineup(residents.slice(0, 5));
   expect(takeTurn(few, residents.slice(0, 5))).toBe(few);
-  // The featured new species is never the one to leave, though it came last.
-  let lineup = startLineup(residents, MAX_ANIMATED, ['fish-9']);
-  expect(lineup.shown.map((s) => s.species.id)).toContain('fish-9');
-  for (let turn = 0; turn < 12; turn++) {
-    lineup = ageLineup(takeTurn(lineup, residents, ['fish-9']), TURNS.leave);
-    expect(lineup.shown.map((s) => s.species.id)).toContain('fish-9');
+  // The featured new species is on the island as the visit begins, and never the one to leave, though it came last.
+  const featured = residents[residents.length - 1].species.id;
+  let lineup = startLineup(residents, MAX_ANIMATED, [featured]);
+  expect(ids(lineup.shown)).toContain(featured);
+  for (let turn = 0; turn < 30; turn++) {
+    const next = takeTurn(lineup, residents, [featured]);
+    expect(ids(next.leaving.map((l) => l.swimmer))).not.toContain(featured);
+    lineup = ageLineup(next, TURNS.leave);
+    expect(ids(lineup.shown)).toContain(featured);
   }
   // Nothing changed: the same lineup.
   expect(syncLineup(lineup, residents)).toBe(lineup);
-  // A species deleted is gone at once, and the next in turn takes its place; the others keep their lanes.
+  // A species deleted is gone at once, and another takes its place; the others keep their lanes.
   const gone = lineup.shown[2].species.id, rest = residents.filter((r) => r.species.id !== gone);
   const synced = syncLineup(lineup, rest);
-  expect(synced.shown.map((s) => s.species.id)).not.toContain(gone);
-  expect(lineupSwimmers(synced).map((s) => s.species.id)).not.toContain(gone);
+  expect(ids(synced.shown)).not.toContain(gone);
+  expect(ids(lineupSwimmers(synced))).not.toContain(gone);
   expect(synced.shown).toHaveLength(MAX_ANIMATED);
   for (const s of lineup.shown) if (s.species.id !== gone) expect(synced.shown.find((t) => t.species.id === s.species.id)?.lane).toBe(s.lane);
-  // A new discovery featured on a full island comes on, the one longest there leaving.
-  const added = [...rest, entry('fish-new', 'fish')], featured = syncLineup(synced, added, MAX_ANIMATED, ['fish-new']);
-  expect(featured.shown.map((s) => s.species.id)).toContain('fish-new');
-  expect(featured.leaving.map((l) => l.swimmer)).toContain(synced.shown[0]);
-  expect(lineupSwimmers(featured).find((s) => s.species.id === synced.shown[0].species.id)?.leaving).toBe(true);
+  // A new discovery featured on a full island comes on, and one of the others leaves (never another featured one).
+  const added = [...rest, entry('fish-new', 'fish')], withNew = syncLineup(synced, added, MAX_ANIMATED, ['fish-new', featured]);
+  expect(ids(withNew.shown)).toContain('fish-new');
+  expect(withNew.shown).toHaveLength(MAX_ANIMATED);
+  expect(withNew.leaving).toHaveLength(synced.leaving.length + 1);
+  const out = withNew.leaving[withNew.leaving.length - 1].swimmer;
+  expect([featured, 'fish-new']).not.toContain(out.species.id);
+  expect(lineupSwimmers(withNew).find((s) => s.species.id === out.species.id)?.leaving).toBe(true);
   // Its lane is held while it swims off, then free again.
-  expect(ageLineup(featured, TURNS.leave - 1).leaving).toHaveLength(1);
-  expect(ageLineup(featured, TURNS.leave).leaving).toHaveLength(0);
+  expect(ageLineup(withNew, TURNS.leave - 1).leaving.map((l) => l.swimmer)).toContain(out);
+  expect(ageLineup(withNew, TURNS.leave).leaving.map((l) => l.swimmer)).not.toContain(out);
+});
+
+test('the timing: the first turn after a minute or more on show on every island, then one every 31.5 to 52.5 s; a leaver is gone before its lane is reused', () => {
+  for (let island = 0; island < 40; island++) {
+    expect(turnAfter(island, 0)).toBeGreaterThanOrEqual(60);
+    expect(turnAfter(island, 0)).toBeLessThanOrEqual(TURNS.every * (TURNS.first + .5));
+    for (let turns = 1; turns < 40; turns++) {
+      expect(turnAfter(island, turns)).toBeGreaterThanOrEqual(31);
+      expect(turnAfter(island, turns)).toBeLessThanOrEqual(53);
+    }
+  }
+  expect(TURNS.every).toBe(42);
+  // Home's island, the first: base fb227db's first turn came 22.9 s in.
+  expect(turnAfter(0, 0)).toBeGreaterThan(60);
+  // A departure is over (gone from the motion) before its lane is free again: DEPART_LIMIT + DEPART_SINK in marine-motion.ts.
+  const source = readFileSync(join(__dirname, '../marine-motion.ts'), 'utf8');
+  const [, limit, sink] = /DEPART_LIMIT = ([\d.]+), DEPART_SINK = ([\d.]+)/.exec(source)!;
+  expect(TURNS.leave).toBeGreaterThan(Number(limit) + Number(sink));
+  // And before the next turn could reuse it.
+  expect(TURNS.leave).toBeLessThan(TURNS.every * (1 - TURNS.jitter));
 });
 
 test('exact species receive distinct art before family fallbacks', () => {

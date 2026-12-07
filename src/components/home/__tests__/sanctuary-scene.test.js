@@ -381,3 +381,36 @@ test('what Home’s own island shows is kept for the next launch (its level and 
   await act(async () => root.update(<SanctuaryScene {...props} habitat="kelp" residents={[logged('clown-triggerfish', 'fish')]} />));
   expect(rememberHomeScene).not.toHaveBeenCalled();
 });
+test('an island with more species than places swaps its first after a minute or more on show, then about every 42 s; the leaver swims off as the newcomer comes', async () => {
+  const { turnAfter, TURNS } = jest.requireActual('@/lib/swimming');
+  const residents = [['whale-shark', 'shark'], ['reef-manta', 'ray'], ['green-turtle', 'turtle'], ['great-barracuda', 'fish'], ['sailfish', 'fish'],
+    ['mola-mola', 'fish'], ['garibaldi', 'fish'], ['lionfish', 'fish'], ['king-angelfish', 'fish']].map(([id, category]) => logged(id, category));
+  useMarineModels.mockReturnValue({ models: Object.fromEntries(residents.map((r) => [r.species.id, {}])), failed: false, retry: jest.fn() });
+  jest.useFakeTimers();
+  try {
+    await act(async () => { root = create(<SanctuaryScene {...props} level={2} residents={residents} />); });
+    const models = () => new Set(root.root.findAllByType('swimmer').map((s) => s.props.model));
+    const opening = models();
+    expect(opening.size).toBe(8);
+    const waiting = residents.find((r) => !opening.has(r.species.id)).species.id;
+    // A minute on show and more: still the opening cast (Home's first turn came 22.9 s in before).
+    const first = turnAfter(0, 0);
+    expect(first).toBeGreaterThan(60);
+    await act(async () => { jest.advanceTimersByTime(Math.floor(first - 1) * 1000); });
+    expect(models()).toEqual(opening);
+    // Then one swims off (still drawn while it goes) and the one waiting comes on.
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(models().has(waiting)).toBe(true);
+    expect(models().size).toBe(9);
+    // The leaver is gone once its time to swim off is up; the next turn comes about 42 s after the first.
+    await act(async () => { jest.advanceTimersByTime(TURNS.leave * 1000); });
+    expect(models().size).toBe(8);
+    const second = models();
+    await act(async () => { jest.advanceTimersByTime(Math.floor(turnAfter(0, 1) - 1 - TURNS.leave) * 1000); });
+    expect(models()).toEqual(second);
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(models().size).toBe(9);
+  } finally {
+    jest.useRealTimers();
+  }
+});

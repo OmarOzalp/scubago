@@ -1,5 +1,7 @@
 import { GROUP_SIZES } from '@/lib/marine-groups';
+import { isVivid } from '@/lib/marine-vividness';
 import { isReefModel } from '@/lib/reef-life';
+import { variation } from '@/lib/steering';
 import { TUNA_SCHOOL } from '@/lib/tuna-school';
 import type { Category, DexEntry, Species } from '@/lib/types';
 
@@ -168,23 +170,50 @@ export function pickSwimmers(residents: DexEntry[], page = 0, limit = MAX_ANIMAT
 }
 
 /**
- * Taking turns. An island shows at most `MAX_ANIMATED` of its species at once; with more, they take turns one at a time: every
- * `every` seconds of the scene on show (each turn longer or shorter by up to `jitter` of that, each island at its own times) the
- * species longest on the island swims off out of the view and the next in the collection (round robin) swims in from the open sea.
- * A leaving species stays in the lineup for `leave` seconds, its lane held, while it swims off (the motion takes it off once out of
- * sight); then its lane is free again.
+ * Taking turns (docs/island-cast.md). An island shows at most `MAX_ANIMATED` of its species at once; with more, a casting director
+ * swaps them one at a time. The first swap comes after a minute or more of the scene on show (`first` × `every`, each island at its
+ * own time), then one about every `every` seconds (each turn longer or shorter by up to `jitter` of that): one species swims off
+ * out of the view and another swims in from the open sea (see takeTurn for who). A leaving species stays in the lineup for `leave`
+ * seconds, its lane held, while it swims off (the motion takes it off once out of sight, after DEPART_LIMIT + DEPART_SINK at most:
+ * marine-motion.ts); then its lane is free again. A hero stays at least `heroStay` × `every` seconds.
  */
-export const TURNS = { every: 40, jitter: .25, leave: 30 };
+export const TURNS = { every: 42, jitter: .25, first: 1.45, leave: 30, heroStay: 2 };
+/**
+ * How long (s, of the scene on show) until island `index`'s next turn, `turns` taken so far: the first between `first` and `first` + .5
+ * times `every` (61–82 s), the others `every` give or take `jitter` (31.5–52.5 s), each island at its own times.
+ */
+export function turnAfter(index: number, turns: number) {
+  return TURNS.every * (turns === 0 ? TURNS.first + .5 * variation(index + 11, 0) : 1 - TURNS.jitter + 2 * TURNS.jitter * variation(index + 3, turns));
+}
+/**
+ * The least time (s) a species that came on at turn `since` has been on the island when turn `turn` is taken: every turn at its
+ * shortest (turnAfter), the first of a visit included.
+ */
+export function onIslandFor(since: number, turn: number) {
+  const shortest = TURNS.every * (1 - TURNS.jitter);
+  return since === 0 && turn > 0 ? TURNS.every * TURNS.first + (turn - 1) * shortest : (turn - since) * shortest;
+}
+/**
+ * The casting director's weights (castScore): a model not on the island yet, against a second of one there (or a second generic);
+ * a hero while fewer than `heroes` are on; a vivid back; and each turn waited since last on the island. And its rules, kept unless
+ * a species is due (takeTurn): one generic at a time, at most `heroesMost` heroes (so heroes take turns too) and `reefBound` of the
+ * reef's own animals (they have places of their own, reef-life.ts); never one drawn just like the animal swimming off, nor a generic
+ * for a generic (swaps no one would notice); and none back within `rest` turns of leaving.
+ */
+export const CAST = { fresh: 3, repeat: 4, hero: 2, heroes: 2, heroesMost: 4, vivid: 2, waited: .8, reefBound: 2, rest: 3 };
+
 /** One of the island's species on show: `leaving` while it swims off at the end of its turn. */
 export type Turn = Swimmer & { leaving?: boolean };
-/** Who is on an island and in what order they came, who is leaving, and where the round robin is. */
+/** Who is on an island and in what order they came, who is leaving, and how long each has been on or waited. */
 export type Lineup = {
-  /** On the island, the first to come first (the next to leave, unless kept). */
+  /** On the island, the first to come first. */
   shown: Swimmer[];
   /** Leaving at the end of their turn, and how long (s) until their lane is free. */
   leaving: { swimmer: Swimmer; left: number }[];
-  /** The species last brought on by the round robin, as its place among those that swim (the next is the first after it not on the island). */
-  cursor: number;
+  /** The turn each species on the island came on (0: there as the visit began; one that came between turns counts from the next). */
+  since: Readonly<Record<string, number>>;
+  /** The turn each species that has left the island this visit last left it (one never on yet has waited since the visit began, turn 0). */
+  lastOn: Readonly<Record<string, number>>;
   /** Turns taken so far. */
   turns: number;
 };
@@ -199,26 +228,138 @@ function freeLane(taken: readonly Swimmer[]) {
 function joining(entry: DexEntry, taken: readonly Swimmer[]): Swimmer {
   return { species: entry.species, model: marineModelFor(entry.species)!, lane: freeLane(taken) };
 }
-/** Whom the round robin brings on next: the first species after the cursor that is neither on the island nor leaving (null if none). */
-function nextUp(lineup: Lineup, eligible: DexEntry[]) {
-  const busy = new Set([...lineup.shown, ...lineup.leaving.map((l) => l.swimmer)].map((s) => s.species.id));
-  for (let k = 1; k <= eligible.length; k++) {
-    const index = (lineup.cursor + k) % eligible.length;
-    if (!busy.has(eligible[index].species.id)) return { entry: eligible[index], index };
+const roleOf = (s: { species: Pick<Species, 'id'>; model: MarineModel }) => castRole(s.model, s.species.id);
+const entryRole = (entry: DexEntry) => castRole(marineModelFor(entry.species)!, entry.species.id);
+/** A value in a record of turns, or `otherwise`. */
+const turnIn = (record: Readonly<Record<string, number>>, id: string, otherwise: number) => (Object.hasOwn(record, id) ? record[id] : otherwise);
+/** A record with one entry set. */
+const withTurn = (record: Readonly<Record<string, number>>, id: string, value: number) => ({ ...record, [id]: value });
+
+/** What the casting director weighs about who is on the island (`stage`), with `gone` (if any) swimming off. */
+function sizeUp(stage: readonly Swimmer[], gone: Swimmer | null = null) {
+  let generics = 0, heroes = 0, reef = 0;
+  for (const s of stage) {
+    const role = roleOf(s);
+    if (role === 'generic') generics++;
+    else if (role === 'hero') heroes++;
+    if (reefBound(s.model)) reef++;
   }
-  return null;
+  return { models: new Set(stage.map((s) => s.model)), generics, heroes, reef, gone: gone && { model: gone.model, role: roleOf(gone) } };
+}
+export type Stage = ReturnType<typeof sizeUp>;
+
+/**
+ * How much the island (`stage`) wants `entry` (drawn with `model`) to come on, the species having waited `waited` turns (CAST): a
+ * model not there yet, not a second of one there nor a second generic, a hero while few are on, a vivid back, and fairness. -Infinity
+ * against the rules (CAST: a second generic, one hero too many, a third of the reef's own, a swap no one would notice, back too soon),
+ * with `rest` the turns one must be away before it comes back (`soft`: each rule broken only weighs it down heavily, for when one
+ * must come).
+ */
+export function castScore(entry: DexEntry, model: MarineModel, stage: Stage, waited: number, soft = false, rest = 0) {
+  const role = castRole(model, entry.species.id);
+  const twin = stage.models.has(model);
+  let score = (twin ? 0 : CAST.fresh) - (twin || (role === 'generic' && stage.generics > 0) ? CAST.repeat : 0);
+  if (role === 'hero' && stage.heroes < CAST.heroes) score += CAST.hero;
+  if (isVivid(model)) score += CAST.vivid;
+  const unnoticed = stage.gone !== null && (model === stage.gone.model || (role === 'generic' && stage.gone.role === 'generic'));
+  const broken = Number(role === 'generic' && stage.generics > 0) + Number(role === 'hero' && stage.heroes >= CAST.heroesMost)
+    + Number(reefBound(model) && stage.reef >= CAST.reefBound) + Number(unnoticed) + Number(waited < rest);
+  if (broken > 0 && !soft) return -Infinity;
+  return score + CAST.waited * waited - 100 * broken;
 }
 
-/** An island's lineup as a visit begins: the first of its species in collection order (a featured new one among them, see pickSwimmers). */
+/** The species that swim (`eligible`) neither on the island nor leaving it: those waiting to come on. */
+function waitingIn(lineup: Lineup, eligible: DexEntry[]) {
+  const busy = new Set([...lineup.shown, ...lineup.leaving.map((l) => l.swimmer)].map((s) => s.species.id));
+  return eligible.filter((r) => !busy.has(r.species.id));
+}
+/**
+ * The turn by which a waiting species of an island with `spare` more species than places must be on: within `spare` + 3 turns of
+ * a visit's start, and back within 2 × `spare` + 3 turns of leaving.
+ */
+function deadline(lineup: Lineup, id: string, spare: number) {
+  return Object.hasOwn(lineup.lastOn, id) ? lineup.lastOn[id] + 2 * spare + 3 : spare + 3;
+}
+/**
+ * Who may come on at turn `turn` and still let every waiting species be on by its deadline, one a turn: anyone, unless some must
+ * come soon; then only the earliest due, as many as are due before the first who would otherwise be late (earliest deadline first).
+ */
+function callable(lineup: Lineup, waiting: DexEntry[], turn: number, spare: number) {
+  const due = waiting.map((entry, order) => ({ entry, order, deadline: deadline(lineup, entry.species.id, spare) }))
+    .sort((a, b) => a.deadline - b.deadline || a.order - b.order);
+  const late = due.findIndex((d, j) => d.deadline < turn + j + 1);
+  return late < 0 ? waiting : due.slice(0, late + 1).map((d) => d.entry);
+}
+/**
+ * The best of `entries` to come on (castScore) at turn `turn` (ties: the first in the collection), and its score; those that have
+ * been on must have been away `rest` turns. Null if none may (all against the rules, unless `soft`).
+ */
+function best(lineup: Lineup, entries: DexEntry[], stage: Stage, turn: number, soft: boolean, rest = 0) {
+  let top: { entry: DexEntry; score: number } | null = null;
+  for (const entry of entries) {
+    const id = entry.species.id, back = Object.hasOwn(lineup.lastOn, id);
+    const score = castScore(entry, marineModelFor(entry.species)!, stage, turn - (back ? lineup.lastOn[id] : 0), soft, back ? rest : 0);
+    if (score > (top?.score ?? -Infinity)) top = { entry, score };
+  }
+  return top;
+}
+
+/**
+ * Who may leave at turn `turn`, in the order they would (empty: nobody may). Never one of `keep` (a new discovery being shown). A hero
+ * only once on the island `heroStay` × `every` seconds, and only while another hero is waiting (`heroWaiting`) or more than `heroesMost`
+ * are on (after one was due), unless nobody else could make way. First the most over-represented: a second of a model, then a
+ * generic, then a third of the reef's own; then anyone. In each, the longest on the island first, and of those that came together (the
+ * cast a visit opened with) the plainest: a generic, then a character, then a hero, a vivid back last.
+ */
+function leavers(lineup: Lineup, turn: number, keep: readonly string[], heroWaiting: boolean): Swimmer[] {
+  const free = lineup.shown.filter((s) => !keep.includes(s.species.id));
+  const since = (s: Swimmer) => turnIn(lineup.since, s.species.id, 0);
+  const settled = (s: Swimmer) => onIslandFor(since(s), turn) >= TURNS.heroStay * TURNS.every;
+  const heroes = lineup.shown.filter((s) => roleOf(s) === 'hero').length;
+  let may = free.filter((s) => roleOf(s) !== 'hero' || ((heroWaiting || heroes > CAST.heroesMost) && settled(s)));
+  if (!may.length) may = free.filter(settled);
+  if (!may.length) may = free;
+  const show = (s: Swimmer) => ({ generic: 0, character: 1, hero: 2 })[roleOf(s)] + (isVivid(s.model) ? 3 : 0);
+  may = may.map((s, order) => ({ s, order })).sort((a, b) => since(a.s) - since(b.s) || show(a.s) - show(b.s) || a.order - b.order).map(({ s }) => s);
+  const counts = new Map<MarineModel, number>();
+  for (const s of lineup.shown) counts.set(s.model, (counts.get(s.model) ?? 0) + 1);
+  const reef = lineup.shown.filter((s) => reefBound(s.model)).length;
+  const classes = [
+    may.filter((s) => counts.get(s.model)! > 1),
+    may.filter((s) => roleOf(s) === 'generic'),
+    reef > CAST.reefBound ? may.filter((s) => reefBound(s.model)) : [],
+    may,
+  ];
+  return [...new Set(classes.flat())];
+}
+
+/**
+ * An island's lineup as a visit begins. With room for all, every species that swims, in collection order (as pickSwimmers). With
+ * more, the casting director's opening cast: a featured new species first, then one at a time the best for the island (castScore:
+ * as many different models as it can, at most one generic, a few heroes, the vivid ones; ties in collection order), on the island
+ * in collection order (a featured one not otherwise cast in the last places, as pickSwimmers).
+ */
 export function startLineup(residents: DexEntry[], limit = MAX_ANIMATED, featured: readonly string[] = []): Lineup {
   const eligible = swimming(residents);
-  return { shown: pickSwimmers(residents, 0, limit, featured), leaving: [], cursor: Math.min(limit, eligible.length) - 1, turns: 0 };
+  const lineup: Lineup = { shown: [], leaving: [], since: {}, lastOn: {}, turns: 0 };
+  if (eligible.length <= limit) return { ...lineup, shown: pickSwimmers(residents, 0, limit, featured) };
+  const cast = eligible.filter((r) => featured.includes(r.species.id)).slice(0, limit);
+  while (cast.length < limit) {
+    const others = eligible.filter((r) => !cast.includes(r));
+    const stage = sizeUp(cast.map((r, lane) => ({ species: r.species, model: marineModelFor(r.species)!, lane })));
+    const pick = best(lineup, others, stage, 0, false) ?? best(lineup, others, stage, 0, true);
+    if (!pick) break;
+    cast.push(pick.entry);
+  }
+  const inOrder = eligible.filter((r) => cast.includes(r) && !featured.includes(r.species.id));
+  const shown = [...inOrder, ...eligible.filter((r) => cast.includes(r) && featured.includes(r.species.id))];
+  return { ...lineup, shown: shown.map((r, lane) => ({ species: r.species, model: marineModelFor(r.species)!, lane })) };
 }
 
 /**
  * The lineup after the collection (or the featured new species) changed: a species no longer logged is gone at once; a featured one
- * not on the island comes on, the one longest there leaving if the island is full; free places fill in round robin. Who stays keeps
- * their lane. Unchanged (the same object) if nothing changed.
+ * not on the island comes on, one leaving to make way if the island is full (who, as at a turn); free places fill as at a turn (the
+ * best for the island among those waiting). Who stays keeps their lane. Unchanged (the same object) if nothing changed.
  */
 export function syncLineup(lineup: Lineup, residents: DexEntry[], limit = MAX_ANIMATED, featured: readonly string[] = []): Lineup {
   const eligible = swimming(residents), byId = new Map(eligible.map((r) => [r.species.id, r]));
@@ -229,24 +370,29 @@ export function syncLineup(lineup: Lineup, residents: DexEntry[], limit = MAX_AN
   const shown = lineup.shown.map(current).filter((s): s is Swimmer => s !== null);
   const leaving = lineup.leaving.flatMap((l) => { const s = current(l.swimmer); return s ? [s === l.swimmer ? l : { ...l, swimmer: s }] : []; });
   let next: Lineup = { ...lineup, shown, leaving };
+  // (one coming on between turns counts its time from the next: see onIslandFor)
+  const turn = lineup.turns, joined = turn + 1, taken = () => [...next.shown, ...next.leaving.map((l) => l.swimmer)];
   for (const id of featured) {
     const entry = byId.get(id);
     if (!entry || next.shown.some((s) => s.species.id === id)) continue;
     // (a featured species leaving comes straight back: its lane is still its own)
     const back = next.leaving.find((l) => l.swimmer.species.id === id);
-    const out = next.shown.length >= limit ? next.shown.find((s) => !featured.includes(s.species.id)) : undefined;
+    const heroWaiting = waitingIn(next, eligible).some((r) => entryRole(r) === 'hero');
+    const out = next.shown.length >= limit ? leavers(next, turn, featured, heroWaiting)[0] ?? null : null;
     if (next.shown.length >= limit && !out) continue;
-    const taken = [...next.shown, ...next.leaving.map((l) => l.swimmer)];
     next = {
       ...next,
-      shown: [...next.shown.filter((s) => s !== out), back?.swimmer ?? joining(entry, taken)],
+      shown: [...next.shown.filter((s) => s !== out), back?.swimmer ?? joining(entry, taken())],
       leaving: [...next.leaving.filter((l) => l !== back), ...(out ? [{ swimmer: out, left: TURNS.leave }] : [])],
+      since: withTurn(next.since, id, joined),
+      lastOn: out ? withTurn(next.lastOn, out.species.id, turn) : next.lastOn,
     };
   }
   while (next.shown.length < Math.min(limit, eligible.length)) {
-    const up = nextUp(next, eligible);
+    const waiting = waitingIn(next, eligible), stage = sizeUp(next.shown);
+    const up = (best(next, waiting, stage, turn, false) ?? best(next, waiting, stage, turn, true))?.entry;
     if (!up) break;
-    next = { ...next, shown: [...next.shown, joining(up.entry, [...next.shown, ...next.leaving.map((l) => l.swimmer)])], cursor: up.index };
+    next = { ...next, shown: [...next.shown, joining(up, taken())], since: withTurn(next.since, up.species.id, joined) };
   }
   const same = next.shown.length === lineup.shown.length && next.shown.every((s, i) => s === lineup.shown[i])
     && next.leaving.length === lineup.leaving.length && next.leaving.every((l, i) => l === lineup.leaving[i]);
@@ -254,16 +400,37 @@ export function syncLineup(lineup: Lineup, residents: DexEntry[], limit = MAX_AN
 }
 
 /**
- * One turn: the species longest on the island (not one of `keep`, a new discovery being shown) leaves, and the next in round robin comes
- * on in a free lane. Unchanged (the same object) when there is nobody to bring on (everyone fits) or nobody may leave.
+ * One turn of the casting director (docs/island-cast.md): one leaves and one comes on, in a free lane. Who may leave, and in what
+ * order: see leavers (never one of `keep`, a new discovery being shown; a hero only after its stay, and while another waits). Who
+ * comes on: the best for the island among those waiting (castScore), with the first who may leave for whom one may by the rules
+ * (CAST); unless some must come now for every species to keep its deadline (on within `spare` + 3 turns of a visit's start, back
+ * within 2 × `spare` + 3 of leaving, `spare` the species beyond `limit`): then the best of those due. Unchanged (the same object)
+ * when there is nobody to bring on (everyone fits) or nobody may leave.
  */
-export function takeTurn(lineup: Lineup, residents: DexEntry[], keep: readonly string[] = []): Lineup {
-  const eligible = swimming(residents), up = nextUp(lineup, eligible);
-  const out = lineup.shown.find((s) => !keep.includes(s.species.id));
-  if (!up || !out) return lineup;
+export function takeTurn(lineup: Lineup, residents: DexEntry[], keep: readonly string[] = [], limit = MAX_ANIMATED): Lineup {
+  const eligible = swimming(residents), waiting = waitingIn(lineup, eligible);
+  if (!waiting.length) return lineup;
+  const turn = lineup.turns + 1, spare = Math.max(1, eligible.length - limit);
+  const entries = callable(lineup, waiting, turn, spare);
+  const order = leavers(lineup, turn, keep, waiting.some((r) => entryRole(r) === 'hero'));
+  // The first who may leave for whom someone may come on by the rules (CAST); with no such pair, the pair that breaks the fewest.
+  const pairFor = (out: Swimmer, soft: boolean) => {
+    const up = best(lineup, entries, sizeUp(lineup.shown.filter((s) => s !== out), out), turn, soft, Math.min(CAST.rest, spare));
+    return up && { out, up: up.entry, score: up.score };
+  };
+  type Pair = NonNullable<ReturnType<typeof pairFor>>;
+  const pair = order.reduce<Pair | null>((found, out) => found ?? pairFor(out, false), null)
+    ?? order.reduce<Pair | null>((top, out) => { const p = pairFor(out, true); return p && p.score > (top?.score ?? -Infinity) ? p : top; }, null);
+  if (!pair) return lineup;
+  const { out, up } = pair, staying = lineup.shown.filter((s) => s !== out);
   const leaving = [...lineup.leaving, { swimmer: out, left: TURNS.leave }];
-  const shown = lineup.shown.filter((s) => s !== out);
-  return { shown: [...shown, joining(up.entry, [...shown, ...leaving.map((l) => l.swimmer)])], leaving, cursor: up.index, turns: lineup.turns + 1 };
+  return {
+    shown: [...staying, joining(up, [...staying, ...leaving.map((l) => l.swimmer)])],
+    leaving,
+    since: withTurn(lineup.since, up.species.id, turn),
+    lastOn: withTurn(lineup.lastOn, out.species.id, turn),
+    turns: turn,
+  };
 }
 
 /** `seconds` of the scene on show: leaving species whose time is up free their lanes. Unchanged (the same object) if none. */
