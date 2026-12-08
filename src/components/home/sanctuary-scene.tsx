@@ -350,14 +350,13 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const [models, setModels] = useState<MarineModels | null>(null);
   // Each island's featured species: a discovery moment's at the first island (as ever), and any kept on show there (`featured`), each once its
   // model is loaded (it is asked for meanwhile, below), so that it swims in rather than fading in where it is.
-  const called = places.map((place) => (featured?.[place.key] ?? NONE).filter((id) => {
-    const entry = place.residents.find((r) => r.species.id === id), model = entry && marineModelFor(entry.species);
-    return !!model && !!models?.[model];
-  }));
-  const calledModels = places.flatMap((place) => (featured?.[place.key] ?? NONE).flatMap((id) => {
-    const entry = place.residents.find((r) => r.species.id === id), model = entry && marineModelFor(entry.species);
-    return model ? [model] : [];
-  }));
+  // (the tuna the school shows have no animal of their own to keep on: the school is always there)
+  const modelFor = (place: ScenePlace, id: string) => {
+    const entry = swimsInSchool(id) ? undefined : place.residents.find((r) => r.species.id === id);
+    return entry ? marineModelFor(entry.species) : null;
+  };
+  const called = places.map((place) => (featured?.[place.key] ?? NONE).filter((id) => { const model = modelFor(place, id); return !!model && !!models?.[model]; }));
+  const calledModels = places.flatMap((place) => (featured?.[place.key] ?? NONE).flatMap((id) => { const model = modelFor(place, id); return model ? [model] : []; }));
   const keeps = places.map((_, i) => {
     const moment = i === 0 ? moments?.featured ?? NONE : NONE;
     return called[i].length === 0 ? moment : moment.length === 0 ? called[i] : [...moment, ...called[i].filter((id) => !moment.includes(id))];

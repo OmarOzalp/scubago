@@ -134,7 +134,6 @@ export default function ExploreScreen() {
   const [choosing, setChoosing] = useState(false);
   if (!focused && choosing) setChoosing(false);
   useEffect(() => explorer.near(setOver), [explorer]);
-  const shown = places[over];
   const nameOf = (id: string) => (id === HOME_ISLAND ? saved.preferences.name : AREAS.find((a) => a.id === id)!.name);
 
   // Meeting an animal in the water: a tap on it (or a near miss, the scene's tap assist), or the island guide, follows it with its card. Where
@@ -172,6 +171,10 @@ export default function ExploreScreen() {
   }, [meet]));
   const featured = useMemo(() => (meeting?.keep ? { [meeting.island]: [meeting.id] } : undefined), [meeting]);
   const met = meeting ? home.residents.find((r) => r.species.id === meeting.id) : undefined;
+  // The island the label names (and the guide is for): the one in view, or, while an animal is met, its own (a follow takes the view out
+  // over its water, which may lie nearer the next island's middle than its own).
+  const metAt = meeting ? places.findIndex((place) => place.key === meeting.island) : -1;
+  const shown = places[metAt >= 0 ? metAt : over];
   // The island guide, for the island in view: who is on show, who waits, and how many are still to find.
   const found = useMemo(() => new Set(home.residents.map((r) => r.species.id)), [home.residents]);
   const guide = shown && isIsland(shown.key) ? guideFor(shown.key, shown.residents, lineups.get(shown.key), found) : null;
