@@ -4,6 +4,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView, type GestureTouchEven
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useDemoBannerHeight } from '@/components/demo/demo-banner';
 import { closeExplorer, rememberOrigin } from '@/components/home/explorer-origin';
 import { useMayKeep } from '@/components/home/explorer-keep';
 import { SanctuaryScene, type ExplorerScene } from '@/components/home/sanctuary-scene';
@@ -229,15 +230,18 @@ export default function ExploreScreen() {
 }
 
 /**
- * The window's size. On the web a page opened at /explore is rendered ahead as HTML with a window of 0 x 0, and hydrating it keeps the
- * HTML's style when the first render on the page gives another size (React does not patch styles while hydrating): the explorer stayed 0 x 0,
- * a blank page with only its buttons, for good. So while hydrating it gives what the HTML had, and React renders again with the real size
- * straight after (a store whose server snapshot differs from the client's). On a phone, and on the web after a tap, it is the size at once.
+ * The window's size, less the demo banner's height when it is up (the screen is laid out under it: at the window's own height the bottom
+ * of the explorer, with its zoom buttons, was pushed off the screen by that much). On the web a page opened at /explore is rendered ahead as
+ * HTML with a window of 0 x 0, and hydrating it keeps the HTML's style when the first render on the page gives another size (React does not
+ * patch styles while hydrating): the explorer stayed 0 x 0, a blank page with only its buttons, for good. So while hydrating it gives what the
+ * HTML had, and React renders again with the real size straight after (a store whose server snapshot differs from the client's). On a phone,
+ * and on the web after a tap, it is the size at once.
  */
 function useWindowSize() {
-  const window = useWindowDimensions();
+  const window = useWindowDimensions(), banner = useDemoBannerHeight();
   const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
-  return hydrated ? window : NO_SIZE;
+  const height = Math.max(0, window.height - banner);
+  return useMemo(() => (hydrated ? { width: window.width, height } : NO_SIZE), [hydrated, window.width, height]);
 }
 const noSubscription = () => () => {};
 const NO_SIZE = { width: 0, height: 0 };

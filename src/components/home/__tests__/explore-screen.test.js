@@ -103,6 +103,24 @@ test('it tells the scene which islands to build first and which kept picture of 
   expect(scene().watch).toBe(explorer.watch);
 });
 
+test('under the demo banner the explorer is the window less the banner, so its buttons at the bottom stay on screen; without it, the window', async () => {
+  const { useWindowDimensions } = require('react-native');
+  const { DemoBannerHeight } = require('@/components/demo/demo-banner');
+  const Probe = () => { probe.window = useWindowDimensions(); return null; };
+  const probe = {};
+  const rootStyle = () => styleOf(root.root.findByType('root'));
+  await act(async () => { root = create(<DemoBannerHeight.Provider value={84}><Probe /><ExploreScreen /></DemoBannerHeight.Provider>); });
+  expect(probe.window.height).toBeGreaterThan(84);
+  expect(rootStyle().height).toBe(probe.window.height - 84);
+  expect(rootStyle().width).toBe(probe.window.width);
+  // The zoom buttons are laid out from the bottom of that.
+  const controls = root.root.findAll((node) => node.type === 'View' && node.findAll((n) => n.props.accessibilityLabel === 'Zoom in').length > 0 && styleOf(node).position === 'absolute');
+  expect(styleOf(controls[controls.length - 1]).bottom).toBe(0);
+  await act(async () => root.unmount());
+  await act(async () => { root = create(<><Probe /><ExploreScreen /></>); });
+  expect(rootStyle().height).toBe(probe.window.height);
+});
+
 test('no tap gesture on the screen: one would count two quick pinches as a double tap and zoom in', async () => {
   await act(async () => { root = create(<ExploreScreen />); });
   expect(mockTapGestures).toBe(0);
