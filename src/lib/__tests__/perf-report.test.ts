@@ -15,6 +15,25 @@ describe('perf report', () => {
     expect(report.markAt('fonts-ready')).toBeUndefined();
   });
 
+  it('never has all of Home’s animals present before the first of them is drawn', () => {
+    const report = createPerfReport(() => 0);
+    // An empty island is complete at once; the demo log's animals are complete a little before the first frame draws one.
+    report.mark('home-animals', 1555);
+    report.mark('home-animals', 6500);
+    expect(report.markAt('home-animals')).toBeUndefined();
+    report.mark('home-first-animal', 6691);
+    expect(report.markAt('home-animals')).toBe(6691);
+    expect(report.markAt('home-first-animal')).toBe(6691);
+    // Kept: a later one is ignored, as for any milestone.
+    report.mark('home-animals', 9000);
+    expect(report.markAt('home-animals')).toBe(6691);
+    // In the usual order, as it comes.
+    const later = createPerfReport(() => 0);
+    later.mark('home-first-animal', 2300);
+    later.mark('home-animals', 4100);
+    expect([later.markAt('home-first-animal'), later.markAt('home-animals')]).toEqual([2300, 4100]);
+  });
+
   it('times the steps of an episode from its start, the first time each is reached, and keeps the latest few', () => {
     let t = 0;
     const report = createPerfReport(() => t);

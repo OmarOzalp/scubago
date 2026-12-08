@@ -4,6 +4,7 @@ import { create } from 'react-test-renderer';
 import { router } from 'expo-router';
 import { SanctuaryScene } from '../sanctuary-scene';
 import { useMarineModels } from '../three/use-marine-models';
+import { QUICK_EMERGE_SECONDS } from '../three/marine-swimmers';
 import { registerSeabedBake } from '@/lib/seabed-bake';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -227,7 +228,7 @@ test('on the Home card, a tap anywhere no animal takes opens the island full scr
   expect(root.root.findAll((node) => node.type === 'mesh' && typeof node.props.onClick === 'function')).toHaveLength(0);
 });
 
-test('each animal joins as soon as its own model is loaded, emerging from the deep where it is; the scene never waits for the slowest (no picture: a level the bundled one is not of)', async () => {
+test('each animal joins as soon as its own model is loaded, fading into view where it is; the scene never waits for the slowest (no picture: a level the bundled one is not of)', async () => {
   const residents = [logged('great-white-shark', 'shark'), logged('reef-manta', 'ray')];
   useMarineModels.mockReturnValue({ models: null, failed: false, retry: jest.fn() });
   await act(async () => { root = create(<SanctuaryScene {...props} level={2} residents={residents} />); });
@@ -241,11 +242,11 @@ test('each animal joins as soon as its own model is loaded, emerging from the de
   await act(async () => root.update(<SanctuaryScene {...props} level={2} residents={residents} />));
   const swimmers = root.root.findAllByType('swimmer');
   expect(swimmers.map((s) => s.props.model).sort()).toEqual(['great-white-shark', 'reef-manta']);
-  // The scene was on show: each comes into view at its place on the island, rising out of the deep blue (never popping in,
+  // The scene was on show: each comes into view at its place on the island, a quick fade up out of the blue (never popping in,
   // nor taking the long way in from beyond the view, as a newcomer at the end of another's turn does).
   for (const swimmer of swimmers) {
     expect(swimmer.props.motion.arrival(swimmer.props.lane)?.stage ?? 'arrived').toBe('arrived');
-    expect(swimmer.props.emerge).toBe(true);
+    expect(swimmer.props.emerge).toBe(QUICK_EMERGE_SECONDS);
   }
 });
 

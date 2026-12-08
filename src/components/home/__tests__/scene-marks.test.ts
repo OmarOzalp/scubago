@@ -25,3 +25,15 @@ test('whoever waits for a mark is let go when it is made, once, and at once if i
   await other;
   expect(seen).toEqual(['first', 'second', 'picture']);
 });
+
+test('“all its animals present” is never before “first animal drawn”: a scene complete before its first animal is drawn waits for it', () => {
+  // (the report is a module of its own: the same one the marks write to)
+  const { perfReport, perfMark } = require('@/lib/perf-report'); // eslint-disable-line @typescript-eslint/no-require-imports
+  perfReport.reset();
+  perfMark('home-animals');
+  expect(perfReport.markAt('home-animals')).toBeUndefined();
+  marks.markOnce('scubago:first-animal');
+  const first = perfReport.markAt('home-first-animal');
+  expect(first).toBeDefined();
+  expect(perfReport.markAt('home-animals')).toBeGreaterThanOrEqual(first);
+});

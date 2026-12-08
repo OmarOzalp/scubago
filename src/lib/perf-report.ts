@@ -21,6 +21,11 @@ export const MILESTONES = [
   ['explorer-built', 'Explorer: fully built (first open)'],
 ] as const;
 export type Milestone = (typeof MILESTONES)[number][0];
+/**
+ * Milestones that cannot come before another: Home's animals are all present only once one of them is drawn. One reached first waits (its latest
+ * time kept: the island may change before then, an empty one for the demo log's) and is kept at the other's time, if that is later, once it comes.
+ */
+export const MILESTONE_AFTER: Partial<Record<Milestone, Milestone>> = { 'home-animals': 'home-first-animal' };
 
 /** Something timed from its own start, and its steps (the first time each is reached): an explorer open, an island switch on Home. */
 export type EpisodeKind = 'explorer' | 'switch';
@@ -63,6 +68,8 @@ const quantile = (values: number[], q: number) => {
 
 export function createPerfReport(now: () => number = () => globalThis.performance?.now?.() ?? Date.now()) {
   const marks = new Map<Milestone, number>();
+  /** Milestones reached before the one they follow (MILESTONE_AFTER), and when. */
+  const early = new Map<Milestone, number>();
   const episodes: Episode[] = [];
   const open = new Map<EpisodeKind, Episode>();
   const scenes = new Map<string, SceneFrames>();
@@ -78,9 +85,17 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
   };
 
   return {
-    /** A milestone, kept the first time (later ones are ignored). */
+    /** A milestone, kept the first time (later ones are ignored), never before the one it follows (MILESTONE_AFTER). */
     mark(name: Milestone, at = now()) {
-      if (!marks.has(name)) marks.set(name, at);
+      if (marks.has(name)) return;
+      const after = MILESTONE_AFTER[name];
+      if (after && !marks.has(after)) { early.set(name, at); return; }
+      marks.set(name, after ? Math.max(at, marks.get(after)!) : at);
+      for (const [waiting, was] of early) {
+        if (MILESTONE_AFTER[waiting] !== name) continue;
+        early.delete(waiting);
+        marks.set(waiting, Math.max(was, at));
+      }
     },
     markAt: (name: Milestone) => marks.get(name),
     /** An episode starts (the latest of its kind is the one steps go to). */
@@ -134,7 +149,7 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
     counter: (key: string) => counters.get(key) ?? 0,
     counters: () => new Map(counters),
     /** For tests. */
-    reset() { marks.clear(); episodes.length = 0; open.clear(); scenes.clear(); counters.clear(); },
+    reset() { marks.clear(); early.clear(); episodes.length = 0; open.clear(); scenes.clear(); counters.clear(); },
   };
 }
 

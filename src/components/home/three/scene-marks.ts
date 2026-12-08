@@ -16,7 +16,10 @@ export type SceneMark =
   | 'scubago:explorer-frame' | 'scubago:explorer-animal' | 'scubago:explorer-built' | 'scubago:explorer-picture';
 
 const made = new Set<SceneMark>();
-/** The marks the performance report (src/lib/perf-report.ts) keeps as launch milestones. */
+/**
+ * The marks the performance report (src/lib/perf-report.ts) keeps as launch milestones. The first animal drawn is also when Home's animals can
+ * first be all present: the report keeps "all its animals present" (marked by the scene once all are in) no earlier (MILESTONE_AFTER).
+ */
 const MILESTONE: Partial<Record<SceneMark, Milestone>> = {
   'scubago:picture': 'home-picture', 'scubago:scene-frame': 'home-frame', 'scubago:first-animal': 'home-first-animal', 'scubago:scene-built': 'home-built',
   'scubago:explorer-frame': 'explorer-frame', 'scubago:explorer-built': 'explorer-built',
