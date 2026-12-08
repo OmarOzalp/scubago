@@ -137,6 +137,11 @@ export const OCEAN = {
     rise: 1.32, top: 1.48, edge: 1.8, foot: 2.75, wall: [1.96, 2.16] as readonly [number, number], isletWall: [1.84, 1.96] as readonly [number, number], drop: .6, height: -.212,
     // A living crest: two browns of the reef rock, then lime, ochre, rose and violet (in the order the seabed's mottle lays them).
     coral: ['#9A7A55', '#7D6A5E', '#9CCB5A', '#D9A441', '#D97A8C', '#9C7BD0'],
+    /**
+     * How much less of the water's colour the coral takes than the sand at its depth (0 as much, 1 none): it stands proud of the bottom,
+     * just under the surface, so its colours read clear through the water rather than washed to pastel.
+     */
+    clear: .75,
   },
   /**
    * The crest is never a neat ring: it wanders in and out (shelf reach), its outer edge is cut into
@@ -267,8 +272,8 @@ const smoothstep = (a: number, b: number, x: number) => {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 const noiseHash = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
-/** Smooth value noise in 0..1 with features about one unit across. */
-function valueNoise(x: number, z: number) {
+/** Smooth value noise in 0..1 with features about one unit across: the shaders' oceanNoise (ocean-mesh.ts), the same hash and blend. */
+export function valueNoise(x: number, z: number) {
   const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
   const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
   const a = noiseHash(ix, iz), b = noiseHash(ix + 1, iz), c = noiseHash(ix, iz + 1), d = noiseHash(ix + 1, iz + 1);

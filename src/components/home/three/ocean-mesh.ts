@@ -3,10 +3,10 @@ import {
   Uint16BufferAttribute, UnsignedByteType, Vector2, Vector3, Vector4, type Camera,
 } from 'three';
 import type { Habitat } from '@/lib/home';
-import { OCEAN, SLOPE_STRIDE, waterAbsorption, waveTerms, type OceanConfig } from '@/lib/ocean';
+import { OCEAN, SLOPE_STRIDE, valueNoise, waterAbsorption, waveTerms, type OceanConfig } from '@/lib/ocean';
 import type { OceanIsland } from '@/lib/seabed';
 import { DEPTH, depthTexels, OCEAN_REGIONS, waterVertices } from '@/lib/seabed-depth';
-import { hash, type WaterExtent } from '@/lib/seabed-lattice';
+import type { WaterExtent } from '@/lib/seabed-lattice';
 import { animalKeyInView } from './animal-shading';
 import { holdStill } from './static-matrix';
 
@@ -274,6 +274,27 @@ export type DepthField = ReturnType<typeof buildDepthField>;
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+const mottle = new Color();
+/** How many points across (and down) a lite map texel the crest's coral is sampled at: its mottle is about a texel across, so one would speckle. */
+const CORAL_SAMPLES = 3;
+/**
+ * The crest's coral as the seabed's shader paints it (oceanCoral: the same noise, stops and order, `corals` its colours, linear) averaged
+ * over the lite map's texel at (x, z), `across` by `down` units, into `out`: what the full tier shows there, seen a texel at a time.
+ */
+function coralOver(x: number, z: number, across: number, down: number, corals: readonly Color[], out: Color) {
+  out.setRGB(0, 0, 0);
+  for (let si = 0; si < CORAL_SAMPLES; si++) for (let sj = 0; sj < CORAL_SAMPLES; sj++) {
+    const px = x + ((si + .5) / CORAL_SAMPLES - .5) * across, pz = z + ((sj + .5) / CORAL_SAMPLES - .5) * down;
+    mottle.copy(corals[0]).lerp(corals[1], smooth(.3, .7, valueNoise(px * 6, pz * 6)));
+    mottle.lerp(corals[2], smooth(.5, .72, valueNoise(px * 5 + 3.7, pz * 5 + 3.7)));
+    const bloom = valueNoise(px * 4 - 5.1, pz * 4 - 5.1);
+    mottle.lerp(corals[4], smooth(.6, .8, bloom)).lerp(corals[5], smooth(.36, .18, bloom) * .9);
+    mottle.lerp(corals[3], smooth(.62, .85, valueNoise(px * 3 + 8.2, pz * 3 + 8.2)) * .8);
+    out.r += mottle.r; out.g += mottle.g; out.b += mottle.b;
+  }
+  return out.multiplyScalar(1 / (CORAL_SAMPLES * CORAL_SAMPLES));
+}
+
 /**
  * Lite tier: everything static about the ocean, baked once per level and set of
  * islands into one small texture: the seabed seen through the water, with the average
@@ -293,6 +314,7 @@ export function buildLiteOceanMap(field: DepthField, config: OceanConfig = OCEAN
   const [shallow, mid, deep, wetSand, shallowSand, patch] = Array.from({ length: 6 }, () => new Color());
   const bed = new Color(), water = new Color(), foam = linear(config.palettes.island.foam);
   const corals = config.reefCrest.coral.map(linear), coral = new Color(), absorb = [0, 0, 0];
+  const { x0, z0, width: across, depth: down } = field.area, texel = { x: across / columns, z: down / rows };
   for (let k = 0; k < columns * rows; k++) {
     const r = source[k * 4] / 255, g = source[k * 4 + 1] / 255, b = source[k * 4 + 2] / 255, a = source[k * 4 + 3] / 255 * 2;
     // This texel's water: its islands' palettes, by their shares.
@@ -311,12 +333,12 @@ export function buildLiteOceanMap(field: DepthField, config: OceanConfig = OCEAN
     // Same decoding and color math as DEPTH_GLSL, seabedFragment and waterFragment.
     const depth = r * r * DEPTH.maxDepth, wet = depth - g * .2, under = Math.max(0, wet);
     water.copy(shallow).lerp(mid, smooth(0, midStop, depth)).lerp(deep, smooth(midStop * .5, deepStop, depth));
-    // The Coral Reef's coral, mottled texel by texel, and its surf, held still.
-    coral.copy(corals[Math.floor(hash(k % columns, Math.floor(k / columns)) * corals.length)]);
+    // The Coral Reef's coral, the full tier's mottle over this texel (none worked out where there is none), and its surf, held still.
+    if (a > 0) coralOver(x0 + (k % columns + .5) * texel.x, z0 + (Math.floor(k / columns) + .5) * texel.z, texel.x, texel.z, corals, coral);
     bed.copy(wetSand).lerp(shallowSand, smooth(-.02, .18, wet)).lerp(patch, b * config.seabedPatches).lerp(coral, Math.min(1, a) * .92);
-    // Seen through the water's own hue (Beer-Lambert), then fading into the water's colour with depth.
+    // Seen through the water's own hue (Beer-Lambert), then fading into the water's colour with depth (the coral less: reefCrest.clear).
     bed.setRGB(bed.r * Math.exp(-under * absorb[0]), bed.g * Math.exp(-under * absorb[1]), bed.b * Math.exp(-under * absorb[2]))
-      .lerp(water, (1 - Math.exp(-depth / seabed)) * (1 - .5 * Math.min(1, a)));
+      .lerp(water, (1 - Math.exp(-depth / seabed)) * (1 - config.reefCrest.clear * Math.min(1, a)));
     const surf = Math.max(0, a - 1) * .7 * smooth(.22, .06, depth);
     water.lerp(foam, surf);
     const alpha = Math.max(surf, (clearShallow + (clearDeep - clearShallow) * smooth(0, deepStop, depth)) * smooth(0, config.shoreClearDepth, wet));
@@ -658,8 +680,8 @@ void main() {
   // Seen through the water's own hue (Beer-Lambert: red fades first), so the shallows glow aqua rather than milky.
   sand *= exp(-max(depthAt.y, 0.0) * water.absorb);
   // The deeper the seabed, the more it disappears into the water color.
-  // (the crest's coral stands proud of the bottom, just under the surface: half as much of the water over it)
-  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - .5 * reef);
+  // (the crest's coral stands proud of the bottom, just under the surface: less of the water over it, OCEAN.reefCrest.clear)
+  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef);
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
