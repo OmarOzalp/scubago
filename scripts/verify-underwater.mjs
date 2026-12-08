@@ -19,7 +19,7 @@ import { MARINE_SIZE, MIN_TAP, TAP_SHAPES, tapTarget } from '../src/components/h
 import { disposeSkeletons } from '../src/components/home/three/skeleton-dispose.ts';
 import { oceanScale, VIEW_SPAN } from '../src/lib/steering.ts';
 import { createMarineMotion } from '../src/lib/marine-motion.ts';
-import { sampleDive } from '../src/lib/ocean-depth.ts';
+import { DIVE_CYCLE, DIVE_DEPTH, PASS, sampleDive, SWIM_LEVEL } from '../src/lib/ocean-depth.ts';
 import { buildKelpGeometry, KELP_DETAIL } from '../src/components/home/three/kelp-geometry.ts';
 import { KELP, kelpPlants } from '../src/lib/kelp.ts';
 import { buildSeagrassGeometry } from '../src/components/home/three/seagrass-geometry.ts';
@@ -430,7 +430,10 @@ for (const lite of [false, true]) {
   // And so for every animal, at the bottom of its dive, pitched and rolled any way (the sunfish
   // swims on its side), and larger than any is drawn.
   let lowest = Infinity;
-  const deepest = Math.min(...Array.from({ length: 380 }, (_, k) => sampleDive(k / 10, 0, 1).y)) - .3;
+  // (the deepest a dive goes: a sounder's sound-out, which comes on every second cycle, so two whole cycles of one)
+  const bottom = Math.min(...Array.from({ length: 2 * DIVE_CYCLE * 10 + 1 }, (_, k) => sampleDive(k / 10, 0, 1, true).y));
+  assert(bottom === SWIM_LEVEL - DIVE_DEPTH, `the deepest a sound-out goes is y ${bottom}, not a whole dive (${SWIM_LEVEL - DIVE_DEPTH})`);
+  const deepest = bottom - .3;
   for (const name of MODELS) {
     const animal = new Group().add(clone((await loadModel(name)).scene));
     for (const pitch of [-.22, .22]) {
@@ -449,7 +452,8 @@ for (const lite of [false, true]) {
 // Slender animals' tap targets (tap-target.ts): an invisible oval over the body, at least 28 pt across
 // on a phone at the first level's zoom and at the last level's (the camera pulls back as the ocean
 // grows), reaching beside the body but not far past the target, and moving with the animal: a dolphin
-// pitched nose up, out of the water in a leap, is tapped on its body just the same.
+// pitched nose up, out of the water in a leap, is tapped on its body just the same, and so is one at the
+// bottom of a deep pass (still drawn, darker below the others: ocean-depth.ts).
 {
   const width = 390, height = 362, raycaster = new Raycaster();
   for (const level of [1, 6]) {
@@ -465,7 +469,7 @@ for (const lite of [false, true]) {
     for (const name of ['bottlenose-dolphin', 'reef-fish', 'great-barracuda', 'golden-jellyfish']) {
       const size = MARINE_SIZE[name], instance = clone((await loadModel(name)).scene), target = tapTarget(instance, size, scale);
       assert(target, `${name}: slender, so it gets a tap target`);
-      for (const [pitch, y] of [[0, -.8], [-1, .2]]) {
+      for (const [pitch, y] of [[0, -.8], [-1, .2], [.1, SWIM_LEVEL - PASS.depth * DIVE_DEPTH]]) {
         const group = new Group().add(instance);
         const mesh = new Mesh(new CircleGeometry(1, 16));
         mesh.visible = false;

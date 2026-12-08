@@ -84,17 +84,20 @@ of them decide from the same snapshot:
   roaming course gently either way over `weavePeriod`, so the hammerhead and the
   dolphin swim in curving arcs. The island, the frame and the other animals are
   weighed after it, so a meander never takes an animal closer to anything.
-- **Dives.** Animals that are deep on a dive (`src/lib/ocean-depth.ts`) are passed
-  over; others start making room about 6 s before one resurfaces. The renderer
-  runs the dive cycle on the school's clock, so the two always agree.
-- **Breathing.** Air-breathers (the dolphin, `breathe`) come up to the surface now and
-  then: every 26 s, staggered by lane, the dolphin rises for 3.2 s at a shallow angle,
-  stays up for 1.8 s with its middle 0.2 below the calm surface (its dorsal fin
-  breaks the surface and its back just stays under), then sinks back for 3.2 s. A
-  breath is skipped unless the dolphin stays up in the water for all of it, so it
-  never rises next to a dive. The rise is smooth (no jumps), and `pitch` tips its
-  body up and down with it. Now and then a breath becomes a leap clear of the water
-  (see [Leaps](#leaps)).
+- **Dives.** Every open-water animal stays in sight: its dives are deep passes, a darker, bluer body
+  under the others, and only the sounders sound out of sight, one group at a time, on every second
+  cycle (see [Dives, deep passes and breaths](#dives-deep-passes-and-breaths)). A pass counts for the
+  others as an animal in sight; one out of sight is passed over, and the others start making room
+  about 6 s before it comes back. The renderer runs the dive cycle on the school's clock, so the two
+  always agree.
+- **Breathing.** Air-breathers (`breathe`: the dolphins, whales, seals, sea lions, the dugong, the
+  tarpon, the iguana and, since steady-cast, the turtles) come up to the surface now and then: the
+  dolphin rises for 3.2 s at a shallow angle, stays up for 1.8 s with its middle 0.2 below the calm
+  surface (its dorsal fin breaks the surface and its back just stays under), then sinks back for
+  3.2 s. Breaths keep time with the dive cycle, and one is skipped unless the animal stays up in the
+  water for all of it, so it never rises next to a dive. Each breath leaves a ring on the water. The
+  rise is smooth (no jumps), and `pitch` tips its body up and down with it. Now and then a breath
+  becomes a leap clear of the water (see [Leaps](#leaps)).
 - **Groups.** Dolphins come as pods, and a few other species in pairs or small shoals
   (see [Groups](#groups)). The species' own animal leads and steers for the group,
   with a footprint wide enough for all of it; the others follow in loose places of
@@ -403,16 +406,142 @@ So the reef's own animals (the octopus, the cuttlefish, the moray) and the tuna 
 reach, read and clear the bottom exactly as it is drawn (`Seabed.exact`: the very triangles of the water's seabed, found in a
 grid of lists).
 
-**Diving.** A dive no longer sinks an animal into the seabed: it sinks as far as the water under it leaves it (drawn, less half its margin, since what is drawn is not where the last step put it)
-(`sink`, from `room`, easing as the bottom rises under it), and fades out of sight where it is when there is no more
-room, in the same time as before. An animal on a dive is still passed over by the others (it is faded).
+**Diving.** A dive never sinks an animal into the seabed: it sinks as far as the water under it leaves it (drawn, less half its margin, since what is drawn is not where the last step put it)
+(`sink`, from `room`, easing as the bottom rises under it); a sound-out fades out of sight where it is when there is no more
+room, in the same time. How far a deep pass may sink for what is drawn of it (`reach`) is in
+[Dives, deep passes and breaths](#dives-deep-passes-and-breaths).
+
+## Dives, deep passes and breaths
+
+The cast stays on stage (plan item steady-cast): every open-water animal is in sight nearly all the time, its dives are passes
+under the others, and the few that go out of sight do it one at a time, right after a breath, and come back up near where they
+went down. The dive itself is `src/lib/ocean-depth.ts`; deciding, judging and breathing are in `src/lib/marine-motion.ts`.
+
+- **The cycle.** 80 s (`DIVE_CYCLE`). An animal is up in the water for 0.8 of it with two species on the island and 0.65 with
+  eight (`sampleDive`'s share, following the number of species as it eases, so no dive jumps as one joins). Each lane's cycle is
+  offset by its number's binary digits reversed behind the point (`laneOffset`: 0, .5, .25, .75, .125, ...), so lanes 0 to 7 go
+  down exactly an eighth of the cycle (10 s) apart, each new lane in the middle of the widest gap. (The golden ratio put lanes 0
+  and 5, and 2 and 7, under a tenth of the cycle apart; with the old 38 s cycle up only 35% of the time with eight species, groups
+  of three to five went down within two seconds and came back as a clump.)
+- **Deep passes.** The rest of each cycle an animal passes deep: down to half a dive (`PASS.depth`, 0.83 units) over 5 s, along
+  there, and back up, drawn all the while (its `fade` is 0, its opacity never under `PASS.opacity`, 0.85): a darker, bluer body
+  under the others (the water's own tint by depth), tapped on its body as ever. It counts for the others' lanes as an animal in
+  sight. Breaths, leaps, pauses, barrel rolls and the great white's charges wait for it as for a dive (their checks read how deep
+  it is, not how much of it is seen).
+- **Where a pass is drawn.** Sunk, a body is drawn nearer the viewer (`apparentShift`: half a unit for every unit down): on the
+  island's far side toward the island, on its near side toward the bottom of the view. Its apparent shift follows the pass, so its
+  island, frame and clear-view checks, its lanes and the reef's view of it all see where it is drawn. How far it may sink
+  (`reach`, `viewReach`, looked at every 3 steps while a dive is due) keeps what is drawn of it no nearer the shore than its island
+  clearance, no nearer the shallows it keeps off than its swimming does, over water no shallower than half a unit (the reef's
+  crest, drawn where it is), inside its clear view (outside it, it does not sink at all), and no farther out in the level's frame
+  than 0.93 of it (`REACH.frame`), unless its swimming has it there already: a pass never draws a big body out against the frame.
+  All of it is judged from where the body is drawn at its swimming height, not where the pass has it now (the shallows check took
+  the place the pass already had it, so its reach shrank as it sank). The bottom of a pass still rises and falls as the body swims
+  on, by about half a unit at level 1 and a third at level 5 (the median pass), because the room it has under it changes along the
+  way: the shore, the water's depth, its clear view, the frame and the bodies over and under it. In the explorer, whose frame has no haze at its edges, it also sinks no farther into the
+  frame's outer tenth than its swimming takes it (`REACH.edge`). Where there is less room the whole pass is shallower, and it rises
+  back no quicker than half a unit a second. It never sinks down into another animal drawn under it on screen (it stays
+  `UNDER_CLEAR`, 0.35, above it), and one passing under another it overlaps keeps 0.35 below it until past (`holdUnder`): a pass
+  goes under the others or over them, never through, and far enough apart to be drawn one over the other. `swim-depth.test.ts`
+  checks the drawn place of every pass on every island at every level. Big bodies at level 1 (the scratch simulation of six of
+  them, 300 s) are drawn on the frame's edge (over 0.93 of it) as often as they swim there, a pass adding nothing: the manta
+  67% of the time (76% and 70% at 60 and 30 steps a second in wave 1's 0423ec4), the green turtle 60% (61–62%), the oceanic
+  whitetip 41% (39–41%), the grey reef shark 41–42% (37–40%), the whale shark 54% (47–51%), the whitetip reef shark 31% (23–24%),
+  the near arc 67.8–68.0% (67.3–67.5%). The whale shark and the whitetip reef shark swim out to the frame more than in 0423ec4
+  because every animal now counts for the others' lanes all the time (half of them used to be faded out of them) and the passer
+  swings wide; with the cast's spacing off (see [The cast on the card](#the-cast-on-the-card)) the whitetip is there 38% of the
+  time. The same holds in the explorer (1200 s): its big bodies swim at its top or bottom edge 14.4–14.8% of the time and in its
+  outer tenth 39.7–40.9% (0423ec4: 13.4% and 38.9%), the same where they are drawn; spread round their island as on Home they
+  would be at 13.7–14.0% and 38.8–39.1%, but over the four minutes `marine-view.test.ts` pins (13% and 40%) they swam the edges
+  more (14–16%), so the explorer's islands keep their own pace.
+- **Sound-outs.** A sounder (`Movement.sounds`: the humpback, sperm whale, orca, dolphins, sea lion, harbor seal, dugong and the
+  four turtles) sounds out on every second cycle instead of passing: from 0.825 of the way through the cycle (`SOUND`, the same
+  however crowded), 14 s down out of sight. Lanes 0 to 3 sound out on even cycles and 4 to 7 on odd ones (`soundingCycle`), which
+  spreads an island's sound-outs round the two; as its cycle begins a group decides (`decideSound`, on the steps, so the same at
+  any frame rate) and never sounds out within 2 s of another group's sound-out decided before it, in the scene's first 30 s, or
+  while arriving or leaving (`SOUNDING`). Turns are fair: no one share of the cycle spreads eight lanes' sound-outs evenly over
+  the two cycles (lanes 0 and 7 begin theirs 10 s apart, the others 20 s), so a group that gave up its last sound-out for another's
+  goes first the next time the two would meet, and the other skips that cycle. Two sounders that close take turns, each sounding
+  out once every four cycles (320 s), instead of lane 7 never sounding out at all. A sound-out lasts the rest of its cycle from
+  `SOUND.start` (`SOUND.seconds` follows from it). Below a pass's depth it eases to half its cruise, so it comes back up within about 2.5
+  units of where it went down (1.5 to 2.4 in the sims, against 4 to 8 for the old dives). A pod's members go down 1.4 s apart
+  (`DIVE_STAGGER`), so no more than two of them go out of sight, or come back, in any two seconds.
+- **Breaths.** An air-breather's breaths keep time with its dive cycle (`breathCycle`, `BREATHS`): as many a cycle as fit `every`
+  apart (one at least), the first 2 s into it, those that would meet a pass or a sound-out skipped. A sounder's last breath before
+  a sound-out ends as it goes down (a pod's members one after another, `stagger` apart; never a leap on that breath). So every
+  breather comes up at least once in every two minutes it is not sounding out. The turtles breathe now, once a dive cycle (80 s:
+  any `every` from 40 to 80 s fits one breath a cycle), and on a sounding cycle again just before going down: the green turtle
+  rising over 3.4 s, 2.6 s up with its middle 0.12 below the surface; the hawksbill and the loggerhead the same; the leatherback
+  rising over 4 s. (Their `every`, 50 to 70 s, is how often they would like to breathe; the cycle rounds it to one breath.)
+- **Rings.** Each breath leaves one ring of foam on the water as it first comes 0.85 of the way up (`BREATH_RING`), sized by the
+  body (0.3 for the smallest to 0.65 from a whale's half length). `MarineSplashes` draws them with the leaps' splashes from one
+  pool of 12 (`SPLASH_POOL`, each kept `SPLASH_LIFE`, 1.1 s): a new splash takes a spent place, and with none spent a breath's
+  ring is left out rather than overwrite a leap's splash still on the water. Lite draws the rings without droplets; with reduced
+  motion the simulation is still and none come.
+- **The renderer** (`animated-marine.tsx`) fades a body by its dive's `fade`. In the explorer, on an island off the focus
+  (`IslandFocusContext`, island-focus.ts), a deep pass fades the body out going down and it is not drawn at the bottom, as the old
+  dives were, easing over a second as the focus moves: that island's animals are small at the edge of the view. Home's one island
+  is always in focus. A body passing deep under another that is drawn over it on screen (the pose's `covered`: their footprints
+  overlap) rests its swimming strokes until it is out from under (its rig and clip are not stepped), and on the lite tier it is
+  faded out the same way and not drawn while covered: it is mostly hidden there, and an emulated or weak GPU is spared a skinned
+  body. Its rig's sinking speed comes from its dive's height the frame before, so each body asks the motion for its dive once a
+  frame, and the dive it gets is the one the motion made for that call (nothing more is made for it).
+
+Measured with a scratch simulation of the demo log's Home (its eight species, the tuna school and its turns, 300 s, 4 samples a
+second; levels 1 and 5, at 60 and 30 steps a second), before (fb227db, and wave 1's 0423ec4) and after:
+
+| | fb227db | 0423ec4 | Now |
+| --- | ---: | ---: | ---: |
+| Open-water animals in sight (opacity over 0.5) | 53% | 52–53% | 100% |
+| Changes to who is in sight and in view a minute, turns aside | 26 | 26–27 | 0.2 |
+| Samples with 2 or fewer animals in sight | 14–19% | 13–20% | 0% |
+| Most animals fading out, or back, within 2 s (turns aside) | – | 5 | 0 (out), 1 (back) |
+| Widest arc round the island with nobody in sight: median, and share over 180° | – | 176–183°, 49–52% | 88–92°, 0% |
+| Samples with at most 2 pairs of footprints overlapping on the card | 59–68% | 61–73% | 12–31% |
+| … pairs of different species only | 92–93% | 90–94% | 75–83% |
+| … of different species within 0.3 of each other's depth | 98–99% | 98–99% | 99–100% |
+| Samples with 4 or more animals each within a body length of another | 18–25% | 21–23% | 45–54% |
+| … 4 or more different species among them | – | 0.1–5% | 0.3–4% |
+
+### The cast on the card
+
+Keeping every animal in sight puts about twice as many bodies on the card as the dives left (ten at level 1, on a ring of deep
+water some 28 units round), so the cast has to keep apart where it is drawn rather than by going out of sight:
+
+- **Spread round the island** (`SPACING`, in steer(), on Home's card). Every group's leader going the same way round as others
+  eases its pace toward the middle of the free water between the one ahead of it and the one behind (nose to tail along the way
+  round, a group's tail its last follower's): up to 40% slower, or up to 25% quicker but never past the top of its own cruising
+  pace (its swing and surge), in full where the free water on one side is one and a half times the other's, eased over half a
+  second. Those going the other way round pass through quickly and are left out, and everyone keeps the pace they have while a
+  leap is under way (its room was judged with them going on as they were). Without it the cast bunched on one side of the ring,
+  the empty arc a median of 113–134° with everyone in sight; with it, 88–92°. Weaker spacing was measured and does not do it: at
+  15% either way, four species bunched within a body length 21–24% of the time at level 1 (13–14% at level 5), against 0.3–4%
+  now (three seeds). Its strength was chosen against the tests that pin how the swimming looks as well (the grey reef shark's
+  lean, the dolphins' leaps clear of every other body, their leaps on a busy surface): these are single runs, and settings a
+  little either side failed one of them by a hair. The explorer's islands keep their own pace (see
+  [Where a pass is drawn](#dives-deep-passes-and-breaths)). On the breathers' Home (a pod of dolphins, three turtles, a manta, a
+  grey reef shark, a whale shark and a humpback) four species never bunch, at level 1 or 5 (0423ec4: 0.2% and 0%).
+- **Part in depth where they cross** (`PART`, `part`). As two groups' animals' footprints, where each is drawn, come within 0.6
+  of each other, the higher rises up to 0.2 and the lower sinks up to 0.35, so one is drawn passing over the other, never through
+  it at its depth; a deep pass keeps `UNDER_CLEAR` (0.35) from the body over or under it the same way. Different species
+  overlapping at one depth (within 0.3) went from at most two pairs in 82–96% of samples to 99–100%.
+
+What is left is mostly by design: one animal passing deep under another, and a group's members side by side (the bumphead herd's
+three pairs alone overlap 60–90% of the time, squeezed into the reef's narrow deep ring). The plan's targets as written (at most 2
+overlapping pairs of any kind in 90% of samples, never 4 animals within a body length of each other) count those and are not met:
+12–31% and 45–54% of samples. They cannot be with about ten bodies in sight at level 1: even spacing at 40% either way (an animal
+at 1.4 times its cruise) left four bodies within a body length of one another across species in 32% of samples at level 1 (now
+33–34%), a herd and one other animal passing it being four. The test that
+guards the cast (`marine-motion.test.ts`, "the cast keeps apart on the card") pins what can be: different species overlapping at
+one depth at most two pairs at a time in 95% of samples or more, and four or more different species bunched no more often than
+0423ec4 plus five points (10% at level 1, 5% at level 5), on the demo log's Home at levels 1 and 5 and at 60 and 30 steps a second.
 
 ## Groups
 
 A species that swims in a group is still one species: one discovery, one of the
 animated species (`MAX_ANIMATED`), one tap destination (every member opens its page)
 and one slot in the dive schedule. Its extra members come from a budget of their own
-(`GROUP_BUDGET`: 6 extra animals, 3 where the GPU is emulated), given to the dolphins'
+(`GROUP_BUDGET`: 4 extra animals, 3 where the GPU is emulated; 6 before every animal stayed in sight), given to the dolphins'
 pods first, then the sea lions, a jellyfish swarm (alone, a jellyfish is hardly one),
 hammerheads and lemon sharks, eagle rays, trevally packs and tarpon, barracuda schools and shoals. Each visit picks the group sizes
 afresh within each species' range (`GROUP_SIZES` in `src/lib/marine-groups.ts`):
@@ -457,9 +586,11 @@ member has its own tail phase and depth (`depthSpread`).
 - **Along the shore.** A place that would put a follower inside its island clearance
   moves out to the clearance, and the group then swings its places to the open side.
 - **Breathing.** Members breathe one after another, `stagger` seconds apart (2.4 s for
-  dolphins), and a third member now and then stays under for a breath (`skip`).
-- **Dives.** The group dives on its leader's cycle, each member 0.8 s after the one
-  before, so a pod sinks one by one.
+  dolphins), those before a sound-out too, and a third member now and then stays under for a
+  breath (`skip`).
+- **Dives.** The group passes deep and sounds out on its leader's cycle, each member 1.4 s
+  after the one before (`DIVE_STAGGER`), so a pod sinks one by one and never three of it go out
+  of sight within two seconds.
 
 | | Dolphin pod | Hammerhead school | Reef-fish shoal |
 | --- | --- | --- | --- |
@@ -801,9 +932,8 @@ blue around it: the largest clearances and roams of any animals here.
   rolling lazily onto one side, and comes up to breathe (2 s at the surface) every 30 s.
 - The **sperm whale** is the least inclined to turn of all (`turnRate` 0.15, `patrol` 0.5,
   holding a line), swims deepest, and rests at the surface longest at each breath (3.2 s, every
-  34 s). A breath only comes when it fits wholly between two dives, the whales' long ones less
-  often than the dolphin's: alone, a humpback breathes about nine times in ten minutes and a
-  sperm whale six; among six animals (shorter stretches up in the water), five and two.
+  34 s). Breaths keep time with the dive cycle: two a cycle, and a third before each sound-out, so
+  alone each breathes about 19 times in ten minutes, every half minute or so.
 - The **oceanic whitetip** cruises slowly and persistently high in the water, meandering
   (`weave` 0.16 rad over 17 s), its great pectorals held out. It shadows the tuna school, which
   keeps clear of it and startles when it comes close (`SCHOOL_REACTIONS`: threat 0.55).
@@ -882,9 +1012,13 @@ start above their bands.
 | The island higher or lower on the card | `CARD_FOCUS_Z` (0.3–0.7) | Re-check the far and near bands with the framing script, and re-make the starter picture |
 | A stalled animal freed sooner or later | `STALL.window`, `ratio`, `push`, `long` | Steps of a fixed length: the same at any cadence |
 | Leaning into turns | `BANK.floor`, `floorTurn`, `lead`, `BANK_SLEW` | A species' `bankMax` still caps it |
-| Turns more or less often | `TURNS.every` (s), `TURNS.jitter` | Keep `TURNS.leave` longer than a leaver takes to swim out of view (8–25 s) |
+| Turns more or less often | The casting director's timing (`TURNS` in `src/lib/swimming.ts`) | See `docs/island-cast.md` |
 | Curvier, wandering paths | raise `weave` (0.15–0.35 rad) or lower `weavePeriod` | Above about 0.4 an animal starts to look lost |
-| More or fewer breaths | change `breathe.every` (s between breaths) | Breaths that would meet a dive are skipped |
+| More or fewer breaths | change `breathe.every` (s between breaths) | As many a dive cycle as fit that far apart, one at least; those that would meet a pass or sound-out are skipped |
+| Longer or shorter spells up in the water | `DIVE_CYCLE`, and the share in `sampleDive` (.8 − .15 × crowding) | Every animal stays in sight through a pass whatever the share |
+| Deeper or shallower passes | `PASS.depth` (share of a dive), `PASS.opacity` | Deeper draws a passer farther toward the viewer: `viewReach` caps it where there is less room |
+| Who sounds out, and how | `Movement.sounds`, `SOUND` (start, seconds), `SOUNDING` (first, gap, slow) | Longer sound-outs come up farther from where they went down; keep two of them apart |
+| Bigger or smaller breath rings | `BREATH_RING` | One ring a breath, from the pool of `SPLASH_POOL` |
 | A higher or lower breath | change `breathe.clearance` (its middle below the calm surface) | Below about 0.15 the dolphin's back breaks the surface; above 0.3 its fin stays under |
 | More or less pitch with climbs | `pitch` (rad per unit/s of rise) | Capped at 0.22 rad either way |
 | More or fewer leaps | `DOLPHIN_BREACH.chance` (per breath), `cooldown` (s per pod) | A leap also needs room; crowded, low-level scenes leap least |
@@ -947,6 +1081,28 @@ haze band, each animal's frame no lower than its clear view, a charge sliding to
 step: interleaved with base and the version before them (best of three runs of 300 s, twice, at 60 steps a second, on a machine
 running other tests), 118–119 µs at level 1 against 111–114 on base and 110–114 before, and 92–100 against 93–94 and 94–95 at level 5.
 
+Keeping every animal in sight (see [Dives, deep passes and breaths](#dives-deep-passes-and-breaths)) costs on both sides. The
+simulation: the demo log's Home (as above, best of three runs of 300 s, interleaved) takes about 160 µs a step at level 1 against
+113–125 before, and 124 against 103–104 at level 5, because every animal now counts for the others all the time (half of them
+used to be out of the lanes, faded) and a pass's reach and holds are looked after; each animal's dive and presence are worked out
+once a step for all that ask. Keeping the cast apart on the card (spreading round the island and parting in depth) costs
+little beside that, within the noise of the measurement (best of three, two rounds alternating): 166–177 µs a step at level 1
+against 153–169 before it (136–149 in wave 1), and 121 against 121–143 at level 5 (99–107).
+
+The renderer draws about twice the animals on Home: at a sampled frame 10–11 against wave 1's 6, as many draw calls and
+triangles (27–29 and 84–88k, against 29 and 92k at that frame), every one of them skinned. On the software renderer (390 × 844,
+quality governor off, three runs alternating with wave 1's merge and the branch before the review's fixes; built before the
+cast's spacing was settled, which draws the same) Home's frames take a
+mean of 65.4–70.8 ms against 55.8–57.9 (wave 1) and 65.8–67.9 (before the fixes), a median of 66.6–66.9 ms against 50.4–54.9 and
+66.6–66.7: the software renderer skins every vertex on the processor, so each body costs it far more than a phone's GPU, but the
+cost is real, and nothing the review's fixes do takes it back on the full tier. What does: a pass covered by another body on
+screen rests its rig and clip (the processor's share), and on the lite tier, which emulated and weak GPUs and the quality
+governor's lower rungs use, it is not drawn while covered. Fading every pass out again would take the cost back with the cast;
+that trade is the owner's to make. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
+median of 165.5–165.6 ms against 166.0–167.2, two runs each) with as many triangles (294k against 294k). The breaths' rings share
+the leaps' two instanced draws, drawn only while one is on the water. Each body now asks the motion for its dive once a frame (it
+asked twice), and the dive it gets is made for that call, not copied again.
+
 The reef's simulation costs about 2–3 µs per step for an octopus or a cuttlefish and 1 µs for a
 moray (Node), plus the open water's animals as visitors; its rocks are found once per level and
 count. Each reef animal is one skinned draw call (1,320–1,820 triangles), and the rocks are one
@@ -1006,8 +1162,8 @@ The tests cover:
   tenth of the time they are seen in their own haze on every side, at 60 and 30 steps a second;
 - a great white passing a whale shark;
 - nimbler animals making more room;
-- the preview pair never meeting at the same depth;
-- a crowd of eight rarely clashing, and the eight species together;
+- the preview pair never meeting at the same depth, and a crowd of eight rarely clashing, and the eight species together:
+  judged where each is drawn and how deep, a deep pass included (it is in sight);
 - the dolphin breathing: brief, just below the surface, and never next to a dive;
 - leaps (`breach.test.ts`): one smooth arc, rare and decided once (the same leaps at 20
   and 60 fps), only with room (island, frame, the clear view, other animals, no dive),
@@ -1019,10 +1175,14 @@ The tests cover:
 - the growing ocean (`ocean-growth.test.ts`): the scale at every level, animals and the
   school in view and off the island at all six levels, a level change easing without
   moving anyone, and animals using the extra room.
-- turns (`swimming.test.ts`, `marine-arrival.test.ts`): round robin over everyone, a featured
-  species kept, no other animal moved by a turn (positions continuous across it), the leaver
-  swimming out past the edge of the view and gone, the newcomer coming in from beyond it, pods
-  and the reef's animals taking turns too.
+- turns: see `docs/island-cast.md` (the casting director: `swimming.test.ts`, `marine-arrival.test.ts`).
+- dives (`ocean-depth.test.ts`): lanes an exact eighth apart; for 2 to 8 lanes over ten minutes, no non-sounder ever fainter than
+  0.85, sounders at most one out of sight at a time and none back within 4 s of another, and no opacity jump as a species joins;
+  sound-outs on every second cycle, a whole dive down. In `marine-motion.test.ts`: every turtle breathing at least twice in four
+  minutes, every breather at least once in two minutes of not sounding out, one ring a breath, the same at 20 and 60 fps;
+  sound-outs one at a time, none in the first 30 s, each coming up within 2.5 units. In `swim-depth.test.ts`: a deep pass drawn
+  where the swimming keeps the animal on every island at every level. In `breach.test.ts`: a leap's re-entry splash never dropped
+  from the pool however many breaths ring round it.
 
 - the reef (`reef-life.test.ts`): the open water's animals and the school moving exactly as
   they would without reef animals; each reef animal keeping to its habitat at levels 1 and 6
@@ -1056,8 +1216,10 @@ touching the open water's programs.
 
 - With six to eight large animals, the water ring (about 2.5 units wide on the
   sides) is too narrow for every pass to go side by side. Some passes overlap with
-  one animal clearly above the other. The dive cycle hides a third or more of a
-  large school at any moment, which keeps most scenes uncluttered.
+  one animal clearly above the other. Since every animal stays in sight through its dives, the
+  card shows more overlapping bodies than when dives hid a third to a half of them (see
+  [Dives, deep passes and breaths](#dives-deep-passes-and-breaths)): the plan's overlap target is
+  not met.
 - At level 6, a whale shark rounding the southwest islet can swing briefly toward
   the bottom haze, because there is little room between that islet and the view's
   corner.
@@ -1072,8 +1234,8 @@ touching the open water's programs.
   In simulation (30 visits of 20 minutes each, at levels 1, 3 and 6), a lone dolphin
   leaps about every 6 minutes and a pod on its own about every 7 or 8; a pod with two to
   four other large animals about every 13, and a lone dolphin among four others about
-  every 20. Only a third to 40% of breaths are clear of a dive, and `chance` of those
-  roll a leap; in company only about a third of the rolls find room, and in a pod more
+  every 20 (measured with the old dive cycle). Breaths keep time with the dive cycle, and
+  `chance` of them (not the one before a sound-out) roll a leap; in company only about a third of the rolls find room, and in a pod more
   than half of the run-ups are called off at the last check, mostly because a podmate
   has come into the path. Raise `chance` for more, or set `EXPO_PUBLIC_DOLPHIN_LEAPS=1`
   to review them.
@@ -1092,6 +1254,9 @@ touching the open water's programs.
   the fish crosses the view or rolls it into sight in a display; heading straight toward or away
   from the camera it is mostly the long dark body and bill. Chevron barracuda borrow the great
   barracuda's bars and blotches.
-- The jellyfish dive out of sight on the island's dive schedule like every open-water species,
+- The jellyfish pass deep on the island's dive schedule like every open-water species (in sight),
   though the real ones keep near the surface; their swarm is drawn from the shared group budget,
   so with several other groups logged it may be only two or three.
+- A sound-out is given up for a deep pass when another group's comes within two seconds of it: lanes 0 and 7, whose sound-outs
+  fall 10 s apart, are the one pair that meet that way, and when both are sounders lane 7 passes deep instead.
+- The sim's step costs more now that every animal counts for the others all the time (see [Cost](#cost)).

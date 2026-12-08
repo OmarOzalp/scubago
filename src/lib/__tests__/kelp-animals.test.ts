@@ -3,7 +3,7 @@ import { shoreDistance, shorePolygons } from '../island-outline';
 import { createMarineMotion, MOVEMENT, type MarineMember } from '../marine-motion';
 import { createSwimRig, CRUISE, type SwimDrive } from '../marine-rigs';
 import { OCEAN } from '../ocean';
-import { sampleDive } from '../ocean-depth';
+import { PASS, sampleDive } from '../ocean-depth';
 import type { MarineModel } from '../swimming';
 import { waterEdge } from '../../test-support/water-edge';
 
@@ -51,7 +51,8 @@ test('a raft of sea otters floats on their backs at the surface between dives, a
     motion.step(.05, true);
     if (frame % 5) continue;
     const pose = motion.get(0)!, dive = motion.dive(0);
-    if (dive.depth > .5) { dove = true; continue; }
+    // (down to forage: a deep pass, as far down as a pass goes, since every animal stays in sight through its dives)
+    if (dive.depth >= PASS.depth - 1e-3) { dove = true; continue; }
     if (dive.depth > 0) continue;
     seen++;
     const y = pose.y + dive.y;

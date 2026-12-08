@@ -1,10 +1,13 @@
-import { useContext, useEffect, useMemo } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SrcAlphaFactor, Vector3, ZeroFactor } from 'three';
 import { hullOf } from '@/lib/marine-bodies';
 import type { MarineMotion } from '@/lib/marine-motion';
 import { MARINE_SHADOW, marineShadow, SHADOW_SLANT } from '@/lib/marine-shadow';
 import { OCEAN } from '@/lib/ocean';
+import { PASS } from '@/lib/ocean-depth';
+import { HIDE_SECONDS } from './animated-marine';
+import { IslandFocusContext } from './island-focus';
 import { OceanContext } from './ocean-context';
 
 /**
@@ -54,7 +57,9 @@ const LIFT = .012;
  * explorer looking at another island): while it isn't, no shadow is laid out or drawn.
  */
 export function MarineShadows({ motion, count, inView }: { motion: MarineMotion; count: number; inView: { readonly current: boolean } }) {
-  const ocean = useContext(OceanContext);
+  const ocean = useContext(OceanContext), focus = useContext(IslandFocusContext);
+  // (on an island off the explorer's focus its animals' deep passes are not drawn, animated-marine.tsx: nor are their shadows)
+  const hiding = useRef(focus.focused ? 0 : 1);
   const room = roomFor(count);
   const view = useMemo(() => {
     // The shade: the island's deep water, darkened (linear), so a shadow is the water's own colour, never grey.
@@ -80,7 +85,7 @@ export function MarineShadows({ motion, count, inView }: { motion: MarineMotion;
     return {
       mesh,
       /** Lay a shadow under every animal over water shallow enough to show one (none allocated per frame). */
-      update(motion: MarineMotion, shown: boolean) {
+      update(motion: MarineMotion, shown: boolean, hide: number) {
         let n = 0;
         if (shown) for (const { model, lane } of motion.swimmers) {
           if (n >= room) break;
@@ -88,7 +93,8 @@ export function MarineShadows({ motion, count, inView }: { motion: MarineMotion;
           if (!pose) continue;
           const dive = motion.dive(lane), hull = hullOf(model);
           const y = pose.y + dive.y, floor = motion.ground(pose.x, pose.z);
-          const { opacity, scale } = marineShadow(y - hull.keel - floor, OCEAN.surfaceLevel - floor, dive.opacity);
+          const hidden = dive.fade > 0 || hide <= 0 ? 0 : hide * Math.min(1, dive.depth / PASS.depth);
+          const { opacity, scale } = marineShadow(y - hull.keel - floor, OCEAN.surfaceLevel - floor, dive.opacity * (1 - hidden));
           if (!opacity) continue;
           // Thrown away from the sun by the height of the body's middle over the bottom.
           const lift = Math.max(0, y - floor);
@@ -106,6 +112,9 @@ export function MarineShadows({ motion, count, inView }: { motion: MarineMotion;
     };
   }, [ocean, room]);
   useEffect(() => () => { view.mesh.geometry.dispose(); (view.mesh.material as ShaderMaterial).dispose(); view.mesh.dispose(); }, [view]);
-  useFrame(() => view.update(motion, inView.current));
+  useFrame((_, delta) => {
+    hiding.current += ((focus.focused ? 0 : 1) - hiding.current) * Math.min(1, delta / HIDE_SECONDS);
+    view.update(motion, inView.current, hiding.current);
+  });
   return <primitive object={view.mesh} dispose={null} />;
 }

@@ -6,7 +6,7 @@ import { followerLane, GROUP_STYLES, type GroupStyle } from './marine-groups';
 import { SWIM_RIGS, type SwimRigModel } from './marine-rigs';
 import { OCEAN } from './ocean';
 import { perfReport } from './perf-report';
-import { DIVE_DEPTH, sampleDive, surfaceShift, SWIM_LEVEL } from './ocean-depth';
+import { DIVE_CYCLE, DIVE_DEPTH, diveIndex, laneOffset, PASS, sampleDive, SOUND, soundingCycle, surfaceShift, SWIM_LEVEL, type Dive } from './ocean-depth';
 import { createReefLife, isReefModel, REEF_THREAT, type MarineHabitat, type ReefVisitor } from './reef-life';
 import { SCHOOL_SHELF, shelfWater, type ShelfInput } from './shelf-water';
 import { finish, type Steps } from './slices';
@@ -53,6 +53,11 @@ export type MarinePose = {
   thrust?: number; intent?: number;
   /** A sailfish's sail, 0 (folded flat for a dash) to 1 (raised in a display); its rig's cruising setting unless set. */
   sail?: number;
+  /**
+   * 1 while passing deep under another group's animal that is drawn over it on screen (their footprints overlap), else 0: mostly hidden by
+   * it, so the renderer may spare its swimming strokes for now, and on the lite tier not draw it (animated-marine.tsx).
+   */
+  covered?: number;
 };
 
 /**
@@ -87,6 +92,12 @@ export type Movement = {
    * back once it is up and rests there, drifting (a sea otter): most of its time, with a long `hold`.
    */
   breathe?: { every: number; rise: number; hold: number; clearance: number; float?: number };
+  /**
+   * A sounder (the whales, dolphins, seals and sea lions, the dugong, the turtles): on every second dive cycle it sounds out (ocean-depth.ts),
+   * right after a breath at the surface: all the way down out of sight, slowing to half its cruise down there, and back up near where it
+   * went down. Never two groups at once, and not in a scene's first FIRST_SOUND seconds. Its other dives are deep passes, as everyone's are.
+   */
+  sounds?: boolean;
   /** How far its body pitches with its rise and fall (rad per unit/s; the default is .35). */
   pitch?: number;
   /** Now and then a breath becomes a leap clear of the water (see breach.ts). */
@@ -153,6 +164,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .37, swing: .12, swingPeriod: 20, surge: 0, turnRate: .4, turnEase: .55, bank: .6, bankMax: .14, bankEase: 1.5, lazyRoll: 0, tilt: 0,
     halfLength: .55, halfWidth: .6, personalSpace: .2, avoidance: 1, islandClearance: .9, roam: [0, .45], roamPeriod: 45, patrol: 0,
     depth: .12, bob: .06, bobPeriod: 15,
+    breathe: { every: 55, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .6, sounds: true,
   },
   // Agile and curious: medium speed with smooth, fairly tight arcs that meander in and out, a moderate
   // bank, mid-water, a little closer to shore than the whale shark.
@@ -167,7 +179,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .47, swing: .16, swingPeriod: 14, surge: .3, turnRate: .62, turnEase: .9, bank: .75, bankMax: .3, bankEase: 1.6, lazyRoll: .08, tilt: 0,
     halfLength: .8, halfWidth: .26, personalSpace: .25, avoidance: 1, islandClearance: .85, roam: [.1, .9], roamPeriod: 30, patrol: 0,
     depth: .16, bob: .1, bobPeriod: 11, weave: .2, weavePeriod: 9,
-    breathe: { every: 26, rise: 3.2, hold: 1.8, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH,
+    breathe: { every: 26, rise: 3.2, hold: 1.8, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH, sounds: true,
   },
   // A lurker: hangs almost motionless in mid-water for long spells (only its fins scull), then shoots
   // off in a short, fast dash before settling into an easy cruise. Alone, slender and silver.
@@ -192,7 +204,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .46, swing: .2, swingPeriod: 10, surge: .25, turnRate: .75, turnEase: 1, bank: .9, bankMax: .45, bankEase: 2.2, lazyRoll: 0, tilt: 0,
     halfLength: .7, halfWidth: .3, personalSpace: .2, avoidance: 1, islandClearance: .8, roam: [0, .8], roamPeriod: 26, patrol: 0,
     depth: .15, bob: .09, bobPeriod: 9, weave: .3, weavePeriod: 7,
-    breathe: { every: 30, rise: 2.6, hold: 1.4, clearance: .18 }, pitch: 1, barrel: { every: 16, time: 1.5 },
+    breathe: { every: 30, rise: 2.6, hold: 1.4, clearance: .18 }, pitch: 1, barrel: { every: 16, time: 1.5 }, sounds: true,
   },
   // Flies with steady, deep wingbeats in mid-water, banking gracefully through wide turns; usually a
   // squadron of three or four keeping formation.
@@ -215,7 +227,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .3, swing: .1, swingPeriod: 34, surge: 0, turnRate: .2, turnEase: .3, bank: .55, bankMax: .2, bankEase: .7, lazyRoll: .14, tilt: 0,
     halfLength: 1.55, halfWidth: .75, personalSpace: .3, avoidance: .4, islandClearance: 1.45, roam: [.45, 1.05], roamPeriod: 95, patrol: 0,
     depth: -.14, bob: .07, bobPeriod: 26,
-    breathe: { every: 30, rise: 3.6, hold: 2, clearance: .26 }, pitch: .55,
+    breathe: { every: 30, rise: 3.6, hold: 2, clearance: .26 }, pitch: .55, sounds: true,
   },
   // Slow and straight, the least inclined to turn of all: holds its course in long lines far offshore,
   // deep down, and lingers at the surface longest of the air-breathers when it comes up to breathe.
@@ -223,7 +235,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .26, swing: .06, swingPeriod: 40, surge: 0, turnRate: .15, turnEase: .25, bank: .3, bankMax: .08, bankEase: .6, lazyRoll: 0, tilt: 0,
     halfLength: 1.5, halfWidth: .35, personalSpace: .3, avoidance: .4, islandClearance: 1.5, roam: [.5, 1.1], roamPeriod: 100, patrol: .5,
     depth: -.2, bob: .05, bobPeriod: 30,
-    breathe: { every: 34, rise: 3.8, hold: 3.2, clearance: .24 }, pitch: .45,
+    breathe: { every: 34, rise: 3.8, hold: 3.2, clearance: .24 }, pitch: .45, sounds: true,
   },
   // A slow, persistent, inquisitive cruiser of the surface waters: its great pectorals held out like
   // wings, it meanders in wide curves high in the water, far out, now and then rolling a little to look.
@@ -238,6 +250,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .4, swing: .08, swingPeriod: 24, surge: 0, turnRate: .3, turnEase: .42, bank: .5, bankMax: .12, bankEase: 1.2, lazyRoll: 0, tilt: 0,
     halfLength: .7, halfWidth: .8, personalSpace: .25, avoidance: .9, islandClearance: 1.2, roam: [.4, 1.1], roamPeriod: 70, patrol: 0,
     depth: -.03, bob: .07, bobPeriod: 22,
+    breathe: { every: 70, rise: 4, hold: 2.6, clearance: .12 }, pitch: .6, sounds: true,
   },
   // The reef manta's flight, larger and statelier, out in the open water: wide weaving turns on deep
   // banks, long climbs and descents.
@@ -253,7 +266,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .36, swing: .18, swingPeriod: 13, surge: .2, turnRate: .62, turnEase: .85, bank: .85, bankMax: .4, bankEase: 2, lazyRoll: .1, tilt: 0,
     halfLength: .65, halfWidth: .22, personalSpace: .2, avoidance: .95, islandClearance: .75, roam: [0, .9], roamPeriod: 30, patrol: 0,
     depth: .02, bob: .08, bobPeriod: 10, weave: .28, weavePeriod: 9,
-    breathe: { every: 36, rise: 2.8, hold: 2.4, clearance: .14 }, pitch: .9,
+    breathe: { every: 36, rise: 2.8, hold: 2.4, clearance: .14 }, pitch: .9, sounds: true,
   },
   // Floats on its back in the canopy most of the time, drifting and grooming, then rolls over and dives
   // to forage on the bottom, and comes back up to float again; usually a few rafting together.
@@ -285,7 +298,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .5, swing: .1, swingPeriod: 20, surge: .2, turnRate: .42, turnEase: .65, bank: .5, bankMax: .22, bankEase: 1.6, lazyRoll: .06, tilt: 0,
     halfLength: 1.15, halfWidth: .45, personalSpace: .3, avoidance: .6, islandClearance: 1.25, roam: [.35, 1.1], roamPeriod: 45, patrol: .5,
     depth: -.06, bob: .06, bobPeriod: 16,
-    breathe: { every: 30, rise: 3.2, hold: 2.2, clearance: .2 }, pitch: .8,
+    breathe: { every: 30, rise: 3.2, hold: 2.2, clearance: .2 }, pitch: .8, sounds: true,
   },
   // The Volcanic Pinnacle's animals (they live at its island; docs/volcanic-pinnacle.md).
   // Swims at the surface close to the shore, head held high, sweeping its tail; dives briefly, comes
@@ -334,7 +347,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .2, swing: .15, swingPeriod: 18, surge: 0, turnRate: .35, turnEase: .45, bank: .3, bankMax: .12, bankEase: 1.2, lazyRoll: .05, tilt: 0,
     halfLength: .72, halfWidth: .32, personalSpace: .25, avoidance: .9, islandClearance: .75, roam: [0, .55], roamPeriod: 50, patrol: 0,
     depth: -.08, bob: .03, bobPeriod: 16, weave: .22, weavePeriod: 14,
-    breathe: { every: 42, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .55,
+    breathe: { every: 42, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .55, sounds: true,
     pause: { every: 20, hold: 8, slow: .12, burst: 1.2, dash: 1 },
   },
   // Slow and stately, low over the bottom: long sinuous sweeps of the tail, the saw held out in front;
@@ -394,6 +407,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .34, swing: .14, swingPeriod: 16, surge: 0, turnRate: .45, turnEase: .6, bank: .6, bankMax: .14, bankEase: 1.5, lazyRoll: 0, tilt: 0,
     halfLength: .52, halfWidth: .55, personalSpace: .2, avoidance: 1, islandClearance: .8, roam: [.15, .65], roamPeriod: 38, patrol: 0,
     depth: -.04, bob: .05, bobPeriod: 14,
+    breathe: { every: 50, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .6, sounds: true,
     pause: { every: 20, hold: 5, slow: .1, burst: 1.3, dash: 1 },
   },
   // Big and curious: rows slowly over the reef on its pectorals, turns to look, hangs a while.
@@ -444,6 +458,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .32, swing: .1, swingPeriod: 22, surge: 0, turnRate: .36, turnEase: .5, bank: .55, bankMax: .13, bankEase: 1.3, lazyRoll: 0, tilt: 0,
     halfLength: .62, halfWidth: .62, personalSpace: .22, avoidance: 1, islandClearance: .9, roam: [.1, .7], roamPeriod: 50, patrol: 0,
     depth: .04, bob: .06, bobPeriod: 17,
+    breathe: { every: 60, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .6, sounds: true,
   },
   // Hangs by the wreck, barely moving, and turns slowly to watch.
   'goliath-grouper': {
@@ -536,8 +551,8 @@ const UNSEEN_PACE = 1.5;
  */
 export type ArrivalStage = 'offstage' | 'entering' | 'arrived';
 type Arrival = { stage: ArrivalStage; since: number; homeX: number; homeZ: number; aspect: number };
-const OFFSTAGE_DIVE = { depth: 1, surfacing: false, y: SWIM_LEVEL, opacity: 0, visible: false };
-const ENTERING_DIVE = { depth: 0, surfacing: false, y: SWIM_LEVEL, opacity: 1, visible: true };
+const OFFSTAGE_DIVE: Dive = { depth: 1, fade: 1, sound: false, surfacing: false, y: SWIM_LEVEL, opacity: 0, visible: false };
+const ENTERING_DIVE: Dive = { depth: 0, fade: 0, sound: false, surfacing: false, y: SWIM_LEVEL, opacity: 1, visible: true };
 /**
  * One of the island's animals leaving it (`depart()`: another takes its turn on the island, swimming.ts): it swims out to sea past
  * the edge of the view, fading into the deep as it goes beyond the frame (a wider canvas, the explorer's, sees farther), and is gone
@@ -652,8 +667,65 @@ const ISLET_MARGIN = .25;
 const SEEN_Y = SWIM_LEVEL + apparentShift(0) * .8966 / .4428;
 /** The calm surface as a height above the swimming level, like the animals' heights here (see ocean-depth.ts). */
 const SURFACE = OCEAN.surfaceLevel - SWIM_LEVEL;
-/** Seconds each member of a group dives after the one before it. */
-const DIVE_STAGGER = .8;
+/**
+ * Seconds each member of a group dives after the one before it: enough that a pod sounding out never has three of its members go out of
+ * sight, or come back, within two seconds of each other.
+ */
+const DIVE_STAGGER = 1.4;
+/**
+ * Sound-outs (Movement.sounds): none in a scene's first `first` seconds on show, and none within `gap` seconds of another group's; down
+ * past a deep pass's depth, a sounder slows to `slow` of its cruise (so it comes up near where it went down).
+ */
+export const SOUNDING = { first: 30, gap: 2, slow: .5 };
+/**
+ * An air-breather's breaths (Movement.breathe) keep time with its dive cycle: as many a cycle as fit `every` seconds apart (one at least),
+ * the first `lead` seconds into it, and those that would meet a dive skipped; a sounder's last before a sound-out ends as it begins. One that
+ * would end within `gap` seconds of that one is left out.
+ */
+const BREATHS = { lead: 2, gap: 3 };
+/** Breaths counted to a dive cycle (`breathCycle`): more than fit in one, the last of them a sounder's before its sound-out. */
+const BREATH_SLOTS = 8;
+/**
+ * A breath shows on the water as a ring (`ring`, drawn by marine-splashes.tsx): one, as the breath first comes `at` of the way up; the next
+ * once it has sunk back below `reset`. Its strength (the ring's size) by the body's half length (marine-bodies.ts): `least` for the
+ * smallest, `most` from `length` units.
+ */
+const BREATH_RING = { at: .85, reset: .3, least: .3, most: .65, length: 1.9 };
+/** How long a splash lasts on the water (s): marine-splashes.tsx draws it for this long, and the pool keeps it as long. */
+export const SPLASH_LIFE = 1.1;
+/** How many splashes the water keeps at once (a leap's two and the breaths' rings). */
+const SPLASH_POOL = 12;
+/** How deep a deep pass sinks a body at most (units): half as much nearer the viewer it is then drawn (apparentShift). */
+const PASS_SINK = PASS.depth * DIVE_DEPTH;
+/**
+ * How far it may sink for what is drawn of it (`reach`, `viewReach`): looked for at `looks` places along the way, every `every` steps
+ * while a dive is under way or due within `ahead` seconds; easing up to a deeper reach over a second, and rising back at no more than
+ * `fall` units a second (about a breath's rise). Over water no shallower than `crest` (or than where it is drawn now). In the explorer,
+ * whose frame has no haze at its edges, no farther out than `edge` of it either (or than where it is drawn now): its outer tenth. And, on
+ * every island, no farther out in the level's frame than `frame` of it (or than where its swimming has it): a pass never draws a body out
+ * against the frame.
+ */
+const REACH = { looks: 4, ahead: 3, ease: 1, fall: .5, crest: .5, every: 3, edge: .9, frame: .93 };
+/**
+ * How far (units) a body passing deep under another it overlaps on screen keeps below it (`holdUnder`), and above one under it (`viewReach`):
+ * enough that the two are drawn one over the other, not through each other (crowding is judged at one depth within .3: docs/marine-navigation.md).
+ */
+const UNDER_CLEAR = .35;
+/**
+ * The cast spread round the island (steer(), on Home's card): every group's leader going the same way round as others eases its pace toward
+ * the middle of the water between the one ahead of it and the one behind it (the free water, nose to tail, along the way round), so that
+ * those going one way keep apart instead of bunching on one side of the ring and passing each other in clumps. It slows by `slower` of its
+ * pace at most, and quickens by `faster` at most but never past the top of its own cruising pace (Movement's swing and surge); either in
+ * full where the free water on one side is `full` times the other's. Eased over `ease` seconds or so: a body's change of pace, not a jerk.
+ * (With every animal in sight through its deep passes, the cast on the card is about twice what the dives left in sight:
+ * docs/marine-navigation.md, "The cast on the card".)
+ */
+const SPACING = { faster: .25, slower: .4, full: 1.5, ease: .5 };
+/**
+ * Crossing another group's animal on screen (`part`): from `near` units apart (their footprints, as drawn) the higher of the two rises up to
+ * `up` and the lower sinks up to `down`, so that one is drawn passing over the other, never through it at its depth.
+ */
+const PART = { near: .6, up: .2, down: .35 };
 /** The most a leap's run-up turns to line up (rad), and how much nimbler it turns while doing so. */
 const LEAP_TURN = .85, LINE_UP = 2;
 
@@ -662,6 +734,12 @@ const isFinned = (model: MarineModel) => (SWIM_RIGS as Partial<Record<string, { 
 /** How far a footprint (half-length a along heading h, half-width b across it) reaches toward the unit direction u. */
 const reachToward = (a: number, b: number, hx: number, hz: number, ux: number, uz: number) =>
   Math.hypot(a * (ux * hx + uz * hz), b * (ux * hz - uz * hx));
+
+/** Where (x, z) sits in an ocean area, 1 at its edge: `frame(x, z, world).edge` (steering.ts) without the inward direction or an object made. */
+function frameEdge(x: number, z: number, world: World) {
+  const u = x / world.x, v = (z - (world.cz ?? 0)) / world.z, u2 = u * u, v2 = v * v;
+  return Math.pow(u2 * u2 * u2 + v2 * v2 * v2, 1 / 6);
+}
 
 /**
  * Clear water between two footprints (negative where they overlap): the widest gap across a few
@@ -762,6 +840,11 @@ type Group = {
   blocked: boolean;
   /** Arriving as a new discovery (null for the rest), and how far its dive clock is shifted after arriving (s); when it began to rise into view where it lives, if it did (`arrive`). */
   arrival: Arrival | null; diveShift: number; emerged: number;
+  /**
+   * A sounder's dive cycle it last decided on (`decideSound`), whether it sounds out on it, whether it did on the one before, and whether its
+   * last turn to sound out was given up for another group's (it goes first next time).
+   */
+  sound: { index: number; on: boolean; before: boolean; refused: boolean };
   /** Leaving the island (null for the rest). */
   departure: Departure | null;
 };
@@ -777,6 +860,8 @@ type Animal = {
   delay: number;
   /** The breath cycle it last decided on, the one in which it leapt (that breath is skipped), and until when a leap it rolled may still begin. */
   cycle: number; leapt: number; waiting: number;
+  /** How far into a breath at the surface it is as of its last step (0 to 1: `breathing`), and whether this breath has left its ring yet. */
+  breath: number; ringed: boolean;
   leap: Leap | null;
   /** Body pitch (rad, positive nose down), how far out of the water it is (0..1), and its world height last step. */
   pitch: number; air: number; worldY: number;
@@ -801,6 +886,8 @@ type Animal = {
   travel: number; target: number;
   /** Slowing (0..1) and rise (units) while making room for another animal; the pace of one it waits behind; how involved it is with others (0..1). */
   brake: number; lift: number; follow: number; followSpeed: number; busy: number;
+  /** How much faster (or, negative, slower) it goes to keep its place in the cast round the island (-1..1: SPACING): leaders only. */
+  spacing: number;
   previous: { x: number; z: number; y: number; heading: number; bank: number; pitch: number; spin: number; travel: number; thrust: number; intent: number };
   /** How hard it is speeding up or easing off toward the pace it aims for, and the turn it sets itself to (its pose's `thrust` and `intent`), as of its last step. */
   thrust: number; intent: number;
@@ -830,6 +917,12 @@ type Animal = {
   seen: number;
   /** How far it sinks on a dive as of the last step (units below its height). */
   sunk: number;
+  /** How far it may sink for what is drawn of it to stay where its swimming keeps it (`viewReach`, units: PASS_SINK at most), easing. */
+  reach: number;
+  /** How deep it is held for now, under an animal it is passing under (`holdUnder`, units: the least it sinks). */
+  hold: number;
+  /** Its dive, and how much it counts for the others (`presence`), as of the start of the step: worked out once a step for all who ask. */
+  now: Dive; present: number;
   /** The bottom's envelope it aims over (heights above the swimming level): never lower than the lowest it needs to be ahead, falling back slowly. */
   envelope: number;
   /** How much farther out from the shore the water lets it go (units, as of its last look; negative before the first). */
@@ -1142,6 +1235,41 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** The farthest out (a share of the usual frame) it may be: see FRAME_HOLD. */
   const holdOf = (a: Animal) => Math.min(a.index ? FOLLOWER_HOLD : FRAME_HOLD, FRAME_HOLD_OWN * a.factor);
+  /**
+   * How far (units) it may sink on a dive, a deep pass's PASS_SINK at most, for what is drawn of it to stay where its swimming keeps it.
+   * Sinking draws it nearer the viewer (apparentShift: half a unit for each unit down): on the island's far side toward the island, on its
+   * near side toward the bottom of the view. So it sinks no farther than keeps what is drawn of it, from where it is drawn at its swimming
+   * height, no nearer the shore than its island clearance (or where it is, if nearer), no nearer the shallows it keeps off than its swimming
+   * keeps it, over water no shallower than REACH.crest (the reef's crest, drawn where it is: near the surface; or than where it is drawn now,
+   * if shallower), and inside its clear view (CLEAR_VIEW: none at all outside it; in the explorer, whose frame is its clear view, out of
+   * its outer tenth, REACH.edge, unless its swimming has it there already), and no farther out in the level's frame than REACH.frame of it
+   * (unless its swimming has it there already). All judged from where it is drawn at its swimming height, not where a pass has it now (a
+   * pass's reach then holds steady as it sinks). Looked at REACH.looks places along the way.
+   * Nor does it sink down into another animal it is over on screen: it stays UNDER_CLEAR above any body under it there (its own group's
+   * aside, which dive one after another), so a pass is always under the others or over them, never through.
+   */
+  function viewReach(a: Animal) {
+    const x = a.x, z = a.z + apparentShift(a.level), under = a.z + a.shift;
+    const edge = ovalEdge(a, x, z), outer = card ? 1 : Math.max(REACH.edge, edge), band = Math.max(REACH.frame, frameEdge(x, z, ocean.world));
+    if (edge > 1) return 0;
+    const land = Math.min(field.shore(x, z), a.m.islandClearance) - .02, keep = Math.min(a.free(x, z), shallowClearOf(a.hull) * KEEP_OFF_SHALLOWS) - .02;
+    const water = Math.min(SURFACE_Y - seabed.floor(x, z), REACH.crest) - .02;
+    let reach = 0;
+    for (let k = 1; k <= REACH.looks; k++) {
+      const s = k / REACH.looks * PASS_SINK / 2;
+      if (field.shore(x, z + s) < land || a.free(x, z + s) < keep || SURFACE_Y - seabed.floor(x, z + s) < water || ovalEdge(a, x, z + s) > outer
+        || frameEdge(x, z + s, ocean.world) > band) break;
+      reach = 2 * s;
+    }
+    for (const o of everyone) {
+      if (reach <= 0) break;
+      // (one drawn below it now: one it is already under, holdUnder keeps it under)
+      if (o === a || o.group === a.group || o.y - o.sunk >= a.y - a.sunk || o.present < .1) continue;
+      if (footprintGap(a.base, a.heading, o.base, o.heading, o.x - a.x, o.z + o.shift - under) > FOLLOWER_CLEAR) continue;
+      reach = Math.min(reach, Math.max(0, a.y - o.y + o.sunk - UNDER_CLEAR));
+    }
+    return reach;
+  }
   function leaveShallows(a: Animal) {
     if (a.leap || !settled(a)) return;
     // (as it appears now, and as it will when it comes up to breathe, or rides over shallows: the nearer the surface, the farther up the screen)
@@ -1208,8 +1336,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (school) { const water = schoolWater(); schoolFactor = water.factor; school.setField(water.field, seabed, atBottom(water.free)); }
   }
   let time = 0, accumulator = 0, schoolTick = 0;
-  /** The last few splashes (a leap's exit and re-entry), oldest overwritten first: where, when (s) and how strong (0..1). */
-  const splashes = Array.from({ length: 8 }, () => ({ x: 0, z: 0, time: -Infinity, strength: 0 }));
+  /**
+   * The last few splashes (a leap's exit and re-entry, a breath's ring), oldest overwritten first: where, when (s) and how strong (0..1),
+   * whether it is a breath's ring, and whose (its lane).
+   */
+  const splashes = Array.from({ length: SPLASH_POOL }, () => ({ x: 0, z: 0, time: -Infinity, strength: 0, breath: false, lane: -1 }));
   let splashHead = 0;
   /**
    * A species' own animal (its group's leader, followers apart: `makeFollowers`), starting round the island from the angle `first` (rad)
@@ -1257,21 +1388,22 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const group: Group = {
       style: count > 1 ? style : null, size: count, members: [], lastLeap: -Infinity, nextSwap: Infinity, swaps: 0, traded: -Infinity, blocked: false,
       arrival: arriving ? { stage: 'offstage', since: 0, homeX: x, homeZ: z, aspect: 1 } : null, diveShift: 0, emerged: -Infinity, departure: null,
+      sound: { index: NaN, on: false, before: false, refused: false },
     };
     const animal: Animal = {
       model: member.model, lane: member.lane, group, m, base, x, z, y, heading, speed: m.cruise, turn: 0, bank: m.tilt * direction, climb: 0, shift, allowance,
       direction, halfTurn: 0,
-      want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
+      want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0,
       vx: Math.sin(heading) * m.cruise, vz: Math.cos(heading) * m.cruise, swum: m.cruise, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: m.cruise, target: m.cruise,
       previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0, travel: m.cruise, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
       bankRate: 0, finned: isFinned(member.model),
-      hull, stance: stanceOf(member.model, member.speciesId), margin, field: steering, world, factor, free: open, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
+      hull, stance: stanceOf(member.model, member.speciesId), margin, field: steering, world, factor, free: open, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, reach: PASS_SINK, hold: 0, now: ENTERING_DIVE, present: 1, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
       pose: { x, y, z, heading, bank: m.tilt * direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
       steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: target, lane: target, low: 0, high: 0, gives: 0 },
       hunt: school && SCHOOL_REACTIONS[member.model].hunts
         ? { phase: 'normal' as HuntPhase, since: 0, encounters: 0, attack: false, charges: 0, away: true, rested: 0, aimX: 0, aimZ: 0, committed: false, line: 0, waiting: '' }
         : null,
-      index: 0, place: null, slotX: x, slotZ: z, delay: 0, cycle: NaN, leapt: NaN, waiting: -Infinity, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
+      index: 0, place: null, slotX: x, slotZ: z, delay: 0, cycle: NaN, leapt: NaN, waiting: -Infinity, breath: 0, ringed: false, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
     };
     // It starts where the water puts it, not at a height of its own.
     animal.y = animal.level = animal.previous.y = animal.pose.y = swimHeight(animal, Math.sin(member.lane * 1.7) * m.bob, true);
@@ -1294,16 +1426,16 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const follower: Animal = {
         model: head.model, lane, group: head.group, m, base: m, x, z, y, heading: head.heading, speed: head.speed, turn: 0, bank: m.tilt * head.direction, climb: 0,
         shift: head.shift, allowance, direction: head.direction, halfTurn: 0,
-        want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
+        want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0,
         vx: head.vx, vz: head.vz, swum: head.swum, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: head.travel, target: head.speed,
         previous: { x, z, y, heading: head.heading, bank: m.tilt * head.direction, pitch: 0, spin: 0, travel: head.travel, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
         bankRate: 0, finned: head.finned,
-        hull, stance: head.stance, margin: head.margin, field: steering, world: { ...head.world }, factor: head.factor, free, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
+        hull, stance: head.stance, margin: head.margin, field: steering, world: { ...head.world }, factor: head.factor, free, lo: 0, ahead: 0, seen: -Infinity, sunk: 0, reach: PASS_SINK, hold: 0, now: ENTERING_DIVE, present: 1, hi: 0, room: Infinity, envelope: -Infinity, ridge: -1, slope: 0,
         pose: { x, y, z, heading: head.heading, bank: m.tilt * head.direction, effort: 1, pace: 1, turn: 0, speed: m.cruise, climb: 0, pitch: 0, air: 0 },
         steering: { roam: [0, 0], island: [0, 0], animals: [0, 0], frame: [0, 0], band: 0, lane: 0, low: 0, high: 0, gives: 0 },
         hunt: null,
         index, place: { from: style.places[index - 1], to: style.places[index - 1], since: Infinity, dip: 0 }, slotX: x, slotZ: z,
-        delay: index * DIVE_STAGGER, cycle: NaN, leapt: NaN, waiting: -Infinity, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
+        delay: index * DIVE_STAGGER, cycle: NaN, leapt: NaN, waiting: -Infinity, breath: 0, ringed: false, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
       };
       follower.y = follower.level = follower.previous.y = follower.pose.y = swimHeight(follower, style.depthSpread * (index % 2 ? -1 : 1), true);
       follower.shift = apparentShift(follower.y);
@@ -1345,34 +1477,113 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const encounters = new Map<number, number>();
   const pairKey = (i: number, j: number) => { const p = animals[i].lane, q = animals[j].lane; return p < q ? p * 4096 + q : q * 4096 + p; };
   /**
-   * Its dive (see ocean-depth.ts): a group dives together on its leader's cycle, each member a little
-   * after the one before. An arriving group waits out of sight, then stays up in the water until it
-   * has arrived (and for a full stretch after).
+   * Whether a group sounds out on one of its dive cycles (`index`, on its leader's dive clock): as decided when the cycle began
+   * (`decideSound`), or for the one before; never for one not yet decided (a cycle's dive comes at its end, long after it begins).
    */
-  const diveOf = (a: Animal, at: number) => {
-    const g = a.group, stage = g.arrival?.stage;
+  const soundsOn = (g: Group, index: number) => (index === g.sound.index ? g.sound.on : index === g.sound.index - 1 && g.sound.before);
+  /**
+   * Its dive (see ocean-depth.ts): a group dives together on its leader's cycle, each member a little
+   * after the one before; a sounder's group sounds out on the cycles it decided to. An arriving group waits out of sight, then stays up in
+   * the water until it has arrived (and for a full stretch after).
+   */
+  const diveOf = (a: Animal, at: number): Dive => {
+    const g = a.group, stage = g.arrival?.stage, lane = g.members[0].lane;
     if (stage === 'offstage') return OFFSTAGE_DIVE;
     if (stage === 'entering') return ENTERING_DIVE;
-    let dive = sampleDive(at - a.delay - g.diveShift, g.members[0].lane, population);
+    const clock = at - a.delay - g.diveShift;
+    let dive = sampleDive(clock, lane, population, !!a.base.sounds && soundsOn(g, diveIndex(clock, lane)));
     const D = g.departure;
     // Rising into view where it lives (an arrival with nowhere out of sight to come in from): up out of the deep over EMERGE_SECONDS.
     const rising = 1 - smoothstep(0, EMERGE_SECONDS, at - a.delay - g.emerged);
-    if (rising > dive.depth) dive = { depth: rising, surfacing: true, y: SWIM_LEVEL - rising * DIVE_DEPTH, opacity: 1 - smoothstep(0, 1, rising), visible: rising < .995 };
+    if (rising > dive.depth) dive = { depth: rising, fade: rising, sound: false, surfacing: true, y: SWIM_LEVEL - rising * DIVE_DEPTH, opacity: 1 - smoothstep(0, 1, rising), visible: rising < .995 };
     if (!D) return dive;
     // Leaving: it fades into the deep as it goes on past the frame (or, taking too long about it, where it is).
     const fade = Math.max(smoothstep(DEPART_FADE[0], DEPART_FADE[1], frame(a.x, a.z + a.shift, ocean.world).edge),
       smoothstep(DEPART_LIMIT, DEPART_LIMIT + DEPART_SINK, D.since + at - time));
-    if (fade <= dive.depth) return dive;
-    return { depth: fade, surfacing: false, y: SWIM_LEVEL - fade * DIVE_DEPTH, opacity: 1 - smoothstep(0, 1, fade), visible: fade < .995 };
+    if (fade <= dive.fade && fade <= dive.depth) return dive;
+    return { depth: Math.max(fade, dive.depth), fade: Math.max(fade, dive.fade), sound: dive.sound, surfacing: false, y: SWIM_LEVEL - Math.max(fade, dive.depth) * DIVE_DEPTH, opacity: Math.min(dive.opacity, 1 - smoothstep(0, 1, fade)), visible: fade < .995 && dive.visible };
   };
+  /** How far up in the water a dive leaves it (1 up, 0 a whole dive down), whether in sight or not: what a breath, a leap or a hunt waits for. */
+  const upIn = (dive: Dive) => 1 - smoothstep(0, 1, dive.depth);
+  /** Whether a dive has it below its swimming height at all (a deep pass or a sound-out). */
+  const below = (dive: Dive) => dive.depth > 1e-6;
+  /** Where a group's sound-out on a cycle of its leader's dive clock begins (scene seconds), and how long it lasts with every member's. */
+  const soundStart = (g: Group, index: number) => (index + SOUND.start - laneOffset(g.members[0].lane)) * DIVE_CYCLE + g.diveShift;
+  const soundLength = (g: Group) => SOUND.seconds + (g.members.length - 1) * DIVE_STAGGER;
+  /**
+   * As a sounder's group's dive cycle begins (its sound-out comes at its end), it decides whether it sounds out on it: on every second cycle
+   * (`soundingCycle`, which spreads an island's lanes round two cycles), never in the scene's first SOUNDING.first seconds, not while arriving
+   * or leaving, and never while another group's sound-out (decided before it: the one that begins first) is under way, SOUNDING.gap apart.
+   * Turns are fair: a group that gave up its last sound-out for another's goes first the next time the two would meet (the other skips
+   * that cycle), so two lanes whose sound-outs fall close together take turns rather than one of them never sounding out. (No one share of
+   * the cycle for every lane spreads eight lanes' sound-outs evenly: lanes 0 and 7 fall ten seconds apart.) Stepped, so the same at any
+   * frame rate.
+   */
+  function decideSound(g: Group) {
+    const head = g.members[0];
+    if (!head.base.sounds) return;
+    const index = diveIndex(time - g.diveShift, head.lane);
+    if (index === g.sound.index) return;
+    const start = soundStart(g, index), end = start + soundLength(g);
+    const due = soundingCycle(index, head.lane) && start >= SOUNDING.first && settled(head);
+    let on = due;
+    for (const h of groups) {
+      if (!on) break;
+      if (h === g || !h.members[0].base.sounds) continue;
+      const meets = (from: number) => from < end + SOUNDING.gap && start < from + soundLength(h) + SOUNDING.gap;
+      // One decided before it whose sound-out (under way or to come) it would meet; or one that gave up its last turn and would meet it
+      // with its next, and goes first this time (unless this one gave up its own last turn too: then the one deciding first goes).
+      if (h.sound.on) on = !meets(soundStart(h, h.sound.index));
+      else if (h.sound.refused && !g.sound.refused && settled(h.members[0])) on = !meets(soundStart(h, nextSounding(h)));
+    }
+    g.sound.before = index === g.sound.index + 1 && g.sound.on;
+    g.sound.index = index; g.sound.on = on;
+    if (due) g.sound.refused = !on;
+  }
+  /** A sounder's group's next dive cycle (after the one it has decided on) on which it is due to sound out (`soundingCycle`). */
+  const nextSounding = (h: Group) => (soundingCycle(h.sound.index + 1, h.members[0].lane) ? h.sound.index + 1 : h.sound.index + 2);
   /**
    * How far it sinks on a dive now (units below its height): its dive's depth, but never past what the
-   * bottom leaves it, so in shallow water it fades out where it swims (ocean-depth.ts has the dive itself).
+   * bottom leaves it, so in shallow water it fades out where it swims (ocean-depth.ts has the dive itself); and,
+   * where what is drawn of it would come too near the shore or the shallows or leave its clear view (`reach`),
+   * its whole dive less deep for it: a deep pass shallower, a sound-out fading out higher up.
    */
   const sink = (a: Animal, at: number) => {
     const dive = diveOf(a, at);
-    return dive === OFFSTAGE_DIVE || dive === ENTERING_DIVE ? 0 : Math.min(dive.depth * DIVE_DEPTH, a.room);
+    return dive === OFFSTAGE_DIVE || dive === ENTERING_DIVE ? 0 : Math.min(Math.max(dive.depth * DIVE_DEPTH * clamp(a.reach / PASS_SINK, 0, 1), a.hold), a.room);
   };
+  /**
+   * Where it is drawn, nearer the viewer the deeper it is (apparentShift): how deep it is now, a deep pass included, and how far it has
+   * sunk on a dive. (Deeper than its reach, a sounder fading out of sight is judged at its reach: what is drawn of it is fading.)
+   */
+  function sinkTo(a: Animal) {
+    a.sunk = sink(a, time);
+    a.shift = apparentShift(a.level - Math.min(a.sunk, a.reach));
+  }
+  /**
+   * Passing deep (or sounding out) under another animal it overlaps on screen, it keeps UNDER_CLEAR under it until it is past (`hold`: it
+   * sinks to that no quicker than REACH.fall, and stays), then rises no quicker than that: a pass goes under the others, never up through
+   * them (the pass's `reach` keeps it from sinking down through one, and caps the hold too).
+   */
+  function holdUnder(a: Animal) {
+    let hold = Math.max(0, a.hold - REACH.fall * STEP), covered = false;
+    if (a.sunk > .05) {
+      const at = a.y - a.sunk, under = a.z + a.shift;
+      for (const o of everyone) {
+        if (o === a || o.group === a.group || o.y - o.sunk <= at || o.present < .1) continue;
+        const qx = o.x - a.x, qz = o.z + o.shift - under, near = Math.max(a.base.halfLength, a.base.halfWidth) + Math.max(o.base.halfLength, o.base.halfWidth) + FOLLOWER_CLEAR;
+        if (qx * qx + qz * qz > near * near) continue;
+        const gap = footprintGap(a.base, a.heading, o.base, o.heading, qx, qz);
+        if (gap > FOLLOWER_CLEAR) continue;
+        hold = Math.max(hold, Math.min(a.sunk + REACH.fall * STEP, a.y - (o.y - o.sunk) + UNDER_CLEAR));
+        // (drawn over it: one that is up in the water, not passing deep itself)
+        if (gap < 0 && o.present >= .5) covered = true;
+      }
+    }
+    a.pose.covered = covered ? 1 : 0;
+    // (never deeper than its reach: what is drawn of it stays where its swimming keeps it first)
+    a.hold = Math.min(hold, a.reach);
+  }
   /** Swimming as usual: not waiting to arrive or on its way in, nor leaving. */
   const settled = (a: Animal) => (!a.group.arrival || a.group.arrival.stage === 'arrived') && !a.group.departure;
   /**
@@ -1380,15 +1591,40 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * below them on a dive, and back to 1 a few seconds before it returns.
    */
   const presence = (a: Animal) => Math.max(diveOf(a, time).opacity, diveOf(a, time + SURFACING_LEAD).opacity);
+  /** Its dive now and its presence, once a step (`now`, `present`). */
+  function look(a: Animal) {
+    a.now = diveOf(a, time);
+    a.present = Math.max(a.now.opacity, diveOf(a, time + SURFACING_LEAD).opacity);
+  }
+  /** (the breath `breathCycle` found last: read at once, never kept) */
+  const breath = { index: 0, into: 0, length: 0, sounding: false };
+  const found = (index: number, into: number, length: number, sounding: boolean) => {
+    breath.index = index; breath.into = into; breath.length = length; breath.sounding = sounding;
+    return breath;
+  };
   /**
-   * An air-breather's breath cycle: which one it is in, how far into it (s), and how long a breath
-   * lasts (s). Breaths come every `breathe.every` seconds, staggered by lane; a group's members
-   * breathe one after another, `stagger` seconds apart.
+   * An air-breather's latest breath begun: which one it is (they count up through its dive cycles, BREATH_SLOTS to a cycle), how far into
+   * it (s), how long a breath lasts (s), and whether it is the one before a sound-out. Its breaths keep time with its dive cycle (BREATHS):
+   * as many a cycle as fit `breathe.every` seconds apart, one at least, so that every breather comes up within a cycle or so however its
+   * dives fall; a sounder's last before a sound-out ends as its own sound-out begins, or before. A group's members breathe one after another,
+   * `stagger` seconds apart (each member's dive clock already runs DIVE_STAGGER behind the one before), those before a sound-out too: the
+   * earlier members end theirs that much before going down.
    */
   function breathCycle(a: Animal) {
-    const b = a.m.breathe!, at = time + a.group.members[0].lane * 7.3 - a.index * (a.group.style?.stagger ?? 0);
-    const index = Math.floor(at / b.every);
-    return { index, into: at - index * b.every, length: 2 * b.rise + b.hold };
+    const b = a.m.breathe!, g = a.group, lane = g.members[0].lane, length = 2 * b.rise + b.hold;
+    const n = Math.max(1, Math.floor(DIVE_CYCLE / b.every)), every = DIVE_CYCLE / n, later = Math.max(0, (g.style?.stagger ?? 0) - DIVE_STAGGER);
+    const first = BREATHS.lead + a.index * later, last = SOUND.start * DIVE_CYCLE - length - (g.members.length - 1 - a.index) * later;
+    const t = (time - a.delay - g.diveShift) / DIVE_CYCLE + laneOffset(lane), cycle = Math.floor(t), into = (t - cycle) * DIVE_CYCLE;
+    for (let c = cycle; c >= cycle - 1; c--) {
+      const at = c === cycle ? into : into + DIVE_CYCLE;
+      const sounding = a.base.sounds && soundsOn(g, c) ? last : Infinity;
+      if (at >= sounding) return found(c * BREATH_SLOTS + BREATH_SLOTS - 1, at - sounding, length, true);
+      for (let k = n - 1; k >= 0; k--) {
+        const start = first + k * every;
+        if (start <= at && start + length + BREATHS.gap <= sounding) return found(c * BREATH_SLOTS + k, at - start, length, false);
+      }
+    }
+    return found((cycle - 1) * BREATH_SLOTS, Infinity, length, false);
   }
   /** A third member of a group now and then stays under for a breath, decided per breath. */
   const skips = (a: Animal, cycle: number) => a.index >= 2 && variation(a.group.members[0].lane * 3.1 + a.index, cycle) < (a.group.style?.skip ?? 0);
@@ -1403,7 +1639,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const { index, into, length } = breathCycle(a);
     if (into >= length || index === a.leapt || skips(a, index)) return 0;
     const start = time - into;
-    if (diveOf(a, start).depth > 0 || diveOf(a, start + length).depth > 0) return 0;
+    if (below(diveOf(a, start)) || below(diveOf(a, start + length))) return 0;
     return smoothstep(0, b.rise, into) * (1 - smoothstep(b.rise + b.hold, length, into));
   }
   /**
@@ -1413,10 +1649,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function floatBreath(a: Animal) {
     const rise = a.m.breathe!.rise, step = .4;
-    if (!settled(a) || diveOf(a, time).depth > 0) return 0;
+    if (!settled(a) || below(diveOf(a, time))) return 0;
     let clear = 0;
     for (let t = step; t <= rise + step; t += step) {
-      if (diveOf(a, time + t).depth > 0 || diveOf(a, time - t).depth > 0) break;
+      if (below(diveOf(a, time + t)) || below(diveOf(a, time - t))) break;
       clear = t;
     }
     return smoothstep(0, rise, clear);
@@ -1426,24 +1662,48 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const f = a.m.breathe?.float;
     return f ? f * smoothstep(.7, 1, breathing(a)) : 0;
   }
-  /** Its height with any breath: from its depth up to just below the surface and back. */
+  /** Its height with any breath: from its depth up to just below the surface and back (how far into one it is is kept: `breath`). */
   function breathHeight(a: Animal) {
-    const breath = breathing(a);
+    const breath = a.breath = breathing(a);
     return breath > 0 ? a.level + (SURFACE - a.m.breathe!.clearance - a.level) * breath : a.level;
   }
   /** Where its dive and breaths start, for an animal joining the scene now. */
   function startDive(a: Animal) {
-    a.sunk = sink(a, time);
+    decideSound(a.group);
+    look(a);
+    a.reach = viewReach(a);
+    sinkTo(a);
     a.worldY = a.y + SWIM_LEVEL - a.sunk;
-    if (a.m.breathe) a.cycle = breathCycle(a).index;
+    if (a.m.breathe) { a.cycle = breathCycle(a).index; a.ringed = breathing(a) > BREATH_RING.reset; }
   }
   for (const a of everyone) startDive(a);
 
-  /** Leave a splash on the water where a leap breaks the surface. */
-  function splash(x: number, z: number, strength: number) {
-    const s = splashes[splashHead];
-    s.x = x; s.z = z; s.time = time; s.strength = strength;
-    splashHead = (splashHead + 1) % splashes.length;
+  /**
+   * Leave a splash on the water: where a leap breaks the surface, or a breath's ring. It takes the oldest place whose splash is over
+   * (SPLASH_LIFE); a leap's, if none is, the oldest breath's ring still spreading, and the oldest of all only if every one is a leap's. With
+   * every place taken, a breath's ring is left out: a leap's re-entry is never dropped for one.
+   */
+  function splash(x: number, z: number, strength: number, lane: number, breath = false) {
+    let at = -1, ring = -1;
+    for (let k = 0; k < splashes.length && at < 0; k++) {
+      const i = (splashHead + k) % splashes.length;
+      if (time - splashes[i].time >= SPLASH_LIFE) at = i;
+      else if (splashes[i].breath && ring < 0) ring = i;
+    }
+    if (at < 0) {
+      if (breath) return;
+      at = ring >= 0 ? ring : splashHead;
+    }
+    const s = splashes[at];
+    s.x = x; s.z = z; s.time = time; s.strength = strength; s.breath = breath; s.lane = lane;
+    splashHead = (at + 1) % splashes.length;
+  }
+  /** One ring on the water as each of its breaths comes up to the surface (BREATH_RING): none for a leap's, which splashes of its own. */
+  function ring(a: Animal) {
+    if (a.breath > BREATH_RING.at && !a.ringed) {
+      a.ringed = true;
+      splash(a.x, a.z, BREATH_RING.least + (BREATH_RING.most - BREATH_RING.least) * clamp(a.hull.length / BREATH_RING.length, 0, 1), a.lane, true);
+    } else if (a.breath < BREATH_RING.reset) a.ringed = false;
   }
   /**
    * Whether a leap along `heading` fits, `progress` of the way through the run-up (0 when deciding,
@@ -1523,8 +1783,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (cycle.index !== a.cycle) {
       a.cycle = cycle.index;
       a.waiting = -Infinity;
+      // (only as a breath begins, not one found under way, as when its dive clock is set on arriving; and not the one before a sound-out)
+      if (cycle.into > 1 || cycle.sounding) return;
       if (g.members.some((o) => o.leap) || time - g.lastLeap < c.cooldown || skips(a, cycle.index)) return;
-      if (diveOf(a, time).depth > 0 || diveOf(a, time + cycle.length).depth > 0) return;
+      if (below(diveOf(a, time)) || below(diveOf(a, time + cycle.length))) return;
       // In a pod the followers leap more often than the leader, which steers for them all; the pod's
       // breaths still average `chance`.
       const n = g.members.length, share = n === 1 ? 1 : a.index ? (n - .5) / (n - 1) : .5;
@@ -1556,9 +1818,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         if (leapFits(a, c, c.lock, a.heading, null) && leapFits(a, c, c.lock, L.heading, L)) L.locked = true;
         else { L.stage = 'settle'; L.offset = a.y - breathHeight(a); L.since = 0; return; }
       }
-      if (L.since >= c.build) { L.stage = 'air'; L.since -= c.build; a.leapt = a.cycle; splash(a.x, a.z, c.splash.exit); }
+      if (L.since >= c.build) { L.stage = 'air'; L.since -= c.build; a.leapt = a.cycle; splash(a.x, a.z, c.splash.exit, a.lane); }
     } else if (L.stage === 'air') {
-      if (L.since >= c.air) { L.stage = 'reentry'; L.since -= c.air; splash(a.x, a.z, c.splash.reentry); }
+      if (L.since >= c.air) { L.stage = 'reentry'; L.since -= c.air; splash(a.x, a.z, c.splash.reentry, a.lane); }
     } else if (L.stage === 'reentry') {
       if (L.since >= c.reentry) { a.leap = null; a.group.lastLeap = time; }
     } else if (L.since >= c.settle) a.leap = null;
@@ -1593,6 +1855,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const L = a.leap;
     if (!L) return breathHeight(a);
     if (L.stage === 'settle') return breathHeight(a) + L.offset * (1 - smoothstep(0, a.m.breach!.settle, L.since));
+    a.breath = 0;
     return breachHeight(L.stage, L.since, a.level, SURFACE, a.m.breach, L.start)[0];
   }
   /** Take a new height: climb for the rig, body pitch following its path through the water (and air), and how far out it is. */
@@ -1605,9 +1868,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // A dive may take it only as far down as the water leaves it, easing as the bottom rises under it and never more than it has.
     const room = y - a.lo;
     a.room = Number.isFinite(a.room) ? Math.min(room, a.room + (room - a.room) * ROOM_EASE) : room;
-    // Where the camera sees it against the island depends on how high it is: the apparent shift follows its height.
-    a.shift = apparentShift(a.level);
-    a.sunk = sink(a, time);
+    // How far it may sink for what is drawn of it, looked at while a dive is under way or about to be (staggered, every few steps).
+    if ((Math.round(time / STEP) + a.lane) % REACH.every === 0 && (below(diveOf(a, time)) || below(diveOf(a, time + REACH.ahead)))) {
+      const reach = viewReach(a);
+      a.reach = reach > a.reach ? a.reach + (reach - a.reach) * ease(REACH.ease, STEP * REACH.every) : Math.max(reach, a.reach - REACH.fall * STEP * REACH.every);
+    }
+    // Where the camera sees it against the island depends on how high it is, a deep pass included: the apparent shift follows its height.
+    holdUnder(a);
+    sinkTo(a);
     const world = y + SWIM_LEVEL - a.sunk, rate = (world - a.worldY) / STEP;
     a.worldY = world;
     const flying = !!a.leap && a.leap.stage !== 'settle';
@@ -1654,7 +1922,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       a.rolled.room = hi - lo >= 2 * a.hull.width;
     }
     if (!settled(a) || a.leap || breathing(a) > 0 || !a.rolled.room) return 0;
-    if (into > b.time || variation(a.lane + 31, index) > .6 || diveOf(a, time - into).depth > 0) return 0;
+    if (into > b.time || variation(a.lane + 31, index) > .6 || below(diveOf(a, time - into))) return 0;
     return (variation(a.lane + 47, index) < .5 ? 1 : -1) * TAU * smoothstep(0, b.time, into);
   }
   /**
@@ -1742,8 +2010,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function chargeFits(a: Animal, hunt: Hunt) {
     const H = GREAT_WHITE_HUNT;
-    // (in sight now, not only about to be: a shark still sunk and surfacing mid-charge would run through the school unseen and unfeared)
-    if (presence(a) < .95 || diveOf(a, time).opacity < .9 || diveOf(a, time + H.chargeDuration).opacity < .9) { hunt.waiting = 'dive'; return false; }
+    // (in sight now, not only about to be: a shark still sunk and surfacing mid-charge would run through the school unseen and unfeared;
+    // and up in the water, not passing deep below it)
+    if (presence(a) < .95 || upIn(diveOf(a, time)) < .9 || upIn(diveOf(a, time + H.chargeDuration)) < .9) { hunt.waiting = 'dive'; return false; }
     aim(a, hunt);
     const dx = hunt.aimX - a.x, dz = hunt.aimZ - a.z, d = Math.hypot(dx, dz);
     if (d < .7 || d > H.encounterRadius + 2.5) { hunt.waiting = 'range'; return false; }
@@ -1771,7 +2040,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (hunt.phase === 'normal') {
       // It must be in sight and staying so for a while (not about to dive): an encounter, not a glimpse.
       if (hunt.away && distance < H.encounterRadius + s.spread && visible > .9 && time >= hunt.rested
-        && diveOf(a, time + 10).opacity > .9) {
+        && upIn(diveOf(a, time + 10)) > .9) {
         hunt.phase = 'encounter'; hunt.since = 0; hunt.away = false; hunt.encounters++;
         hunt.attack = attackRoll(a.lane, seed, hunt.encounters);
       }
@@ -1792,6 +2061,35 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     } else if (a.speed < a.m.cruise * 1.1 || hunt.since > 10) { hunt.phase = 'normal'; hunt.since = 0; }
   }
 
+  /**
+   * Its lift (units, added to its height) with what crossing another group's animal on screen asks of it (PART): the higher of the two
+   * rises and the lower sinks as their footprints, where each is drawn, come within PART.near of each other.
+   */
+  function part(a: Animal, lift: number) {
+    if (!settled(a) || a.leap) return lift;
+    const x = a.x, z = a.z + a.shift;
+    for (const o of everyone) {
+      if (o.group === a.group || o.present < .5) continue;
+      const qx = o.x - x, qz = o.z + o.shift - z, near = a.base.halfLength + o.base.halfLength + PART.near;
+      if (qx * qx + qz * qz > near * near) continue;
+      const w = smoothstep(PART.near, 0, footprintGap(a.base, a.heading, o.base, o.heading, qx, qz));
+      if (w <= 0) continue;
+      const higher = a.worldY > o.worldY + 1e-3 || (Math.abs(a.worldY - o.worldY) <= 1e-3 && a.lane > o.lane);
+      lift = higher ? Math.max(lift, PART.up * w) : Math.min(lift, -PART.down * w);
+    }
+    return lift;
+  }
+  /** Whether a leader keeps its place in the cast round the island (SPACING): swimming about as usual, not leaping, hunting or stalled. */
+  const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0;
+  /** How far behind a leader its group reaches (units): its own half length, or its last follower's tail. */
+  const tailOf = (a: Animal) => {
+    let tail = a.base.halfLength;
+    for (let k = 1; k < a.group.members.length; k++) {
+      const f = a.group.members[k];
+      tail = Math.max(tail, (f.place?.to[1] ?? 0) + f.base.halfLength);
+    }
+    return tail;
+  };
   /** Decide every animal's desired direction from one snapshot, so the result never depends on update order. */
   function steer() {
     for (const a of animals) if (a.hunt && settled(a)) stalk(a, a.hunt);
@@ -1841,7 +2139,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         // How much of the room-making it leaves to others: bigger and less nimble animals move less.
         heft: m.halfLength * m.halfWidth / m.turnRate,
         // (passing another, it may swing out as far as it went before the clear view: `wide`)
-        shore, low, high, wide: Math.max(high, inFrame), clear, gives, limit, oval, toOval, spread, depth: m.depth, presence: presence(a),
+        shore, low, high, wide: Math.max(high, inFrame), clear, gives, limit, oval, toOval, spread, depth: m.depth, presence: a.present,
         // Its lane (where it would like to be offshore right now), and its position and angular speed around the island.
         band: near + laneShare(m, a.lane, time) * Math.max(0, far - near),
         angle: Math.atan2(z, x), spin: a.speed * (x * hz - z * hx) / r2, radius: Math.sqrt(r2),
@@ -1887,6 +2185,30 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       }
       return i === first ? kept : -kept;
     };
+    // The cast spread round the island (SPACING): each leader going the same way round as others eases its pace toward the middle of the
+    // free water between the one ahead of it and the one behind it, nose to tail (a group's tail is its last follower's). On Home's card:
+    // the explorer's islands, seen whole and from farther off, keep their own pace (spread, their big bodies swam its frame's edges more).
+    // Each keeps the pace it has while a leap is under way: the leap's room was judged with everyone going on as they were.
+    let leaping = false;
+    for (const o of everyone) if (o.leap && o.leap.stage !== 'settle') { leaping = true; break; }
+    for (let i = 0; i < animals.length && !leaping; i++) {
+      const a = animals[i], self = snapshot[i];
+      let want = 0;
+      if (card && spreads(a) && self.presence >= .5) {
+        let ahead = Infinity, behind = Infinity;
+        for (let j = 0; j < animals.length; j++) {
+          const b = animals[j], o = snapshot[j];
+          if (j === i || b.direction !== a.direction || o.presence < .5 || !spreads(b)) continue;
+          const turn = wrap(o.angle - self.angle) * a.direction, r = (self.radius + o.radius) / 2;
+          const forward = (turn >= 0 ? turn : turn + TAU) * r, back = (turn >= 0 ? TAU - turn : -turn) * r;
+          ahead = Math.min(ahead, forward - a.base.halfLength - tailOf(b));
+          behind = Math.min(behind, back - tailOf(a) - b.base.halfLength);
+        }
+        // (free water either side, never taken as less than a little: overlapping one, it still eases away from it)
+        if (ahead < Infinity) want = clamp(Math.log(Math.max(ahead, .1) / Math.max(behind, .1)) / Math.log(SPACING.full), -1, 1);
+      }
+      a.spacing += (want - a.spacing) * ease(1 / SPACING.ease, STEP);
+    }
     const ongoing = new Set<number>();
     animals.forEach((a, i) => {
       const m = a.m, self = snapshot[i], { hx, hz, shore: here } = self, px = self.x, pz = self.z;
@@ -1922,14 +2244,15 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         const shortfall = lateral - lanes.gap;
         const squeeze = weight * Math.max(smoothstep(0, .35, shortfall), smoothstep(lateral + .5, lateral * .6, Math.abs(now)) * smoothstep(length + .5, length * .8, gap));
         // (by where each is in the water now: how it lives there, marine-bodies.ts, is not its species' usual depth)
-        const other = animals[j], higher = a.y > other.y + 1e-3 || (Math.abs(a.y - other.y) <= 1e-3 && a.lane > other.lane);
+        // (as each is drawn: a deep pass included)
+        const other = animals[j], higher = a.worldY > other.worldY + 1e-3 || (Math.abs(a.worldY - other.worldY) <= 1e-3 && a.lane > other.lane);
         lift = higher ? Math.max(lift, .16 * squeeze) : Math.min(lift, -.1 * squeeze);
         // Catching up with one it cannot pass here: ease to its pace for a while and pass where the water widens.
         const behind = (o.x - px) * hx + (o.z - pz) * hz > 0 && hx * o.hx + hz * o.hz > .5 && closing > 0;
         const wait = behind ? smoothstep(.1, .45, shortfall) * smoothstep(length + 2.5, length + .6, gap) * o.presence : 0;
         if (wait > follow) { follow = wait; followSpeed = o.speed; }
       }
-      a.lift = lift;
+      a.lift = part(a, lift);
       a.follow = follow; a.followSpeed = followSpeed; a.busy = laneWeight;
       let target = self.band;
       if (laneTotal > 0) target += (laneSum / laneTotal - target) * laneWeight;
@@ -2184,7 +2507,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // A big course change ahead slows it, which tightens the turn (as animals do).
       const paced = cruise + (Math.min(cruise, Math.max(cruise * .5, a.followSpeed)) - cruise) * a.follow;
       const turning = Math.max(.15 * Math.abs(a.turn) / m.turnRate, .3 * smoothstep(.4, 1.6, Math.abs(a.want)));
-      let target = paced * (1 - .3 * a.brake) * (1 - turning), response = 1.2;
+      // Keeping its place in the cast round the island (SPACING) eases it off, or on, but never past the top of its own cruising pace.
+      const usual = paced * (1 - .3 * a.brake) * (1 - turning), spaced = usual * (1 + (a.spacing > 0 ? SPACING.faster : SPACING.slower) * a.spacing);
+      let target = a.spacing > 0 ? Math.max(usual, Math.min(spaced, m.cruise * (1 + m.swing + .08) * (1 + m.surge))) : spaced, response = 1.2;
       // A charge lines up on the school first, then accelerates hard; afterwards it slows back to its cruise gradually.
       if (hunt === 'charge') { target = m.cruise * (1 + (GREAT_WHITE_HUNT.chargeSpeed - 1) * smoothstep(.7, .25, Math.abs(a.want))); response = 1.6; }
       else if (hunt === 'exit') response = .45;
@@ -2205,6 +2530,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       }
       // Floating on its back it only drifts.
       target *= 1 - .85 * floating(a);
+      // Sounding out, down past a deep pass, it slows (SOUNDING.slow), and so comes back up near where it went down.
+      if (a.now.sound) target += (SOUNDING.slow * m.cruise - target) * smoothstep(PASS.depth, PASS.depth + .2, a.now.depth);
       const leaping = leapSpeed(a);
       a.speed = leaping ?? a.speed + (target - a.speed) * ease(response, STEP);
       const fromX = a.x, fromZ = a.z;
@@ -2219,6 +2546,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // rises from there to just below the surface for a breath, or now and then leaps (heights here are
       // above the swimming level, see ocean-depth.ts).
       settleHeight(a, rise(a, swimHeight(a, m.bob * Math.sin(time * TAU / m.bobPeriod + a.lane * 1.7) + a.lift)));
+      if (m.breathe) ring(a);
       roll(a);
     }
   }
@@ -2333,8 +2661,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     watch(a, fromX, fromZ, false);
     // Its own depth, a little apart from the others', and deeper while passing beneath one.
     const dip = Math.max(place.dip * Math.sin(Math.PI * k), style.dip * under);
-    const apart = style.depthSpread * (a.index % 2 ? -1 : 1) + m.bob * Math.sin(time * TAU / m.bobPeriod + a.lane * 1.7) - dip + over - sink;
+    const apart = style.depthSpread * (a.index % 2 ? -1 : 1) + m.bob * Math.sin(time * TAU / m.bobPeriod + a.lane * 1.7) - dip + over - sink + part(a, 0);
     settleHeight(a, rise(a, swimHeight(a, apart)));
+    if (m.breathe) ring(a);
     roll(a);
     a.steering.roam = [rx, rz]; a.steering.island = [ix, iz]; a.steering.animals = [ax, az]; a.steering.frame = [bx, bz];
   }
@@ -2397,7 +2726,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       a.speed = a.base.cruise; a.slotX = a.x; a.slotZ = a.z;
       a.vx = hx * a.speed; a.vz = hz * a.speed; a.swum = a.travel = a.target = a.speed; a.stall = 0;
       a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0; a.thrust = a.intent = a.bankRate = 0;
-      a.sunk = sink(a, time);
+      a.reach = viewReach(a); a.hold = 0;
+      sinkTo(a);
       a.worldY = a.y + SWIM_LEVEL - a.sunk;
       remember(a);
       Object.assign(a.pose, { x: a.x, y: a.y, z: a.z, heading, bank: a.bank, turn: 0, speed: a.speed });
@@ -2544,7 +2874,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     for (let i = 0; i < everyone.length; i++) {
       const a = everyone[i], v = visitors[i];
       v.x = a.x; v.z = a.z + a.shift; v.hx = Math.sin(a.heading); v.hz = Math.cos(a.heading);
-      v.threat = REEF_THREAT[a.model] ?? 0; v.size = a.base.halfLength; v.width = a.base.halfWidth; v.presence = presence(a);
+      v.threat = REEF_THREAT[a.model] ?? 0; v.size = a.base.halfLength; v.width = a.base.halfWidth; v.presence = a.present;
     }
   }
 
@@ -2598,7 +2928,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       place(g, A.homeX, A.homeZ, head.heading);
       settle(g);
       g.emerged = time;
-      for (const a of g.members) { a.sunk = sink(a, time); a.worldY = a.y + SWIM_LEVEL - a.sunk; }
+      for (const a of g.members) { sinkTo(a); a.worldY = a.y + SWIM_LEVEL - a.sunk; }
       return true;
     }
     // (the card's view always has somewhere: straight out past the edge of the view)
@@ -2616,12 +2946,15 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
      * An animal's dive at the scene clock (or at `at`): followers dive with their group, a little behind
      * their leader. Reef animals never dive (see reef-life.ts).
      */
-    dive(lane: number, at = time + accumulator) {
+    dive(lane: number, at = time + accumulator): Dive {
       const a = byLane.get(lane);
       // Its depth and fade as the dive has them, its height as far down as the bottom lets it sink (and keeps half its margin clear: what is drawn
       // is not where the last step put it).
-      if (a) { const dive = diveOf(a, at); return dive === OFFSTAGE_DIVE || dive === ENTERING_DIVE ? dive : { ...dive, y: SWIM_LEVEL - Math.min(sink(a, at), Math.max(0, a.room - a.margin / 2)) }; }
-      return reef?.get(lane) ? reef.dive(lane) : sampleDive(at, lane, population);
+      // (diveOf's dive is made for this call: its height is set on it, nothing new is made, as it is asked for every animal every frame)
+      if (a) { const dive = diveOf(a, at); if (dive !== OFFSTAGE_DIVE && dive !== ENTERING_DIVE) dive.y = SWIM_LEVEL - Math.min(sink(a, at), Math.max(0, a.room - a.margin / 2)); return dive; }
+      // (a reef animal's fading in and out is its whole depth: it never passes deep. reef.dive's is made for this call too)
+      if (reef?.get(lane)) { const dive = reef.dive(lane) as Dive; dive.fade = dive.depth; dive.sound = false; return dive; }
+      return sampleDive(at, lane, population);
     },
     /** The reef's animals and their rocks (null when there are none). */
     get reef() { return reef; },
@@ -2797,6 +3130,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       while (accumulator >= STEP) {
         accumulator -= STEP;
         grow();
+        for (const g of groups) decideSound(g);
+        for (const a of everyone) look(a);
         steer();
         advance();
         for (const f of followers) follow(f);

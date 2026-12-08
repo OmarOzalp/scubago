@@ -59,9 +59,10 @@ test('a group is one species with a leader and followers, each drawn with a lane
   // Groups ask for no more members than their style has places for; a lone species ignores `group`.
   expect(createMarineMotion([{ model: 'reef-fish', lane: 0, group: 12 }], 1).swimmers).toHaveLength(1 + GROUP_STYLES['reef-fish']!.places.length);
   expect(createMarineMotion([{ model: 'whale-shark', lane: 0, group: 3 }], 1).swimmers).toHaveLength(1);
-  // Followers dive with their group, a little after their leader.
+  // Followers dive with their group, a little after their leader (1.4 s, since steady-cast: a pod sounding out never has three of its
+  // members go out of sight within two seconds; it was .8).
   const t = 30, dive = (lane: number, at: number) => motion.dive(lane, at).depth;
-  for (let at = 0; at < 200; at += .5) expect(dive(followerLane(0, 1), at + t)).toBeCloseTo(dive(0, at + t - .8), 6);
+  for (let at = 0; at < 200; at += .5) expect(dive(followerLane(0, 1), at + t)).toBeCloseTo(dive(0, at + t - 1.4), 6);
 });
 
 test('a pod swims as one: followers keep close to their leader, turn with it, never jump and never swim through each other', () => {

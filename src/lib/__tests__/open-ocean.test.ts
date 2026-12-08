@@ -4,7 +4,6 @@ import { shoreDistance, shorePolygons } from '../island-outline';
 import { createMarineMotion, MOVEMENT, type MarineMember } from '../marine-motion';
 import { createSwimRig, CRUISE, SWIM_RIGS } from '../marine-rigs';
 import { OCEAN } from '../ocean';
-import { sampleDive } from '../ocean-depth';
 import { REEF_THREAT } from '../reef-life';
 import type { MarineModel } from '../swimming';
 import { SCHOOL_REACTIONS } from '../tuna-school';
@@ -62,14 +61,15 @@ test('together with the whale shark they keep apart or pass at different depths'
   let clashes = 0, seenFrames = 0;
   for (let frame = 0; frame < 6000; frame++) {
     motion.step(.05, true);
-    const t = motion.clock();
     for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) {
-      if (sampleDive(t, members[i].lane, members.length).opacity < .4 || sampleDive(t, members[j].lane, members.length).opacity < .4) continue;
+      // (every pair in sight, a deep pass included, by where and how deep each is drawn: inspect's places are nearer the viewer the deeper)
+      const p = motion.dive(members[i].lane), q = motion.dive(members[j].lane);
+      if (p.opacity < .4 || q.opacity < .4) continue;
       seenFrames++;
       const a = motion.inspect(members[i].lane)!, b = motion.inspect(members[j].lane)!;
       // Overlap judged on their centers, against the larger footprint.
       const close = Math.hypot(a.x - b.x, a.z - b.z) < Math.max(a.m.halfLength, b.m.halfLength);
-      if (close && Math.abs(motion.get(members[i].lane)!.y - motion.get(members[j].lane)!.y) < .15) clashes++;
+      if (close && Math.abs(motion.get(members[i].lane)!.y + p.y - motion.get(members[j].lane)!.y - q.y) < .15) clashes++;
     }
   }
   expect(clashes / seenFrames).toBeLessThan(.02);
@@ -84,7 +84,7 @@ test('the whales come up to breathe now and then, the sperm whale resting longes
     let breaths = 0, up = false, highest = -Infinity, near = 0;
     for (let frame = 0; frame < 12000; frame++) {
       motion.step(.05, true);
-      const pose = motion.get(0)!, dive = sampleDive(motion.clock(), 0, 1), y = pose.y + dive.y;
+      const pose = motion.get(0)!, dive = motion.dive(0), y = pose.y + dive.y;
       highest = Math.max(highest, y);
       if (y > top - .05) near++;
       if (y > top - .1) {
@@ -92,9 +92,12 @@ test('the whales come up to breathe now and then, the sperm whale resting longes
         up = true;
       } else if (y < top - .2) up = false;
     }
-    // Ten minutes: a breath every 30 to 34 s when one falls wholly between dives, each reaching just below the surface.
-    expect(breaths).toBeGreaterThanOrEqual(5);
-    expect(breaths).toBeLessThanOrEqual(14);
+    // Ten minutes: about a breath every `every` (30 or 34) seconds, each reaching just below the surface. (Breaths keep time with the dive
+    // cycle since the cycle has long stretches up in the water: twice a cycle, and a third before each sound-out. Before, a breath every
+    // 30 to 34 s came only when it fell wholly between the short cycle's dives, 5 to 14 of them.)
+    const every = MOVEMENT[model].breathe!.every;
+    expect(breaths).toBeGreaterThanOrEqual(600 / every * .5);
+    expect(breaths).toBeLessThanOrEqual(600 / every * 1.15);
     expect(highest).toBeLessThanOrEqual(top + .01);
     expect(highest).toBeGreaterThan(top - .05);
     surfaceTime[model] = near / breaths;
