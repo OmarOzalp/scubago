@@ -49,9 +49,11 @@ export const REEF = {
     /** Its patch of shelf: between these reaches, within `spread` (rad) either way of its rock, every arm clear of the beach as seen. */
     reach: [.5, .98], spread: .5, clear: .62,
     /** Walking pace (units/s), fastest turn (rad/s) and how high its body sits off the bottom. */
-    crawl: .075, turnRate: .9, lift: .005,
-    /** Seconds resting by its rock; walks per outing; how often a walk ends in a pause, and for how long (s). */
-    rest: [9, 20], legs: [2, 4], pause: { chance: .35, time: [1.5, 4] },
+    crawl: .1, turnRate: .9, lift: .005,
+    /** Seconds resting by its rock (short enough that it is out on the reef at least once every 30 s); walks per outing; how often a walk ends in a pause, and for how long (s). */
+    rest: [5, 11], legs: [2, 4], pause: { chance: .35, time: [1.5, 4] },
+    /** Seconds it waits by its rock before trying again, when there was no room to set out. */
+    retry: [2, 4],
     /**
      * Now and then a walk is a short jet instead, mantle first: the chance, how far (units), top speed
      * (units/s), the push, glide and settling back down (s), the least time between jets (s), and how
@@ -68,7 +70,14 @@ export const REEF = {
     /** Its stretch of reef edge: these reaches, `spread` (rad) either way of its middle; it keeps between these heights (world y), `floor` above the bottom. */
     reach: [.86, 1.28], spread: .5, height: [-.72, -.42], floor: .16,
     /** Gliding speed (units/s) and fastest turn (rad/s); seconds hovering in one place. */
-    cruise: .13, turnRate: .55, hover: [4, 9],
+    cruise: .13, turnRate: .55, hover: [3, 7],
+    /**
+     * Its hover spots, found when it takes up its stretch of reef edge (`spots`: candidates across it, `across` the stretch by `out` from
+     * its inner to its outer reach), each a glide of at least `apart` and at most `far` (units) from where it hovers now, those within
+     * `ahead` (rad) of the way it faces first (it sets off sooner); with fewer than `fewest` spots that fit, it moves to another stretch
+     * of the reef edge.
+     */
+    spots: { across: 8, out: 3, apart: .5, far: 1.6, ahead: .9, fewest: 2 },
     /** Its jet: top speed (units/s); facing the danger, the push and the glide after it (s); the least time between jets, and how often it jets unprompted (s). */
     jet: { speed: .6, brace: .35, push: .55, glide: 1.4, cooldown: 75, every: [120, 240] },
     /** A predator (threat) within this apparent gap startles it into a jet. */
@@ -179,8 +188,11 @@ export function locate(polygons: Float32Array[], angle: number, reach: number, s
   const x = ux * lo, z = uz * lo, h = .02;
   const nx = shoreDistance(main, x + h, z) - shoreDistance(main, x - h, z), nz = shoreDistance(main, x, z + h) - shoreDistance(main, x, z - h);
   const n = Math.hypot(nx, nz) || 1;
-  return { x, z, nx: nx / n, nz: nz / n, floor: seabedProfile(reachOn(polygons, x, z), OCEAN, shape === 'reef' ? { x, z } : undefined).floor, reach };
+  return { x, z, nx: nx / n, nz: nz / n, floor: bottomAt(polygons, x, z, shape), reach };
 }
+/** The bottom's height at (x, z) in the island's frame, exactly as the seabed is drawn (islets included; the Coral Reef's lagoon on `shape`'s). */
+export const bottomAt = (polygons: Float32Array[], x: number, z: number, shape: IslandShape = 'reef') =>
+  seabedProfile(reachOn(polygons, x, z), OCEAN, shape === 'reef' ? { x, z } : undefined).floor;
 
 /**
  * The reef's rocks at a level: each moray's pair of dens (mouths facing each other along the coast,
@@ -252,7 +264,7 @@ type Dweller = {
   state: State; since: number; length: number;
   /** Where it is going (x, z, and for the cuttlefish a height), and a heading to take (a jet's, a den's). */
   tx: number; tz: number; ty: number; aim: number;
-  /** Octopus: walks left in this outing, the jet's speed. Moray: which of its dens it is at or going to. */
+  /** Octopus: walks left in this outing, the jet's speed. Cuttlefish: 1 while it hovers with its next spot chosen. Moray: which of its dens it is at or going to. */
   legs: number; jetSpeed: number; den: number;
   /** No jet before this time (s); how alarmed it is (0 or 1), and since when calm again (s). */
   nextJet: number; alarm: number; calm: number;
@@ -262,6 +274,8 @@ type Dweller = {
   tone: [number, number, number]; hide: [number, number];
   /** Its zone's middle (rad around the island), and its rock (an octopus's, or clownfish's anemone) or dens. */
   angle: number; rock: ReefRock | null; dens: ReefRock[];
+  /** A cuttlefish's hover spots over its stretch of reef edge (x, z, and the heights it may hover at there), found as it takes it up. */
+  spots: { x: number; z: number; low: number; high: number }[];
   /** A clownfish's mate: the second of a pair has the first here (null for the first, and every other animal). */
   first: Dweller | null;
   /** Arriving as a new discovery: fading in (0 to 1). */
@@ -343,7 +357,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     previous: { x: 0, z: 0, y: 0, heading: 0, bank: 0, pitch: 0 }, state: 'rest', since: 0, length: 0,
     tx: 0, tz: 0, ty: 0, aim: 0, legs: 0, jetSpeed: 0, den: 0, nextJet: 0, alarm: 0, calm: -Infinity,
     lift: 0, rest: 0, jet: 0, ground: 1, tone: [1, 1, 1], hide: [0, 0],
-    angle: 0, rock: null, dens: [], first: null, arrival: arriving ? { stage: 'offstage', since: 0 } : null, fade: 1, rolls: 0, slot: 0, leaving: null,
+    angle: 0, rock: null, dens: [], spots: [], first: null, arrival: arriving ? { stage: 'offstage', since: 0 } : null, fade: 1, rolls: 0, slot: 0, leaving: null,
     pose: { x: 0, y: 0, z: 0, heading: 0, bank: 0, effort: 1, pace: 0, turn: 0, speed: 0, climb: 0, pitch: 0, air: 0, rest: 0, jet: 0, ground: 1, tone: [1, 1, 1], hide: [0, 0] },
   });
   /** Its den, rock, anemone or stretch of reef edge, by its place in its kind's list (a clownfish's mate shares the first's). */
@@ -351,7 +365,43 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if (d.kind === 'octopus') { d.rock = layout.rocks[d.slot]; d.angle = Math.atan2(d.rock.z, d.rock.x); }
     else if (d.kind === 'moray') { d.dens = layout.dens[d.slot]; d.angle = Math.atan2(d.dens[0].z, d.dens[0].x); }
     else if (d.kind === 'clownfish') { d.rock = d.first ? d.first.rock : layout.anemones[d.slot]; d.angle = Math.atan2(d.rock!.z, d.rock!.x); }
-    else d.angle = CUTTLEFISH_REEFS[d.slot % CUTTLEFISH_REEFS.length] * Math.PI / 180;
+    else settleStretch(d);
+  }
+  /**
+   * A cuttlefish's stretch of reef edge, and its hover spots on it: its own stretch (CUTTLEFISH_REEFS), or, where that has too little room
+   * for it to glide between (an islet, the beach seen close, the crest's foot), the next stretch round the island that has.
+   */
+  function settleStretch(d: Dweller) {
+    const own = CUTTLEFISH_REEFS[d.slot % CUTTLEFISH_REEFS.length] * Math.PI / 180;
+    for (let k = 0; k < 24; k++) {
+      // (its own, then a step either way, farther and farther round)
+      const angle = own + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI / 12;
+      const spots = spotsAt(angle);
+      if (spots.length >= F.spots.fewest) { d.angle = angle; d.spots = spots; return; }
+    }
+    // (none anywhere: its own stretch, and the middle of it to hover at)
+    const p = pointAt(own, (F.reach[0] + F.reach[1]) / 2), [low, high] = heights(p.x, p.z);
+    d.angle = own; d.spots = [{ x: p.x, z: p.z, low, high }];
+  }
+  /** Each stretch's spots, found once for each level (they depend on the island and the seabed alone; layOut asks again at every change of who is on the reef). */
+  const spotsFound = new Map<string, Dweller['spots']>();
+  /** The spots a cuttlefish could hover at over the stretch of reef edge about `angle`: over the edge, clear of the island as seen, its body clear of the bottom within its band. */
+  function spotsAt(angle: number) {
+    const key = `${current}:${angle}`, found = spotsFound.get(key);
+    if (found) return found;
+    const spots: Dweller['spots'] = [], { across, out } = F.spots;
+    spotsFound.set(key, spots);
+    for (let i = 0; i < across; i++) {
+      for (let j = 0; j < out; j++) {
+        const p = pointAt(angle + (i / (across - 1) - .5) * 2 * F.spread * .9, F.reach[0] + (F.reach[1] - F.reach[0]) * (j + .5) / out);
+        if (!edgeRoom(angle, p.x, p.z)) continue;
+        const [low, high] = heights(p.x, p.z);
+        // Not where its body must ride above its band to clear the bottom (the foot of the reef's crest, or the lagoon by the beach: its back would be out of the water).
+        if (low + SWIM_LEVEL > F.height[1] + .06) continue;
+        spots.push({ x: p.x, z: p.z, low, high });
+      }
+    }
+    return spots;
   }
   /** The first place of its kind no animal on the island has: where a newcomer of that kind lives. */
   const freeSlot = (kind: Kind) => { let k = 0; while (dwellers.some((o) => o.kind === kind && !o.first && o.slot === k)) k++; return k; };
@@ -445,7 +495,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       const spot = hoverSpot(d);
       d.x = spot.x; d.z = spot.z; d.y = spot.y; d.ty = spot.y;
       d.heading = d.angle + Math.PI / 2 + (roll(d) - .5);
-      set(d, 'hover', range(d, REEF.cuttlefish.hover));
+      hover(d, range(d, REEF.cuttlefish.hover));
       d.nextJet = time + range(d, REEF.cuttlefish.jet.every);
     }
     d.hide[1] = 0;
@@ -581,7 +631,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
         if (d.since > d.length && !d.alarm) {
           nextLeg(d);
           // No room to set out just now: it rests a while longer and tries again.
-          if ((d.state as State) === 'home') { set(d, 'rest', range(d, O.rest)); d.legs = Math.round(range(d, O.legs)); }
+          if ((d.state as State) === 'home') { set(d, 'rest', range(d, O.retry)); d.legs = Math.round(range(d, O.legs)); }
         }
         break;
       case 'pause':
@@ -633,14 +683,19 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   }
 
   // --- Cuttlefish ---
-  /** Room for a cuttlefish: over its stretch of reef edge, clear of the island as seen, and of the other cuttlefish. */
-  function cuttlefishRoom(d: Dweller, x: number, z: number) {
+  /** Over the stretch of reef edge about `angle`, and clear of the island as seen. */
+  function edgeRoom(angle: number, x: number, z: number) {
     const r = reach(x, z);
-    if (r < F.reach[0] - .04 || r > F.reach[1] + .06 || Math.abs(wrap(Math.atan2(z, x) - d.angle)) > F.spread + .1) return false;
-    if (apparent(x, z, -.55 - SWIM_LEVEL) < F.clear) return false;
+    if (r < F.reach[0] - .04 || r > F.reach[1] + .06 || Math.abs(wrap(Math.atan2(z, x) - angle)) > F.spread + .1) return false;
+    return apparent(x, z, -.55 - SWIM_LEVEL) >= F.clear;
+  }
+  /** Clear of the other cuttlefish. */
+  function apart(d: Dweller, x: number, z: number) {
     for (const o of dwellers) if (o !== d && o.kind === 'cuttlefish' && o.arrival?.stage !== 'offstage' && Math.hypot(o.x - x, o.z - z) < 1.1) return false;
     return true;
   }
+  /** Room for a cuttlefish: over its stretch of reef edge, clear of the island as seen, and of the other cuttlefish. */
+  function cuttlefishRoom(d: Dweller, x: number, z: number) { return edgeRoom(d.angle, x, z) && apart(d, x, z); }
   /** Heights it may hover at here (above the swimming level): its band, kept off the bottom. */
   function heights(x: number, z: number) {
     // Over the bottom here, and its body clear of it whichever way it points (along the coast, or across).
@@ -649,26 +704,57 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     for (let k = 0; k < 4; k++) low = Math.max(low, clear('giant-cuttlefish', x, z, way + k * Math.PI / 4) + SWIM_LEVEL);
     return [low - SWIM_LEVEL, Math.max(low, F.height[1]) - SWIM_LEVEL] as const;
   }
+  /** One of its hover spots, and a height there, clear of the other cuttlefish (any of them, if none is). */
   function hoverSpot(d: Dweller) {
-    for (let i = 0; i < 12; i++) {
-      const p = pointAt(d.angle + (roll(d) - .5) * 2 * F.spread, F.reach[0] + (F.reach[1] - F.reach[0]) * roll(d));
-      if (i < 11 && !cuttlefishRoom(d, p.x, p.z)) continue;
-      const [low, high] = heights(p.x, p.z);
-      // Not where its body must ride above its band to clear the bottom (the foot of the reef's crest, or the lagoon by the beach: its back would be out of the water).
-      if (i < 11 && low + SWIM_LEVEL > F.height[1] + .06) continue;
-      return { x: p.x, z: p.z, y: low + (high - low) * roll(d) };
-    }
-    return { x: d.x, z: d.z, y: d.y };
+    const free = d.spots.filter((s) => apart(d, s.x, s.z)), from = free.length ? free : d.spots;
+    const spot = from[Math.min(from.length - 1, Math.floor(roll(d) * from.length))];
+    return { x: spot.x, z: spot.z, y: spot.low + (spot.high - spot.low) * roll(d) };
   }
-  function planGlide(d: Dweller) {
-    for (let i = 0; i < 8; i++) {
-      const spot = hoverSpot(d), distance = Math.hypot(spot.x - d.x, spot.z - d.z);
-      if (distance < .35 || distance > 1.3) continue;
-      d.tx = spot.x; d.tz = spot.z; d.ty = spot.y;
-      set(d, 'cruise');
-      return;
+  /**
+   * Where it glides next: another of its hover spots, one a good way off (`apart`) and not too far (`far`), clear of the other cuttlefish,
+   * one ahead of it if there is (`ahead`); failing that, the nearest a good way off. Never where it hovers now (null if there is none).
+   */
+  function nextSpot(d: Dweller) {
+    const { apart: least, far, ahead } = F.spots;
+    // How well a spot fits: 2 ahead and within reach, 1 within reach, 0 a good way off only (-1 not at all).
+    const fit = (s: Dweller['spots'][number]) => {
+      const distance = Math.hypot(s.x - d.x, s.z - d.z);
+      if (distance < least || !apart(d, s.x, s.z)) return -1;
+      if (distance > far) return 0;
+      return Math.abs(wrap(Math.atan2(s.x - d.x, s.z - d.z) - d.heading)) < ahead ? 2 : 1;
+    };
+    let best = -1, count = 0, nearest = Infinity, near: Dweller['spots'][number] | null = null;
+    for (const s of d.spots) {
+      const f = fit(s);
+      if (f > best) { best = f; count = 0; }
+      if (f === best) count++;
+      const distance = Math.hypot(s.x - d.x, s.z - d.z);
+      if (f === 0 && distance < nearest) { nearest = distance; near = s; }
     }
-    set(d, 'hover', range(d, F.hover));
+    let spot = best === 0 ? near : null;
+    if (best > 0) {
+      let pick = Math.floor(roll(d) * count);
+      for (const s of d.spots) if (fit(s) === best && pick-- === 0) { spot = s; break; }
+    }
+    return spot;
+  }
+  /**
+   * Hover a while (`length` s), looking about. Its next spot is chosen as it begins, and it turns to face it as it hovers (`legs` 1), so
+   * that it sets off at once; with none to go to (another cuttlefish in the way), it hovers on and looks again.
+   */
+  function hover(d: Dweller, length: number) {
+    const spot = nextSpot(d);
+    d.legs = spot ? 1 : 0;
+    if (spot) {
+      d.tx = spot.x; d.tz = spot.z; d.ty = spot.low + (spot.high - spot.low) * roll(d);
+      d.aim = Math.atan2(spot.x - d.x, spot.z - d.z);
+    } else d.aim = d.heading;
+    set(d, 'hover', length);
+  }
+  /** Off to the spot it chose (if it is still clear of the other cuttlefish), or another hover. */
+  function planGlide(d: Dweller) {
+    if (d.legs && apart(d, d.tx, d.tz)) set(d, 'cruise');
+    else hover(d, range(d, F.hover));
   }
   /**
    * A jet away, backward: facing `toward` (the danger), or as near that as leaves it room behind over
@@ -701,8 +787,8 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     }
     switch (d.state) {
       case 'hover':
-        // Hovering in place, it looks about.
-        turnToward(d, d.aim + .35 * Math.sin(time * .23 + d.lane), .25, dt);
+        // Hovering in place, it looks about, turning to face where it goes next.
+        turnToward(d, d.aim + .35 * Math.sin(time * .23 + d.lane), d.legs ? .45 : .25, dt);
         if (d.since > d.length) {
           if (time >= d.nextJet) {
             d.alarm = 0;
@@ -715,7 +801,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
         const dx = d.tx - d.x, dz = d.tz - d.z, distance = Math.hypot(dx, dz), heading = Math.atan2(dx, dz);
         turnToward(d, heading, F.turnRate, dt);
         speed = F.cruise * smoothstep(-.2, .8, Math.cos(wrap(heading - d.heading))) * smoothstep(0, .25, distance) * (d.state === 'enter' ? 1.3 : 1);
-        if (distance < .06 || d.since > 30) { d.aim = d.heading; set(d, 'hover', range(d, F.hover)); }
+        if (distance < .06 || d.since > 30) hover(d, range(d, F.hover));
         break;
       }
       case 'brace':
@@ -733,7 +819,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       case 'coast':
         turnToward(d, d.heading, F.turnRate, dt);
         d.speed += (0 - d.speed) * ease(1.6, dt);
-        if (d.since > d.length) { d.aim = d.heading; d.ty = clamp(d.y, ...heights(d.x, d.z)); set(d, 'hover', range(d, F.hover) * .6); d.alarm = 0; }
+        if (d.since > d.length) { hover(d, range(d, F.hover) * .6); d.alarm = 0; }
         break;
     }
     if (d.state === 'hover' || d.state === 'cruise' || d.state === 'enter' || d.state === 'brace') d.speed += (speed - d.speed) * ease(d.state === 'brace' ? 6 : 1.2, dt);
@@ -1026,7 +1112,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     /** What it is doing, for tests and tuning. */
     inspect(lane: number) {
       const d = byLane.get(lane);
-      return d && { state: d.state, x: d.x, z: d.z, y: d.y, heading: d.heading, aim: d.aim, alarm: d.alarm, den: d.den, rock: d.rock, dens: d.dens, reach: reach(d.x, d.z) };
+      return d && { state: d.state, x: d.x, z: d.z, y: d.y, heading: d.heading, aim: d.aim, alarm: d.alarm, den: d.den, rock: d.rock, dens: d.dens, reach: reach(d.x, d.z), angle: d.angle, spots: d.spots.length };
     },
     /** One fixed step (s) with the open-water animals as they are now. */
     step(dt: number, visitors: readonly ReefVisitor[]) {

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Group } from 'three';
+import { scatters } from '@/lib/ambient-life';
 import type { IslandShape } from '@/lib/island-outline';
 import { GROUP_BUDGET, groupSizes } from '@/lib/marine-groups';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion } from '@/lib/marine-motion';
@@ -10,7 +11,7 @@ import type { WaterExtent } from '@/lib/seabed-lattice';
 import { oceanScale, worldFor } from '@/lib/steering';
 import type { MarineModels } from './marine-loader';
 import { AnimatedMarine, measureMarine } from './animated-marine';
-import { KELP_MOVERS, KelpMoversContext, setKelpMover } from './kelp-movers';
+import { clearMovers, KELP_MOVERS, KelpMoversContext, setKelpMover } from './kelp-movers';
 import { MarineShadows } from './marine-shadows';
 import { MarineSplashes } from './marine-splashes';
 import { projectPoint } from './project-point';
@@ -263,8 +264,10 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     if (inView.current) steps.step(delta, active, cadence);
     if (motion.version !== roster.current) { roster.current = motion.version; redraw(motion.version); }
   }, -1);
-  // In a kelp forest, tell the kelp where the animals are so it makes way for them (the nearest in sight first slots).
+  // Tell the island where the animals are, so its kelp makes way for them and its fish scatter from those swimming through (the first in
+  // sight take the slots); gone, they leave nothing behind.
   const movers = useContext(KelpMoversContext);
+  useEffect(() => () => { if (movers) clearMovers(movers); }, [movers]);
   useFrame(() => {
     if (!movers || !inView.current) return;
     let slot = 0;
@@ -273,7 +276,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
       const pose = motion.get(lane), dive = motion.dive(lane), m = MOVEMENT[model];
       if (!pose || !m || dive.opacity < .3) continue;
       // Its body: most of its length, and its girth (its footprint's half width less the fins, plus a little room).
-      setKelpMover(movers, slot++, pose.x, pose.y + dive.y, pose.z, pose.heading, m.halfLength * .85, m.halfWidth * .7 + .05);
+      setKelpMover(movers, slot++, pose.x, pose.y + dive.y, pose.z, pose.heading, m.halfLength * .85, m.halfWidth * .7 + .05, scatters(m.habitat));
     }
     for (; slot < KELP_MOVERS; slot++) movers.value[slot * 2].w = 0;
   }, -1);

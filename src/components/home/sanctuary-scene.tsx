@@ -528,6 +528,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   // Each island's animals (and small life, in the explorer) live at its place in the ocean.
   const sceneIslands: SceneIsland[] = lineups.map(({ place, swimmers: here, schoolSpecies, school: schooling }, i) => ({
     key: place.key, habitat: place.habitat, x: place.x, z: place.z,
+    // (its ambient fish: how many species are shown at it, none with nothing logged there)
+    life: loading ? 0 : preview ? (i === 0 ? visitors.length : 0) : here.filter((s) => !s.leaving).length,
     content: <>
       {!loading && <MarineSwimmers models={models ?? NO_MODELS} active={active} unseen={picture.unseen} level={level} tapScale={explorer?.tapScale} shape={shapeFor(place.habitat)} upcoming={comingNext[i]}
         world={places.length > 1 ? { islands: places.map(({ x, z, habitat: shores }) => ({ x, z, habitat: shores })), index: i, reach: explorer?.reach } : undefined}

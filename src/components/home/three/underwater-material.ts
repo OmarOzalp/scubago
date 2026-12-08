@@ -93,7 +93,19 @@ export const underwaterRimGLSL = animalRimGLSL('mix(uOceanShallow, vec3(1.0), .5
  * color state (setTone: brightness, saturation and contrast about its own average). `seabed` (0 to 1)
  * tints a rock toward the water above it as the seabed's props are, rather than like an animal.
  */
-export type ReefLook = { bias: number; seabed?: number };
+export type ReefLook = { bias: number; seabed?: number; sway?: boolean };
+/**
+ * The anemones' tentacles swaying in the swell (reef-anemone.tsx), in the vertex shader on the island's water clock: each vertex by
+ * how much it sways (`aSway`: 0 at a tentacle's root, 1 at its tip) and its tentacle's phase (`aPhase`), a slow swell setting the whole
+ * crown leaning one way and back and each tentacle waving a little on its own. Only in the anemones' own program (`ReefLook.sway`:
+ * ANEMONE_SWAY, its own cache key), so no animal, coral head or wreck carries a line of it.
+ */
+export const ANEMONE_SWAY = .022;
+const ANEMONE_SWAY_GLSL = /* glsl */ `
+              // The anemone's tentacles in the swell (ANEMONE_SWAY).
+              float anemoneSwell = sin(uOceanTime * .45);
+              transformed.x += aSway * ${ANEMONE_SWAY} * (.8 * anemoneSwell + .6 * sin(uOceanTime * 1.3 + aPhase));
+              transformed.z += aSway * ${ANEMONE_SWAY} * (.4 * anemoneSwell + .6 * cos(uOceanTime * 1.1 + aPhase * 1.7));`;
 /**
  * How far back (world units) the reef's animals and rocks on the bottom are drawn: enough to pass
  * behind any open-water animal over them, even one on its way down into a dive.
@@ -127,8 +139,8 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
   const hide = { value: new Vector2(0, 0) }, tone = { value: new Vector4(1, 1, 1, .2) };
   const bias = { value: reef?.bias ?? 0 }, seabed = { value: reef?.seabed ?? 0 };
   // One program for every animal, reef or open water: the reef's extra work is skipped (not merely neutral) when this is 0, so an
-  // open-water animal comes out exactly as it did with a program of its own.
-  const reefOn = { value: reef ? 1 : 0 };
+  // open-water animal comes out exactly as it did with a program of its own. (The anemones' sway is a program of its own.)
+  const reefOn = { value: reef ? 1 : 0 }, sway = !!reef?.sway;
   let luma = 0, colors = 0, back = 0, backArea = 0;
   const materials = new Map<Material, Material>();
   const geometries: BufferGeometry[] = [];
@@ -216,9 +228,9 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
           // The water's uniforms are shared objects, so every animal follows the same waves and palette.
           Object.assign(shader.uniforms, ocean, { diveDepth: depth, surfacing, diveReef: reefOn, diveHide: hide, diveTone: tone, diveWater: water, diveBias: bias, diveSeabed: seabed, diveSlope: slope, diveVeil: veil });
           shadeAnimal(shader, look, false, true);
-          shader.vertexShader = `attribute float diveAlong;\nuniform float diveDepth;\nuniform float surfacing;\nuniform vec2 diveSlope;\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
+          shader.vertexShader = `${sway ? '#define ANEMONE_SWAY\nattribute float aSway;\nattribute float aPhase;\n' : ''}attribute float diveAlong;\nuniform float diveDepth;\nuniform float surfacing;\nuniform vec2 diveSlope;\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
 varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.waves}\n${shader.vertexShader}`
-            .replace('#include <begin_vertex>', `#include <begin_vertex>
+            .replace('#include <begin_vertex>', `#include <begin_vertex>${sway ? ANEMONE_SWAY_GLSL : ''}
               // The fade waits until the dive is under way, so the animal first sinks into the blue.
               float diveFade = clamp((diveDepth - .2) / .8, 0.0, 1.0);
               submersion = smoothstep(0.0, .45, diveFade * 1.45 - (1.0 - diveAlong));
@@ -253,7 +265,7 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
             // (the surface over this animal: diveVeil, worked out before each draw)
             .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>${lite ? '' : underwaterUnveilGLSL('animalLook.x', 'diveVeil.a', 'diveVeil.rgb')}`);
         };
-        material.customProgramCacheKey = () => `marine-ocean-water-v6${lite ? '-lite' : ''}`;
+        material.customProgramCacheKey = () => `marine-ocean-water-v6${lite ? '-lite' : ''}${sway ? '-anemone' : ''}`;
         materials.set(source, material);
       }
       return materials.get(source)!;

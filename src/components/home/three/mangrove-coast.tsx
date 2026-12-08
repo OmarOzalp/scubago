@@ -1,13 +1,15 @@
-import { useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, Mesh, MeshLambertMaterial } from 'three';
+import { useContext, useEffect, useMemo } from 'react';
+import { type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, type Material, Mesh } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, shoreDistance } from '@/lib/island-outline';
 import { smoothstep } from '@/lib/steering';
 import { cliffs, delaunay, faces, hash, noise, paintFaces, triangles } from './coast-geometry';
+import { createCoastMaterial, type CoastWind } from './coast-material';
 import { useHeldGeometry } from './geometry-cache';
 import { useSlicedGeometry, type Job } from './sliced-geometry';
 import { meshKey } from './mesh-keys';
 import { STAGE } from './stager';
+import { OceanContext } from './ocean-context';
 import { Arriving } from './staging';
 import { useSceneQuality } from './scene-quality';
 import { holdStill } from './static-matrix';
@@ -32,6 +34,11 @@ const TINTS = [new Color('#7FA352'), new Color('#2A4E2B'), new Color('#4C7A3E')]
 const BANK = { wet: MUD_WET, rock: MUD, light: LITTER };
 /** The mud bank's foot (under the water), its top, and the water's calm surface (OCEAN.surfaceLevel). */
 const FOOT = -.3, TOP = -.145, WATER = -.18;
+/**
+ * The wind in the canopy (coast-material.ts): from a little under the lowest crowns, so the egrets, the boardwalk and the prop roots stand
+ * still; a dense canopy, so a little less than the palms elsewhere.
+ */
+export const MANGROVE_WIND: CoastWind = { from: TOP + .2, to: .4, amp: .016 };
 /** The sand spit: where along the shore (angle about the island's middle) and how wide (rad). */
 const SPIT = { angle: .55, width: .42 };
 /** The Mangroves' own island: a long, low, ragged cay (island-outline.ts). */
@@ -323,21 +330,22 @@ export function* mangroveCoastJob(level: number, lite: boolean): Job {
   return merged;
 }
 
-/** Everything of the Mangroves & Seagrass island in one mesh (it never moves): mud, canopy, prop roots, the spit, egrets. */
+/** Everything of the Mangroves & Seagrass island in one mesh: mud, canopy, prop roots, the spit, egrets. Only the wind moves it, in the crowns (MANGROVE_WIND). */
 export function MangroveCoast({ level }: { level: number }) {
   const lite = useSceneQuality() === 'lite';
+  const ocean = useContext(OceanContext);
   // (made in slices, one stager step each, when the scene is staged: sliced-geometry.ts)
   const geometry = useSlicedGeometry(meshKey.mangroveCoast(level, lite), STAGE.coast, () => mangroveCoastJob(level, lite));
   const mesh = useMemo(() => {
     if (!geometry) return null;
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, MANGROVE_WIND, false));
     mesh.name = 'mangrove-coast';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [geometry]);
+  }, [geometry, ocean]);
   // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
   useHeldGeometry(mesh?.geometry ?? null);
-  useEffect(() => () => (mesh?.material as MeshLambertMaterial | undefined)?.dispose(), [mesh]);
+  useEffect(() => () => (mesh?.material as Material | undefined)?.dispose(), [mesh]);
   return mesh ? <Arriving><primitive object={mesh} /></Arriving> : null;
 }
