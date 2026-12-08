@@ -911,6 +911,17 @@ test('an animal called in is waited for: the view stays until it is in sight in 
   expect(explorer.following).toBe(true);
   for (let i = 2; i <= 200; i++) { animal.move(i / 60); explorer.step(1 / 60); }
   expect(explorer.view).not.toEqual(was);
+  // Waiting for one does not stop an eased move under way (the explorer opening from Home's card, a button's zoom), nor mark the view moved.
+  const easing = opened(PHONE);
+  easing.zoomBy(EXPLORER.step);
+  easing.follow(() => null, true);
+  expect(easing.moving).toBe(true);
+  for (let i = 0; i < 240; i++) easing.step(1 / 60);
+  expect(easing.view.zoom).toBeCloseTo(zoomRange(PHONE).min * EXPLORER.step, 6);
+  expect(easing.awaiting).toBe(true);
+  const fresh = opened(PHONE);
+  fresh.follow(() => null, true);
+  expect(fresh.opening).toBe(true);
   // Never coming: given up after FOLLOW.wait, the view where it was.
   const again = opened(PHONE);
   again.follow(() => null, true);

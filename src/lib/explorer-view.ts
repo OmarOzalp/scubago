@@ -629,8 +629,12 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       const water = shownWater(frame, view, shown);
       const inView = !!target && Math.abs(target.x - water.x) < water.halfX && Math.abs(target.z - water.z) < water.halfZ;
       if (!target || !target.seen || (target.arriving && !inView)) { if (f.waiting <= 0) follow = null; return; }
-      f.waiting = 0;
-      f.fresh = true;
+      // (it is here: the follow takes the view from wherever an eased move or a glide had it, and the view is no longer where it opened)
+      f.waiting = 0; f.fresh = true; f.x = view.x; f.z = view.z; f.zoom = view.zoom;
+      goal = null; vx = 0; vz = 0; untouched = false;
+      moved();
+      // (its first step is taken next, in the same frame: step)
+      return;
     }
     if (!target) { follow = null; return; }
     if (still) { jumpTo(target); follow = null; return; }
@@ -769,8 +773,8 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
      */
     follow(target: () => FollowTarget | null, wait = false) {
       settle();
-      stop();
-      untouched = false;
+      // (waiting, an eased move under way, the explorer opening from Home's card, carries on until the animal is here)
+      if (wait) follow = null; else { stop(); untouched = false; }
       const now = target();
       if (!now && !wait) return;
       if (still && now && now.seen && !wait) { jumpTo(now); return; }
@@ -891,7 +895,9 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       const t = Math.max(0, Math.min(dt, .1));
       // (opened from Home's card: held where the card showed the island while the fade from Home plays)
       if (holding > 0) { holding -= t; if (holding > 0) return view; }
-      if (follow) stepFollow(follow, t);
+      // (an animal called in is waited for while an eased move or a glide goes on)
+      if (follow && follow.waiting > 0) stepFollow(follow, t);
+      if (follow && follow.waiting <= 0) stepFollow(follow, t);
       else if (goal) {
         const k = 1 - Math.exp(-EXPLORER.ease * t);
         const zoom = Math.exp(Math.log(view.zoom) + (Math.log(goal.zoom) - Math.log(view.zoom)) * k);
