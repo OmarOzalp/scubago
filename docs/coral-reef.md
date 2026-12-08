@@ -91,9 +91,14 @@ batch v9); the other reef sharks and reef fish still swim as their family's mode
 
 Besides the diver's own animals, the reef has life of its own (docs/ambient-life.md):
 
-- **Reef fish.** Once anything is logged on the island, tight clouds of small orange, yellow and
-  electric-blue fish mill over the lagoon's biggest coral heads: four clouds of about 30 fish on Home's
-  card, and up to 150 in the explorer zoomed in. They duck aside and down when an animal swims through.
+- **Reef fish.** Once a species swims at the island, tight clouds of small orange, yellow and
+  electric-blue fish mill over the lagoon's biggest coral heads. Two bait balls mill out over the
+  drop-off, one off each side, about a unit down, where the sharks, the whale shark and the rest swim
+  by. Home's card shows 30 fish: 6 over each of three heads and 12 in the right-hand bait ball. The
+  explorer zoomed in shows up to 150. The open-water animals never come into the lagoon, so its clouds
+  stay where they are. A bait ball scatters aside and down each time one of them swims through it,
+  about twice a minute, and closes up again behind it. The reef's own animals (the octopus, the
+  cuttlefish) scatter nothing: the fish are used to them.
 - **The anemones' tentacles** sway in the swell in the vertex shader, on the island's water clock
   (`ANEMONE_SWAY` in underwater-material.ts), and still with the water.
 - **The cuttlefish** finds its hover spots as it takes up its stretch of reef edge (24 candidates,
@@ -102,9 +107,11 @@ Besides the diver's own animals, the reef has life of its own (docs/ambient-life
   stretch has fewer than two spots it moves to the next stretch round the island that has (no stretch
   on any island needs that today). Over 300 s it travels 20 to 24 units and never stays more than 11 s
   in one spot. It used to travel 13 to 18 and stay up to 24 s.
-- **The octopus** walks at 0.1 units/s and rests 6 to 14 s by its rock (it walked at 0.075 and rested
-  9 to 20). With no room to set out it waits 2 to 5 s, not a whole rest. It goes out 8 to 13 times in
-  300 s (it used to go 6 to 10 times), and never sits at its rock 30 s on end.
+- **The octopus** walks at 0.1 units/s and rests 5 to 11 s by its rock (it walked at 0.075 and rested
+  9 to 20). With no room to set out it waits 2 to 4 s, not a whole rest. It goes out 8 to 13 times in
+  300 s (it used to go 6 to 10 times). Over eight seeds, both islands and every level, its longest
+  stretch by its rock is 28.2 s, so it is out at least once every 30 s. Walking in, turning to face
+  out and turning to set off take about 15 s of that, whatever the rest.
 
 Tests: `src/lib/__tests__/coral-reef.test.ts` (the lagoon and the crest, the coral heads and what
 they keep clear of, the surf, and the reef's animals), `reef-life.test.ts` (the rocks and dens on

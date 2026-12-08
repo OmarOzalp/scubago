@@ -57,8 +57,8 @@ Its `clarity` makes the water clearer than the tropics': things are seen deeper 
 the seabed shows farther (`seabed`), and the surface is more transparent (`opacity`). The card
 behind the scene is a pale blue to match (`WATER.volcanic`).
 
-**Fusiliers.** Once anything is logged on the island, clouds of silver-blue fusiliers mill over
-the drop along its walls, and scatter for an animal swimming through (docs/ambient-life.md).
+**Fusiliers.** Once a species swims at the island, clouds of silver-blue fusiliers mill over the
+drop along its walls, and scatter for an open-water animal swimming through (docs/ambient-life.md).
 
 **The current.** Faint lines of foam sweep past the island (`CURRENT`), bending round it as a stream
 bends round a stone (the streamlines of flow past a circle), dashes of foam drifting downstream

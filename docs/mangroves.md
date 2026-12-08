@@ -57,8 +57,9 @@ wave travelling through the meadow, more toward their tips, on the island's wate
 still when the scene does; under the water they take the depth tint and haze like the animals.
 Lite quality keeps fewer tufts (`tufts.lite`) with fewer blades.
 
-Once anything is logged on the island, clouds of silversides and yellow-tailed snappers mill in
-the shallows just off the roots, and scatter for an animal swimming through (docs/ambient-life.md).
+Once a species swims at the island, clouds of silversides and yellow-tailed snappers mill in the
+shallows just off the roots. Where the water there is too shallow for them, a cloud sits a little
+farther out. They scatter for an open-water animal swimming through (docs/ambient-life.md).
 
 ## The water
 
