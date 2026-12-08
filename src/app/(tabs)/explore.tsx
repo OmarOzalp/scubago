@@ -7,6 +7,8 @@ import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo
 import { useDemoBannerHeight } from '@/components/demo/demo-banner';
 import { closeExplorer, rememberOrigin, takeCardEntry } from '@/components/home/explorer-origin';
 import { useMayKeep } from '@/components/home/explorer-keep';
+import { guideFor, IslandGuide, IslandGuideChip } from '@/components/home/island-guide';
+import { MeetCard } from '@/components/home/meet-card';
 import { SanctuaryScene, type ExplorerScene } from '@/components/home/sanctuary-scene';
 import { ExplorerCamera } from '@/components/home/three/explorer-camera';
 import { WATER } from '@/components/home/three/sanctuary-environment';
@@ -16,13 +18,13 @@ import { Icon, type IconName } from '@/components/icon';
 import { Elevation, OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useHomePreferences } from '@/hooks/use-home-preferences';
 import { CATALOG_BY_ID } from '@/lib/catalog';
-import { createExplorer, EXPLORER, explorerViewKey, islandsByView, shownWater, waterReach } from '@/lib/explorer-view';
-import { AREAS, foundIslands, HOME_ISLAND, ISLAND_PLACES, ISLANDS, isIsland, islandResidents } from '@/lib/archipelago';
+import { blankPose, createExplorer, createPoseBoard, EXPLORER, explorerViewKey, islandsByView, seenAt, shownWater, waterReach, type FollowTarget, type PoseBoard } from '@/lib/explorer-view';
+import { AREAS, foundIslands, HOME_ISLAND, ISLAND_PLACES, ISLANDS, isIsland, islandOf, islandResidents } from '@/lib/archipelago';
 import { deriveHome } from '@/lib/home';
 import { perfReport } from '@/lib/perf-report';
 import { macroResidents } from '@/lib/macro-life';
 import { useAppStore, useMySightings, useMyUserId } from '@/lib/store';
-import type { MarineModel } from '@/lib/swimming';
+import { marineModelFor, swimsInSchool, type Lineup, type MarineModel } from '@/lib/swimming';
 
 /** Ink on the island's water (the scene's own colours, the same in both schemes). */
 const ON_WATER = OnWater.ink;
@@ -64,7 +66,7 @@ export default function ExploreScreen() {
   const home = useHeld(now, !focused);
   // Every island found so far (src/lib/archipelago.ts), each at its place in the one ocean with its own shores and
   // animals; it opens on the one named (Home's unless another is).
-  const params = useLocalSearchParams<{ island?: string; from?: string }>();
+  const params = useLocalSearchParams<{ island?: string; from?: string; follow?: string }>();
   const islands = useMemo(() => foundIslands(home.residents), [home.residents]);
   const places = useMemo(() => islands.map((id) => ({
     key: id, habitat: ISLANDS[id], x: ISLAND_PLACES[id][0], z: ISLAND_PLACES[id][1], residents: islandResidents(home.residents, id),
@@ -135,6 +137,46 @@ export default function ExploreScreen() {
   const shown = places[over];
   const nameOf = (id: string) => (id === HOME_ISLAND ? saved.preferences.name : AREAS.find((a) => a.id === id)!.name);
 
+  // Meeting an animal in the water: a tap on it (or a near miss, the scene's tap assist), or the island guide, follows it with its card. Where
+  // every animal is (the scene's pose board) and who is on each island (its lineups) come from the scene; an animal met while on show is kept
+  // there while it is met (featured), and one called in from those waiting comes on at once, swims in, and is followed as it arrives.
+  const [poses] = useState(createPoseBoard);
+  const [lineups, setLineups] = useState<ReadonlyMap<string, Lineup>>(NO_LINEUPS);
+  const lineupsNow = useRef(lineups);
+  useEffect(() => { lineupsNow.current = lineups; });
+  const [meeting, setMeeting] = useState<{ id: string; island: string; keep: boolean } | null>(null);
+  // (called in and still to come: the card says it is on its way until the follow begins)
+  const [coming, setComing] = useState(false);
+  const [guiding, setGuiding] = useState(false);
+  if (!focused && (meeting || guiding || coming)) { setMeeting(null); setGuiding(false); setComing(false); }
+  const meet = useCallback((id: string, island: string, called = false) => {
+    const onShow = !!lineupsNow.current.get(island)?.shown.some((s) => s.species.id === id) || swimsInSchool(id);
+    setMeeting({ id, island, keep: called || onShow });
+    setGuiding(false);
+    setComing(called);
+    explorer.follow(followTarget(poses, id), called);
+  }, [explorer, poses]);
+  const parting = () => { setMeeting(null); setComing(false); explorer.unfollow(); };
+  useEffect(() => {
+    if (!coming) return;
+    const timer = setInterval(() => { if (!explorer.awaiting) setComing(false); }, 400);
+    return () => clearInterval(timer);
+  }, [coming, explorer]);
+  // Opened to follow an animal (`?follow=`, from Home's meet card): it is called in at its island (kept on show), and followed as it comes into
+  // view. (After the open itself, above, which starts the view afresh.)
+  const followAsked = useRef(params.follow);
+  useEffect(() => { followAsked.current = params.follow; });
+  useFocusEffect(useCallback(() => {
+    const follow = followAsked.current, species = follow ? CATALOG_BY_ID.get(follow) : undefined;
+    if (follow && species && (marineModelFor(species) || swimsInSchool(follow))) meet(follow, islandOf(follow), true);
+  }, [meet]));
+  const featured = useMemo(() => (meeting?.keep ? { [meeting.island]: [meeting.id] } : undefined), [meeting]);
+  const met = meeting ? home.residents.find((r) => r.species.id === meeting.id) : undefined;
+  // The island guide, for the island in view: who is on show, who waits, and how many are still to find.
+  const found = useMemo(() => new Set(home.residents.map((r) => r.species.id)), [home.residents]);
+  const guide = shown && isIsland(shown.key) ? guideFor(shown.key, shown.residents, lineups.get(shown.key), found) : null;
+  const [cardHeight, setCardHeight] = useState(0);
+
   const gesture = useMemo(() => {
     const fromMiddle = (x: number, y: number) => [x - explorer.frame.width / 2, y - explorer.frame.height / 2] as const;
     // The fingers down (points from the middle of the screen); a lifting finger is still listed with the touch that lifts it.
@@ -184,8 +226,9 @@ export default function ExploreScreen() {
     pictureKey, opening: () => explorer.opening, watch: explorer.watch, busy: () => explorer.touching || explorer.moving,
   }), [explorer, tapScale, reach, places, pictureKey, water]);
   const scene = useMemo(() => (
-    <SanctuaryScene habitat={habitat} level={home.level} residents={home.residents} islands={places} loading={loading} onInspect={inspect} explorer={explorerScene} />
-  ), [habitat, home.level, home.residents, places, loading, explorerScene]);
+    <SanctuaryScene habitat={habitat} level={home.level} residents={home.residents} islands={places} loading={loading} onInspect={inspect} explorer={explorerScene}
+      onMeet={meet} poses={poses} featured={featured} onLineups={setLineups} />
+  ), [habitat, home.level, home.residents, places, loading, explorerScene, meet, poses, featured]);
   const button = (icon: IconName, label: string, onPress: () => void) => (
     <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
       style={({ pressed }) => [styles.button, { opacity: pressed ? 0.7 : 1 }]}>
@@ -212,6 +255,13 @@ export default function ExploreScreen() {
         : <View style={styles.pill} accessible accessibilityLabel={`Your island, ${shown ? nameOf(shown.key) : 'your archipelago'}`} accessibilityLiveRegion="polite"><Text numberOfLines={1} style={styles.pillText}>{shown ? nameOf(shown.key) : 'Your archipelago'}</Text></View>}
       <View style={styles.spacer} />
     </View>
+    {/* The island guide: one line under the island's name, opening who lives there. */}
+    {guide && guide.here > 0 && !choosing && <View style={[styles.guide, { top: insets.top + Space.s3 + Size.hit + Space.s1 }]} pointerEvents="box-none">
+      <IslandGuideChip data={guide} open={guiding} onPress={() => setGuiding((value) => !value)} />
+      {guiding && <IslandGuide data={guide} style={styles.guideSheet}
+        onFollow={(id) => meet(id, guide.island)} onCallIn={(id) => meet(id, guide.island, true)}
+        onFind={() => { setGuiding(false); router.push(`/rewards/collections/area-${guide.island}`); }} />}
+    </View>}
     {places.length > 1 && choosing && <View style={[styles.list, { top: insets.top + 64 }]} accessibilityViewIsModal>
       {places.map((place, i) => {
         const here = i === over, area = AREAS.find((a) => a.id === place.key)!, name = nameOf(place.key);
@@ -229,12 +279,18 @@ export default function ExploreScreen() {
         </Pressable>;
       })}
     </View>}
-    <View style={[styles.controls, { paddingBottom: insets.bottom + Space.s5, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
+    {met && <View style={[styles.meet, { bottom: insets.bottom + Space.s4 }]} pointerEvents="box-none" onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}>
+      <MeetCard entry={met} onWay={coming} onClose={parting}
+        onPage={() => router.push(`/species/${met.species.id}`)}
+        onInspect={marineModelFor(met.species) ? () => router.push({ pathname: '/inspect', params: { species: met.species.id } }) : undefined} />
+    </View>}
+    {/* (lifted over the card while it is up) */}
+    <View style={[styles.controls, { paddingBottom: insets.bottom + Space.s5 + (met ? cardHeight + Space.s1 : 0), paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
       {button('plus', 'Zoom in', () => explorer.zoomBy(EXPLORER.step))}
       {button('minus', 'Zoom out', () => explorer.zoomBy(1 / EXPLORER.step))}
       {button('locate', 'Show the whole ocean', () => explorer.showAll())}
     </View>
-    {focused && <Hint small={small} bottom={insets.bottom + 26} reduced={reduced} />}
+    {focused && !met && <Hint small={small} bottom={insets.bottom + 26} reduced={reduced} />}
   </GestureHandlerRootView>;
 }
 
@@ -256,6 +312,22 @@ export function useWindowSize() {
 }
 const noSubscription = () => () => {};
 const NO_SIZE = { width: 0, height: 0 };
+
+const NO_LINEUPS: ReadonlyMap<string, Lineup> = new Map();
+
+/**
+ * What the explorer follows for an animal met (explorer-view.ts `follow`): where it is now, read from the scene's pose board every frame into a
+ * pose and a target kept for it (nothing is made per frame), at the water's level where it is seen (seenAt); null once it is off every island.
+ */
+function followTarget(poses: PoseBoard, id: string) {
+  const pose = blankPose(), target: FollowTarget = { x: 0, z: 0, heading: 0, length: 1, seen: false, arriving: false };
+  return () => {
+    if (!poses.poseOf(id, pose)) return null;
+    target.x = pose.x; target.z = seenAt(pose.z, pose.y); target.heading = pose.heading; target.length = pose.length;
+    target.seen = pose.seen; target.arriving = pose.arriving;
+    return target;
+  };
+}
 
 /** What to do with the scene when asked to look at it: `await`ed by nobody, so a plain function. */
 const inspect = (model: MarineModel) => router.push({ pathname: '/inspect', params: { model, preview: '1' } });
@@ -321,5 +393,8 @@ const styles = StyleSheet.create({
   controls: { position: 'absolute', right: 0, bottom: 0, gap: Space.s3 },
   button: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.panel, boxShadow: Elevation.light.card, alignItems: 'center', justifyContent: 'center' },
   hint: { position: 'absolute', left: Space.s4, right: 76, alignItems: 'center' },
+  guide: { position: 'absolute', left: Space.s4, right: Space.s4, alignItems: 'center', gap: Space.s1 },
+  guideSheet: { alignSelf: 'stretch' },
+  meet: { position: 'absolute', left: Space.s4, right: Space.s4 },
   hintText: { ...TypeScale.subheadStrong, color: ON_WATER, textAlign: 'center', backgroundColor: OnWater.veil, paddingHorizontal: Space.s3, paddingVertical: Space.s2, borderRadius: Radius.md, overflow: 'hidden' },
 });
