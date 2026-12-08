@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { Group as Object3DGroup } from 'three';
 import { markBuilt } from './built-islands';
 import { STAGE, type Group, type Stager } from './stager';
-import { GrowthContext } from './unlock';
+import { Frames, GrowthContext } from './unlock';
 
 /**
  * A scene built in steps (stager.ts): what a component is to build, it builds when its step opens, in a task of its own, with the screen
@@ -106,15 +106,6 @@ function Arrive({ children }: { children: ReactNode }) {
     <group ref={group}>{children}</group>
     {growing && <Frames onFrame={grow} />}
   </>;
-}
-
-/**
- * Calls `onFrame` with each frame's time for as long as it is mounted: what changes over a few seconds (growing in, rising) mounts it while it
- * changes, so that nothing is asked of the frames once it is done (each frame subscription is a call every frame, for the canvas's life).
- */
-function Frames({ onFrame }: { onFrame: (delta: number) => void }) {
-  useFrame((_, delta) => onFrame(delta));
-  return null;
 }
 
 /** The stages whose being all shown makes an island built: its coast, and what grows on and round it (the animals and the small life are different every time). */

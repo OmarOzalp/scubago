@@ -22,7 +22,7 @@ const easeInOut = (t: number) => t * t * (3 - 2 * t);
  * Something the island gains at level `at`. If it appears while the island is already shown, it
  * rises from the water (`rise`: an islet, carrying what stands on it) or grows from nothing (`grow`:
  * coral, a rock, a palm); present from the start, it is simply there. Only while it rises or grows
- * does it ask anything of the frames (`Grow`): an island has dozens of these, and once in place they
+ * does it ask anything of the frames (`Frames`): an island has dozens of these, and once in place they
  * cost a frame nothing.
  */
 export function Unlock({ at, level, kind, children }: { at: number; level: number; kind: 'rise' | 'grow'; children: ReactNode }) {
@@ -64,12 +64,15 @@ export function Unlock({ at, level, kind, children }: { at: number; level: numbe
   };
   return present ? <>
     <group ref={group}>{children}</group>
-    {!done && <Grow onFrame={grow} />}
+    {!done && <Frames onFrame={grow} />}
   </> : null;
 }
 
-/** Calls `onFrame` with each frame's time while it is mounted (as staging.tsx's `Frames`; that module imports this one). */
-function Grow({ onFrame }: { onFrame: (delta: number) => void }) {
+/**
+ * Calls `onFrame` with each frame's time for as long as it is mounted: what changes over a few seconds (growing in, rising) mounts it while it
+ * changes, so that nothing is asked of the frames once it is done (each frame subscription is a call every frame, for the canvas's life).
+ */
+export function Frames({ onFrame }: { onFrame: (delta: number) => void }) {
   useFrame((_, delta) => onFrame(delta));
   return null;
 }
