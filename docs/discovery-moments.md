@@ -73,7 +73,7 @@ An arriving species is given a featured place in the island's lineup (`syncLineu
 MAX_ANIMATED, featured)`). If it isn't on the island, it comes on and another swims off (chosen as at a
 turn: [island-cast.md](island-cast.md#who-leaves)), so the island never animates more than `MAX_ANIMATED` (8) animals. A
 featured species is never the one to leave while it is featured; the turns then go on as usual
-([marine-navigation.md](marine-navigation.md#taking-turns)).
+([island-cast.md](island-cast.md#a-turn)).
 
 It waits out of sight from the moment the collection changes: invisible, and ignored by the other
 animals and the school. On its turn, `arrive()` places it just beyond what the camera shows (working
