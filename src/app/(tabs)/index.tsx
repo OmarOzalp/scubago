@@ -157,8 +157,9 @@ export default function HomeScreen() {
             moments={{ featured: moments.featured, waiting: moments.waiting, now: moments.now, onArrived: moments.onArrived, tag: moments.tag, banner: moments.banner, note: moments.note, busy: moments.busy }} />
           {/* A screen reader can't tap the picture of the island: the whole island is one button for it. */}
           {swimming && screenReader && <Pressable accessibilityRole="button" accessibilityLabel="Explore your islands" onPress={explore} style={StyleSheet.absoluteFill} />}
-          {/* The explorer is one tap away, as well as a tap on the island: on a website a labelled button, on a phone a small expand chip. */}
-          {swimming && !screenReader ? <ExploreButton onPress={explore} compact={!desktop} /> : null}
+          {/* The explorer is one tap away, as well as a tap on the island: on a website a labelled button, on a phone a small expand chip. It steps
+              aside while a level-up banner plays across the top of the island (its title reaches under the chip on a narrow phone). */}
+          {swimming && !screenReader && !moments.banner ? <ExploreButton onPress={explore} compact={!desktop} /> : null}
         </View>
         <View style={styles.heroFooter}>
           {/* How to look around, said once over the island's water, where the animals are (it takes no room of its own). */}

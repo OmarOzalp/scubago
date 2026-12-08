@@ -18,8 +18,10 @@ jest.mock('@/components/home/home-editor', () => ({ HomeEditor: () => <editor />
 jest.mock('@/components/home/three/sanctuary-environment', () => ({ WATER: { island: '#88ccc4', kelp: '#88ccc4', volcanic: '#88ccc4', mangrove: '#88ccc4', wreck: '#88ccc4' } }));
 jest.mock('@/hooks/use-home-preferences', () => ({ useHomePreferences: () => ({ loading: false, preferences: { name: 'Kai’s Atoll' }, error: '', saving: false, save: async () => true }) }));
 jest.mock('@/hooks/use-scene-active', () => ({ useSceneActive: () => false }));
+// (a test may play a level-up banner over the island)
+let mockBanner = null;
 jest.mock('@/hooks/use-discovery-moments', () => ({
-  useDiscoveryMoments: ({ level }) => ({ now: null, featured: [], waiting: [], level, loading: false, onArrived: () => {}, tag: null, banner: null, note: null, busy: false }),
+  useDiscoveryMoments: ({ level }) => ({ now: null, featured: [], waiting: [], level, loading: false, onArrived: () => {}, tag: null, banner: mockBanner, note: null, busy: false }),
 }));
 jest.mock('@/lib/macro-life', () => ({ macroResidents: () => [] }));
 let mockNoneSwim = true;
@@ -42,7 +44,7 @@ const REEF = ['reef-manta', 'clownfish'], OPEN_OCEAN = ['whale-shark'], KELP = [
 const logged = (ids) => ids.map((speciesId, i) => sighting(`s-${speciesId}`, speciesId, { sightedOn: `2026-03-${10 + i}` }));
 
 let root;
-beforeEach(async () => { global.IS_REACT_ACT_ENVIRONMENT = true; mockSightings = []; mockDives = []; mockNext = 1; mockNoneSwim = true; router.push.mockClear(); await AsyncStorage.clear(); });
+beforeEach(async () => { global.IS_REACT_ACT_ENVIRONMENT = true; mockSightings = []; mockDives = []; mockNext = 1; mockNoneSwim = true; mockBanner = null; router.push.mockClear(); await AsyncStorage.clear(); });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
 
 const render = async () => { await act(async () => { root = create(<HomeScreen />); }); };
@@ -206,6 +208,18 @@ describe('tapping the island', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  test('the chip steps aside while a level-up banner plays across the top of the island, and comes back after', async () => {
+    mockSightings = logged(REEF);
+    mockNoneSwim = false;
+    mockBanner = { level: 2, reward: 'A second islet', visible: true };
+    await render();
+    expect(mockScene.moments.banner).toBe(mockBanner);
+    expect(buttons('Explore your ocean')).toHaveLength(0);
+    mockBanner = null;
+    await act(async () => root.update(<HomeScreen />));
+    expect(buttons('Explore your ocean')).toHaveLength(1);
   });
 
   test('is one button, “Explore your islands”, for a screen reader (it cannot tap the picture)', async () => {
