@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, createElement } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
-import { AMBIENT, AMBIENT_PALETTES, ambientFishAt, ambientPopulation, ambientShoal, ambientView, startleAt, STARTLE, type Mover } from '../ambient-life';
+import { AMBIENT, AMBIENT_PALETTES, ambientFishAt, ambientPopulation, ambientShoal, ambientView, scatters, startleAt, STARTLE, type Mover } from '../ambient-life';
 import { coralHeads } from '../reef-coast';
+import { createMarineMotion, MOVEMENT, type MarineMember } from '../marine-motion';
+import { isReefModel } from '../reef-life';
 import { OCEAN } from '../ocean';
 import type { Habitat } from '../home';
 import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environment';
@@ -42,6 +44,10 @@ test('an island with nothing logged on it has no fish; otherwise 40, and 12 more
 
 test("Home's card shows the first 30 of them at about 31 points a unit, .14 units long; zoomed in from 60 points a unit the rest come in, smaller", () => {
   expect(ambientView(31, 136)).toEqual({ shown: 30, near: 0 });
+  // (written into the answer it is given: nothing is made as each frame draws them)
+  const out = { shown: 0, near: 0 };
+  expect(ambientView(100, 136, out)).toBe(out);
+  expect(out).toEqual({ shown: 136, near: 1 });
   expect(ambientView(60, 136)).toEqual({ shown: 30, near: 0 });
   expect(ambientView(100, 136)).toEqual({ shown: 136, near: 1 });
   expect(ambientView(80, 136).shown).toBeGreaterThan(60);
@@ -69,7 +75,7 @@ test("Home's fish gather in 3 to 5 tight clouds over the reef's biggest coral he
       for (let t = 0; t < 120; t += .37) { ambientFishAt(f, c, t, at); expect(Math.hypot(at.x - c.x, at.z - c.z)).toBeLessThan(.3); }
     }
     // Clouds apart, so they never run together.
-    for (const a of shoal.clouds) for (const b of shoal.clouds) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(AMBIENT.apart);
+    for (const one of shoal.clouds) for (const other of shoal.clouds) if (one !== other) expect(Math.hypot(one.x - other.x, one.z - other.z)).toBeGreaterThanOrEqual(AMBIENT.apart);
   }
 });
 
@@ -82,15 +88,20 @@ test('on every shore and level the fish swim under the surface and above the bot
       expect(ambientShoal(habitat, level, 150)).toEqual(shoal);
       for (const f of shoal.fish) {
         expect(AMBIENT_PALETTES[shoal.shape]).toContain(f.color);
-        for (const t of [0, 7.3, 19.1]) { ambientFishAt(f, shoal.clouds[f.cloud], t, at); expect(at.y).toBeLessThan(OCEAN.surfaceLevel - .02); }
+        for (const t of [0, 7.3, 19.1]) {
+          ambientFishAt(f, shoal.clouds[f.cloud], t, at);
+          expect(at.y).toBeLessThan(OCEAN.surfaceLevel - .02);
+          // (over what its cloud is over: a coral head's top, the sand by the wreck, the bottom)
+          expect(at.y).toBeGreaterThanOrEqual(shoal.clouds[f.cloud].floor + AMBIENT.above - 1e-9);
+        }
       }
     }
   }
 });
 
 test('a fish inside an animal swimming by is pushed out of its way (at least .1 units) and down; one beyond twice its reach does not move', () => {
-  // A shark along +x at the origin, a little under the surface: girth .25, half its length .6.
-  const shark: Mover[] = [{ x: 0, y: -.4, z: 0, w: .25 }, { x: 1, y: 0, z: .6, w: 0 }];
+  // A shark along +x at the origin, a little under the surface: girth .25, half its length .6; the fish scatter for it (its spine's w 1).
+  const shark: Mover[] = [{ x: 0, y: -.4, z: 0, w: .25 }, { x: 1, y: 0, z: .6, w: 1 }];
   const movers = [...shark, ...Array.from({ length: 22 }, (_, i) => ({ x: 0, y: -100 * (1 - i % 2), z: 0, w: 0 }))];
   const reach = .25 + STARTLE.margin;
   const out = { x: 0, y: 0, z: 0 };
@@ -108,7 +119,64 @@ test('a fish inside an animal swimming by is pushed out of its way (at least .1 
   // Empty slots push nothing.
   startleAt(0, -.4, 0, movers.slice(2), out);
   expect([out.x, out.y, out.z]).toEqual([0, 0, 0]);
+  // Nor does one of the reef's own animals (its spine's w 0: an octopus resting by its rock, a cuttlefish hovering), however big.
+  const octopus: Mover[] = [{ x: 0, y: -.4, z: 0, w: .435 }, { x: 1, y: 0, z: .43, w: 0 }];
+  startleAt(0, -.4, .05, octopus, out);
+  expect([out.x, out.y, out.z]).toEqual([0, 0, 0]);
+  expect([scatters(undefined), scatters('open-water'), scatters('seabed'), scatters('reef-edge'), scatters('crevice'), scatters('anemone')]).toEqual([1, 1, 0, 0, 0, 0]);
+  expect([scatters(MOVEMENT['day-octopus'].habitat), scatters(MOVEMENT['giant-cuttlefish'].habitat), scatters(MOVEMENT['grey-reef-shark'].habitat)]).toEqual([0, 0, 1]);
+  // Never down nearer what its cloud is over than AMBIENT.above (it still goes aside); already that near, not down at all.
+  startleAt(0, -.4, .05, movers, out, -.5);
+  expect(out.y).toBeCloseTo(-.5 + AMBIENT.above + .4, 9);
+  expect(Math.abs(out.z)).toBeGreaterThanOrEqual(.1);
+  startleAt(0, -.4, .05, movers, out, -.38);
+  expect(out.y).toBe(0);
 });
+
+test("the fish scatter only for the animals swimming through the water, and never down into the coral or the sand: the demo log's Coral Reef for 300 s at levels 1, 3 and 5", () => {
+  // The demo log's Coral Reef (as the per-arc simulation has it): two octopuses and a cuttlefish living on the reef, and the open-water cast.
+  const models = ['day-octopus', 'day-octopus', 'giant-cuttlefish', 'oceanic-whitetip', 'reef-fish', 'grey-reef-shark', 'whale-shark', 'bumphead-parrotfish'] as const;
+  const at = { x: 0, y: 0, z: 0, hx: 0, hz: 0 }, push = { x: 0, y: 0, z: 0 }, alone = { x: 0, y: 0, z: 0 }, reefOnly = { x: 0, y: 0, z: 0 };
+  const slots = () => Array.from({ length: 24 }, (_, i): Mover => ({ x: 0, y: i % 2 ? 0 : -100, z: 0, w: 0 }));
+  for (const level of [1, 3, 5]) {
+    const members: MarineMember[] = models.map((model, lane) => ({ model, lane, group: model === 'bumphead-parrotfish' ? 3 : 1 }));
+    const motion = createMarineMotion(members, level, { shape: 'reef', seed: .37, school: true, cadence: 30 });
+    const shoal = ambientShoal('island', level, ambientPopulation(models.length, false)), home = shoal.fish.slice(0, AMBIENT.home.fish);
+    // The island's movers as marine-swimmers.tsx writes them (setMover, with `scatters`); the same without the reef's own animals (those
+    // reef-life.ts steps); and those alone, as if the fish scattered for them.
+    const movers = slots(), open = slots(), dwellers = slots();
+    let below = 0, unlike = 0, nearDwellers = 0;
+    for (let step = 1; step <= 300 * 30; step++) {
+      motion.step(1 / 30, true);
+      if (step % 3) continue;
+      let slot = 0;
+      for (const { model, lane } of motion.swimmers) {
+        if (slot >= 12) break;
+        const pose = motion.get(lane), dive = motion.dive(lane), m = MOVEMENT[model];
+        if (!pose || !m || dive.opacity < .3) continue;
+        const reef = isReefModel(model) ? 1 : 0;
+        for (const [list, present, w] of [[movers, 1, scatters(m.habitat)], [open, 1 - reef, 1], [dwellers, reef, 1]] as const) {
+          Object.assign(list[slot * 2], { x: pose.x, y: pose.y + dive.y, z: pose.z, w: present * (m.halfWidth * .7 + .05) });
+          Object.assign(list[slot * 2 + 1], { x: Math.sin(pose.heading), y: Math.cos(pose.heading), z: m.halfLength * .85, w });
+        }
+        slot++;
+      }
+      for (; slot < 12; slot++) for (const list of [movers, open, dwellers]) list[slot * 2].w = 0;
+      for (const f of home) {
+        const c = shoal.clouds[f.cloud];
+        ambientFishAt(f, c, step / 30, at);
+        startleAt(at.x, at.y, at.z, movers, push, c.floor);
+        startleAt(at.x, at.y, at.z, open, alone, c.floor);
+        startleAt(at.x, at.y, at.z, dwellers, reefOnly, c.floor);
+        if (at.y + push.y < c.floor + AMBIENT.above - 1e-9) below++;
+        if (push.x !== alone.x || push.y !== alone.y || push.z !== alone.z) unlike++;
+        if (Math.hypot(reefOnly.x, reefOnly.z) > .1) nearDwellers++;
+      }
+    }
+    // The reef's animals do come by Home's fish (an octopus out on the reef, a cuttlefish gliding over it), and the fish pay them no heed.
+    expect({ level, below, unlike, reefAnimalsBy: nearDwellers > 0 }).toEqual({ level, below: 0, unlike: 0, reefAnimalsBy: true });
+  }
+}, 90000);
 
 let root: ReactTestRenderer | null = null;
 beforeEach(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });

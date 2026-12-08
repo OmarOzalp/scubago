@@ -50,8 +50,8 @@ const FISH_GLSL = /* glsl */ `
   float fishTheta = aSwim.z + aSwim.w * uOceanTime + .35 * sin(.9 * uOceanTime + 2.0 * aSwim.z);
   float fishR = aSwim.x * (1.0 + .18 * sin(1.7 * uOceanTime + 3.0 * aSwim.z));
   vec3 fishAt = aFish.xyz + vec3(cos(fishTheta) * fishR, aSwim.y + .03 * sin(1.3 * uOceanTime + aSwim.z), sin(fishTheta) * fishR);
-  // Out of the way of the animals swimming by (STARTLE).
-  fishAt += ambientStartle(fishAt);
+  // Out of the way of the animals swimming by (STARTLE), never down into what its cloud is over.
+  fishAt += ambientStartle(fishAt, aCloud.y);
   // Banked into its turn (its back toward the cloud's middle), so a fish seen from above shows its flank as it goes round, and flashes.
   vec3 fishAhead = vec3(-sin(fishTheta), 0.0, cos(fishTheta)) * sign(aSwim.w);
   vec3 fishUp = vec3(0.0, ${glsl(Math.cos(AMBIENT.bank))}, 0.0) - vec3(cos(fishTheta), 0.0, sin(fishTheta)) * ${glsl(Math.sin(AMBIENT.bank))};
@@ -62,23 +62,25 @@ const FISH_GLSL = /* glsl */ `
   float fishSize = mix(uAmbientView.y, aLook.w, uAmbientView.z) * fishGrow;
   transformed = fishAt + (fishSide * fishBody.x + fishUp * fishBody.y + fishAhead * fishBody.z) * fishSize;
   vFishTint = aLook.rgb;
-  vFishVeil = uAmbientVeil[int(aCloud)];`;
+  vFishVeil = uAmbientVeil[int(aCloud.x)];`;
 
 const STARTLE_GLSL = /* glsl */ `
 uniform vec4 uAmbientMovers[AMBIENT_MOVERS * 2];
-vec3 ambientStartle(vec3 p) {
+vec3 ambientStartle(vec3 p, float floorY) {
   vec3 push = vec3(0.0);
   for (int i = 0; i < AMBIENT_MOVERS; i++) {
     vec4 body = uAmbientMovers[i * 2], spine = uAmbientMovers[i * 2 + 1];
-    if (body.w <= 0.0) continue;
+    // (an empty slot, or one of the reef's own animals, which the fish are used to: spine.w 0)
+    if (body.w <= 0.0 || spine.w <= 0.0) continue;
     vec2 rel = p.xz - body.xz;
     vec2 away = rel - spine.xy * clamp(dot(rel, spine.xy), -spine.z, spine.z);
     float aside = length(away), gap = length(vec3(away.x, p.y - body.y, away.y));
     float reach = body.w + ${glsl(STARTLE.margin)};
-    float amount = (reach + ${glsl(STARTLE.clear)}) * (1.0 - smoothstep(0.0, 2.0 * reach, gap));
+    float amount = spine.w * (reach + ${glsl(STARTLE.clear)}) * (1.0 - smoothstep(0.0, 2.0 * reach, gap));
     vec2 outward = aside > 1e-4 ? away / aside : vec2(-spine.y, spine.x);
     push += vec3(outward.x, -${glsl(STARTLE.down)}, outward.y) * amount;
   }
+  push.y = max(push.y, min(0.0, floorY + ${glsl(AMBIENT.above)} - p.y));
   return push;
 }`;
 
@@ -92,7 +94,7 @@ export function createAmbientMaterial(ocean: OceanUniforms, lite = false, unifor
   const material = new MeshLambertMaterial({ color: '#ffffff', flatShading: true, side: DoubleSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, ocean, uniforms);
-    shader.vertexShader = `#define AMBIENT_MOVERS ${MOVERS}\nattribute vec4 aFish;\nattribute vec4 aSwim;\nattribute vec4 aLook;\nattribute float aCloud;
+    shader.vertexShader = `#define AMBIENT_MOVERS ${MOVERS}\nattribute vec4 aFish;\nattribute vec4 aSwim;\nattribute vec4 aLook;\nattribute vec2 aCloud;
 uniform vec4 uAmbientView;\nuniform vec4 uAmbientVeil[${AMBIENT.clouds}];\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
 varying vec3 vFishTint;\nvarying vec4 vFishVeil;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.waves}\n${STARTLE_GLSL}\n${shader.vertexShader}`
       .replace('#include <begin_vertex>', `#include <begin_vertex>${FISH_GLSL}`)
@@ -124,19 +126,19 @@ export function AmbientFish({ habitat, level, count, movers }: { habitat: Habita
     const water = ocean ?? createOceanUniforms();
     const shoal = ambientShoal(habitat, level, count), n = shoal.fish.length;
     const geometry = createFishGeometry();
-    const fish = new Float32Array(n * 4), swim = new Float32Array(n * 4), look = new Float32Array(n * 4), cloud = new Float32Array(n), color = new Color();
+    const fish = new Float32Array(n * 4), swim = new Float32Array(n * 4), look = new Float32Array(n * 4), cloud = new Float32Array(n * 2), color = new Color();
     shoal.fish.forEach((f, i) => {
       const c = shoal.clouds[f.cloud];
       fish.set([c.x, c.y, c.z, f.rank], i * 4);
       swim.set([f.radius, f.rise, f.phase, f.turn], i * 4);
       color.set(f.color);
       look.set([color.r, color.g, color.b, f.size], i * 4);
-      cloud[i] = f.cloud;
+      cloud[i * 2] = f.cloud; cloud[i * 2 + 1] = c.floor;
     });
     geometry.setAttribute('aFish', new InstancedBufferAttribute(fish, 4));
     geometry.setAttribute('aSwim', new InstancedBufferAttribute(swim, 4));
     geometry.setAttribute('aLook', new InstancedBufferAttribute(look, 4));
-    geometry.setAttribute('aCloud', new InstancedBufferAttribute(cloud, 1));
+    geometry.setAttribute('aCloud', new InstancedBufferAttribute(cloud, 2));
     geometry.instanceCount = n;
     // Their bounds: every cloud, with room for the mill and a scatter.
     const middle = new Vector3();
@@ -155,9 +157,11 @@ export function AmbientFish({ habitat, level, count, movers }: { habitat: Habita
     holdStill(mesh);
     // Before each draw: how many at this zoom (points a unit), and (full quality, when the depth under the water is new) the surface over each cloud.
     let veiled: unknown = undefined;
+    const seen = { shown: 0, near: 0 };
     mesh.onBeforeRender = (_renderer, _scene, camera: Camera) => {
       const zoom = (camera as OrthographicCamera).isOrthographicCamera ? (camera as OrthographicCamera).zoom : AMBIENT.zoom.from;
-      const seen = ambientView(zoom, n), v = uniforms.uAmbientView.value;
+      ambientView(zoom, n, seen);
+      const v = uniforms.uAmbientView.value;
       v.x = seen.shown; v.z = seen.near;
       if (lite || veiled === water.uOceanDepthMap.value) return;
       veiled = water.uOceanDepthMap.value;
@@ -176,7 +180,7 @@ export function ambientSpecimen(ocean: OceanUniforms, lite: boolean): Object3D {
   geometry.setAttribute('aFish', new InstancedBufferAttribute(new Float32Array(4), 4));
   geometry.setAttribute('aSwim', new InstancedBufferAttribute(new Float32Array(4), 4));
   geometry.setAttribute('aLook', new InstancedBufferAttribute(new Float32Array(4), 4));
-  geometry.setAttribute('aCloud', new InstancedBufferAttribute(new Float32Array(1), 1));
+  geometry.setAttribute('aCloud', new InstancedBufferAttribute(new Float32Array(2), 2));
   geometry.instanceCount = 1;
   return new Mesh(geometry, createAmbientMaterial(ocean, lite));
 }

@@ -3,7 +3,7 @@ import { islandScale, shapeFor, shorePolygons, type IslandShape } from './island
 import { KELP, kelpPlants } from './kelp';
 import { OCEAN } from './ocean';
 import { coralHeads } from './reef-coast';
-import { locate } from './reef-life';
+import { locate, type MarineHabitat } from './reef-life';
 import { smoothstep, variation } from './steering';
 import { alongWreck, WRECK } from './wreck';
 
@@ -39,12 +39,19 @@ export const AMBIENT = {
 };
 
 /**
- * Scattering for an animal (a capsule along its spine, as the island's swimmers report it: kelp-movers.ts): a fish within twice its
- * `reach` (its girth plus `margin`) is pushed straight out from its body and `down` (into the coral), as a pure function of the
- * distance; at its body it is pushed out to `reach` plus `clear`, beyond twice its reach not at all. With nothing kept from frame to
- * frame, a cloud re-forms the moment the animal has gone by.
+ * Scattering for an animal swimming through (a capsule along its spine, as the island's swimmers report it: kelp-movers.ts; not for the
+ * reef's own animals resting or hovering by the coral, which the fish are used to): a fish within twice its `reach` (its girth plus
+ * `margin`) is pushed straight out from its body and `down` (into the coral), as a pure function of the distance; at its body it is pushed
+ * out to `reach` plus `clear`, beyond twice its reach not at all; and never down nearer what its cloud is over than AMBIENT.above. With
+ * nothing kept from frame to frame, a cloud re-forms the moment the animal has gone by.
  */
 export const STARTLE = { margin: .1, clear: .15, down: .5 };
+/**
+ * Whether the fish scatter for an animal of this habitat (MOVEMENT's `habitat` in marine-motion.ts): 1 for one swimming through the open
+ * water (a shark, the whale shark, a manta, a turtle), 0 for the reef's own (the octopus, the cuttlefish, the moray, the clownfish), which
+ * rest and hover by the coral the fish mill round. The island's swimmers write it with each animal (kelp-movers.ts setMover).
+ */
+export const scatters = (habitat: MarineHabitat | undefined) => ((habitat ?? 'open-water') === 'open-water' ? 1 : 0);
 
 /** The fish's colours (sRGB) at each kind of shore: the reef's orange, yellow and electric blue; the wreck's glassy sweepers; silver fusiliers by the kelp and the volcano's walls; silversides and yellow-tailed snappers in the mangroves. */
 export const AMBIENT_PALETTES: Record<IslandShape, readonly string[]> = {
@@ -64,13 +71,18 @@ export function ambientPopulation(shown: number, lite: boolean) {
  * How many fish are drawn at this zoom (points a unit) out of `count`: Home's first few by rank, then the rest coming in from
  * `zoom.from` (a fractional count: the next fish grows in), and how much of the way to its close-up size each is (0 to 1).
  */
-export function ambientView(zoom: number, count: number) {
+export function ambientView(zoom: number, count: number, out = { shown: 0, near: 0 }) {
   const near = smoothstep(AMBIENT.zoom.from, AMBIENT.zoom.full, zoom), home = Math.min(count, AMBIENT.home.fish);
-  return { shown: home + (count - home) * near, near };
+  out.shown = home + (count - home) * near; out.near = near;
+  return out;
 }
 
-/** A cloud: its middle (island frame, world units), how far round it its fish keep (the coral head's own radius), and its colour (an index into the palette). */
-export type AmbientCloud = { x: number; y: number; z: number; inner: number; palette: number };
+/**
+ * A cloud: its middle (island frame, world units), how far round it its fish keep (the coral head's own radius), what it is over (`floor`:
+ * the coral head's top, the hull, or the bottom; scattering never takes a fish nearer it than AMBIENT.above), and its colour (an index
+ * into the palette).
+ */
+export type AmbientCloud = { x: number; y: number; z: number; inner: number; floor: number; palette: number };
 /**
  * A fish: its rank (Home shows the first AMBIENT.home.fish; the explorer the rest as it zooms in), its cloud, how far from the
  * cloud's middle it mills (`radius`) and how high above it (`rise`), where in its circuit it starts (`phase`, rad) and how fast it goes
@@ -80,17 +92,28 @@ export type AmbientFish = { rank: number; cloud: number; radius: number; rise: n
 export type AmbientShoal = { shape: IslandShape; clouds: AmbientCloud[]; fish: AmbientFish[] };
 
 const SURFACE = OCEAN.surfaceLevel;
-/** A cloud's middle at about `y`: low enough that its highest fish (risen and bobbing: `rise` .07 at most, .03) keeps AMBIENT.below under the surface, and over the bottom. */
-const clampY = (y: number, floor: number) => Math.min(SURFACE - AMBIENT.below - .1, Math.max(floor + AMBIENT.above, y));
+/**
+ * A cloud's middle at about `y`: low enough that its highest fish (risen and bobbing: `rise` .07 at most, .03) keeps AMBIENT.below under
+ * the surface, and high enough that its lowest (`rise` -.03, bobbing .03) keeps AMBIENT.above over what the cloud is over.
+ */
+const clampY = (y: number, floor: number) => Math.min(SURFACE - AMBIENT.below - .1, Math.max(floor + AMBIENT.above + .06, y));
+/** The highest a cloud's bottom may be for its fish to have room between it and the surface (both kept). */
+const ROOM = SURFACE - AMBIENT.below - .1 - AMBIENT.above - .06;
 
 /** The places the clouds gather at, the first the likeliest to be seen (the biggest, nearest the island), in the island's frame. */
 function cloudsFor(shape: IslandShape, level: number): Omit<AmbientCloud, 'palette'>[] {
-  const polygons = () => shorePolygons(level, 24, shape);
-  /** Round the island at `reach` (the seabed's distance from the shore), every `step` degrees from `start`, `height` below the surface. */
+  const polygons = shorePolygons(level, 24, shape);
+  /**
+   * Round the island at `reach` (the seabed's distance from the shore), every `step` degrees from `start`, `depth` below the surface; a
+   * little farther out where the water there is too shallow for a cloud, and none where it is all the way out (an islet's sand).
+   */
   const ring = (reach: number, start: number, step: number, count: number, depth: number) => Array.from({ length: count }, (_, i) => {
-    const p = locate(polygons(), start + i * step, reach, shape);
-    return { x: p.x, z: p.z, y: clampY(SURFACE - depth, p.floor), inner: .05 };
-  });
+    for (let out = 0; out <= .6; out += .05) {
+      const p = locate(polygons, start + i * step, reach + out, shape);
+      if (p.floor <= ROOM) return { x: p.x, z: p.z, y: clampY(SURFACE - depth, p.floor), inner: .05, floor: p.floor };
+    }
+    return null;
+  }).filter((p) => p !== null);
   /** The first `AMBIENT.clouds` of `places`, each a good way from those before it (so that clouds never run together). */
   const spaced = (places: Omit<AmbientCloud, 'palette'>[]) => {
     const picked: Omit<AmbientCloud, 'palette'>[] = [];
@@ -99,22 +122,23 @@ function cloudsFor(shape: IslandShape, level: number): Omit<AmbientCloud, 'palet
   };
   if (shape === 'reef') {
     // Milling over the lagoon's biggest coral heads.
-    return spaced([...coralHeads(level)].filter((h) => !h.crest).sort((a, b) => b.radius - a.radius || a.seed - b.seed)
-      .map((h) => ({ x: h.x, z: h.z, y: clampY(h.floor + h.height + .06, h.floor + h.height), inner: Math.min(.06, h.radius * .3) })));
+    return spaced([...coralHeads(level)].filter((h) => !h.crest && h.floor + h.height <= ROOM).sort((a, b) => b.radius - a.radius || a.seed - b.seed)
+      .map((h) => ({ x: h.x, z: h.z, y: clampY(h.floor + h.height + .06, h.floor + h.height), inner: Math.min(.06, h.radius * .3), floor: h.floor + h.height })));
   }
   if (shape === 'wreck') {
     // Glassy sweepers in the shade of the sunken hull (her stern half, under the water), then round the cay.
     const scale = islandScale(level);
     const hull = [.08, .22, .36, .5].map((t) => {
       const p = alongWreck(t);
-      return { x: p.x * scale, z: p.z * scale, y: clampY(p.y + WRECK.depth + .08, p.y + WRECK.depth), inner: WRECK.beam * .5 * scale };
+      // (milling round her, beside her: what they are over is the sand she lies on)
+      return { x: p.x * scale, z: p.z * scale, y: clampY(p.y + WRECK.depth + .08, p.y + WRECK.depth), inner: WRECK.beam * .5 * scale, floor: p.y };
     });
     return [...hull, ...ring(.55, 20, 45, AMBIENT.clouds - hull.length, .22)];
   }
   if (shape === 'kelp') {
     // Fusiliers among the kelp, high in the water under its canopy: the plants nearest the island first, each cloud a good way from the last.
     return spaced([...kelpPlants(level, KELP.plants.full)].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
-      .map((p) => ({ x: p.x, z: p.z, y: clampY(SURFACE - .26, p.floor), inner: .12 })));
+      .map((p) => ({ x: p.x, z: p.z, y: clampY(SURFACE - .26, p.floor), inner: .12, floor: p.floor })));
   }
   // Fusiliers along the volcano's walls, over the drop; silversides in the mangroves' shallows.
   return shape === 'volcanic' ? ring(.74, 10, 30, AMBIENT.clouds, .24) : ring(.32, 15, 30, AMBIENT.clouds, .12);
@@ -159,23 +183,28 @@ export function ambientFishAt(fish: AmbientFish, cloud: AmbientCloud, time: numb
   return out;
 }
 
-/** An animal swimming round the island, as the shader has it: its middle and girth, then which way it points (x, z) and half its length. */
+/**
+ * An animal swimming round the island, as the shader has it, in two entries: its middle and girth, then which way it points (x, z), half
+ * its length and whether the fish scatter for it (1 or 0).
+ */
 export type Mover = { x: number; y: number; z: number; w: number };
 /**
  * How far a fish at (x, y, z) is pushed by the animals swimming by (`movers`: two entries each, as kelp-movers.ts lays them out; a girth
- * of 0 is an empty slot). The JavaScript twin of the shader's.
+ * of 0 is an empty slot), never down nearer its cloud's `floor` than AMBIENT.above (and never down at all if it is already that near).
+ * The JavaScript twin of the shader's.
  */
-export function startleAt(x: number, y: number, z: number, movers: readonly Mover[], out = { x: 0, y: 0, z: 0 }) {
+export function startleAt(x: number, y: number, z: number, movers: readonly Mover[], out = { x: 0, y: 0, z: 0 }, floor = -Infinity) {
   out.x = 0; out.y = 0; out.z = 0;
   for (let i = 0; i + 1 < movers.length; i += 2) {
     const body = movers[i], spine = movers[i + 1];
-    if (body.w <= 0) continue;
+    if (body.w <= 0 || spine.w <= 0) continue;
     const rx = x - body.x, rz = z - body.z, along = Math.min(spine.z, Math.max(-spine.z, rx * spine.x + rz * spine.y));
     const ax = rx - spine.x * along, az = rz - spine.y * along, flat = Math.hypot(ax, az), gap = Math.hypot(ax, y - body.y, az);
-    const reach = body.w + STARTLE.margin, amount = (reach + STARTLE.clear) * (1 - smoothstep(0, 2 * reach, gap));
+    const reach = body.w + STARTLE.margin, amount = spine.w * (reach + STARTLE.clear) * (1 - smoothstep(0, 2 * reach, gap));
     if (amount <= 0) continue;
     const ux = flat > 1e-4 ? ax / flat : -spine.y, uz = flat > 1e-4 ? az / flat : spine.x;
     out.x += ux * amount; out.y -= STARTLE.down * amount; out.z += uz * amount;
   }
+  out.y = Math.max(out.y, Math.min(0, floor + AMBIENT.above - y));
   return out;
 }
