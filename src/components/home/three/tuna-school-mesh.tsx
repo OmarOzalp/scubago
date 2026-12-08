@@ -13,10 +13,12 @@ import { createTunaGeometry } from './tuna-geometry';
 /**
  * The tuna school, drawn as one instanced mesh (a single draw call): each frame copies the
  * simulation's poses (src/lib/tuna-school.ts, stepped by the marine motion before this runs) into
- * the instance matrices and the per-fish swim attribute. No allocation per frame. With `onPress`,
- * the school is one tap target (the fish themselves are never hit-tested).
+ * the instance matrices and the per-fish swim attribute. No allocation per frame. While its island
+ * is out of view (`inView`, marine-swimmers.tsx: the swimming rests there too), nothing is
+ * recomposed or uploaded: the frame it comes back in brings it up to date before it is drawn. With
+ * `onPress`, the school is one tap target (the fish themselves are never hit-tested).
  */
-export function TunaSchoolMesh({ school, onPress }: { school: TunaSchool; onPress?: () => void }) {
+export function TunaSchoolMesh({ school, onPress, inView }: { school: TunaSchool; onPress?: () => void; inView?: { readonly current: boolean } }) {
   const ocean = useContext(OceanContext);
   const lite = useSceneQuality() === 'lite';
   const view = useMemo(() => {
@@ -52,11 +54,11 @@ export function TunaSchoolMesh({ school, onPress }: { school: TunaSchool; onPres
     };
   }, [school, ocean, lite]);
   useEffect(() => () => view.dispose(), [view]);
-  useFrame(() => view.update());
+  useFrame(() => { if (!inView || inView.current) view.update(); });
 
   return <>
     <primitive object={view.mesh} dispose={null} />
-    {onPress && <SchoolHitArea school={school} onPress={onPress} />}
+    {onPress && <SchoolHitArea school={school} onPress={onPress} inView={inView} />}
   </>;
 }
 
@@ -65,9 +67,9 @@ export function TunaSchoolMesh({ school, onPress }: { school: TunaSchool; onPres
  * frame. It lies below every animal, so an animal over the school is nearer and takes the tap (the
  * animals stop it there, see animated-marine.tsx). The tap only calls `onPress`: the fish never notice.
  */
-function SchoolHitArea({ school, onPress }: { school: TunaSchool; onPress: () => void }) {
+function SchoolHitArea({ school, onPress, inView }: { school: TunaSchool; onPress: () => void; inView?: { readonly current: boolean } }) {
   const hit = useMemo(() => createSchoolHitArea(), []);
   useEffect(() => () => hit.dispose(), [hit]);
-  useFrame(({ camera }) => hit.update(school.hitArea, camera));
+  useFrame(({ camera }) => { if (!inView || inView.current) hit.update(school.hitArea, camera); });
   return <primitive object={hit.mesh} dispose={null} onClick={(event: ThreeEvent<MouseEvent>) => { if (event.delta > TAP_SLOP) return; event.stopPropagation(); onPress(); }} />;
 }

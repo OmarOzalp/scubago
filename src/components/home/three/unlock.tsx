@@ -21,12 +21,18 @@ const easeInOut = (t: number) => t * t * (3 - 2 * t);
 /**
  * Something the island gains at level `at`. If it appears while the island is already shown, it
  * rises from the water (`rise`: an islet, carrying what stands on it) or grows from nothing (`grow`:
- * coral, a rock, a palm); present from the start, it is simply there.
+ * coral, a rock, a palm); present from the start, it is simply there. Only while it rises or grows
+ * does it ask anything of the frames (`Grow`): an island has dozens of these, and once in place they
+ * cost a frame nothing.
  */
 export function Unlock({ at, level, kind, children }: { at: number; level: number; kind: 'rise' | 'grow'; children: ReactNode }) {
   const { animate, duration, submerge } = useContext(GrowthContext);
   const present = level >= at;
   const [initially] = useState(present);
+  // (in place: there from the start, or grown in; gone and back, it grows in again)
+  const [done, setDone] = useState(initially);
+  const [was, setWas] = useState(present);
+  if (was !== present) { setWas(present); if (!present) setDone(false); }
   const group = useRef<Group>(null);
   // How far it has grown in (0 hidden, 1 in place). Set only from effects and frames, never as JSX props:
   // a re-render must not undo a rise part-way.
@@ -49,11 +55,21 @@ export function Unlock({ at, level, kind, children }: { at: number; level: numbe
     if (progress.current >= 1) surface();
   });
   useLayoutEffect(() => surface, []);
-  useFrame((_, delta) => {
-    if (!present || progress.current >= 1) return;
-    progress.current = animate ? Math.min(1, progress.current + Math.min(delta, .05) / duration) : 1;
-    apply(progress.current);
-    if (progress.current >= 1) surface();
-  });
-  return present ? <group ref={group}>{children}</group> : null;
+  const grow = (delta: number) => {
+    if (progress.current < 1) {
+      progress.current = animate ? Math.min(1, progress.current + Math.min(delta, .05) / duration) : 1;
+      apply(progress.current);
+    }
+    if (progress.current >= 1) { surface(); setDone(true); }
+  };
+  return present ? <>
+    <group ref={group}>{children}</group>
+    {!done && <Grow onFrame={grow} />}
+  </> : null;
+}
+
+/** Calls `onFrame` with each frame's time while it is mounted (as staging.tsx's `Frames`; that module imports this one). */
+function Grow({ onFrame }: { onFrame: (delta: number) => void }) {
+  useFrame((_, delta) => onFrame(delta));
+  return null;
 }

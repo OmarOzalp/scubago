@@ -308,7 +308,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     {/* Their soft shadows on the sand of the shallows (full quality). */}
     {!lite && <MarineShadows motion={motion} count={motion.swimmers.length} inView={inView} />}
     <MarineSplashes motion={motion} lite={lite} />
-    {motion.school && <TunaSchoolMesh school={motion.school} onPress={onSchoolPress} />}
+    {motion.school && <TunaSchoolMesh school={motion.school} onPress={onSchoolPress} inView={inView} />}
     </group>
     {morays + octopuses > 0 && <ReefRocks level={level} morays={morays} octopuses={octopuses} shape={shape} />}
     {anemones > 0 && <ReefAnemones level={level} count={anemones} shape={shape} />}
