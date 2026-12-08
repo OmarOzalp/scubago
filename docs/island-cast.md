@@ -256,6 +256,30 @@ each:
 | Turns with more than 2 sharks on | 4,928 | 2,801 |
 | Body shapes on show, mean | 4.54 | 4.95 |
 
+### Round the island
+
+The opening cast above, with its turns, is what the carousel on the card is measured and pinned with
+(`marine-motion.test.ts`, "the cast goes round the island as a carousel"; docs/marine-navigation.md,
+"The cast on the card", has how each is counted). Recorded from the web build's demo log and run as the
+card draws it, four join phases at levels 1 and 5:
+
+| | Knots of 3 groups (worst run) | Overdraw at one depth | Empty quarter |
+| --- | --- | --- | --- |
+| Wave 1 (0423ec4, three seeds) | 20.4% (23.0%) | 11.9% | 17.9% |
+| Wave 2 (5ccd47e) | 4.2% (8.6%) | 3.4% | 9.3% |
+| The carousel | 4.4% (5.7%) | 4.2% | 9.7% |
+
+Its herd of bumphead parrotfish and pod of dolphins are three bodies each, so any group passing close
+to either with one more makes a knot; most of what is left is two groups crossing, going opposite ways
+round, as a third passes. A newcomer joins the stretch of its own way round with most room, so a turn
+no longer drops it right behind one of its own ring, and the dolphins no longer ride behind the whitetip
+reef shark while it rests (wave 2's knot in this cast: 12% of the test's moments at level 1, 2% now).
+Wave 2 had already spread this cast about as well on average; the carousel keeps its worst run lower.
+Targets: knots at most 3% of samples (met on the demo lineup, 2.2%, and in the test's run of this cast,
+2%; not on this cast's four join phases, 4.4%; the test pins 5% a run), overdraw at most 2% (not met),
+an empty quarter at most 10% (met on average, 9.7%; the test pins 15% a run). On the phone, a 90 s
+capture of this cast had no knot, against 38% of frames on wave 2.
+
 ### On the phone's budget
 
 The casting director draws nothing itself. Home's /perf report (web export, SwiftShader at 390×844,
