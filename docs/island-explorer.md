@@ -246,11 +246,12 @@ and a phone's opening view; the other islands' land and the bank's cays and rock
 land. It does not come out clean, before or after this frame: the bank's shallow saddle runs
 up and down the chain from each island's platform (0.2 to 1.3 units deep from 5 units out),
 where the biggest bodies held at the frame's bound (1.13 of it) ride over water too shallow
-for them, and bodies held at its sides reach the bank's rocks. In one-minute sweeps of every
-model at 60 steps a second: 36 samples clipped and 53 on land (rocks and cays) with the
-explorer as it was (the level's frame), 65 and 67 with the taller frame, 27 and 44 with the
-level's frame passed as the explorer's own; of about 543,000 samples, at most 0.5 units
-deep. The fix is the steering's (keeping a body out of water too shallow for it at the
+for them, and bodies held at its sides reach the bank's rocks. The full sweep (120 s of
+every model, about 1.1 million samples) finds 92 samples clipped and 139 on land at 60 steps
+a second, 84 and 140 at 30, 81 and 156 at 20; with the explorer as it was, 46 and 137 at
+60. In one-minute sweeps: 36 clipped and 53 on land as it was (the level's frame), 65 and 67
+with the taller frame, 27 and 44 with the level's frame passed as the explorer's own. At
+most 0.5 units deep. The fix is the steering's (keeping a body out of water too shallow for it at the
 frame's bound, and the bank's rocks in what it steers round); see Known limitations.
 
 ### Under the demo banner
