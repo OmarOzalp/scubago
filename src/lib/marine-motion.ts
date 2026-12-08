@@ -712,15 +712,15 @@ const REACH = { looks: 4, ahead: 3, ease: 1, fall: .5, crest: .5, every: 3, edge
  */
 const UNDER_CLEAR = .35;
 /**
- * The cast spread round the island (steer()): every group's leader going the same way round as others eases its pace toward the middle of
- * the water between the one ahead of it and the one behind it (the free water, nose to tail, along the way round), so that those going one
- * way keep apart instead of bunching on one side of the ring and passing each other in clumps. It slows by `slower` of its pace at most, and
- * quickens by `faster` at most but never past the top of its own cruising pace (Movement's swing and surge); either in full where the free
- * water on one side is `full` times the other's. Eased over `ease` seconds or so: a body's change of pace, not a jerk. (With every animal in
- * sight through its deep passes, the cast on the card is about twice what the dives left in sight: docs/marine-navigation.md, "The cast on
- * the card".)
+ * The cast spread round the island (steer(), on Home's card): every group's leader going the same way round as others eases its pace toward
+ * the middle of the water between the one ahead of it and the one behind it (the free water, nose to tail, along the way round), so that
+ * those going one way keep apart instead of bunching on one side of the ring and passing each other in clumps. It slows by `slower` of its
+ * pace at most, and quickens by `faster` at most but never past the top of its own cruising pace (Movement's swing and surge); either in
+ * full where the free water on one side is `full` times the other's. Eased over `ease` seconds or so: a body's change of pace, not a jerk.
+ * (With every animal in sight through its deep passes, the cast on the card is about twice what the dives left in sight:
+ * docs/marine-navigation.md, "The cast on the card".)
  */
-const SPACING = { faster: .3, slower: .4, full: 1.5, ease: .5 };
+const SPACING = { faster: .25, slower: .35, full: 1.5, ease: .5 };
 /**
  * Crossing another group's animal on screen (`part`): from `near` units apart (their footprints, as drawn) the higher of the two rises up to
  * `up` and the lower sinks up to `down`, so that one is drawn passing over the other, never through it at its depth.
@@ -2186,11 +2186,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       return i === first ? kept : -kept;
     };
     // The cast spread round the island (SPACING): each leader going the same way round as others eases its pace toward the middle of the
-    // free water between the one ahead of it and the one behind it, nose to tail (a group's tail is its last follower's).
+    // free water between the one ahead of it and the one behind it, nose to tail (a group's tail is its last follower's). On Home's card:
+    // the explorer's islands, seen whole and from farther off, keep their own pace (spread, their big bodies swam its frame's edges more).
     for (let i = 0; i < animals.length; i++) {
       const a = animals[i], self = snapshot[i];
       let want = 0;
-      if (spreads(a) && self.presence >= .5) {
+      if (card && spreads(a) && self.presence >= .5) {
         let ahead = Infinity, behind = Infinity;
         for (let j = 0; j < animals.length; j++) {
           const b = animals[j], o = snapshot[j];
