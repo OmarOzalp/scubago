@@ -49,12 +49,14 @@ test('a sounder sounds out on every second cycle: all the way down, out of sight
     expect(order.length).toBeGreaterThanOrEqual(2);
     for (let i = 1; i < order.length; i++) expect(order[i] - order[i - 1]).toBe(2);
   }
-  // Its deepest: a whole dive down; out of sight, and back up within SOUND.seconds.
+  // Its deepest: a whole dive down; out of sight, and back up within SOUND.seconds: as long as SOUND.seconds says, which marine-motion.ts
+  // keeps two groups' sound-outs apart by.
   const deep = times(2 * DIVE_CYCLE, .1).map((t) => sampleDive(t, 0, 1, true));
   expect(Math.min(...deep.map((p) => p.y))).toBe(SWIM_LEVEL - DIVE_DEPTH);
   expect(deep.some((p) => !p.visible && p.opacity === 0)).toBe(true);
   const under = deep.filter((p) => p.sound && p.depth > 0).length / 10;
   expect(under).toBeLessThanOrEqual(SOUND.seconds + .1);
+  expect(under).toBeGreaterThanOrEqual(SOUND.seconds - .2);
   // The same sound-out with two species on the island or eight: it starts SOUND.start of the way through the cycle.
   for (const t of times(2 * DIVE_CYCLE, .5)) expect(sampleDive(t, 3, 2, true).depth === sampleDive(t, 3, 8, true).depth || !sampleDive(t, 3, 8, true).sound).toBe(true);
 });

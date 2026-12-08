@@ -809,8 +809,11 @@ type Group = {
   blocked: boolean;
   /** Arriving as a new discovery (null for the rest), and how far its dive clock is shifted after arriving (s); when it began to rise into view where it lives, if it did (`arrive`). */
   arrival: Arrival | null; diveShift: number; emerged: number;
-  /** A sounder's dive cycle it last decided on (`decideSound`), whether it sounds out on it, and whether it did on the one before. */
-  sound: { index: number; on: boolean; before: boolean };
+  /**
+   * A sounder's dive cycle it last decided on (`decideSound`), whether it sounds out on it, whether it did on the one before, and whether its
+   * last turn to sound out was given up for another group's (it goes first next time).
+   */
+  sound: { index: number; on: boolean; before: boolean; refused: boolean };
   /** Leaving the island (null for the rest). */
   departure: Departure | null;
 };
@@ -1349,7 +1352,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const group: Group = {
       style: count > 1 ? style : null, size: count, members: [], lastLeap: -Infinity, nextSwap: Infinity, swaps: 0, traded: -Infinity, blocked: false,
       arrival: arriving ? { stage: 'offstage', since: 0, homeX: x, homeZ: z, aspect: 1 } : null, diveShift: 0, emerged: -Infinity, departure: null,
-      sound: { index: NaN, on: false, before: false },
+      sound: { index: NaN, on: false, before: false, refused: false },
     };
     const animal: Animal = {
       model: member.model, lane: member.lane, group, m, base, x, z, y, heading, speed: m.cruise, turn: 0, bank: m.tilt * direction, climb: 0, shift, allowance,
@@ -1475,7 +1478,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * As a sounder's group's dive cycle begins (its sound-out comes at its end), it decides whether it sounds out on it: on every second cycle
    * (`soundingCycle`, which spreads an island's lanes round two cycles), never in the scene's first SOUNDING.first seconds, not while arriving
    * or leaving, and never while another group's sound-out (decided before it: the one that begins first) is under way, SOUNDING.gap apart.
-   * Stepped, so the same at any frame rate.
+   * Turns are fair: a group that gave up its last sound-out for another's goes first the next time the two would meet (the other skips
+   * that cycle), so two lanes whose sound-outs fall close together take turns rather than one of them never sounding out. (No one share of
+   * the cycle for every lane spreads eight lanes' sound-outs evenly: lanes 0 and 7 fall ten seconds apart.) Stepped, so the same at any
+   * frame rate.
    */
   function decideSound(g: Group) {
     const head = g.members[0];
@@ -1483,16 +1489,23 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const index = diveIndex(time - g.diveShift, head.lane);
     if (index === g.sound.index) return;
     const start = soundStart(g, index), end = start + soundLength(g);
-    let on = soundingCycle(index, head.lane) && start >= SOUNDING.first && settled(head);
+    const due = soundingCycle(index, head.lane) && start >= SOUNDING.first && settled(head);
+    let on = due;
     for (const h of groups) {
       if (!on) break;
-      if (h === g || !h.sound.on) continue;
-      const from = soundStart(h, h.sound.index);
-      if (from < end + SOUNDING.gap && start < from + soundLength(h) + SOUNDING.gap) on = false;
+      if (h === g || !h.members[0].base.sounds) continue;
+      const meets = (from: number) => from < end + SOUNDING.gap && start < from + soundLength(h) + SOUNDING.gap;
+      // One decided before it whose sound-out (under way or to come) it would meet; or one that gave up its last turn and would meet it
+      // with its next, and goes first this time (unless this one gave up its own last turn too: then the one deciding first goes).
+      if (h.sound.on) on = !meets(soundStart(h, h.sound.index));
+      else if (h.sound.refused && !g.sound.refused && settled(h.members[0])) on = !meets(soundStart(h, nextSounding(h)));
     }
     g.sound.before = index === g.sound.index + 1 && g.sound.on;
     g.sound.index = index; g.sound.on = on;
+    if (due) g.sound.refused = !on;
   }
+  /** A sounder's group's next dive cycle (after the one it has decided on) on which it is due to sound out (`soundingCycle`). */
+  const nextSounding = (h: Group) => (soundingCycle(h.sound.index + 1, h.members[0].lane) ? h.sound.index + 1 : h.sound.index + 2);
   /**
    * How far it sinks on a dive now (units below its height): its dive's depth, but never past what the
    * bottom leaves it, so in shallow water it fades out where it swims (ocean-depth.ts has the dive itself); and,

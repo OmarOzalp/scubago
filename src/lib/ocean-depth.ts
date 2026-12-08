@@ -10,11 +10,14 @@ export const DIVE_DEPTH = 1.65;
 export const DIVE_CYCLE = 80;
 /** A deep pass: how deep it goes at most (a share of DIVE_DEPTH), and how much of it is still seen there (its opacity, at least). */
 export const PASS = { depth: .5, opacity: .85 };
+/** Where in the cycle a sound-out begins (a share of it): it lasts the rest of the cycle. */
+const SOUND_START = .825;
 /**
  * A sound-out: where in the cycle it begins (a share of it, the same however many animals are on the island, so that each lane's sound-outs
- * keep their places), and how long it lasts (s): down, a few seconds out of sight, and back up near where it went down.
+ * keep their places), and how long it lasts (s): down, a few seconds out of sight, and back up near where it went down, by the cycle's end.
+ * (`seconds` follows from `start`: marine-motion.ts keeps two groups' sound-outs apart by it.)
  */
-export const SOUND = { start: .825, seconds: 14 };
+export const SOUND = { start: SOUND_START, seconds: (1 - SOUND_START) * DIVE_CYCLE };
 /** Seconds a dive takes to go down (and to come back up). */
 const TRANSITION = 5;
 

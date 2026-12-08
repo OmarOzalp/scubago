@@ -334,6 +334,37 @@ describe('breaths and sound-outs', () => {
     expect(back.length).toBeGreaterThanOrEqual(5);
     for (const d of back) expect(d).toBeLessThan(2.5);
   });
+
+  // Lanes 0 and 7's sound-outs fall ten seconds apart (no one share of the cycle spreads eight lanes evenly over the two cycles they take
+  // turns over): they take turns, so neither is left never sounding out.
+  it.each([1, 3])('every sounder on lanes 0 to 7 sounds out at least once every four cycles, and never two at once (a pod of %i on lane 0)', (pod) => {
+    const members: MarineMember[] = [
+      { model: 'bottlenose-dolphin', lane: 0, group: pod }, { model: 'green-turtle', lane: 1 }, { model: 'hawksbill-turtle', lane: 2 },
+      { model: 'loggerhead-turtle', lane: 3 }, { model: 'humpback-whale', lane: 4 }, { model: 'dugong', lane: 5 },
+      { model: 'leatherback-turtle', lane: 6 }, { model: 'harbor-seal', lane: 7 },
+    ];
+    const motion = createMarineMotion(members, 3, { shape: 'reef', seed: .37, leap: 0 });
+    const starts = new Map<number, number[]>(), out = new Map<number, boolean>();
+    let together = 0;
+    for (let frame = 1; frame <= 1200 * 30; frame++) {
+      motion.step(1 / 30, true);
+      let under = 0;
+      for (const { lane, index } of motion.swimmers) {
+        if (index) continue;
+        const dive = motion.dive(lane), now = dive.sound && dive.depth > 0;
+        if (now) under++;
+        if (now && !out.get(lane)) starts.set(lane, [...(starts.get(lane) ?? []), motion.clock()]);
+        out.set(lane, now);
+      }
+      if (under > 1) together++;
+    }
+    expect(together).toBe(0);
+    // (from the first 30 s on, which have none: four cycles are 320 s)
+    for (const { lane } of members) {
+      const marks = [30, ...(starts.get(lane) ?? []), 1200];
+      for (let i = 1; i < marks.length; i++) expect([lane, marks[i] - marks[i - 1] <= 4 * 80 + 1]).toEqual([lane, true]);
+    }
+  });
 });
 
 test('the dolphin comes up to breathe now and then, just below the surface, and never next to a dive', () => {
