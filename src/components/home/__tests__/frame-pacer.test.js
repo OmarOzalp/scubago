@@ -67,6 +67,16 @@ test('it goes first in the frame without taking over the drawing, and stops with
   expect(mockInvalidate).not.toHaveBeenCalled();
 });
 
+test('following an animal for 20 s at every refresh never doubles a frame, and the scene is back at 30 a second the moment it stops', async () => {
+  await mount();
+  mockInvalidate.mockClear();
+  // (the explorer's camera asks for every frame while it follows: explorer-camera.tsx)
+  for (let i = 0; i < 60 * 20; i++) { mockFrame(); await act(async () => jest.advanceTimersByTime(1000 / 60)); }
+  expect(mockInvalidate).not.toHaveBeenCalled();
+  await act(async () => jest.advanceTimersByTime(due));
+  expect(mockInvalidate).toHaveBeenCalledTimes(1);
+});
+
 test('the delay follows the rate it is given', async () => {
   await mount(20);
   mockInvalidate.mockClear();
