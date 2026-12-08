@@ -58,15 +58,15 @@ export const GL_WAIT_EVERY = 3;
 /**
  * Back-pressure on a phone's GL thread (EXPO_PUBLIC_GL_BACKPRESSURE=1: the EAS `preview-glwait` profile only, beside a plain `preview` build
  * for the same phone; production leaves it off until a device report says it helps). Expo GL runs what three.js issues on a GL thread of its
- * own, after the JavaScript has moved on (a frame's commands go to it at endFrameEXP, as the frame's JavaScript ends), so a phone whose GL
- * thread cannot keep up looks on time to the JavaScript's clock while frames queue up behind it: the quality governor would never see it.
- * On one frame in GL_WAIT_EVERY this waits for the GL thread to work through what is queued (expo-gl's flushEXP: a no-op batch the
- * JavaScript blocks on, EXGLNativeContext.cpp) and hands the wait to the frame's report and governor (scene-performance.tsx `glWaitOf`), which
- * judge the GL thread by it and do not count it against the frame. It is the GL thread's command processing, not the GPU finishing its work
- * (the driver may still queue that), so the report calls it "GL-thread wait". It costs: on that frame the JavaScript waits out the last
- * frame's GL work instead of overlapping it. It waits just after the frame pacer has timed the next frame (priority -999, after -1000), so
- * the wait comes out of the frame's slack, and the next frame is late only when this one's JavaScript and wait together outrun the frame
- * time. No more than GL_WAIT_EVERY frames are ever queued.
+ * own, after the JavaScript has moved on (a frame's commands go to it at endFrameEXP, as the frame's JavaScript ends: EXGLNativeContext.cpp
+ * `endNextBatch`), so a phone whose GL thread cannot keep up looks on time to the JavaScript's clock while frames queue up behind it: the
+ * quality governor would never see it. On one frame in GL_WAIT_EVERY this waits for the GL thread to work through what is queued (expo-gl's
+ * flushEXP, EXWebGLMethodsDraw.cpp: a no-op batch the JavaScript blocks on) and hands the wait to the frame's report and governor
+ * (scene-performance.tsx `glWaitOf`), which judge the GL thread by it and do not count it against the frame. It is the GL thread's command
+ * processing, not the GPU finishing its work (the driver may still queue that), so the report calls it "GL-thread wait". It costs: on that
+ * frame the JavaScript waits out the last frame's GL work instead of overlapping it. It waits just after the frame pacer has timed the next
+ * frame (priority -999, after -1000), so the wait comes out of the frame's slack, and the next frame is late only when this one's JavaScript
+ * and wait together outrun the frame time. No more than GL_WAIT_EVERY frames are ever queued.
  */
 function GlBackpressure() {
   const since = useRef(0);
