@@ -51,9 +51,9 @@ export const REEF = {
     /** Walking pace (units/s), fastest turn (rad/s) and how high its body sits off the bottom. */
     crawl: .1, turnRate: .9, lift: .005,
     /** Seconds resting by its rock (short enough that it is out on the reef at least once every 30 s); walks per outing; how often a walk ends in a pause, and for how long (s). */
-    rest: [6, 14], legs: [2, 4], pause: { chance: .35, time: [1.5, 4] },
+    rest: [5, 11], legs: [2, 4], pause: { chance: .35, time: [1.5, 4] },
     /** Seconds it waits by its rock before trying again, when there was no room to set out. */
-    retry: [2, 5],
+    retry: [2, 4],
     /**
      * Now and then a walk is a short jet instead, mantle first: the chance, how far (units), top speed
      * (units/s), the push, glide and settling back down (s), the least time between jets (s), and how
