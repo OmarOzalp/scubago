@@ -56,10 +56,16 @@ export const COAST_SWAY_GLSL = /* glsl */ `
   // The wind (coast-material.ts): nothing moves below the band's foot.
   if (transformed.y > uCoastBand.x) {
     vec2 coastAt = transformed.xz + uCoastOffset.xz;
-    float coastLift = uCoastRise.z * pow(max(0.0, 1.0 - distance(coastAt, uCoastRise.xy) / uCoastRise.w), 1.4);
+    // (only a coast with a hill lifts its band, the Kelp Forest's: no other pays for the lift)
+    float coastLift = 0.0;
+    if (uCoastRise.z > 0.0) coastLift = uCoastRise.z * pow(max(0.0, 1.0 - distance(coastAt, uCoastRise.xy) / uCoastRise.w), 1.4);
     float coastW = smoothstep(uCoastBand.x + coastLift, uCoastBand.y + coastLift, transformed.y);
     coastW *= coastW * uCoastBand.z;
-    for (int i = 0; i < ${COAST_CALM}; i++) coastW *= smoothstep(uCoastCalm[i].z * .7, uCoastCalm[i].z, distance(coastAt, uCoastCalm[i].xy));
+    // (as many calm circles as the coast has, uCoastBand.w: the Shipwreck's alone has any)
+    for (int i = 0; i < ${COAST_CALM}; i++) {
+      if (float(i) >= uCoastBand.w) break;
+      coastW *= smoothstep(uCoastCalm[i].z * .7, uCoastCalm[i].z, distance(coastAt, uCoastCalm[i].xy));
+    }
     if (coastW > 0.0) {
       // Gusts rolling across the island with the wind, each crown's own swing in them, and its leaflets' flutter at the tips.
       float coastAlong = dot(coastAt, ${way});
@@ -103,7 +109,7 @@ export function coastSway<M extends Material>(material: M, ocean: Pick<OceanUnif
   const uniforms: SwayUniforms = {
     // (the island's water clock itself, under a name of the coast's own: the islet's rising copy declares the ocean's)
     uCoastTime: ocean?.uOceanTime ?? { value: 0 },
-    uCoastBand: { value: new Vector4(wind.from, wind.to, wind.amp, 0) },
+    uCoastBand: { value: new Vector4(wind.from, wind.to, wind.amp, wind.calm?.length ?? 0) },
     uCoastRise: { value: rise ? new Vector4(rise.x, rise.z, rise.height, rise.reach) : new Vector4(0, 0, 0, 1) },
     uCoastCalm: { value: calm },
     uCoastOffset: { value: new Vector3(wind.offset?.[0] ?? 0, 0, wind.offset?.[1] ?? 0) },

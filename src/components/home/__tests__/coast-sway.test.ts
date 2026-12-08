@@ -63,6 +63,12 @@ const result = {
   glsl: [WIND.gust.rate, WIND.gust.wave, WIND.swing.rate, WIND.flutter.rate].every((n) => COAST_SWAY_GLSL.includes(String(n).replace(/^0\\./, '0.'))),
   clock: own.uniforms.uCoastTime === ocean.uOceanTime, key: material.customProgramCacheKey(),
   islet: { key: copy.customProgramCacheKey(), sways: rising.vertexShader.includes('uCoastBand'), shared: rising.uniforms.uCoastBand === own.uniforms.uCoastBand },
+  // What each coast's vertices in the band pay for: the hill's lift (uCoastRise.z) and the calm circles (as many as uCoastBand.w).
+  paid: Object.fromEntries([['reef', REEF_WIND], ['wreck', WRECK_WIND], ['mangrove', MANGROVE_WIND], ['kelp', KELP_WIND], ['bank', BANK_WIND]].map(([name, wind]) => {
+    const shader = fake(); createCoastMaterial(ocean, wind, false).onBeforeCompile(shader, null);
+    return [name, { rise: shader.uniforms.uCoastRise.value.z > 0, calm: shader.uniforms.uCoastBand.value.w }];
+  })),
+  guarded: COAST_SWAY_GLSL.includes('if (uCoastRise.z > 0.0) coastLift') && COAST_SWAY_GLSL.includes('if (float(i) >= uCoastBand.w) break;'),
 };
 console.log('RESULT ' + JSON.stringify(result));
 `;
@@ -71,6 +77,7 @@ type Coast = { below: number; most: number; moving: number; calm: number[] };
 let measured: {
   reef: Coast; wreck: Coast; mangrove: Coast; kelp: Coast; volcanic: Coast; bank: Coast; palmTips: number[]; levelFourPalm: number; cays: number; glsl: boolean;
   clock: boolean; key: string; islet: { key: string; sways: boolean; shared: boolean };
+  paid: Record<string, { rise: boolean; calm: number }>; guarded: boolean;
 } | null = null;
 const measure = () => {
   if (measured) return measured;
@@ -117,4 +124,12 @@ test('the wind runs on the island\'s water clock (so Reduce Motion and a pause s
   expect(m.clock).toBe(true);
   expect(m.key).toBe('coast-sway-v1');
   expect(m.islet).toEqual({ key: 'coast-sway-v1:islet-rising', sways: true, shared: true });
+}, 180000);
+
+test('in the band a coast pays only for what it has: the hill\'s lift on the Kelp Forest alone, the calm circles on the Shipwreck alone', () => {
+  const m = measure();
+  expect(m.guarded).toBe(true);
+  expect(m.paid).toEqual({
+    reef: { rise: false, calm: 0 }, wreck: { rise: false, calm: 4 }, mangrove: { rise: false, calm: 0 }, kelp: { rise: true, calm: 0 }, bank: { rise: false, calm: 0 },
+  });
 }, 180000);
