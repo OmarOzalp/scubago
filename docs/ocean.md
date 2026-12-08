@@ -45,8 +45,11 @@ water's colour and for how its rock is seen through it: the map is read from abo
 it smears the deep floor's depth up the wall's top by as much as the crest wanders.
 The wall is plain reef rock, which takes the water's colour as the sand does once it is
 a little under. So the wall falls evenly into the blue with no streaks down it, pale,
-dark or of the crest's colours. (Away from the reef, only the sides of a few small islets
-round the explorer's other islands are as steep; they read a touch lighter by it.)
+dark or of the crest's colours. Only the Coral Reef's wall reads so: a cliff on its coral,
+or where the water is mostly the Coral Reef's (the region map's share of it over .7 to .8,
+which the region palettes carry as the fourth figure of each water's clarity). The
+explorer's bank cays and its other islands' islets have sides as steep, in water at most
+.7 the reef's, and keep the depth the map gives them.
 
 **Surface layer.** The surface itself is mostly clear (`opacity`: 0.16 in the
 shallows, 0.3 over deep water) and uses premultiplied blending, so what is below

@@ -97,7 +97,8 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     uOceanDepthArea: { value: new Vector4(-DEPTH.margin, -DEPTH.margin, 2 * DEPTH.margin, 2 * DEPTH.margin) },
     // The waters the surface and seabed blend (OCEAN_REGIONS palettes, REGION_COLORS each), how much of
     // each is where (the region map, one channel a palette), and each one's clarity: seabed
-    // visibility and the surface's opacity in the shallows and out deep.
+    // visibility and the surface's opacity in the shallows and out deep, then (w) 1 for the Coral
+    // Reef's water, where its reef's wall stands, 0 for any other.
     uOceanRegionMap: { value: null as DataTexture | null }, uOceanRegionMore: { value: null as DataTexture | null },
     uOceanRegion: { value: Array.from({ length: OCEAN_REGIONS * REGION_COLORS.length }, () => new Color()) },
     uOceanRegionClarity: { value: Array.from({ length: OCEAN_REGIONS }, () => new Vector4()) },
@@ -142,9 +143,9 @@ export function applyOceanPalette(uniforms: OceanUniforms, habitat: Habitat, car
 /** The waters the surface and seabed blend between, in the region map's channel order (OceanDepthField.habitats). */
 export function applyRegionPalettes(uniforms: OceanUniforms, habitats: readonly Habitat[], config: OceanConfig = OCEAN) {
   for (let slot = 0; slot < OCEAN_REGIONS; slot++) {
-    const p = config.palettes[habitats[Math.min(slot, habitats.length - 1)]], clarity = clarityOf(p, config);
+    const habitat = habitats[Math.min(slot, habitats.length - 1)], p = config.palettes[habitat], clarity = clarityOf(p, config);
     REGION_COLORS.forEach((key, k) => uniforms.uOceanRegion.value[slot * REGION_COLORS.length + k].copy(linear(p[key])));
-    uniforms.uOceanRegionClarity.value[slot].set(clarity.seabed, clarity.opacity[0], clarity.opacity[1], 0);
+    uniforms.uOceanRegionClarity.value[slot].set(clarity.seabed, clarity.opacity[0], clarity.opacity[1], habitat === 'island' ? 1 : 0);
     uniforms.uOceanRegionAbsorb.value[slot].fromArray(waterAbsorption(p, config));
   }
 }
@@ -465,7 +466,8 @@ const regionGlsl = (regions: number) => {
   const n = Math.max(1, Math.min(OCEAN_REGIONS, regions)), weight = (slot: number) => (slot < 4 ? `w[${slot}]` : `v[${slot - 4}]`);
   return /* glsl */ `
 uniform sampler2D uOceanRegionMap; uniform sampler2D uOceanRegionMore; uniform vec3 uOceanRegion[${n * REGION_COLORS.length}]; uniform vec4 uOceanRegionClarity[${n}]; uniform vec3 uOceanRegionAbsorb[${n}];
-struct OceanWater { ${REGION_NAMES.map((name) => `vec3 ${name};`).join(' ')} vec3 clarity; vec3 absorb; };
+// (clarity: seabed visibility, then the surface's opacity in the shallows and out deep; w, how much of the water here is the Coral Reef's)
+struct OceanWater { ${REGION_NAMES.map((name) => `vec3 ${name};`).join(' ')} vec4 clarity; vec3 absorb; };
 OceanWater oceanWaterAt(vec2 xz) {
   vec2 uv = (xz - uOceanDepthArea.xy) / uOceanDepthArea.zw;
   vec4 w = texture2D(uOceanRegionMap, uv), v = ${n > 4 ? 'texture2D(uOceanRegionMore, uv)' : 'vec4(0.0)'};
@@ -473,7 +475,7 @@ OceanWater oceanWaterAt(vec2 xz) {
   w /= total; v /= total;
   OceanWater o;
 ${REGION_NAMES.map((name, k) => `  o.${name} = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegion[${slot * REGION_COLORS.length + k}]`).join(' + ')};`).join('\n')}
-  o.clarity = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionClarity[${slot}].xyz`).join(' + ')};
+  o.clarity = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionClarity[${slot}]`).join(' + ')};
   o.absorb = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionAbsorb[${slot}]`).join(' + ')};
   return o;
 }
@@ -697,20 +699,22 @@ void main() {
   // A steep facet reads the water's true depth over it where that is the deeper; a cliff (the top of the reef's wall, far steeper than any
   // island's drop-off) only its true depth, for the water's colour and for how its rock is seen through it: the map smears the deep floor's
   // depth up it, by as much as the crest wanders, which drew pale and dark streaks down it. So the wall fades evenly into the blue as it falls.
-  // (level: 1 on the crest's top and the gentle slopes, 0 on the wall; cliff: 1 on a facet as steep as the reef's wall, to 1.2 under. Away
-  // from the reef only the sides of a few small islets round the explorer's other islands are that steep, and read a touch lighter by it.)
+  // (level: 1 on the crest's top and the gentle slopes, 0 on the wall; cliff: 1 on a facet as steep as the reef's wall, to 1.2 under, on the
+  // reef's coral or where the water is mostly the Coral Reef's (water.clarity.w over .7 to .8). The explorer's bank cays and its other
+  // islands' islets have sides as steep, and keep the depth they always read: their water is at most .7 the reef's.)
   // (wallClear: how much of the coral's clear share a facet keeps, OCEAN.reefCrest.clear, below. A gentle facet, most of the picture, skips
   // the steep ones' work: level 1, cliff 0 and wallClear 1 there.)
+  OceanWater water = oceanWaterAt(vWorld.xz);
   float trueDepth = max(0.0, uOceanSurface - vWorld.y), sunk = depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3);
   float level = 1.0, wallClear = 1.0;
   if (n.y < .75) {
     level = smoothstep(.35, .75, n.y);
     float cliff = (1.0 - smoothstep(.2, .4, n.y)) * (1.0 - smoothstep(1.2, 1.6, trueDepth));
+    cliff *= max(smoothstep(0.0, .02, depthTexel.a), smoothstep(.7, .8, water.clarity.w));
     depthAt.x = mix(mix(max(depthAt.x, trueDepth), trueDepth, cliff), sunk, level);
     depthAt.y = mix(depthAt.y, trueDepth, cliff);
     wallClear = 1.0 - (1.0 - level) * smoothstep(.2, .6, trueDepth);
   } else depthAt.x = sunk;
-  OceanWater water = oceanWaterAt(vWorld.xz);
   // Wet sand at the waterline brightens to clean sand under the shallows, broken by seagrass.
   vec3 sand = mix(water.sandWet, water.sandShallow, smoothstep(-.02, .18, depthAt.y));
   sand = mix(sand, water.seagrass, depthAt.z * uOceanSeabed.z);
