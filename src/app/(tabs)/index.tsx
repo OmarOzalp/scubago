@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { DemoOffer } from '@/components/demo/demo-offer';
 import { HomeEditor } from '@/components/home/home-editor';
@@ -247,10 +247,15 @@ function ExploreButton({ onPress, compact = false }: { onPress: () => void; comp
   </Pressable>;
 }
 
-/** Whether a screen reader is on (it can't tap the island's picture, so the island offers a button). */
+/**
+ * Whether a screen reader is on (it can't tap the island's picture, so the island offers a button). A browser can't tell: react-native-web
+ * answers yes always, which drew the whole-island button over the card on every website (and never its Explore button); there it is no, and the
+ * Explore button, a labelled button like any other, is the way in for a screen reader too.
+ */
 function useScreenReader() {
   const [on, setOn] = useState(false);
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     let live = true;
     void Promise.resolve(AccessibilityInfo.isScreenReaderEnabled?.()).then((value) => { if (live) setOn(!!value); }, () => {});
     const subscription = AccessibilityInfo.addEventListener?.('screenReaderChanged', setOn);
