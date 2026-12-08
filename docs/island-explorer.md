@@ -3,9 +3,12 @@
 The diver's archipelago full screen: every island they have found, in one ocean, to sail
 between, zoom in on and look around ([One ocean](#one-ocean)). It opens with a tap
 anywhere on the Home card's island that isn't an animal (a tap on an animal still opens
-its page), or from the full-screen button (four arrows, "Explore your ocean full
-screen") beside the pause button, once an animal swims there or small life lives on the
-reef, and closes with ✕. The card's tap is an invisible floor far below the seabed
+its page), or from the card's expand button at its top right ("Explore your ocean": on a
+phone a round 44 pt chip with the expand icon, on a website a small panel reading
+"Explore"), once an animal swims there or small life lives on the reef, and closes with
+✕. A screen reader has the whole island as one button ("Explore your islands") instead
+of either. The one-time tip over the card says both ways in: "Tap an animal to meet it,
+or the water to dive in." The card's tap is an invisible floor far below the seabed
 (`TapAnywhere`), so any animal's tap target is hit first; a press that moves more than
 `TAP_SLOP` is a drag or the page scrolling, not a tap. (It is not the **Explore** tab, which is the map of dive sites.)
 The islands, their animals and their behavior are Home's: the explorer draws the same
@@ -19,8 +22,8 @@ edge of the screen, and the reef's small life, too small for the card ([Macro li
 
 | To | Touch | Mouse (web) | Buttons |
 | --- | --- | --- | --- |
-| Look closer or farther | Pinch, about the fingers, to any zoom in between | Wheel (or a trackpad pinch), about the pointer | **+** and **−** (1.6× a press) |
-| Look closer at a spot | Double tap with one finger (2×) | Double click | |
+| Look closer or farther | Pinch, about the fingers, to any zoom in between | Wheel (or a trackpad pinch), about the pointer | **+** and **−** (1.6× a press; over the island's land, toward its animals: [Zooming toward life](#zooming-toward-life)) |
+| Look closer at a spot | Double tap with one finger (2×; on the island's land, toward its animals) | Double click | |
 | Look around | Drag (let go fast to glide on), with one finger or several | Drag | |
 | See the whole ocean again | Double tap when all the way in | | **⌖** "Show the whole ocean" |
 | Go to another island | Drag across the water to it | Drag | Its name under the label ("Kelp Forest. Sail there") |
@@ -54,7 +57,12 @@ across the open sea between them ([Island ocean](ocean.md#islands-in-one-ocean))
 
 - **Where it opens.** On the island chosen on Home (`/explore?island=kelp-forest`; Home's
   unless another is named), as the explorer would open on that island alone: its whole
-  swimming area on screen (`islandView`). If the collection is still loading as it opens,
+  swimming area on screen (`islandView`), looked at where Home's card looks at it,
+  `CARD_FOCUS_Z` (0.3 units) toward the viewer of its middle (`cardCamera` in
+  `steering.ts`), so as the explorer fades in over the card the island stays where it
+  was above the middle of the picture: within a point of it on phones at every level
+  (`explorer-opening.test.ts`; it used to drop 7 to 10 points). The pan limits and the
+  whole ocean's view are centred there too. If the collection is still loading as it opens,
   it moves there once the islands are known, unless the view has already been moved
   (`open`). On a tall phone that view is tall enough to show the next island too.
 - **Getting between them.** Drag across the water, or press an island's name under the
@@ -71,14 +79,15 @@ across the open sea between them ([Island ocean](ocean.md#islands-in-one-ocean))
   `explorer-camera.tsx`, relative to all the way out), and closing in on an island brings the
   waves back ([The sea from high above](archipelago.md#the-sea-from-high-above)).
 
-With Home's island alone, the explorer is exactly as it was: the same zoom range, limits
-and opening view.
+With Home's island alone, the explorer is as it is over that island among others: the same
+zoom range, limits and opening view.
 
 ## How it works
 
 **The view.** A view is the point on the water in the middle of the screen (x, z) and
-the zoom, in screen points per world unit. The camera keeps Home's angle (from
-(0, 12, 6) looking at (0, −0.15, 0)) and moves over that point. Looking down at an
+the zoom, in screen points per world unit. The camera keeps Home's angle (from 12 units
+up and 6 toward the viewer, looking 0.15 below the water's level: `cardCamera`) and moves
+over that point. Looking down at an
 angle foreshortens the water's depth, so a drag up the screen covers
 `depthStretch` (about 1.115) times the water a drag sideways does; the gestures use it
 so the water under the fingers stays under them.
@@ -164,7 +173,100 @@ stall it. A press that moves more than `TAP_SLOP` (8 px) is a drag, not a tap.
 in log space so it feels even); a finger coming down stops any glide or eased move
 where it is. The mouse wheel zooms at once, about the pointer (`zoomAt`).
 
-**Drawing.** The canvas draws continuously while the animals swim. When they are still
+### Zooming toward life
+
+**+** and **−** zoom about the middle of the screen, and a double tap about its spot; but
+when that spot is over an island's dry land (the explorer opens with the middle of the
+screen on the island), zooming there gave the palms and the lagoon while the animals swam
+off the screen. So there the zoom goes about life instead (`lifeNear`, asked through
+`lookForLife`):
+
+- Of the animals wholly on screen (each island's swimming says where its animals are drawn,
+  at the water's level where they are seen, `animalsSeen`; one deep in a dive does not
+  count), the one whose zoom keeps the most of them wholly on screen: it stays where it is
+  on screen and the rest draws in toward it. Of those that keep as many, the nearest the spot.
+  (The nearest animal alone was tried first: it is mostly the reef's octopus by the shore,
+  and zooming about it was no better than about the middle.)
+- With none on screen, the reef's edge nearest the spot: out from the island's middle
+  through it, to `ring` (1.6 units) off the shore.
+
+Over the reef and its lagoon (where the small life is found), and over the open water, a
+zoom goes where it is asked, as before. Never while a finger is down: then it is the
+fingers' zoom. Pinch and the wheel are unchanged; held still (Reduce Motion) it jumps.
+
+Measured from the Coral Reef's island view on a 390 × 844 phone, two presses of **+**, 40
+trials 7 s apart (a copy of the review's zoom script): with the demo log's cast at level 1,
+at least two animals wholly on screen in 37 of 40 trials (17 before; 3.2 on average, 1.6
+before); at level 5, 40 of 40 (24); with a cast of six big bodies and two turtles and rays at
+level 1, 9 of 40 (none before; 1.1 on average against 0.13). Big bodies are hard to have
+*wholly* on screen at that zoom (a whale shark is 2.8 units long, the screen 4.7 across).
+
+### Its animals
+
+Each island's animals swim as on Home, with three things of the explorer's own
+(createMarineMotion's options, passed by `MarineSwimmers` from `SanctuaryScene`):
+
+- **A taller frame** (`frameZ`, `explorerFrameZ`): the explorer has no haze, so the frame
+  the animals keep to may be taller than the card's, whose top and bottom fade into it:
+  1.3 times the level's, but never taller than the last level's, which keeps every island's
+  water its own. The islands lie 12.4 units apart up and down the chain, and two last-level
+  frames reach 11.35 of that; every cay and rock of the bank lies outside every frame (0.23
+  units at the nearest). At every level that is the last level's height: the first level's
+  frame is a fifth taller, the last's unchanged. At 1.3 times unclamped, neighbours' frames
+  would meet from the second level and take in cays from the fourth (`explorer-frame.test.ts`).
+  The clear view the animals keep to is the frame's own oval (no haze to squeeze it:
+  [The clear view](marine-navigation.md#the-clear-view)).
+- **Centred on the island** (`focus` 0), as its camera is, rather than where the card's camera
+  shows the swimming.
+- **What its camera shows** (`view`: `shows` in `ExplorerScene`, `shownWater` and
+  `islandShown`, one object written over): a newcomer swims in from out of the screen as it is
+  now, along the nearest way round with somewhere out of sight; with nowhere (the whole
+  archipelago in view) it rises into view where it lives, out of the deep. Before, the explorer's
+  newcomers started just past the *card's* view, which in the explorer is on screen: in the
+  3-island overview and from the neighbouring island all six measured popped in at full
+  opacity in plain view; now none do (a copy of the review's `camera/arrive.ts`).
+
+How much of their visible time the animals spend along the frame's straight top and bottom
+edges, and in its outer tenth (a copy of the review's `camera/edge.ts`, 240 s, the Coral Reef
+alone): at level 1, 11% and 38% for six big bodies, 12% and 29% for eight reef animals
+(26–32% and 48–54% before); at level 5, 20% and 42%, 9% and 31% (14–25%, 36–52%). Among
+the archipelago's other islands (their bank under the water) the big bodies keep nearer the
+frame: 26% and 51% at level 1, 39% and 68% at level 5 (40%/67% and 41%/64% before). The
+plan's 10% and 25% are not met: the steering decides it (`marine-motion.ts`), and the deep
+water the big bodies keep to lies near the frame's sides and corners, cut off up and down
+the chain by the bank.
+
+**Clearance among the islands** (`SWIM_SCENE=explorer npm run verify:swim`): each island
+among the other four, over their bank and open sea's floor, with the explorer's frame, focus
+and a phone's opening view; the other islands' land and the bank's cays and rocks count as
+land. It does not come out clean, before or after this frame: the bank's shallow saddle runs
+up and down the chain from each island's platform (0.2 to 1.3 units deep from 5 units out),
+where the biggest bodies held at the frame's bound (1.13 of it) ride over water too shallow
+for them, and bodies held at its sides reach the bank's rocks. In one-minute sweeps of every
+model at 60 steps a second: 36 samples clipped and 53 on land (rocks and cays) with the
+explorer as it was (the level's frame), 65 and 67 with the taller frame, 27 and 44 with the
+level's frame passed as the explorer's own; of about 543,000 samples, at most 0.5 units
+deep. The fix is the steering's (keeping a body out of water too shallow for it at the
+frame's bound, and the bank's rocks in what it steers round); see Known limitations.
+
+### Under the demo banner
+
+The explorer is the window's size, not laid out by what is around it, so that its scene is
+never resized by a tab bar or a page; but the demo log's banner lays every screen out below
+it, and the explorer's bottom, with its zoom and locate buttons, ran off the screen by the
+banner's height (81 pt on a phone, where it wraps; 53 on a laptop). The demo frame tells
+screens its banner's measured height (`DemoBannerHeight` in `demo-banner.tsx`, 0 with no
+banner), and the explorer takes it off the window's (`useWindowSize`, which still gives
+0 × 0 while a page opened at `/explore` hydrates, then the real size). Measured on the web
+export, `/explore` loaded directly with the banner: every control wholly on screen at
+390 × 844 and 1280 × 800, the canvas 390 × 763 and 1280 × 747 (before: the locate button
+off the bottom at both, the zoom-out button too on the phone).
+
+**Drawing.** On the web, as on a phone, the canvas draws at the screen's own sharpness up to
+2 pixels a point, the quality governor stepping it down to 1.25 on a browser that cannot keep
+up (`webDpr` in `scene-canvas.tsx`; it was a fixed 1.25, soft on a phone's browser:
+[island-performance.md](island-performance.md#the-web-canvas-at-the-screens-sharpness-december-2026)).
+The canvas draws continuously while the animals swim. When they are still
 (Reduce Motion, or still loading) the island draws only on demand, so the camera asks
 for a frame on every move, and keeps asking while a glide or an eased move settles.
 Home's own island pauses while the explorer is open (its screen loses focus). The
@@ -264,6 +366,7 @@ island), and the card says the creatures live on the reef, too small to see from
 | `margin` | 2 | How far past the swimming area the view may roam (units, up to the water's edge) |
 | `closest` | 1.1 | Water the shorter side spans all the way in (units); lower to zoom closer |
 | `step`, `doubleTap` | 1.6, 2 | Zoom per button press, and per double tap (×) |
+| `ring` | 1.6 | Over an island's land with no animal on screen, a zoom heads for the reef's edge this far off the shore (units) |
 | `stretch` | 1.25 | How far past the zoom limits a pinch stretches before springing back (×, at most) |
 | `tapTime`, `tapSlop` | 300, 10 | A tap: one finger, down at most this long (ms), moving at most this far (pt) |
 | `tapGap`, `tapNear` | 300, 40 | A double tap: the second tap within this long (ms) and this far (pt) of the first |
@@ -310,7 +413,24 @@ The tests cover:
 - every move heard (for on-demand drawing), and Reduce Motion jumping instead of sweeping;
 - the screen: starting all the way out, the buttons, tap targets following the zoom,
   closing, no tap gesture attached, and the hint (with its line about small life on the
-  reef).
+  reef); under the demo banner, the window less the banner;
+- what the screen shows, as an island's animals are told it, matching what the camera draws
+  at every height from any island; the explorer's frame height at every level;
+- zooming toward life: over the land, the animal that keeps the most on screen, else the
+  reef's edge; over the water, the spot asked; the buttons and a double tap zooming about it,
+  never while a finger is down.
+
+```sh
+npx jest src/lib/__tests__/explorer-frame.test.ts src/lib/__tests__/explorer-opening.test.ts src/lib/__tests__/archipelago.test.ts src/lib/__tests__/banks.test.ts
+```
+
+- no two islands' explorer frames meeting at any level, with a unit of open sea between,
+  and no cay's sand or rock in one; 1.3 times unclamped would fail both;
+- opened from Home's card, the island within 4 points of where it was on the card above the
+  picture's middle, on three phones at every level.
+
+`SWIM_SCENE=explorer npm run verify:swim` (and with `SWIM_CADENCE=30` and `20`) sweeps the
+explorer's swimming among the other islands (see [Its animals](#its-animals): it is not clean yet).
 
 ```sh
 npx jest src/lib/__tests__/macro-life.test.ts src/components/home/__tests__/sanctuary-scene.test.js
@@ -342,3 +462,16 @@ water a wide screen draws stays within 16-bit indices, and
   feather star when zoomed all the way in; the pipefish itself stays in view.
 - Opening an animal's page from the explorer pushes it above the explorer, and back
   returns to the explorer where it was.
+- Among the archipelago's islands the biggest bodies now and then graze or dip into the
+  bank's shallow saddle at the frame's top and bottom, and a body held at the frame's side
+  can pass through one of the bank's rocks (`SWIM_SCENE=explorer npm run verify:swim`; it
+  did before the taller frame too, at the higher levels). The steering's to fix
+  (`marine-motion.ts`): a body held at its frame's bound rides over water too shallow for
+  it (`HOLD_GIVE`, meant for an islet's shelf at the card's edge), and the rocks are not in
+  what it steers round. Capping the explorer's oval at the frame, and not riding over
+  shallows in the explorer, were tried and each removed only some of it.
+- The animals still spend more of their time along the frame's top and bottom than the
+  plan's 10% (11–20% on the Coral Reef alone, more among the islands): see [Its animals](#its-animals).
+- The fade from Home keeps the island at the same height above the middle of the picture,
+  but the explorer's picture is the whole screen and the card's is at the top of Home, so
+  the island still moves down the screen as the explorer fades in.
