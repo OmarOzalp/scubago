@@ -6,9 +6,11 @@
  * Long stalls (a build step, a program compile, the app coming back) are not load and are not counted, and the governor can be held (while
  * the scene builds) so it only judges the steady scene.
  *
- * Two ladders. A late frame whose JavaScript took most of the time the rate allows is the JavaScript's: fewer pixels would not help, so
- * the JS ladder steps (the swimming at half the steps a second, then a steady 30 frames a second under a finger). Otherwise it is the GPU's,
- * and the resolution steps. A step up undoes the latest step down first.
+ * Two ladders, each shedding the cheapest loss first. A late frame whose JavaScript took most of the time the rate allows (and more than the
+ * GL thread kept it waiting) is the JavaScript's: fewer pixels would not help, so only the JS ladder steps (the islands off focus at 20 steps
+ * a second, then the swimming at 30 steps under a finger too, then a steady 30 frames a second under a finger), and once it is at its end
+ * nothing more is shed: the resolution never drops for a JavaScript problem, so the animals stay sharp. Otherwise it is the GPU's (or the GL
+ * thread's), and the resolution steps. A step up undoes the latest step down first.
  */
 
 export type GovernorLevel = {
@@ -29,16 +31,29 @@ export const GOVERNOR_LEVELS: readonly GovernorLevel[] = [
 ];
 
 /**
- * The JavaScript ladder. `cadence`: the swimming's steps a second (marine-motion.ts `setCadence`; what is drawn is interpolated, and
- * `SWIM_CADENCE=30 npm run verify:swim` finds 0 clipped, on land or grazing). `touchFps`: how often the explorer draws under a finger or a
- * glide (an even 30 looks smoother than a rate that wobbles in the 40s).
+ * The JavaScript ladder. The swimming steps at the rate the picture is drawn (`swimCadence`): 30 times a second while the canvas is paced at 30
+ * and nothing moves the view, 60 under a finger, while the view eases and on a canvas drawn at every refresh. `offFocus`: the steps a second of
+ * an island that is not the one filling most of the screen (island-focus.ts; 0: as the one in focus). `quick`: the steps a second while the
+ * canvas draws at every refresh. `touchFps`: how often the explorer draws under a finger or a glide (an even 30 looks smoother than a rate that
+ * wobbles in the 40s). What is drawn is interpolated between steps, and `npm run verify:swim` at SWIM_CADENCE 30 and 20 finds 0 clipped.
  */
-export type JsLevel = { name: string; cadence: number; touchFps: number };
+export type JsLevel = { name: string; offFocus: number; quick: number; touchFps: number };
 export const JS_LEVELS: readonly JsLevel[] = [
-  { name: 'as designed', cadence: 60, touchFps: 60 },
-  { name: 'swimming at 30 steps', cadence: 30, touchFps: 60 },
-  { name: 'steady 30 fps', cadence: 30, touchFps: 30 },
+  { name: 'as designed', offFocus: 0, quick: 60, touchFps: 60 },
+  { name: 'islands off focus at 20 steps', offFocus: 20, quick: 60, touchFps: 60 },
+  { name: 'swimming at 30 steps', offFocus: 20, quick: 30, touchFps: 60 },
+  { name: 'steady 30 fps', offFocus: 20, quick: 30, touchFps: 30 },
 ];
+
+/**
+ * The swimming's steps a second on a JS level: at the rate the picture is drawn (`fps`, the canvas's paced rate, unless `quick`: a finger is down
+ * or the view eases, and the canvas draws at every refresh), and for an island off focus no more than its level allows. Home's one island is
+ * always in focus.
+ */
+export function swimCadence(level: JsLevel, at: { fps: number; quick: boolean; focused: boolean }) {
+  const drawn = at.fps < 60 && !at.quick ? Math.min(level.quick, at.fps) : level.quick;
+  return !at.focused && level.offFocus > 0 ? Math.min(drawn, level.offFocus) : drawn;
+}
 
 export type GovernorOptions = {
   /** Length of a judging window (ms of frames). */
@@ -49,7 +64,10 @@ export type GovernorOptions = {
   badShare?: number;
   /** ...and good when fewer than this share do. */
   goodShare?: number;
-  /** A bad window is the JavaScript's when its frames' mean JS time is over this share of the frame time the rate allows. */
+  /**
+   * A bad window is the JavaScript's when its frames' mean JS time is over this share of the frame time the rate allows, and more than the
+   * GL thread kept them waiting.
+   */
   jsShare?: number;
   /** Bad windows in a row before a step down. */
   downAfter?: number;
@@ -67,7 +85,9 @@ export type GovernorOptions = {
 };
 
 export type Ladder = 'gpu' | 'js';
-export type GovernorChange = { ladder: Ladder; from: number; to: number; at: number; missShare: number; jsMs: number };
+/** What the last window was judged: late frames the GPU's (or the GL thread's), late frames the JavaScript's, or on time. */
+export type Judged = Ladder | 'ok';
+export type GovernorChange = { ladder: Ladder; from: number; to: number; at: number; missShare: number; jsMs: number; glMs: number };
 
 export function createGovernor(options: GovernorOptions = {}) {
   const {
@@ -76,50 +96,72 @@ export function createGovernor(options: GovernorOptions = {}) {
   } = options;
   const at: Record<Ladder, number> = { gpu: Math.max(0, Math.min(levels.length - 1, options.start ?? 0)), js: 0 };
   const top: Record<Ladder, number> = { gpu: levels.length - 1, js: jsLevels.length - 1 };
-  let elapsed = 0, frames = 0, misses = 0, js = 0, bad = 0, badJs = 0, good = 0, needUp = upAfter, clock = 0, lastUp = -Infinity, held = false;
-  /** The ladders stepped down, the latest last: a step up undoes the latest first. */
+  let elapsed = 0, frames = 0, misses = 0, js = 0, gl = 0, bad = 0, badJs = 0, good = 0, needUp = upAfter, clock = 0, lastUp = -Infinity, held = false;
+  let judged: Judged = 'ok';
+  /** The ladders stepped down, a rung each, the latest last: a step up undoes the latest first. */
   const lowered: Ladder[] = [];
   const changes: GovernorChange[] = [];
   const listeners = new Set<() => void>();
-  const set = (ladder: Ladder, to: number, missShare: number, jsMs: number) => {
-    changes.push({ ladder, from: at[ladder], to, at: clock, missShare, jsMs });
+  const reset = () => { bad = 0; badJs = 0; good = 0; };
+  const set = (ladder: Ladder, to: number, missShare: number, jsMs: number, glMs: number) => {
+    changes.push({ ladder, from: at[ladder], to, at: clock, missShare, jsMs, glMs });
     if (changes.length > 20) changes.shift();
-    at[ladder] = to; bad = 0; badJs = 0; good = 0;
+    at[ladder] = to; reset();
     listeners.forEach((listener) => listener());
   };
+  const down = (ladder: Ladder, rungs: number, share: number, jsMean: number, glMean: number) => {
+    // Down soon after going up: that step up was one too many, so wait longer before the next.
+    if (clock - lastUp < flapMs) needUp = Math.min(maxUpAfter, needUp * 2);
+    const to = Math.min(top[ladder], at[ladder] + rungs);
+    for (let rung = at[ladder]; rung < to; rung++) lowered.push(ladder);
+    set(ladder, to, share, jsMean, glMean);
+  };
   return {
-    /** One frame: ms since the previous one, the rate the scene asks for (a second), and the JS ms the frame took (0: unknown, the GPU's). */
-    frame(intervalMs: number, fps: number, jsMs = 0) {
+    /**
+     * One frame: ms since the previous one, the rate the scene asks for (a second), the JS ms the frame took (0: unknown, the GPU's), and the ms it
+     * waited at its start for the GL thread to work through what was queued before it (0: not measured this frame; scene-canvas.native.tsx).
+     */
+    frame(intervalMs: number, fps: number, jsMs = 0, glWaitMs = 0) {
       if (!(intervalMs > 0) || intervalMs > stallMs) return;
       clock += intervalMs;
       if (held) return;
-      elapsed += intervalMs; frames++; js += jsMs;
+      elapsed += intervalMs; frames++; js += jsMs; gl += glWaitMs;
       if (intervalMs > missFactor * 1000 / fps) misses++;
       if (elapsed < windowMs) return;
-      const share = misses / frames, jsMean = js / frames;
-      elapsed = 0; frames = 0; misses = 0; js = 0;
-      if (share > badShare) { bad++; if (jsMean > jsShare * 1000 / fps) badJs++; good = 0; }
-      else if (share < goodShare) { good++; bad = 0; badJs = 0; }
-      else { bad = 0; badJs = 0; good = 0; }
+      const share = misses / frames, jsMean = js / frames, glMean = gl / frames;
+      elapsed = 0; frames = 0; misses = 0; js = 0; gl = 0;
+      // (the JavaScript's: most of the frame time the rate allows, and more than the frame waited on the GL thread)
+      const jsBound = jsMean > jsShare * 1000 / fps && jsMean >= glMean;
+      if (share > badShare) {
+        bad++; good = 0;
+        if (jsBound) badJs++;
+        judged = jsBound ? 'js' : 'gpu';
+      } else {
+        judged = 'ok';
+        if (share < goodShare) { good++; bad = 0; badJs = 0; } else reset();
+      }
       if (bad >= downAfter) {
-        // Mostly the JavaScript's: its ladder while it has a step left; otherwise the resolution's (and the other when one is at its end).
-        const wanted: Ladder = badJs * 2 >= bad ? 'js' : 'gpu', other: Ladder = wanted === 'js' ? 'gpu' : 'js';
-        const ladder = at[wanted] < top[wanted] ? wanted : at[other] < top[other] ? other : null;
-        if (!ladder) { bad = 0; badJs = 0; return; }
-        // Down soon after going up: that step up was one too many, so wait longer before the next.
-        if (clock - lastUp < flapMs) needUp = Math.min(maxUpAfter, needUp * 2);
-        lowered.push(ladder);
-        set(ladder, at[ladder] + 1, share, jsMean);
+        if (badJs * 2 >= bad) {
+          // Mostly the JavaScript's: its own ladder while it has a step left, and never the resolution (fewer pixels would not help).
+          if (at.js < top.js) down('js', 1, share, jsMean, glMean);
+          else reset();
+        } else if (at.gpu < top.gpu) {
+          // The GPU's: a rung of the resolution ladder.
+          down('gpu', 1, share, jsMean, glMean);
+        } else if (at.js < top.js) {
+          // At the end of the resolution ladder: a steady 30 frames a second under a finger draws less too.
+          down('js', 1, share, jsMean, glMean);
+        } else reset();
       } else if (good >= needUp && lowered.length) {
         lastUp = clock;
         const ladder = lowered.pop()!;
-        set(ladder, at[ladder] - 1, share, jsMean);
+        set(ladder, at[ladder] - 1, share, jsMean, glMean);
       }
     },
     /** Hold judging (the scene is building, hidden or still): what was counted of the window is dropped. */
     hold(on: boolean) {
       if (on === held) return;
-      held = on; elapsed = 0; frames = 0; misses = 0; js = 0; bad = 0; badJs = 0; good = 0;
+      held = on; elapsed = 0; frames = 0; misses = 0; js = 0; gl = 0; reset(); judged = 'ok';
     },
     /** The resolution ladder's level and step. */
     level: () => at.gpu,
@@ -127,6 +169,8 @@ export function createGovernor(options: GovernorOptions = {}) {
     /** The JavaScript ladder's. */
     jsLevel: () => at.js,
     jsCurrent: () => jsLevels[at.js],
+    /** How the last window was judged (the GL-thread wait is measured every frame while it was the GPU's). */
+    judged: () => judged,
     /** Both, for the report: "full", or e.g. "dpr 1.5, swimming at 30 steps". */
     describe: () => [at.gpu ? levels[at.gpu].name : '', at.js ? jsLevels[at.js].name : ''].filter(Boolean).join(', ') || 'full',
     /** Good windows in a row it now takes to step up. */

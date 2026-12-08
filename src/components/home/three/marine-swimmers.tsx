@@ -23,7 +23,10 @@ import { TunaSchoolMesh } from './tuna-school-mesh';
 import { onScreen } from './view-cull';
 import { EXPLORER_MARKS, SceneMarksContext } from './scene-marks';
 import { perfReport } from '@/lib/perf-report';
+import { JS_LEVELS, swimCadence } from '@/lib/quality-governor';
 import { useGovernor } from './governor';
+import { useFrameRate } from './frame-pacer';
+import { createSteadySteps, drawPaceOf, focusBoardFor, IslandFocusContext, screenShare, type FocusEntry } from './island-focus';
 
 /** Tuning overlay (EXPO_PUBLIC_MARINE_DEBUG=1, then restart Metro with --clear), loaded only when switched on. */
 const MarineDebug: ComponentType<{ motion: MarineMotion }> | null =
@@ -35,7 +38,10 @@ const MarineDebug: ComponentType<{ motion: MarineMotion }> | null =
  * leaps and how many swim in each group differ each visit.
  */
 const SEED = Math.random();
-/** Simulation steps a second, forced (EXPO_PUBLIC_MOTION_CADENCE=30, restart Metro with --clear): for measuring; otherwise the quality governor's. */
+/**
+ * Simulation steps a second, forced (EXPO_PUBLIC_MOTION_CADENCE=30, restart Metro with --clear): for measuring; otherwise the rate the picture is
+ * drawn at, on the quality governor's JavaScript level (quality-governor.ts `swimCadence`).
+ */
 const FORCED_CADENCE = Number(process.env.EXPO_PUBLIC_MOTION_CADENCE) || 0;
 /** For reviewing leaps: EXPO_PUBLIC_DOLPHIN_LEAPS=1 (restart Metro with --clear) makes every breath with room for one a leap. */
 const LEAP = process.env.EXPO_PUBLIC_DOLPHIN_LEAPS === '1' ? 1 : undefined;
@@ -226,20 +232,28 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
 
   // Advance the whole school before its individual meshes read their poses; while none of the island's water is
   // on screen (the explorer looking at another island), its animals rest where they are.
-  const camera = useThree((state) => state.camera);
+  const camera = useThree((state) => state.camera), scene = useThree((state) => state.scene);
   const origin = useRef<Group>(null), middle = useMemo(() => ({ x: 0, y: 0, z: 0 }), []);
   const inView = useRef(true);
-  // The quality governor's JavaScript ladder may ask the swimming for half the steps a second (quality-governor.ts).
-  const governor = useGovernor();
+  // The swimming steps at the rate the picture is drawn: 30 a second while the canvas is paced at 30 and nothing moves the view, 60 under a
+  // finger, while the view eases and on a canvas drawn at every refresh. The quality governor's JavaScript ladder (quality-governor.ts) may
+  // ask for fewer: 20 a second on an island off focus (the one filling most of the screen is in focus), then 30 under a finger too. A change
+  // of rate never moves what is drawn (island-focus.ts).
+  const governor = useGovernor(), fps = useFrameRate(), pace = drawPaceOf(scene);
+  const area = useMemo(() => worldFor(level), [level]);
+  const board = useMemo(() => focusBoardFor(scene), [scene]);
+  const focus = useMemo<FocusEntry>(() => ({ share: 0, focused: true }), []);
+  useEffect(() => { board.join(focus); return () => board.leave(focus); }, [board, focus]);
+  const steps = useMemo(() => createSteadySteps(motion), [motion]);
   useFrame((_, delta) => {
-    motion.setCadence(FORCED_CADENCE || (governor?.jsCurrent().cadence ?? 60));
     if (origin.current) {
       const at = origin.current.matrixWorld.elements;
       middle.x = at[12]; middle.y = at[13]; middle.z = at[14];
-      const area = worldFor(level);
       inView.current = onScreen(camera, middle, area.x + 2, area.z + 2);
+      board.judge(focus, screenShare(camera, middle, area.x, area.z));
     }
-    if (inView.current) motion.step(delta, active);
+    const cadence = FORCED_CADENCE || swimCadence(governor?.jsCurrent() ?? JS_LEVELS[0], { fps, quick: pace.quick, focused: focus.focused });
+    if (inView.current) steps.step(delta, active, cadence);
     if (motion.version !== roster.current) { roster.current = motion.version; redraw(motion.version); }
   }, -1);
   // In a kelp forest, tell the kelp where the animals are so it makes way for them (the nearest in sight first slots).
@@ -280,7 +294,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   // The reef's rocks: two dens for each moray, a rock for each octopus; an anemone for each pair of clownfish (for each place
   // taken: one left by an animal whose turn has ended stays while another of its kind lives on the reef).
   const { morays, octopuses, anemones } = motion.reef?.counts ?? { morays: 0, octopuses: 0, anemones: 0 };
-  return <>
+  return <IslandFocusContext.Provider value={focus}>
     <group ref={origin} />
     {/* What moves is left out of the picture kept for the next launch (scene-snapshot.ts, stillOnly): it would be elsewhere by the time the live scene takes over. */}
     <group userData={MOVING}>
@@ -299,5 +313,5 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     {morays + octopuses > 0 && <ReefRocks level={level} morays={morays} octopuses={octopuses} shape={shape} />}
     {anemones > 0 && <ReefAnemones level={level} count={anemones} shape={shape} />}
     {MarineDebug && <MarineDebug motion={motion} />}
-  </>;
+  </IslandFocusContext.Provider>;
 }
