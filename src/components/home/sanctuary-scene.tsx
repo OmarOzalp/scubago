@@ -584,7 +584,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   return <View style={frame} onLayout={onLayout}>
     <SceneBoundary fallback={fallback}>
       <View style={styles.canvas} accessible accessibilityRole="image" accessibilityLabel={description}>
-      <Canvas orthographic flat {...(Platform.OS === 'web' ? { dpr: 1.25 } : {})} frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA}
+      {/* (on the web it draws at the screen's sharpness up to 2, the quality governor stepping it down to 1.25 if need be: scene-canvas.tsx webDpr) */}
+      <Canvas orthographic flat frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA}
         gl={{ antialias: Platform.OS === 'web' }}
         onCreated={lookAtCard} style={styles.canvas}>
         <StagingProvider stager={stager} hidden={!visible}><SceneMarksContext.Provider value={marks}>
