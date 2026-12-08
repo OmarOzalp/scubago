@@ -34,6 +34,10 @@ in the island's own (scaled) frame, from the building blocks it shares with the 
   stood (`SEABED_PROPS`): a table coral and a brain coral from level 2, a staghorn thicket and a
   reef rock from level 3; another palm among the trees from level 4; and from level 5 and 6 the
   islets rise out on the reef as little cays of sand with shrubs and a palm or two.
+- **The wind.** The palms' crowns and the forest's canopy sway in gusts that roll across the cay
+  (`REEF_WIND`, `coast-material.ts`: docs/ambient-life.md). Its islets and the level-4 palm sway the
+  same (the palm with its place as an offset, as its geometry is made about its own foot). The
+  beach, the jetty and the boat stand below the wind's band and never move.
 
 ## The lagoon and the reef crest
 
@@ -83,13 +87,34 @@ animal over them, `FLOOR_BIAS`), taking on the water over them; lite quality kee
 The potato cod swims as the goliath grouper, its fellow giant grouper (`docs/marine-species-art.md`,
 batch v9); the other reef sharks and reef fish still swim as their family's model.
 
+## Life on the reef
+
+Besides the diver's own animals, the reef has life of its own (docs/ambient-life.md):
+
+- **Reef fish.** Once anything is logged on the island, tight clouds of small orange, yellow and
+  electric-blue fish mill over the lagoon's biggest coral heads: four clouds of about 30 fish on Home's
+  card, and up to 150 in the explorer zoomed in. They duck aside and down when an animal swims through.
+- **The anemones' tentacles** sway in the swell in the vertex shader, on the island's water clock
+  (`ANEMONE_SWAY` in underwater-material.ts), and still with the water.
+- **The cuttlefish** finds its hover spots as it takes up its stretch of reef edge (24 candidates,
+  kept where it fits). It hovers 3 to 7 s, turning as it does to face the next spot it has chosen, at
+  least half a unit away. Then it glides there; it never hovers on in the same place. Where its own
+  stretch has fewer than two spots it moves to the next stretch round the island that has (no stretch
+  on any island needs that today). Over 300 s it travels 20 to 24 units and never stays more than 11 s
+  in one spot. It used to travel 13 to 18 and stay up to 24 s.
+- **The octopus** walks at 0.1 units/s and rests 6 to 14 s by its rock (it walked at 0.075 and rested
+  9 to 20). With no room to set out it waits 2 to 5 s, not a whole rest. It goes out 8 to 13 times in
+  300 s (it used to go 6 to 10 times), and never sits at its rock 30 s on end.
+
 Tests: `src/lib/__tests__/coral-reef.test.ts` (the lagoon and the crest, the coral heads and what
-they keep clear of, the surf, and the reef's animals), and `reef-life.test.ts` (the rocks and dens on
-the reef's seabed). `npm run verify:ocean` checks the crest stays under the surface, calms the waves
+they keep clear of, the surf, and the reef's animals), `reef-life.test.ts` (the rocks and dens on
+the reef's seabed, and how the reef animals roam), `ambient-life.test.ts` (the fish and the anemones)
+and `coast-sway.test.ts` (the wind). `npm run verify:ocean` checks the crest stays under the surface, calms the waves
 and carries surf, and the lagoon's floor.
 
 ## Known limitations
 
 - The surf breaks along the crest's whole seaward edge at once; real sets roll in from one side.
 - The boat never leaves its mooring, and nobody dives from it.
+- The reef fish are generic scenery: they are not any species, and a tap goes through them.
 - Coral heads are scattered by rule, not grown: the patch reefs don't follow the currents.
