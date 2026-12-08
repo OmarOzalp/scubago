@@ -191,14 +191,19 @@ one launch to the next (`home-start.ts`) carry the look they were taken with
 (`SCENE_LOOK`); a picture of another look is dropped as it is read, so an update that
 changes the scene's colours or framing opens straight on the new look. Raise
 `SCENE_LOOK` whenever the scene's still changes. The bundled starter picture
-(`assets/images/starter-island.jpg`, `scripts/make-starter-picture.mjs`) is made again from
-the merged build once the framing settles. Until it is, a first launch on the first level
-(and every launch whose kept picture was dropped) opens on the old pastel starter picture
-and cross-fades into the darker sea: making it again from the merged wave-1 build is a step
-before shipping, not optional. The darker sea also makes the top and bottom haze read as a
-pale band, which is for the owner to judge on phone captures. The zoomed explorer's crest
-no longer shows broad flat facets of colour (they came from the seabed's facet light on
-the saturated mottle), and its surf's white no longer stands in a staircase of flat blocks
+(`assets/images/starter-island.jpg`) is what a first launch on the first level, and every
+launch whose kept picture was just dropped, opens on before the scene has drawn itself; it is
+made by `scripts/make-starter-picture.mjs` from a web export of the same code (December 2026:
+the calm crest's build). Make it again whenever the first level's still changes, judged by
+pixels, not by mean lightness (a change of hue, as the crest's from rainbow to warm rock was,
+hardly moves the mean): if a picture made fresh from the new build differs from the bundled
+one by more than ΔE 6 on over 2% of its pixels, the bundled one is out of date, and the card
+would cross-fade from the old look into the new. (Two runs of the script on one build differ
+there on about 0.01% of pixels; the rainbow crest's picture against the calm crest's, 6.2%.)
+Every change to the still that ships together needs the check once they are merged.
+The darker sea also makes the top and bottom haze read as a pale band, which is for the
+owner to judge on phone captures. The zoomed explorer's crest no longer shows broad flat
+facets of colour (they came from the seabed's facet light on the saturated mottle), and its surf's white no longer stands in a staircase of flat blocks
 along the depth map's texels: the map's fourth channel is coarser than the crest's
 grooves, so the torn water dithers the surf's strength before it scales the white
 (`oceanSurf`). The dither shrinks with the strength below a quarter, so the white still
