@@ -39,6 +39,8 @@ import { noneSwim, type MarineModel } from '@/lib/swimming';
 /** The one-time tip over the island (use-tip.ts): stored once it has been shown, and taken down after this long. */
 const HOME_TIP_KEY = 'scubago.homeTipSeen.v1';
 const HOME_TIP_MS = 10000;
+/** What it says: both ways in, an animal's page and the island full screen (a tap on the water opens it). */
+const HOME_TIP = 'Tap an animal to meet it, or the water to dive in.';
 /** How many of the newest animals Home shows (the field guide has them all). */
 const NEWEST = 8;
 /** A newest animal's card: three and a bit across a phone, so the row says it scrolls. */
@@ -155,12 +157,12 @@ export default function HomeScreen() {
             moments={{ featured: moments.featured, waiting: moments.waiting, now: moments.now, onArrived: moments.onArrived, tag: moments.tag, banner: moments.banner, note: moments.note, busy: moments.busy }} />
           {/* A screen reader can't tap the picture of the island: the whole island is one button for it. */}
           {swimming && screenReader && <Pressable accessibilityRole="button" accessibilityLabel="Explore your islands" onPress={explore} style={StyleSheet.absoluteFill} />}
-          {/* On a website the explorer is one click away, as well as a click on the island. */}
-          {desktop && swimming && !screenReader ? <ExploreButton onPress={explore} /> : null}
+          {/* The explorer is one tap away, as well as a tap on the island: on a website a labelled button, on a phone a small expand chip. */}
+          {swimming && !screenReader ? <ExploreButton onPress={explore} compact={!desktop} /> : null}
         </View>
         <View style={styles.heroFooter}>
           {/* How to look around, said once over the island's water, where the animals are (it takes no room of its own). */}
-          {tip.show && <View style={styles.tip} pointerEvents="none"><Text style={styles.tipText}>Tap an animal to meet it.</Text></View>}
+          {tip.show && <View style={styles.tip} pointerEvents="none"><Text style={styles.tipText}>{HOME_TIP}</Text></View>}
           {loading ? <Text style={styles.sceneHint}> </Text> : sceneNote ? <Text style={styles.sceneHint}>{sceneNote}</Text> : null}
           {first && <Button title="Log your first dive" variant="log" icon="plus" onPress={() => router.push('/log/new')} style={styles.firstDive} />}
           {first && <DemoOffer />}
@@ -232,12 +234,15 @@ export default function HomeScreen() {
   </View>;
 }
 
-/** The island's way into the explorer on a website: a small panel over the water, top right. */
-function ExploreButton({ onPress }: { onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel="Explore your ocean" onPress={onPress} style={styles.exploreHit}>
-    {(state) => <View style={[styles.explore, isHovered(state) && styles.exploreHover]}>
+/**
+ * The island's way into the explorer, over the water at the top right: on a website a small labelled panel; on a phone (`compact`) a round
+ * expand chip a finger's size, so the way in is seen, not only found by tapping the water. A screen reader has the whole island as one button instead.
+ */
+function ExploreButton({ onPress, compact = false }: { onPress: () => void; compact?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="Explore your ocean" onPress={onPress} style={compact ? styles.exploreChipHit : styles.exploreHit}>
+    {(state) => <View style={[compact ? styles.exploreChip : styles.explore, isHovered(state) && styles.exploreHover]}>
       <Icon name="expand" size={18} color={OnWater.ink} />
-      <Text style={styles.exploreText}>Explore</Text>
+      {!compact && <Text style={styles.exploreText}>Explore</Text>}
     </View>}
   </Pressable>;
 }
@@ -294,6 +299,9 @@ const styles = StyleSheet.create({
   exploreHit: { position: 'absolute', top: Space.s3, right: Space.s3, minHeight: Size.hit, justifyContent: 'center' },
   explore: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, backgroundColor: OnWater.panel, paddingHorizontal: Space.s4, minHeight: Size.chip, borderRadius: Radius.pill },
   exploreHover: { backgroundColor: OnWater.veil },
+  // (a phone's: the chip is the whole hit, 44 across)
+  exploreChipHit: { position: 'absolute', top: Space.s3, right: Space.s3 },
+  exploreChip: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.panel, alignItems: 'center', justifyContent: 'center' },
   exploreText: { ...TypeScale.subheadStrong, color: OnWater.ink },
   flex: { flex: 1 },
   // The pencil belongs to the title: 44 to hit, drawn small and quiet beside it.

@@ -184,6 +184,30 @@ describe('tapping the island', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/explore', params: { island: 'kelp-forest' } });
   });
 
+  test('on a phone, has a round expand chip a finger wide over the water that opens it too; not for a screen reader, which has the island as one button', async () => {
+    mockSightings = logged(REEF);
+    await render();
+    expect(buttons('Explore your ocean')).toHaveLength(0);
+    mockNoneSwim = false;
+    await act(async () => root.update(<HomeScreen />));
+    const chip = buttons('Explore your ocean');
+    expect(chip).toHaveLength(1);
+    const face = chip[0].findAll((n) => n.type === 'View').map((n) => StyleSheet.flatten(n.props.style)).find((style) => style?.borderRadius);
+    expect(face).toMatchObject({ width: 44, height: 44 });
+    // An icon alone: no words on it.
+    expect(chip[0].findAll((n) => n.type === 'Text')).toHaveLength(0);
+    await press(chip[0]);
+    expect(router.push).toHaveBeenCalledWith('/explore');
+    const spy = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    try {
+      await act(async () => root.unmount());
+      await render();
+      expect(buttons('Explore your ocean')).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   test('is one button, “Explore your islands”, for a screen reader (it cannot tap the picture)', async () => {
     mockSightings = logged(REEF);
     mockNoneSwim = false;
@@ -260,7 +284,8 @@ describe('the line under the island', () => {
 });
 
 describe('the tip over the island', () => {
-  const TIP = 'Tap an animal to meet it.';
+  // (both ways in: an animal's page, and the island full screen, which a tap on the water opens)
+  const TIP = 'Tap an animal to meet it, or the water to dive in.';
 
   test('is said once: the first time an animal swims there, and never again', async () => {
     mockSightings = logged(REEF);
