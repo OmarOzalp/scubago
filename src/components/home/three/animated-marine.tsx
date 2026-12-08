@@ -4,6 +4,7 @@ import { AnimationMixer, Group, Mesh, Object3D, SkinnedMesh, Vector3, type Mater
 import { OceanContext } from './ocean-context';
 import { useSceneQuality } from './scene-quality';
 import { costKey, costOff } from './cost-switches';
+import { lightenForCard, prepareCardLod } from './card-lod';
 import { FLOOR_BIAS, prepareUnderwater, underwaterRimGLSL, underwaterUnveilGLSL, type ReefLook } from './underwater-material';
 import { attachSwimRig, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
@@ -101,6 +102,9 @@ export function* measureMarine(model: MarineModel, gltf: GLTF): Steps<void> {
   yield;
   tapTarget(probe, SIZE[model], 1, TAP_SHAPES[model], gltf.scene);
   disposeSkeletons(probe);
+  // (and, on the web, its lighter triangles for Home's card: card-lod.ts)
+  yield;
+  prepareCardLod(gltf.scene);
 }
 
 export function AnimatedMarine({ model, gltf, lane, active, inspect = false, population = 1, motion, onPress, tapScale = 1, emerge = false }: {
@@ -113,6 +117,8 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   // The island's water (absent in the close-up), so the animal tints and refracts with the same waves.
   const ocean = useContext(OceanContext), marks = useContext(SceneMarksContext), focus = useContext(IslandFocusContext);
   const lite = useSceneQuality() === 'lite';
+  // Home's card (not the explorer, nor the close-up, which zoom in) draws it with its lighter triangles on the web (card-lod.ts).
+  const card = marks !== EXPLORER_MARKS;
   // SkeletonUtils.clone gives each swimmer its own skeleton so several can share one parsed rig.
   const { instance, underwater } = useMemo(() => {
     const scene = clone(gltf.scene), reef = reefLook(model);
@@ -123,9 +129,10 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       if (object instanceof Mesh && reef) object.raycast = () => {};
     });
     const underwater = inspect ? null : prepareUnderwater(scene, ocean ?? undefined, lite, reef, gltf.scene);
+    if (underwater && card) lightenForCard(scene, gltf.scene);
     if (underwater) switchCosts(scene, !reef);
     return { instance: scene, underwater };
-  }, [gltf.scene, inspect, ocean, lite, model]);
+  }, [gltf.scene, inspect, ocean, lite, model, card]);
   useEffect(() => () => underwater?.dispose(), [underwater]);
   // The clone's own skeletons (and their bone textures on the GPU) go with it.
   useEffect(() => () => disposeSkeletons(instance), [instance]);
