@@ -925,6 +925,8 @@ type Animal = {
    * has been pressed up behind the one ahead of it while easing off all it may (s).
    */
   passing: number; passSince: number; pressed: number;
+  /** The pass it is in after this step's spacing (`passing` once every leader's spacing is decided). */
+  passingNext: number;
   previous: { x: number; z: number; y: number; heading: number; bank: number; pitch: number; spin: number; travel: number; thrust: number; intent: number };
   /** How hard it is speeding up or easing off toward the pace it aims for, and the turn it sets itself to (its pose's `thrust` and `intent`), as of its last step. */
   thrust: number; intent: number;
@@ -1430,7 +1432,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const animal: Animal = {
       model: member.model, lane: member.lane, group, m, base, x, z, y, heading, speed: m.cruise, turn: 0, bank: m.tilt * direction, climb: 0, shift, allowance,
       direction, halfTurn: 0,
-      want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0, passing: -1, passSince: 0, pressed: 0,
+      want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0, passing: -1, passSince: 0, pressed: 0, passingNext: -1,
       vx: Math.sin(heading) * m.cruise, vz: Math.cos(heading) * m.cruise, swum: m.cruise, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: m.cruise, target: m.cruise,
       previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0, travel: m.cruise, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
       bankRate: 0, finned: isFinned(member.model),
@@ -1463,7 +1465,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const follower: Animal = {
         model: head.model, lane, group: head.group, m, base: m, x, z, y, heading: head.heading, speed: head.speed, turn: 0, bank: m.tilt * head.direction, climb: 0,
         shift: head.shift, allowance, direction: head.direction, halfTurn: 0,
-        want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0, passing: -1, passSince: 0, pressed: 0,
+        want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0, passing: -1, passSince: 0, pressed: 0, passingNext: -1,
         vx: head.vx, vz: head.vz, swum: head.swum, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: head.travel, target: head.speed,
         previous: { x, z, y, heading: head.heading, bank: m.tilt * head.direction, pitch: 0, spin: 0, travel: head.travel, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
         bankRate: 0, finned: head.finned,
@@ -2235,7 +2237,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     for (const a of animals) if (a.hunt) { hunted = true; break; }
     for (let i = 0; i < animals.length && !leaping; i++) {
       const a = animals[i], self = snapshot[i];
-      let want = 0, pass = 0, still = false;
+      // (passes begun or ended here take hold once every leader has been seen to: see below)
+      let want = 0, pass = 0, still = false, passing = a.passing;
       if (card && spreads(a) && self.presence >= .5) {
         // How crowded its stretch of the ring is (everyone there, either way round), against an even spread: it moves on through a crowd.
         // (and whether the hunt is in its stretch: the hunter, or the school it hunts)
@@ -2278,14 +2281,18 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         // (only one that rests now and then is passed, and only by one quicker by nature: one held up behind a quicker one that has only
         // stopped for a while keeps back, and the other moves on)
         const slow = next >= 0 ? animals[next].base : null;
-        if (a.passing < 0 && slow?.pause && a.pressed > CAROUSEL.wait && paceOf(a.base) > paceOf(slow) * CAROUSEL.quicker) {
-          a.passing = animals[next].lane; a.passSince = time; still = true; pass = 1;
+        if (passing < 0 && slow?.pause && a.pressed > CAROUSEL.wait && paceOf(a.base) > paceOf(slow) * CAROUSEL.quicker) {
+          passing = animals[next].lane; a.passSince = time; still = true; pass = 1;
         }
       }
-      if (a.passing >= 0 && (!still || time - a.passSince > CAROUSEL.limit)) { a.passing = -1; a.pressed = 0; }
+      if (passing >= 0 && (!still || time - a.passSince > CAROUSEL.limit)) { passing = -1; a.pressed = 0; }
+      a.passingNext = passing;
       if (pass) want = pass;
       a.spacing += (want - a.spacing) * ease(1 / SPACING.ease, STEP);
     }
+    // (every leader's spacing above read the passes as they stood after the last step, whoever came first in the list: the passes begun or
+    // ended in this one take hold now)
+    if (!leaping) for (const a of animals) a.passing = a.passingNext;
     const ongoing = new Set<number>();
     animals.forEach((a, i) => {
       const m = a.m, self = snapshot[i], { hx, hz, shore: here } = self, px = self.x, pz = self.z;
@@ -2855,6 +2862,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     for (const list of [animals, followers]) for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
     for (const key of [...encounters.keys()]) if (lanes.has(Math.floor(key / 4096)) || lanes.has(key % 4096)) encounters.delete(key);
   }
+  /** freeAngle's scratch, made once: each animal's angle round the island and its way round. */
+  const joinAngles: number[] = [], joinWays: number[] = [];
   /**
    * Where a newcomer joins, round the island (rad, about its middle, as the camera shows it): never within `apart` of another group (or,
    * where the island has no such room, as far from them all as it can), and of the rest in the middle of the widest stretch free of those
@@ -2862,21 +2871,25 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * breaking a tie (the others only pass it).
    */
   function freeAngle(direction: number) {
-    let best = .3, room = -Infinity, any = false;
+    let n = 0;
+    for (const a of animals) {
+      if (a.group.departure) continue;
+      joinAngles[n] = Math.atan2(a.z + a.shift, a.x); joinWays[n] = a.direction; n++;
+    }
+    if (!n) return .3;
+    let best = .3, room = -Infinity;
     for (let k = 0; k < 72; k++) {
       const angle = k * TAU / 72;
       let near = Math.PI, own = Math.PI;
-      for (const a of animals) {
-        if (a.group.departure) continue;
-        const d = Math.abs(wrap(angle - Math.atan2(a.z + a.shift, a.x)));
-        any = true;
+      for (let t = 0; t < n; t++) {
+        const d = Math.abs(wrap(angle - joinAngles[t]));
         near = Math.min(near, d);
-        if (a.direction === direction) own = Math.min(own, d);
+        if (joinWays[t] === direction) own = Math.min(own, d);
       }
       const score = near < CAROUSEL.apart ? near - TAU : own + CAROUSEL.join * near;
       if (score > room) { room = score; best = angle; }
     }
-    return any ? best : .3;
+    return best;
   }
 
   /** Ease the ocean area and roaming room toward the level's (see setLevel), and the dive cycle's crowding toward the species there now. */
