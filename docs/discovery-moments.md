@@ -64,15 +64,16 @@ tracking began, which species have been celebrated, and the last level celebrate
 - **Two new species** arrive one after the other, in the order they were logged.
 - **Tuna** arrive as the whole school, once, however many tuna species are new; the tag follows the
   school.
-- The island's turns (8 animals at a time, one swimming off and another in about every 40 s) hold still while moments play.
+- The island's turns (8 animals at a time; the first swap after a minute or more on show, then one swimming off and another in
+  about every 42 s: [island-cast.md](island-cast.md)) hold still while moments play.
 
 ## Guaranteed on screen, within the budget
 
 An arriving species is given a featured place in the island's lineup (`syncLineup(lineup, residents,
-MAX_ANIMATED, featured)`). If it isn't on the island, it comes on and the species longest there swims
-off (as at the end of its turn), so the island never animates more than `MAX_ANIMATED` (8) animals. A
+MAX_ANIMATED, featured)`). If it isn't on the island, it comes on and another swims off (chosen as at a
+turn: [island-cast.md](island-cast.md#who-leaves)), so the island never animates more than `MAX_ANIMATED` (8) animals. A
 featured species is never the one to leave while it is featured; the turns then go on as usual
-([marine-navigation.md](marine-navigation.md#taking-turns)).
+([island-cast.md](island-cast.md#a-turn)).
 
 It waits out of sight from the moment the collection changes: invisible, and ignored by the other
 animals and the school. On its turn, `arrive()` places it just beyond what the camera shows (working

@@ -36,9 +36,9 @@ import { IDLE_MS } from './ocean-ahead';
 import { useIdle } from './use-idle';
 import { FrameWatch, InstantPicture, useInstantPicture } from './instant-picture';
 import { MACRO_SPECIES, macroResidents, type MacroSpecies } from '@/lib/macro-life';
-import { clamp, oceanScale, variation } from '@/lib/steering';
+import { clamp, oceanScale } from '@/lib/steering';
 import {
-  ageLineup, hasSchool, lineupSwimmers, MAX_ANIMATED, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, TURNS,
+  ageLineup, comesNext, hasSchool, lineupSwimmers, MAX_ANIMATED, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, turnAfter,
   type Lineup, type MarineModel,
 } from '@/lib/swimming';
 import type { DexEntry } from '@/lib/types';
@@ -94,9 +94,6 @@ const EXPLORER_CAPTURE_TIMEOUT_MS = 10000;
 const EXPLORER_WARM_AFTER_MS = 1000;
 /** Where the tag sits over its animal (px): centered above it, kept inside the card. */
 const TAG = { above: 46, margin: 8, height: 24 };
-
-/** How long (s, of the scene on show) until island `index`'s next turn (`turns` taken so far): about TURNS.every, jittered, the first of each island at its own time. */
-const turnAfter = (index: number, turns: number) => TURNS.every * (turns === 0 ? .45 + .5 * variation(index + 11, 0) : 1 - TURNS.jitter + 2 * TURNS.jitter * variation(index + 3, turns));
 
 /**
  * Each island's lineup (see Lineup in swimming.ts): who is on it now, kept in step with the collection and the featured new species
@@ -326,11 +323,11 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const onIsland = swimmers.filter((s) => !s.leaving).length;
   const school = lineups.some((lineup) => lineup.school);
   // The models of everyone in the scene, and of whoever comes on at each island's next turn (loaded ahead of it).
-  // (each island's: its swimming works out the newcomer's water ahead too)
+  // (each island's: its swimming works out the newcomer's water ahead too; comesNext works it out once for each lineup, not on every render)
   const comingNext = turns.map((lineup, i) => {
     if (preview) return null;
-    const turn = takeTurn(lineup, places[i].residents, i === 0 ? moments?.featured ?? NONE : NONE), next = turn.shown[turn.shown.length - 1];
-    return turn === lineup ? null : { model: next.model, speciesId: next.species.id };
+    const next = comesNext(lineup, places[i].residents, i === 0 ? moments?.featured ?? NONE : NONE);
+    return next && { model: next.model, speciesId: next.species.id };
   });
   const upNext = comingNext.flatMap((next) => (next ? [next.model] : []));
   const shownModels = (preview ? visitors : swimmers.filter((s) => !s.leaving)).map((s) => s.model);

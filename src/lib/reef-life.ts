@@ -291,8 +291,15 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   let field: ShoreField = createShoreField(level, shape);
   let time = 0;
   const count = (kind: Kind) => members.filter((m) => REEF_SPECIES[m.model] === kind).length;
+  /**
+   * The places of each kind laid out: those taken now, and those left by animals whose turn ended (`held`, one past the last of each
+   * kind). A rock, den or anemone, once an animal has lived there, stays (and stays drawn: `placed`) when its animal's turn ends, for the
+   * next of its kind to move in; one whose species is deleted from the collection goes with it, unless another needs it.
+   */
   // (the places taken at the start are the first of each kind, in order: see join())
-  let layout = reefRocks(level, count('moray'), count('octopus'), count('clownfish'), shape);
+  const placed: Record<Kind, number> = { moray: count('moray'), octopus: count('octopus'), clownfish: count('clownfish'), cuttlefish: count('cuttlefish') };
+  const held: Record<Kind, number> = { moray: 0, octopus: 0, clownfish: 0, cuttlefish: 0 };
+  let layout = reefRocks(level, placed.moray, placed.octopus, placed.clownfish, shape);
   /** Every rock (each moray's dens, each octopus's rock, each clownfish pair's anemone). */
   let rocks = layout.dens.flat().concat(layout.rocks, layout.anemones);
   /** Corals and the reef rock (always counted, whatever the level shows): reef animals keep clear of them. */
@@ -348,16 +355,17 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   }
   /** The first place of its kind no animal on the island has: where a newcomer of that kind lives. */
   const freeSlot = (kind: Kind) => { let k = 0; while (dwellers.some((o) => o.kind === kind && !o.first && o.slot === k)) k++; return k; };
-  /** How many places of each kind the rocks are laid out for: up to the last one taken (a place left by an animal that has gone stays). */
+  /** How many places of each kind are taken now: up to the last one taken (a place left by an animal that has gone, below another, counts). */
   function counts() {
     const n = { moray: 0, octopus: 0, clownfish: 0, cuttlefish: 0 };
     for (const d of dwellers) if (!d.first) n[d.kind] = Math.max(n[d.kind], d.slot + 1);
     return n;
   }
-  /** The rocks for the places taken now (each place is where it always is, however many there are), and everyone at its own. */
+  /** The rocks for every place laid out (each place is where it always is, however many there are), and everyone at its own. */
   function layOut() {
     const n = counts();
-    layout = reefRocks(current, n.moray, n.octopus, n.clownfish, shape);
+    for (const kind of Object.keys(placed) as Kind[]) placed[kind] = Math.max(held[kind], n[kind]);
+    layout = reefRocks(current, placed.moray, placed.octopus, placed.clownfish, shape);
     rocks = layout.dens.flat().concat(layout.rocks, layout.anemones);
     for (const d of dwellers) home(d);
   }
@@ -397,14 +405,18 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     version++;
   }
   roster();
-  /** Take an animal (and a clownfish's mate) off the reef. */
-  function drop(d: Dweller) {
+  /** Take an animal (and a clownfish's mate) off the reef, its place kept laid out (`keep`: its turn ended) or given up (deleted). */
+  function drop(d: Dweller, keep: boolean) {
+    if (keep) held[d.kind] = Math.max(held[d.kind], d.slot + 1);
     for (let i = dwellers.length - 1; i >= 0; i--) if (dwellers[i] === d || dwellers[i].first === d) dwellers.splice(i, 1);
     layOut();
     roster();
   }
-  /** Seconds a leaving reef animal takes to fade out where it is (a moray into its den). */
-  const LEAVE_FADE = 2.2;
+  /**
+   * Seconds a leaving reef animal takes to fade out where it is (a moray into its den), easing: it dims at once, then slowly goes
+   * (about a third gone in its first second, an eighth left for its last). Its rock, den or anemone stays.
+   */
+  const LEAVE_FADE = 3.9;
 
   /** Place an animal in its usual spot, settled: the octopus resting by its rock, the moray in its den, the cuttlefish hovering. */
   function settleIn(d: Dweller) {
@@ -1031,12 +1043,12 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
         if (d.leaving !== null) {
           // Leaving: it fades out where it is, a moray drawing back into its den as it does.
           d.leaving += dt;
-          d.fade = Math.max(0, d.fade - dt / LEAVE_FADE);
+          d.fade = Math.min(d.fade, Math.max(0, 1 - d.leaving / LEAVE_FADE) ** 1.5);
           if (d.kind === 'moray') { d.alarm = 1; d.calm = time; }
         }
       }
       const gone = dwellers.find((d) => !d.first && d.leaving !== null && d.fade <= 0);
-      if (gone) drop(gone);
+      if (gone) drop(gone, true);
     },
     /** A species of the reef's joining it (another's turn on the island ends): it arrives the reef's way (arrive()), unless `waiting`. */
     add(member: { model: ReefModel; lane: number }, how: { instant?: boolean; waiting?: boolean } = {}) {
@@ -1052,19 +1064,28 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     depart(lane: number, how: { instant?: boolean } = {}) {
       const d = byLane.get(lane);
       if (!d || d.first || d.leaving !== null) return false;
-      if (how.instant || d.arrival?.stage === 'offstage') { drop(d); return true; }
+      if (how.instant || d.arrival?.stage === 'offstage') { drop(d, true); return true; }
       for (const o of dwellers) if (o === d || o.first === d) o.leaving = 0;
       return true;
     },
-    /** Take a species off the reef at once (its last sighting deleted). */
+    /**
+     * Take a species off the reef at once (its last sighting deleted): its place goes with it. One already leaving at the end of its turn
+     * (its time to swim off up before it had faded, the island out of view) keeps its place, as when it fades.
+     */
     remove(lane: number) {
       const d = byLane.get(lane);
       if (!d || d.first) return false;
-      drop(d);
+      drop(d, d.leaving !== null);
       return true;
     },
-    /** How many dens (pairs, one per moray), octopus rocks and anemones the scene draws: up to the last place taken. */
+    /** How many dens (pairs, one per moray), octopus rocks and anemones are taken now: up to the last place taken. */
     get counts() { const n = counts(); return { morays: n.moray, octopuses: n.octopus, anemones: n.clownfish }; },
+    /**
+     * How many the scene should draw: every place laid out (taken now, or left at the end of a turn), so a rock, den or anemone stays put
+     * when its animal's turn ends (and the reef animals keep clear of it); a deleted species' place goes. marine-swimmers.tsx still mounts
+     * from `counts` (docs/island-cast.md).
+     */
+    get placed() { return { morays: placed.moray, octopuses: placed.octopus, anemones: placed.clownfish }; },
     /** Counts the changes to who is on the reef (`swimmers`). */
     get version() { return version; },
     /** Poses `t` of the way from the last step to this one. */

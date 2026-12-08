@@ -331,3 +331,74 @@ test('a footprint gap measures to the body, not just its middle', () => {
   expect(visitorGap(shark, 0, 1)).toBeCloseTo(.6, 6);
   expect(visitorGap(shark, -1, .6)).toBeCloseTo(.2, 6);
 });
+
+test('a reef animal whose turn ends fades out where it is over about 4 s, dimming at once and slowly going', () => {
+  const members = DWELLERS.map(({ model }, lane) => ({ model: model as ReefModel, lane }));
+  const reef = createReefLife(members, 1, { seed: .3 });
+  for (let frame = 0; frame < 60 * 5; frame++) reef.step(1 / 60, []);
+  // The cuttlefish hovers in the open, never hidden: its opacity is its fade.
+  const at = reef.inspect(1)!;
+  expect(reef.depart(1)).toBe(true);
+  const opacity: number[] = [];
+  for (let frame = 1; frame <= 60 * 4; frame++) {
+    reef.step(1 / 60, []);
+    if (frame % 60 === 0) opacity.push(reef.get(1) ? reef.dive(1).opacity : 0);
+    // It fades where it is.
+    if (reef.get(1)) expect(Math.hypot(reef.inspect(1)!.x - at.x, reef.inspect(1)!.z - at.z)).toBeLessThan(.6);
+  }
+  // A third gone in the first second (with 2.2 s, nearly half), some still there after 3 s, gone by 4 s.
+  expect(opacity[0]).toBeGreaterThan(.6);
+  expect(opacity[0]).toBeLessThan(.7);
+  expect(opacity[1]).toBeGreaterThan(.3);
+  expect(opacity[2]).toBeGreaterThan(.1);
+  expect(opacity[3]).toBe(0);
+  expect(reef.get(1)).toBeUndefined();
+  expect(reef.swimmers.map((s) => s.lane)).toEqual([0, 2]);
+});
+
+test("a rock, den or anemone, once placed, stays laid out when its animal's turn ends; the next of its kind moves in", () => {
+  const reef = createReefLife([{ model: 'day-octopus', lane: 0 }, { model: 'giant-moray', lane: 1 }, { model: 'clownfish', lane: 2 }], 1, { seed: .5 });
+  const rocks = reef.rocks.map(({ x, z }) => [x, z]);
+  expect(reef.placed).toEqual({ morays: 1, octopuses: 1, anemones: 1 });
+  for (const lane of [0, 1, 2]) expect(reef.depart(lane, { instant: true })).toBe(true);
+  // No one lives there now, but every place is still laid out (`placed`: what the scene should draw), and the rocks are where they were.
+  expect(reef.counts).toEqual({ morays: 0, octopuses: 0, anemones: 0 });
+  expect(reef.placed).toEqual({ morays: 1, octopuses: 1, anemones: 1 });
+  expect(reef.rocks.map(({ x, z }) => [x, z])).toEqual(rocks);
+  // A new octopus takes the first octopus's rock, a second moray a new pair of dens beside the first's.
+  expect(reef.add({ model: 'day-octopus', lane: 3 })).toBe(true);
+  expect(reef.rocks).toContain(reef.inspect(3)!.rock);
+  expect(reef.placed).toEqual({ morays: 1, octopuses: 1, anemones: 1 });
+  expect(reef.add({ model: 'giant-moray', lane: 4 })).toBe(true);
+  expect(reef.add({ model: 'giant-moray', lane: 5 })).toBe(true);
+  expect(reef.placed).toEqual({ morays: 2, octopuses: 1, anemones: 1 });
+  expect(reef.depart(5, { instant: true })).toBe(true);
+  expect(reef.counts.morays).toBe(1);
+  expect(reef.placed.morays).toBe(2);
+  // A new level moves them all out with the island, none lost.
+  reef.setLevel(3);
+  expect(reef.placed).toEqual({ morays: 2, octopuses: 1, anemones: 1 });
+  expect(reef.rocks).toHaveLength(2 * 2 + 1 + 1);
+});
+
+test("a deleted reef species' rock, den or anemone goes with it, unless one whose turn ended still holds it", () => {
+  const members = [{ model: 'day-octopus', lane: 0 }, { model: 'giant-moray', lane: 1 }, { model: 'giant-moray', lane: 2 }, { model: 'clownfish', lane: 3 }] as const;
+  const reef = createReefLife(members, 1, { seed: .5 });
+  expect(reef.placed).toEqual({ morays: 2, octopuses: 1, anemones: 1 });
+  // Deleted (not leaving): the octopus's rock and the anemone go, and the scene draws none.
+  expect(reef.remove(0)).toBe(true);
+  expect(reef.remove(3)).toBe(true);
+  expect(reef.placed).toEqual({ morays: 2, octopuses: 0, anemones: 0 });
+  // The first moray's turn ends: its dens stay. The second, deleted, gives its own up; the first's are still held.
+  expect(reef.depart(1, { instant: true })).toBe(true);
+  expect(reef.placed.morays).toBe(2);
+  expect(reef.remove(2)).toBe(true);
+  expect(reef.placed).toEqual({ morays: 1, octopuses: 0, anemones: 0 });
+  expect(reef.rocks).toHaveLength(2);
+  // One leaving at the end of its turn and taken off before it has faded (the island out of view) keeps its place, as if it had faded.
+  expect(reef.add({ model: 'day-octopus', lane: 4 }, { instant: true })).toBe(true);
+  expect(reef.depart(4)).toBe(true);
+  expect(reef.remove(4)).toBe(true);
+  expect(reef.counts.octopuses).toBe(0);
+  expect(reef.placed).toEqual({ morays: 1, octopuses: 1, anemones: 0 });
+});
