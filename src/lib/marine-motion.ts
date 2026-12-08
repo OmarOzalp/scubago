@@ -2013,9 +2013,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // (charging the school it runs its line, and is only turned back at the clear view's edge, as at the frame's before)
       const ahead = rushing ? 0 : smoothstep(from, from + .22, ovalAhead) * 1.2;
       const pull = ahead + smoothstep(edgeOut - .08, edgeOut + .03, ovalHere) * 1.5 + Math.max(0, ovalHere - edgeOut) * 10;
-      // (and straight back down or up the view, firm whatever its lane, where the haze would take it: `capAt`, a little past where its lane
-      // may give way to)
-      const off = (pz - clear.cz) / clear.z, band = Math.abs(off), firm = capAt < Infinity ? smoothstep(capAt - .08, capAt + .03, band) * 1.5 + Math.max(0, band - capAt) * 10 : 0;
+      // (and straight back down or up the view, firm whatever its lane, from where its lane may give way to on to where the haze would take
+      // it: `capAt`)
+      const off = (pz - clear.cz) / clear.z, band = Math.abs(off), firm = capAt < Infinity ? smoothstep(capAt - CLEAR_VIEW.short, capAt + .03, band) * 1.5 + Math.max(0, band - capAt) * 10 : 0;
       const bx = towardIn.nx * pull, bz = towardIn.nz * pull - Math.sign(off) * firm;
 
       // Close calls the lanes do not settle (an animal cutting across, a reversal): find when footprints would
