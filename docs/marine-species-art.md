@@ -212,10 +212,17 @@ seamless.
   checked over these poses too (`npm run verify:marine`: the head-led turns, a fish's burst at
   the top of its own dash, a manta feeding). Three grew and were re-measured: the sailfish's
   span (its tail kicking in a dash), the humpback's crest, and the sperm whale's tail and crest.
+  These are the only places the swimming itself changes: the humpback keeps .024 deeper under
+  the surface, which reshuffles the chaotic busy-surface breach sweep (kept splashes at 6 or
+  fewer in 7 of 32 seeds, 5 of 32 before; the pinned seed keeps 12, was 10).
 
 Measured with the scratch scripts that drive the rigs as the scene does (before at f01a040,
-after on this branch); the cost of a rig's step is 2.0 µs a drawn animal (V8, 14 rigs), 15%
-more than before, and the drive is now written into an object reused frame to frame.
+after on this branch). A rig's step costs about 1.8 µs a drawn animal (V8, 14 rigs, two
+alternating benches: 10% and 15% more than before), and the drive is now written into an object
+reused frame to frame rather than made anew. On the web build at 390x844 (SwiftShader, three
+alternating rounds against the wave-3 build): Home's frame 47.9 ms mean, 48.2 ms p50 (48.5 and
+49.7 before), its JavaScript 1.5 ms a frame (1.5), the same 28-30 draw calls, triangles and 19
+programs; the explorer's p50 133.4 ms (133.3).
 
 Tuning parameters:
 
