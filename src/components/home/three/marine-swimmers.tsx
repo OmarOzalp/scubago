@@ -5,7 +5,7 @@ import { scatters } from '@/lib/ambient-life';
 import type { IslandShape } from '@/lib/island-outline';
 import { GROUP_BUDGET, groupSizes } from '@/lib/marine-groups';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion, type ShownView } from '@/lib/marine-motion';
-import { islandShown, seenAt, type SeenAnimal, type ShownWater } from '@/lib/explorer-view';
+import { islandShown, seenAt, type PoseBoard, type SeenAnimal, type ShownWater, type SwimmerPose } from '@/lib/explorer-view';
 import { runSliced } from '@/lib/slices';
 import type { OceanIsland } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
@@ -75,6 +75,9 @@ export type Arrivals = {
 
 const scratch = { x: 0, y: 0 };
 const MOVING = { hideInPicture: true };
+const NO_IDS: readonly string[] = [];
+/** How long the tuna school reads as one body, for the explorer's zoom on it (units: its tap area's reach, twice). */
+const SCHOOL_LENGTH = 1.6;
 /**
  * How long (s) an animal takes to come into view where it swims, when it joins a scene already on show only now (its model has just loaded, or its
  * step of the building has just come): a short fade up out of the blue, on a first visit as on an island built before, rather than a slow rise from
@@ -118,8 +121,14 @@ function explorerOptions(explorer: { frameZ: number; shows?: () => ShownWater; x
  * The animals and the tuna school. A species that swims in a group (marine-groups.ts) is drawn as
  * several animals, all opening its one page; `onSchoolPress` makes the school one tap target too.
  */
-export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, swimming, unseen = false, upcoming }: {
+export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, swimming, unseen = false, upcoming, poses, schoolIds = NO_IDS }: {
   residents: Resident[]; models: MarineModels; active: boolean; level?: number; onSchoolPress?: () => void;
+  /**
+   * The scene's pose board (explorer-view.ts createPoseBoard): this island's swimming answers on it for where each of its species is now (its
+   * group's leader, in the ocean: its island's place added, the same sums as the "New" tag's), for the explorer to follow one met and a tap no
+   * animal took to find the one it nearly hit. `schoolIds`: the species logged here that the tuna school shows, answered for by the school.
+   */
+  poses?: PoseBoard; schoolIds?: readonly string[];
   /** Where the explorer keeps every island's swimming, by island (`key`), to find its animals when it zooms toward life (sanctuary-scene.tsx). */
   swimming?: { all: Map<string, MarineMotion>; key: string };
   /**
@@ -345,6 +354,40 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     }
     tag.anchor((scratch.x + 1) / 2 * size.width, (1 - scratch.y) / 2 * size.height, Math.abs(scratch.x) < 1 && Math.abs(scratch.y) < 1);
   });
+  // On the scene's pose board while it swims: where each of this island's species is now, read every frame for the one the explorer follows (from
+  // what this render had, kept in a ref: nothing is made per frame), and the species on it for a tap no animal took.
+  const said = useRef({ residents, motion, schoolIds, school });
+  useEffect(() => { said.current = { residents, motion, schoolIds, school }; });
+  useEffect(() => {
+    if (!poses) return;
+    return poses.join({
+      species: () => {
+        const { residents: here, motion: swim, schoolIds: tuna, school: schooling } = said.current;
+        return [...here.filter((r) => !!swim.get(r.lane)).map((r) => r.id), ...(schooling && swim.school ? tuna : [])];
+      },
+      pose: (id: string, out: SwimmerPose) => {
+        const { residents: here, motion: swim, schoolIds: tuna, school: schooling } = said.current;
+        if (schooling && swim.school && tuna.includes(id)) {
+          const hit = swim.school.hitArea;
+          out.x = middle.x + hit.x; out.y = middle.y + hit.y; out.z = middle.z + hit.z; out.heading = hit.heading;
+          out.length = SCHOOL_LENGTH; out.seen = true; out.arriving = swim.school.arriving !== null;
+          return true;
+        }
+        let at = -1;
+        for (let i = 0; i < here.length; i++) if (here[i].id === id) { at = i; break; }
+        if (at < 0) return false;
+        const { lane, model } = here[at], pose = swim.get(lane);
+        if (!pose) return false;
+        const dive = swim.dive(lane), arrival = swim.arrival(lane), m = MOVEMENT[model];
+        out.x = middle.x + pose.x; out.y = middle.y + pose.y + dive.y; out.z = middle.z + pose.z; out.heading = pose.heading;
+        out.length = m ? 2 * Math.max(m.halfLength, m.halfWidth) : 1;
+        // (in sight: not faded into the deep, as one sounding out is, nor still out of sight waiting to come)
+        out.seen = dive.opacity >= .5 && arrival?.stage !== 'offstage';
+        out.arriving = !!arrival && arrival.stage !== 'arrived';
+        return true;
+      },
+    });
+  }, [poses, middle]);
   const byLane = new Map(residents.map((resident) => [resident.lane, resident]));
   const taps = tapScale ?? oceanScale(level);
   // The reef's rocks: two dens for each moray, a rock for each octopus; an anemone for each pair of clownfish, for each place
