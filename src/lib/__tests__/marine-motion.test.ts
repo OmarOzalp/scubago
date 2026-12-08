@@ -4,7 +4,7 @@ import { shoreDistance, shorePolygons, type IslandShape } from '../island-outlin
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMember } from '../marine-motion';
 import { OCEAN } from '../ocean';
 import { sampleDive } from '../ocean-depth';
-import { worldFor, type World } from '../steering';
+import type { World } from '../steering';
 import type { MarineModel } from '../swimming';
 
 const SIX: MarineModel[] = ['whale-shark', 'great-white-shark', 'tiger-shark', 'reef-manta', 'mola-mola', 'green-turtle'];

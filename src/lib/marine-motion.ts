@@ -613,9 +613,9 @@ const RIDING_OUT = .15;
 const STALL = { window: 2, ratio: .3, pace: .5, push: 4, long: 10 };
 /** How quickly (1/s) the speed an animal is seen to make over the ground follows its steps (its pose's `speed` and `pace`). */
 const TRAVEL_EASE = 5;
-/** How near the edge of the water it fits in (units) an animal's way starts to slide along it (see steer()). */
+/** How far short of the middle of water narrower than its clearance (units) an animal's clearance and nearest lane there are (see steer()). */
 const PINCH = .1;
-/** (`PINCH`: how far short of the middle of water narrower than its clearance an animal's clearance there is: see steer().) */
+/** How near the edge of the water it fits in (units) an animal's way starts to slide along it (see steer()). */
 const WALL_SLIDE = .15;
 /** The least share of where an animal is steering that is onward round the island (so it never turns back): a little over a quarter (75° from its way round at most). */
 const ONWARD = .26;
@@ -1672,10 +1672,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // is tight reverses it in a moment).
       const w = BANK.rate * m.bankEase, push = w * w * (bank - a.bank) - 2 * BANK.damping * w * a.bankRate;
       a.bankRate = clamp(a.bankRate + push * STEP, -BANK_SLEW, BANK_SLEW);
-      a.bank += a.bankRate * STEP;
-      // (and the spring never carries it past its deepest bank)
-      const most = m.bankMax * level, off = a.bank - rests;
-      if (Math.abs(off) > most) { a.bank -= Math.sign(off) * Math.min(Math.abs(off) - most, BANK_SLEW * STEP); a.bankRate = 0; }
+      // (and the spring never carries it past its deepest bank; where that shrinks, its room to the bottom going, the bank comes back to
+      // it no quicker either: the whole change in a step is BANK_SLEW's at most)
+      const most = m.bankMax * level, next = a.bank + a.bankRate * STEP, off = next - rests;
+      const to = Math.abs(off) > most ? rests + Math.sign(off) * most : next;
+      if (to !== next) a.bankRate = 0;
+      a.bank += clamp(to - a.bank, -BANK_SLEW * STEP, BANK_SLEW * STEP);
     }
     a.spin = barrel(a);
   }
