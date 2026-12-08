@@ -232,10 +232,10 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   // on screen (the explorer looking at another island), its animals rest where they are.
   const camera = useThree((state) => state.camera), scene = useThree((state) => state.scene);
   const origin = useRef<Group>(null), middle = useMemo(() => ({ x: 0, y: 0, z: 0 }), []);
-  // The report's "animals drawn": how many of this island's were drawn in the last frame (each animal's group is shown only while it is on
-  // screen and not deep in a dive, animated-marine.tsx), counted only when the report is read.
+  // The report's "animals drawn": how many of this island's were drawn in a recent frame (each animal's group is shown only while it is on
+  // screen and not deep in a dive, animated-marine.tsx), counted every few seconds (perf-report.ts SAMPLE_EVERY).
   const drawn = useRef<Group>(null);
-  useEffect(() => perfReport.gauge(reportAs, 'Animals drawn (last frame)', () => drawn.current?.children.reduce((n, child) => n + (child.visible ? 1 : 0), 0) ?? 0), [reportAs]);
+  useEffect(() => perfReport.gauge(reportAs, 'Animals drawn (a recent frame)', () => drawn.current?.children.reduce((n, child) => n + (child.visible ? 1 : 0), 0) ?? 0), [reportAs]);
   const inView = useRef(true);
   // The swimming steps at the rate the picture is drawn: 30 a second while the canvas is paced at 30 and nothing moves the view, 60 under a
   // finger, while the view eases and on a canvas drawn at every refresh. The quality governor's JavaScript ladder (quality-governor.ts) may

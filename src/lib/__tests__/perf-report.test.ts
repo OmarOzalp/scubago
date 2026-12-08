@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { createPerfReport, formatReport, FRAME_WINDOW, KEPT_EPISODES, KEPT_NOTES, reportSections, STALL_MS, type ReportEnv } from '../perf-report';
+import { createPerfReport, formatReport, FRAME_WINDOW, KEPT_EPISODES, KEPT_NOTES, reportSections, SAMPLE_EVERY, STALL_MS, type ReportEnv } from '../perf-report';
 
 const env = (dev: boolean): ReportEnv => ({ dev, environment: 'Expo Go', platform: 'ios', device: 'iPhone 15 Pro', os: '18.1', app: '1.0.0' });
 
@@ -133,24 +133,34 @@ describe('perf report', () => {
     let t = 0;
     const report = createPerfReport(() => t);
     report.info('explorer', { fps: 30, quality: 'full', dpr: 1.75, level: 1, levelName: 'dpr 1.75', rungs: 'GPU 1/4 dpr 1.75 · JS 0/3 as designed' });
-    report.frame('explorer', 33, 5, 71, 295000);
     const info = { memory: { geometries: 120, textures: 9 }, programs: [{}, {}, {}, {}] };
-    report.renderer('explorer', info);
-    // Each island adds its own animals drawn; one gone adds nothing.
+    const detach = report.renderer('explorer', info);
+    // Each island adds its own animals drawn.
     let a = 3, b = 2;
-    report.gauge('explorer', 'Animals drawn (last frame)', () => a);
-    const gone = report.gauge('explorer', 'Animals drawn (last frame)', () => b);
+    report.gauge('explorer', 'Animals drawn (a recent frame)', () => a);
+    const gone = report.gauge('explorer', 'Animals drawn (a recent frame)', () => b);
+    // (read every SAMPLE_EVERY frames while the scene draws, not when the report is)
+    const draw = (frames: number) => { for (let i = 0; i < frames; i++) report.frame('explorer', 33, 5, 71, 295000); };
+    draw(SAMPLE_EVERY - 1);
+    expect(formatReport(report, env(false))).not.toMatch(/Renderer holds|Animals drawn/);
+    draw(1);
     t = 12345.6; report.note('explorer', 'governor GPU full to dpr 1.75 (45% late · JS 6.1 · GL wait 22.0 ms)');
     let text = formatReport(report, env(false));
     expect(text).toContain('Governor rungs: GPU 1/4 dpr 1.75 · JS 0/3 as designed');
     expect(text).toContain('Renderer holds: 4 programs · 120 geometries · 9 textures');
-    expect(text).toContain('Animals drawn (last frame): 5');
+    expect(text).toContain('Animals drawn (a recent frame): 5');
     expect(text).toContain('At 12346 ms: governor GPU full to dpr 1.75 (45% late · JS 6.1 · GL wait 22.0 ms)');
-    // Read when the report is: what the renderer and the islands hold now.
+    // The next read has what holds and draws then: an island gone adds nothing.
     info.memory.geometries = 130; a = 4; gone();
+    draw(SAMPLE_EVERY);
     text = formatReport(report, env(false));
     expect(text).toContain('Renderer holds: 4 programs · 130 geometries · 9 textures');
-    expect(text).toContain('Animals drawn (last frame): 4');
+    expect(text).toContain('Animals drawn (a recent frame): 4');
+    // A scene gone (its canvas disposed, the islands unmounted: the report's screen is over it) keeps what it last read.
+    detach(); info.memory.geometries = 0; a = 0;
+    draw(SAMPLE_EVERY);
+    text = formatReport(report, env(false));
+    expect(text).toContain('Renderer holds: 4 programs · 130 geometries · 9 textures');
     // The latest notes only.
     for (let i = 0; i < KEPT_NOTES + 5; i++) report.note('explorer', `note ${i}`, 20000 + i);
     const notes = reportSections(report, env(false)).find((section) => section.title === 'Scene: explorer')!.rows.filter(([label]) => label.startsWith('At '));

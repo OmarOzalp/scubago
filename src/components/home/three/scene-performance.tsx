@@ -52,7 +52,7 @@ const rungsOf = (governor: Governor) =>
  * first frame callback until three.js has issued its draw calls, the renderer's counts and, on a frame that measured it, its GL-thread wait;
  * and the canvas's quality governor (governor.tsx) with the same. Two clock reads and a few numbers written a frame: it is always on. A canvas
  * asleep draws nothing and feeds nothing; the first frame after a pause is a stall, which the report counts apart. What the renderer holds
- * (programs, geometries, textures) is read only when the report is, and each change of the governor's is noted with its time.
+ * (programs, geometries, textures) is read every SAMPLE_EVERY frames (perf-report.ts), and each change of the governor's is noted with its time.
  */
 export function FrameReport({ name }: { name: string }) {
   const gl = useThree((state) => state.gl);
@@ -68,7 +68,7 @@ export function FrameReport({ name }: { name: string }) {
       perfReport.note(name, `governor ${change.ladder === 'gpu' ? 'GPU' : 'JS'} ${names[change.from].name} to ${names[change.to].name} (${Math.round(change.missShare * 100)}% late · JS ${change.jsMs.toFixed(1)} · GL wait ${change.glMs.toFixed(1)} ms)`);
     }
   }), [governor, name]);
-  useEffect(() => { perfReport.renderer(name, gl.info); }, [gl, name]);
+  useEffect(() => perfReport.renderer(name, gl.info), [gl, name]);
   const fps = useFrameRate(), quality = useSceneQuality(), canvasDpr = useContext(CanvasDprContext);
   const dpr = Math.round((canvasDpr ?? gl.getPixelRatio()) * 100) / 100;
   const rungs = governor ? rungsOf(governor) : undefined;
