@@ -155,6 +155,13 @@ test('opened from the card held still (reduced motion), not measured yet, or on 
   turned.holdStill(true);
   expect(turned.view).toEqual(islandView(frame, 0, 0));
   expect(turned.opening).toBe(true);
+  // The screen measured again as the tab is shown (the same size): it stays where the card had the island, and eases on from there.
+  const shown = createExplorer(frame, 0);
+  shown.resize(frame); shown.reopen(0, card);
+  const entering = shown.view;
+  shown.resize({ ...frame });
+  expect(shown.view).toEqual(entering);
+  expect(shown.moving).toBe(true);
   // A finger landing in the fade stops it where it is, and the view is the finger's.
   const touched = createExplorer(frame, 0);
   touched.resize(frame); touched.reopen(0, card);

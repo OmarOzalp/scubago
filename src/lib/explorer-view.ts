@@ -560,9 +560,14 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     get touching() { return fingers.length > 0; },
     /** Whether the view is still where it opened: nothing (a finger, a button, the wheel) has moved it yet. */
     get opening() { return untouched; },
-    /** The screen's size (and the island's level) changed. The first real size starts at the overview (or the island it opens on). */
+    /**
+     * The screen's size (and the island's level) changed. The first real size starts at the overview (or the island it opens on). The same
+     * screen measured again (a tab shown again lays it out afresh) changes nothing: not the view coming in from Home's card, which lies outside
+     * the limits until it eases in.
+     */
     resize(next: ExplorerFrame) {
       settle();
+      if (sized && next.width === frame.width && next.height === frame.height && next.level === frame.level && next.islands === frame.islands) return;
       frame = next;
       view = sized ? clampView(frame, view) : opening();
       if (goal) goal = clampView(frame, goal);
