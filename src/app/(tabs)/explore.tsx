@@ -168,7 +168,7 @@ export default function ExploreScreen() {
   // The scene, made again only when something it shows changes (not each time the screen is drawn for another reason: it is not drawn at all while closed).
   const explorerScene = useMemo<ExplorerScene>(() => ({
     camera: <ExplorerCamera explorer={explorer} />, tapScale, reach, zoom: () => explorer.view.zoom, focus: (x, z, zoom) => explorer.focus(x, z, zoom),
-    shows: () => shownWater(explorer.frame, explorer.view, water),
+    shows: () => shownWater(explorer.frame, explorer.view, water), lookForLife: explorer.lookForLife,
     // What to build first is what the view is over or nears; the picture kept of the view it opens on stands in until the scene is drawn.
     near: () => { const { order, near } = islandsByView(explorer.frame, explorer.view); return { order: order.map((i) => places[i]?.key).filter(Boolean), near }; },
     pictureKey, opening: () => explorer.opening, watch: explorer.watch, busy: () => explorer.touching || explorer.moving,

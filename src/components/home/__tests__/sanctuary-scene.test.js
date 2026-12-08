@@ -472,3 +472,26 @@ test('in the explorer each island’s animals keep to its taller frame, centred 
   const start = motion.get(lane);
   expect(Math.abs(start.x) > 2.5 || Math.abs(start.z) > 2.5).toBe(true);
 });
+test('the explorer’s zoom toward life finds the island’s animals: over its dry land, one on screen or the reef’s edge; over the water, nothing', async () => {
+  useMarineModels.mockReturnValue({ models: { 'great-white-shark': {} }, failed: false, retry: jest.fn() });
+  let finder = null;
+  const stop = jest.fn();
+  const explorer = exploring({ pictureKey: undefined, lookForLife: (f) => { finder = f; return stop; } });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} explorer={explorer} />); });
+  expect(finder).not.toBeNull();
+  const wide = { x: 0, z: 0, halfX: 12, halfZ: 20 }, tiny = { x: 30, z: 30, halfX: 1, halfZ: 1 };
+  // Over the water: nothing. Over the land with the shark on screen: the shark, where it is seen; with nothing on screen: the reef's edge.
+  expect(finder(9, 0, wide, 1.6)).toBeNull();
+  const { motion, lane } = root.root.findByType('swimmer').props, shark = motion.get(lane);
+  const found = finder(0, 0, wide, 1.6);
+  // (the swimming's seed is drawn at launch: a shark deep in a dive is not drawn, and then it is the reef's edge)
+  if (motion.dive(lane).opacity >= .5) {
+    expect(found.x).toBeCloseTo(shark.x, 9);
+    expect(Math.abs(found.z - shark.z)).toBeLessThan(1);
+  } else expect(Math.hypot(found.x, found.z)).toBeGreaterThan(2);
+  const edge = finder(0, 0, tiny, 1.6);
+  expect(Math.hypot(edge.x, edge.z)).toBeGreaterThan(2);
+  await act(async () => root.unmount());
+  root = null;
+  expect(stop).toHaveBeenCalled();
+});

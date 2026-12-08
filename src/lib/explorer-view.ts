@@ -55,6 +55,11 @@ export const EXPLORER = {
   /** How much each zoom button press zooms (×), and a double tap. */
   step: 1.6, doubleTap: 2,
   /**
+   * Zooming toward life (lifeNear): over an island's dry land with no animal on screen, a zoom heads for the reef's edge instead, this far
+   * off the shore (units): the crest and the deep water the animals swim in, not the palms.
+   */
+  ring: 1.6,
+  /**
    * A tap is one finger, down no longer than `tapTime` (ms) and moving no farther than `tapSlop`
    * (points); a double tap is two taps at most `tapGap` ms apart and `tapNear` points from each
    * other. Fingers that pinch, drag or linger are never a tap, however quick.
@@ -98,6 +103,9 @@ export function explorerFrameZ(level: number) {
  */
 const SLANT = 6 / 12.15;
 
+/** Where a point `y` high at depth `z` is seen: the depth of the point at the water's level (y -.15) that shows in the same place on screen. */
+export const seenAt = (z: number, y: number) => z - SLANT * (y + .15);
+
 /** What the screen shows of the water now (world units): its middle at the water's level (x, z) and half its width (`halfX`) and depth (`halfZ`). */
 export type ShownWater = { x: number; z: number; halfX: number; halfZ: number };
 
@@ -115,10 +123,52 @@ export function shownWater(frame: ExplorerFrame, view: ExplorerView, out: ShownW
  * water shown at its height reaches that much farther toward the viewer). Written into `out`.
  */
 export function islandShown(water: ShownWater, placeX: number, placeZ: number, y: number, out: { x: number; top: number; bottom: number; cx: number }) {
-  const lift = SLANT * (y + .15), middle = water.z - placeZ + lift;
+  const middle = water.z - placeZ + SLANT * (y + .15);
   out.cx = water.x - placeX; out.x = water.halfX;
   out.top = middle - water.halfZ; out.bottom = middle + water.halfZ;
   return out;
+}
+
+/**
+ * Where a zoom by `factor` goes instead of a spot on the water (the middle of the screen for a zoom button, the spot double-tapped), or null for
+ * the spot itself: world units, at the water's level (where a point is seen on screen). The scene answers it (sanctuary-scene.tsx, with lifeNear).
+ */
+export type LifeNear = (x: number, z: number, shown: ShownWater, factor: number) => { x: number; z: number } | null;
+
+/** Whether all of a body reaching `r` round (x, z) is inside a box about (cx, cz) reaching `hx` and `hz` each way. */
+const wholly = (a: { x: number; z: number; r: number }, cx: number, cz: number, hx: number, hz: number) => Math.abs(a.x - cx) + a.r <= hx && Math.abs(a.z - cz) + a.r <= hz;
+
+/**
+ * Life near a spot (x, z) that is over an island's dry land, for a zoom by `factor` to head for rather than the palms: an animal wholly on
+ * screen to zoom about (`animals`: where each drawn now is seen, at the water's level, and how far its body reaches), the one that keeps the
+ * most of them wholly on screen once zoomed (it stays where it is on screen and the rest draws in toward it), the nearest the spot of those
+ * that keep as many; or, with none on screen, the reef's edge nearest the spot (out from the island's middle through it, to EXPLORER.ring off
+ * the shore). Null over the water: a zoom there stays where it is. `islands`: each island's middle and its dry land (the distance to its shore,
+ * below 0 on land, world units).
+ */
+export function lifeNear(x: number, z: number, shown: ShownWater, islands: readonly { x: number; z: number; land: (x: number, z: number) => number }[],
+  animals: readonly { x: number; z: number; r: number }[], factor = EXPLORER.step): { x: number; z: number } | null {
+  // (over the reef and its lagoon, where the small life is, a zoom goes where it is asked)
+  const island = islands.find((i) => i.land(x, z) < 0);
+  if (!island) return null;
+  let pick: { x: number; z: number } | null = null, most = 0, best = Infinity;
+  const hx = shown.halfX / factor, hz = shown.halfZ / factor;
+  for (const p of animals) {
+    if (!wholly(p, shown.x, shown.z, shown.halfX, shown.halfZ)) continue;
+    const cx = p.x + (shown.x - p.x) / factor, cz = p.z + (shown.z - p.z) / factor;
+    let kept = 0;
+    for (const a of animals) if (wholly(a, cx, cz, hx, hz)) kept++;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (kept > most || (kept === most && d < best)) { most = kept; best = d; pick = p; }
+  }
+  if (pick) return { x: pick.x, z: pick.z };
+  // (from the very middle of the island: toward the viewer, the near side)
+  const length = Math.hypot(x - island.x, z - island.z), ux = length > 1e-6 ? (x - island.x) / length : 0, uz = length > 1e-6 ? (z - island.z) / length : 1;
+  for (let t = 0; t < 12; t += .05) {
+    const px = x + ux * t, pz = z + uz * t;
+    if (island.land(px, pz) >= EXPLORER.ring) return { x: px, z: pz };
+  }
+  return null;
 }
 
 /** A box on the water (world units, from x0 to x1 and z0 to z1). */
@@ -356,6 +406,18 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   // This touch as a tap (one finger that has barely moved: where and when it landed), and the last tap (where, and when it lifted).
   let tap: Tap | null = null, lastTap: Tap | null = null;
   const listeners = new Set<(zoom: number) => void>(), watchers = new Set<() => void>(), islands = new Set<(island: number) => void>();
+  // Where life is near a spot, if the scene says (lookForLife): what a zoom button or a double tap over dry land zooms about.
+  let life: LifeNear | null = null;
+  const shown: ShownWater = { x: 0, z: 0, halfX: 0, halfZ: 0 };
+  /**
+   * The point to zoom about (screen points from the middle of `from`) for a spot there: the spot itself, or, over an island's dry land, the
+   * life near it (the nearest animal on screen, or the reef's edge). Never while a finger is down: it is the fingers' zoom then.
+   */
+  const aim = (from: ExplorerView, factor: number, fx: number, fy: number): readonly [number, number] => {
+    if (!life || fingers.length > 0) return [fx, fy];
+    const k = EXPLORER.depthStretch, spot = life(from.x + fx / from.zoom, from.z + fy * k / from.zoom, shownWater(frame, from, shown), factor);
+    return spot ? [(spot.x - from.x) * from.zoom, (spot.z - from.z) * from.zoom / k] : [fx, fy];
+  };
   // The island the view is over (nearest its middle), told to `near` listeners when it changes.
   let over = nearestIsland(frame, view);
   const place = () => {
@@ -390,11 +452,12 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     if (still) { view = next; goal = null; report(true); } else goal = next;
     moved();
   };
-  // A double tap: closer in on that spot, or all the way out again once as close as it goes.
+  // A double tap: closer in on that spot (over dry land, on the life near it), or all the way out again once as close as it goes.
   const toward = (fx: number, fy: number) => {
     settle();
-    if ((goal ?? view).zoom >= zoomRange(frame).max * .98) head(overview(frame));
-    else head(zoomAbout(frame, goal ?? view, EXPLORER.doubleTap, fx, fy));
+    const from = goal ?? view;
+    if (from.zoom >= zoomRange(frame).max * .98) head(overview(frame));
+    else { const [ax, ay] = aim(from, EXPLORER.doubleTap, fx, fy); head(zoomAbout(frame, from, EXPLORER.doubleTap, ax, ay)); }
   };
   // The last finger lifts at `time` (`lifted`: rather than the touch being taken away). A single finger still
   // moving fast glides on; pinched past a zoom limit, the view springs back to it; a second quick tap zooms in.
@@ -478,8 +541,20 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     },
     /** Zoom by `factor` about a point at once (the mouse wheel; screen points from the middle). */
     zoomAt(factor: number, fx: number, fy: number) { settle(); stop(); untouched = false; view = zoomAbout(frame, view, factor, fx, fy); report(); moved(); },
-    /** Ease the zoom by `factor` about a point (screen points from the middle). */
-    zoomBy(factor: number, fx = 0, fy = 0) { settle(); head(zoomAbout(frame, goal ?? view, factor, fx, fy)); },
+    /**
+     * Ease the zoom by `factor` about a point (screen points from the middle); the zoom buttons give none: about the middle of the screen, or,
+     * with it over an island's dry land, the life near it (lookForLife).
+     */
+    zoomBy(factor: number, fx?: number, fy?: number) {
+      settle();
+      const from = goal ?? view, [ax, ay] = fx === undefined && fy === undefined ? aim(from, factor, 0, 0) : [fx ?? 0, fy ?? 0];
+      head(zoomAbout(frame, from, factor, ax, ay));
+    },
+    /** Where life is near a spot, for the zoom buttons and double taps over dry land (the scene's: lifeNear); returns the way to stop. */
+    lookForLife(finder: LifeNear) {
+      life = finder;
+      return () => { if (life === finder) life = null; };
+    },
     /** As a double tap there: closer in on that spot, or all the way out again once as close as it goes. */
     zoomToward(fx: number, fy: number) { toward(fx, fy); },
     /** Ease out to the whole ocean. */

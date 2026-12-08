@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { ISLAND_PLACES } from '../archipelago';
-import { clampView, createExplorer, EXPLORER, explorerFrameZ, islandShown, islandView, nearestIsland, overview, panBy, panLimit, shownWater, stretchZoom, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger } from '../explorer-view';
+import { clampView, createExplorer, EXPLORER, explorerFrameZ, islandShown, islandView, lifeNear, nearestIsland, overview, panBy, panLimit, shownWater, stretchZoom, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger } from '../explorer-view';
 import { CARD_FOCUS_Z, oceanScale, WORLD } from '../steering';
 
 const PHONE: ExplorerFrame = { width: 390, height: 844, level: 1 };
@@ -604,6 +604,77 @@ test('what the screen shows, as an island\'s animals are told it, is what the ca
       expect(onScreen(view, px + shown.cx, y, pz + shown.bottom).y).toBeCloseTo(frame.height / 2, 6);
     }
   }
+});
+
+test('over an island’s dry land a zoom heads for life: the animal on screen that keeps the most of them in view, else the reef’s edge; over the water, where it is asked', () => {
+  // A round island of radius 2 at the origin, and a phone's view of it.
+  const islands = [{ x: 0, z: 0, land: (x: number, z: number) => Math.hypot(x, z) - 2 }];
+  const shown = { x: 0, z: 0, halfX: 6, halfZ: 13 };
+  // Over the water: nothing to change.
+  expect(lifeNear(3, 0, shown, islands, [{ x: 4, z: 0, r: .5 }])).toBeNull();
+  // Over the land, with no animal wholly on screen (one off it, one half off its edge): the reef's edge, out from the middle through the spot.
+  const edge = lifeNear(.5, 0, shown, islands, [{ x: 30, z: 0, r: .5 }, { x: 5.8, z: 0, r: .5 }])!;
+  expect(edge.z).toBeCloseTo(0, 9);
+  expect(islands[0].land(edge.x, edge.z)).toBeGreaterThanOrEqual(EXPLORER.ring);
+  expect(islands[0].land(edge.x, edge.z)).toBeLessThan(EXPLORER.ring + .06);
+  // From the very middle: toward the viewer.
+  expect(lifeNear(0, 0, shown, islands, [])!.z).toBeGreaterThan(2);
+  // Animals on screen: the one whose zoom keeps the most of them wholly on screen, not the nearest alone (a lone octopus by the shore).
+  const octopus = { x: 2.2, z: 0, r: .3 }, pod = [{ x: -4, z: 3, r: .5 }, { x: -4.5, z: 5, r: .5 }, { x: -3.8, z: 7, r: .5 }];
+  expect(lifeNear(0, 0, shown, islands, [octopus, ...pod], 2.56)).toEqual({ x: pod[1].x, z: pod[1].z });
+  // As many either way: the nearest the spot.
+  expect(lifeNear(0, 0, shown, islands, [octopus, { x: -5, z: -10, r: .5 }], 1.6)).toEqual({ x: octopus.x, z: octopus.z });
+});
+
+test('the zoom buttons and a double tap over dry land zoom about the life the scene finds, which stays where it is on screen; never while a finger is down', () => {
+  const spot = { x: 1.5, z: 2 }, asked: [number, number, number][] = [];
+  const life = (x: number, z: number, _shown: unknown, factor: number) => { asked.push([x, z, factor]); return Math.hypot(x, z - CARD_FOCUS_Z) < .5 ? spot : null; };
+  const onScreen = (view: ExplorerView) => ({ x: (spot.x - view.x) * view.zoom, y: (spot.z - view.z) * view.zoom / k });
+  // (zoomed in a little first, so the pan limits never move the view: what is zoomed about stays exactly where it is)
+  const explorer = opened(PHONE), stop = explorer.lookForLife(life);
+  explorer.zoomAt(2.5, 0, 0);
+  const start = explorer.view, before = onScreen(start);
+  // The + button, the middle of the screen over the island: about the life found there.
+  explorer.zoomBy(EXPLORER.step);
+  settle(explorer);
+  expect(asked[0][0]).toBeCloseTo(start.x, 9);
+  expect(asked[0][1]).toBeCloseTo(start.z, 9);
+  expect(asked[0][2]).toBe(EXPLORER.step);
+  expect(explorer.view.zoom).toBeCloseTo(start.zoom * EXPLORER.step, 6);
+  expect(onScreen(explorer.view).x).toBeCloseTo(before.x, 6);
+  expect(onScreen(explorer.view).y).toBeCloseTo(before.y, 6);
+  // The middle now over the water (nothing found): about the middle.
+  const middle = explorer.view;
+  explorer.zoomBy(EXPLORER.step);
+  settle(explorer);
+  expect(explorer.view.x).toBeCloseTo(middle.x, 6);
+  expect(explorer.view.z).toBeCloseTo(middle.z, 6);
+  // A finger down elsewhere: the button zooms about the middle, and the scene is not asked.
+  explorer.showAll(); settle(explorer);
+  const count = asked.length;
+  explorer.touch([{ id: 1, x: 100, y: 200 }], 0);
+  explorer.zoomBy(EXPLORER.step);
+  expect(asked.length).toBe(count);
+  explorer.touch([], 10, true);
+  settle(explorer);
+  expect(explorer.view.x).toBeCloseTo(overview(PHONE).x, 6);
+  // A double tap over the land: about the life, at the double tap's zoom.
+  explorer.showAll(); settle(explorer);
+  explorer.zoomAt(2.5, 0, 0);
+  let t = 1000;
+  const tap = (x: number, y: number) => { explorer.touch([{ id: 5, x, y }], t); explorer.touch([{ id: 5, x, y }], t += 40); explorer.touch([], t += 1); };
+  tap(0, 0); t += 120; tap(1, 1);
+  expect(asked[asked.length - 1][2]).toBe(EXPLORER.doubleTap);
+  settle(explorer);
+  expect(explorer.view.zoom).toBeCloseTo(start.zoom * EXPLORER.doubleTap, 6);
+  expect(onScreen(explorer.view).x).toBeCloseTo(before.x, 6);
+  // Stopped: back to the middle, as before.
+  stop();
+  explorer.showAll(); settle(explorer);
+  const n = asked.length;
+  explorer.zoomBy(EXPLORER.step); settle(explorer);
+  expect(asked.length).toBe(n);
+  expect(explorer.view.x).toBeCloseTo(overview(PHONE).x, 6);
 });
 
 test('the explorer\'s animals keep to the last level\'s frame height at every level: taller than the level\'s own, never taller than the last level\'s', () => {

@@ -17,7 +17,7 @@ import { router } from 'expo-router';
 import { DiscoveryNote, LevelUpBanner, NewTag } from './discovery-overlays';
 import { IslandScene } from './island-scene';
 import { MacroLife } from './three/macro-life';
-import { MarineSwimmers, type Arrivals } from './three/marine-swimmers';
+import { animalsSeen, MarineSwimmers, type Arrivals } from './three/marine-swimmers';
 import { SanctuaryEnvironment, type SceneIsland } from './three/sanctuary-environment';
 import { TapAnywhere } from './three/tap-anywhere';
 import { useMarineModels } from './three/use-marine-models';
@@ -26,9 +26,10 @@ import { EXPLORER_REACH } from '@/lib/seabed-bake';
 import { habitatsOf } from '@/lib/seabed-depth';
 import type { MarineModels } from './three/marine-loader';
 import { useSceneActive, useSceneVisible } from '@/hooks/use-scene-active';
-import { explorerFrameZ, type ShownWater, type WaterReach } from '@/lib/explorer-view';
+import { explorerFrameZ, lifeNear, type LifeNear, type ShownWater, type WaterReach } from '@/lib/explorer-view';
+import type { MarineMotion } from '@/lib/marine-motion';
 import { HOME_SHORE, type Habitat } from '@/lib/home';
-import { shapeFor } from '@/lib/island-outline';
+import { shapeFor, shoreDistance, shorePolygons } from '@/lib/island-outline';
 import { useOceanPaused } from '@/lib/ocean-pause';
 import { captureFrame, captureScene, registerSceneCapture, releaseSnapshot } from '@/lib/scene-snapshot';
 import { rememberExplorerPicture, rememberHomePicture, rememberHomeScene } from './home-start';
@@ -177,6 +178,11 @@ export type ExplorerScene = {
    * as the animals need it: a newcomer swims in from out of it, or rises into view out of the deep where it lives when nowhere near is out of it.
    */
   shows?: () => ShownWater;
+  /**
+   * Tell it where life is near a spot (lifeNear in explorer-view.ts), for its zoom buttons and double taps over an island's dry land to zoom
+   * toward the nearest animal on screen, or the reef's edge, rather than the palms; returns the way to stop.
+   */
+  lookForLife?: (finder: LifeNear) => () => void;
   /** Where the camera is: the islands (their keys) nearest it first, and how many are in or near the view. What is built first, and when the camera nears another. */
   near?: () => { order: readonly string[]; near: number };
   /**
@@ -496,6 +502,23 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   if (moments?.tag && moments.tag.label !== label) setLabel(moments.tag.label);
   const [note, setNote] = useState('');
   if (moments?.note && moments.note !== note) setNote(moments.note);
+  // The explorer's zoom buttons and double taps over an island's dry land zoom toward life (lifeNear): the nearest animal on screen, else the
+  // reef's edge. Each island's swimming says where its animals are (MarineSwimmers' `swimming`); asked only when a zoom is.
+  const [swimming] = useState(() => new Map<string, MarineMotion>());
+  const lookForLife = explorer?.lookForLife;
+  const ashore = useRef({ places, level });
+  useEffect(() => { ashore.current = { places, level }; });
+  useEffect(() => {
+    if (!lookForLife) return;
+    return lookForLife((x, z, shown, factor) => {
+      const { places: here, level: at } = ashore.current;
+      const islands = here.map((place) => {
+        const land = shorePolygons(at, 24, shapeFor(place.habitat));
+        return { x: place.x, z: place.z, land: (wx: number, wz: number) => shoreDistance(land, wx - place.x, wz - place.z) };
+      });
+      return lifeNear(x, z, shown, islands, here.flatMap((place) => animalsSeen(swimming.get(place.key), place.x, place.z)), factor);
+    });
+  }, [lookForLife, swimming]);
   // Without the 3D scene there is nothing to swim in: an arrival is done at once.
   const now = moments?.now ?? null, onArrived = moments?.onArrived;
   useEffect(() => {
@@ -543,7 +566,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     content: <>
       {!loading && <MarineSwimmers models={models ?? NO_MODELS} active={active} unseen={picture.unseen} level={level} tapScale={explorer?.tapScale} shape={shapeFor(place.habitat)} upcoming={comingNext[i]}
         world={places.length > 1 ? { islands: places.map(({ x, z, habitat: shores }) => ({ x, z, habitat: shores })), index: i, reach: explorer?.reach } : undefined}
-        explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }}
+        explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }} swimming={explorer ? { all: swimming, key: place.key } : undefined}
         residents={preview
           ? (i === 0 ? visitors.map((s) => ({ ...s, id: s.model, onPress: () => onInspect(s.model) })) : [])
           : here.map((s) => ({ ...s, id: s.species.id, onPress: () => router.push(`/species/${s.species.id}`) }))}

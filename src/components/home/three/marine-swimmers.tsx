@@ -4,7 +4,7 @@ import type { Group } from 'three';
 import type { IslandShape } from '@/lib/island-outline';
 import { GROUP_BUDGET, groupSizes } from '@/lib/marine-groups';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion, type ShownView } from '@/lib/marine-motion';
-import { islandShown, type ShownWater } from '@/lib/explorer-view';
+import { islandShown, seenAt, type ShownWater } from '@/lib/explorer-view';
 import { runSliced } from '@/lib/slices';
 import type { OceanIsland } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
@@ -84,6 +84,24 @@ export const QUICK_EMERGE_SECONDS = .6;
 const PREPARE_AFTER_MS = 4000, PREPARE_SLICE_MS = 6;
 
 /**
+ * Where each of an island's animals drawn now (not faded into a dive) is seen in the ocean (world x, and the depth at the water's level it
+ * shows at: seenAt), and how far its body reaches; the tuna school's middle too. For the explorer's zoom toward life (lifeNear), asked only
+ * when a zoom is (it makes a list).
+ */
+export function animalsSeen(motion: MarineMotion | undefined, placeX: number, placeZ: number) {
+  const seen: { x: number; z: number; r: number }[] = [];
+  if (!motion) return seen;
+  for (const { model, lane } of motion.swimmers) {
+    const pose = motion.get(lane), dive = motion.dive(lane);
+    if (!pose || dive.opacity < .5) continue;
+    seen.push({ x: placeX + pose.x, z: placeZ + seenAt(pose.z, pose.y + dive.y), r: MOVEMENT[model]?.halfLength ?? .5 });
+  }
+  const hit = motion.school?.hitArea;
+  if (hit) seen.push({ x: placeX + hit.x, z: placeZ + seenAt(hit.z, hit.y), r: .8 });
+  return seen;
+}
+
+/**
  * The simulation's options in the explorer (createMarineMotion's `frameZ`, `focus` and `view`): its own taller frame, centred on the island
  * as its camera is (no card focus), and what its camera shows, at a body's height, in the island's own frame. Home's card passes none.
  */
@@ -99,8 +117,10 @@ function explorerOptions(explorer: { frameZ: number; shows?: () => ShownWater; x
  * The animals and the tuna school. A species that swims in a group (marine-groups.ts) is drawn as
  * several animals, all opening its one page; `onSchoolPress` makes the school one tap target too.
  */
-export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, unseen = false, upcoming }: {
+export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, swimming, unseen = false, upcoming }: {
   residents: Resident[]; models: MarineModels; active: boolean; level?: number; onSchoolPress?: () => void;
+  /** Where the explorer keeps every island's swimming, by island (`key`), to find its animals when it zooms toward life (sanctuary-scene.tsx). */
+  swimming?: { all: Map<string, MarineMotion>; key: string };
   /**
    * The explorer's (full screen, a camera of its own with no haze; Home's card leaves it out): the taller frame its animals keep to
    * (`frameZ`, explorerFrameZ in explorer-view.ts), what its camera shows of the water now (`shows`, world units: arrivals and departures
@@ -200,6 +220,13 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   const [, redraw] = useState(0);
   const roster = useRef(motion.version);
   useEffect(() => { motion.setLevel(level); }, [motion, level]);
+  // The explorer's list of every island's swimming (for zooming toward life) has this one's while it swims.
+  const all = swimming?.all, key = swimming?.key;
+  useEffect(() => {
+    if (!all || key === undefined) return;
+    all.set(key, motion);
+    return () => { if (all.get(key) === motion) all.delete(key); };
+  }, [all, key, motion]);
   // How far the explorer's water reaches changes with its window, never the animals.
   const reach = JSON.stringify(world?.reach ?? null);
   useEffect(() => { motion.setReach(JSON.parse(reach) ?? undefined); }, [motion, reach]);
