@@ -26,7 +26,7 @@ import { EXPLORER_REACH } from '@/lib/seabed-bake';
 import { habitatsOf } from '@/lib/seabed-depth';
 import type { MarineModels } from './three/marine-loader';
 import { useSceneActive, useSceneVisible } from '@/hooks/use-scene-active';
-import type { WaterReach } from '@/lib/explorer-view';
+import { explorerFrameZ, type ShownWater, type WaterReach } from '@/lib/explorer-view';
 import { HOME_SHORE, type Habitat } from '@/lib/home';
 import { shapeFor } from '@/lib/island-outline';
 import { useOceanPaused } from '@/lib/ocean-pause';
@@ -165,6 +165,11 @@ export type ExplorerScene = {
   reach: WaterReach;
   /** Look closely at a point on the water (x, z): ease over and in to at least `zoom`. */
   focus: (x: number, z: number, zoom: number) => void;
+  /**
+   * What its camera shows of the water now (shownWater in explorer-view.ts: its middle and half its width and depth, world units), read
+   * as the animals need it: a newcomer swims in from out of it, or rises into view out of the deep where it lives when nowhere near is out of it.
+   */
+  shows?: () => ShownWater;
   /** Where the camera is: the islands (their keys) nearest it first, and how many are in or near the view. What is built first, and when the camera nears another. */
   near?: () => { order: readonly string[]; near: number };
   /**
@@ -531,6 +536,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     content: <>
       {!loading && <MarineSwimmers models={models ?? NO_MODELS} active={active} unseen={picture.unseen} level={level} tapScale={explorer?.tapScale} shape={shapeFor(place.habitat)} upcoming={comingNext[i]}
         world={places.length > 1 ? { islands: places.map(({ x, z, habitat: shores }) => ({ x, z, habitat: shores })), index: i, reach: explorer?.reach } : undefined}
+        explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }}
         residents={preview
           ? (i === 0 ? visitors.map((s) => ({ ...s, id: s.model, onPress: () => onInspect(s.model) })) : [])
           : here.map((s) => ({ ...s, id: s.species.id, onPress: () => router.push(`/species/${s.species.id}`) }))}

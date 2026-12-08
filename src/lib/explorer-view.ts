@@ -1,4 +1,4 @@
-import { oceanScale, VIEW_ZOOM, WORLD } from './steering';
+import { oceanScale, VIEW_ZOOM, WORLD, worldFor } from './steering';
 
 /**
  * The island explorer's camera (src/app/explore.tsx): the island camera's angle (SCENE_CAMERA in
@@ -78,6 +78,47 @@ export const EXPLORER = {
    */
   pinchFloor: 12,
 };
+
+/**
+ * How far up and down from its island's middle the explorer's animals may swim (units: the frame's half-height, createMarineMotion's
+ * `frameZ`). The explorer has no haze, so its frame is taller than the card's (whose top and bottom fade into the haze): 1.3 times the
+ * level's, but never taller than the last level's, which keeps every island's water its own. The islands lie 12.4 units apart up and
+ * down the archipelago (ISLAND_PLACES), and two last-level frames reach 11.35 of that, so neighbours' frames never meet and the bank's
+ * cays stay outside every frame (archipelago.test.ts, banks.test.ts, explorer-frame.test.ts). At every level that is the last level's
+ * height: the first level's frame gains a fifth, the last's nothing.
+ */
+export function explorerFrameZ(level: number) {
+  return Math.min(1.3 * worldFor(level).z, worldFor(6).z);
+}
+
+/**
+ * The camera's slant (explorer-camera.tsx: it looks down from 12 units above and 6 toward the viewer): a point `h` units higher is seen
+ * where one at the water's level is, `h` times this farther toward the viewer.
+ */
+const SLANT = 6 / 12.15;
+
+/** What the screen shows of the water now (world units): its middle at the water's level (x, z) and half its width (`halfX`) and depth (`halfZ`). */
+export type ShownWater = { x: number; z: number; halfX: number; halfZ: number };
+
+/** What a view shows of the water (written into `out`, which is returned: it is asked every step while an animal swims off). */
+export function shownWater(frame: ExplorerFrame, view: ExplorerView, out: ShownWater = { x: 0, z: 0, halfX: 0, halfZ: 0 }): ShownWater {
+  out.x = view.x; out.z = view.z;
+  out.halfX = Math.max(1, frame.width) / (2 * view.zoom);
+  out.halfZ = Math.max(1, frame.height) * EXPLORER.depthStretch / (2 * view.zoom);
+  return out;
+}
+
+/**
+ * The same seen by an island's animals (createMarineMotion's `view`, ShownView in marine-motion.ts): in the island's own frame (its
+ * middle at (`placeX`, `placeZ`)), at world height `y`, where a body really is (one higher up shows nearer the top of the screen, so the
+ * water shown at its height reaches that much farther toward the viewer). Written into `out`.
+ */
+export function islandShown(water: ShownWater, placeX: number, placeZ: number, y: number, out: { x: number; top: number; bottom: number; cx: number }) {
+  const lift = SLANT * (y + .15), middle = water.z - placeZ + lift;
+  out.cx = water.x - placeX; out.x = water.halfX;
+  out.top = middle - water.halfZ; out.bottom = middle + water.halfZ;
+  return out;
+}
 
 /** A box on the water (world units, from x0 to x1 and z0 to z1). */
 type Box = { x0: number; x1: number; z0: number; z1: number };

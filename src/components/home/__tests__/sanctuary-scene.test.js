@@ -439,3 +439,28 @@ test('a reef animal whose turn ends leaves its rock in place while it is away, f
     jest.useRealTimers();
   }
 });
+test('in the explorer each island’s animals keep to its taller frame, centred on the island as its camera is, and a newcomer swims in from out of what the screen shows', async () => {
+  const { explorerFrameZ } = jest.requireActual('@/lib/explorer-view');
+  const { worldFor } = jest.requireActual('@/lib/steering');
+  useMarineModels.mockReturnValue({ models: { 'great-white-shark': {}, 'reef-manta': {} }, failed: false, retry: jest.fn() });
+  const motionOf = (model) => root.root.findAllByType('swimmer').find((s) => s.props.model === model).props.motion;
+  // Home's card: the level's own frame, centred where its camera shows the swimming.
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} />); });
+  expect(motionOf('great-white-shark').ocean.world.z).toBeCloseTo(worldFor(1).z, 9);
+  expect(motionOf('great-white-shark').ocean.world.cz).toBeGreaterThan(0);
+  await act(async () => root.unmount());
+  // The explorer, looking at a small patch of water by the island (world units).
+  const shows = jest.fn(() => ({ x: 0, z: 0, halfX: 2.5, halfZ: 2.5 }));
+  const explorer = exploring({ pictureKey: undefined, shows });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} explorer={explorer} />); });
+  const motion = motionOf('great-white-shark');
+  expect(motion.ocean.world).toEqual({ x: worldFor(1).x, z: explorerFrameZ(1), cz: 0 });
+  // Another species logged: it swims in from out of what the screen shows, judged where it is (at its height the patch reaches a little nearer).
+  shows.mockClear();
+  await act(async () => root.update(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark'), logged('reef-manta', 'ray')]} explorer={explorer} />));
+  expect(shows).toHaveBeenCalled();
+  const lane = root.root.findAllByType('swimmer').find((s) => s.props.model === 'reef-manta').props.lane;
+  expect(motion.arrival(lane).stage).toBe('entering');
+  const start = motion.get(lane);
+  expect(Math.abs(start.x) > 2.5 || Math.abs(start.z) > 2.5).toBe(true);
+});

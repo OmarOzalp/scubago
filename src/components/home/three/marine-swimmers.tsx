@@ -3,7 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { Group } from 'three';
 import type { IslandShape } from '@/lib/island-outline';
 import { GROUP_BUDGET, groupSizes } from '@/lib/marine-groups';
-import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion } from '@/lib/marine-motion';
+import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion, type ShownView } from '@/lib/marine-motion';
+import { islandShown, type ShownWater } from '@/lib/explorer-view';
 import { runSliced } from '@/lib/slices';
 import type { OceanIsland } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
@@ -83,11 +84,29 @@ export const QUICK_EMERGE_SECONDS = .6;
 const PREPARE_AFTER_MS = 4000, PREPARE_SLICE_MS = 6;
 
 /**
+ * The simulation's options in the explorer (createMarineMotion's `frameZ`, `focus` and `view`): its own taller frame, centred on the island
+ * as its camera is (no card focus), and what its camera shows, at a body's height, in the island's own frame. Home's card passes none.
+ */
+function explorerOptions(explorer: { frameZ: number; shows?: () => ShownWater; x: number; z: number } | undefined) {
+  if (!explorer) return {};
+  const { frameZ, shows, x, z } = explorer;
+  // (one answer, written over: an animal swimming off asks every step)
+  const seen = { x: 0, top: 0, bottom: 0, cx: 0 };
+  return { frameZ, focus: 0, ...(shows ? { view: (y: number): ShownView => islandShown(shows(), x, z, y, seen) } : {}) };
+}
+
+/**
  * The animals and the tuna school. A species that swims in a group (marine-groups.ts) is drawn as
  * several animals, all opening its one page; `onSchoolPress` makes the school one tap target too.
  */
-export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, unseen = false, upcoming }: {
+export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, unseen = false, upcoming }: {
   residents: Resident[]; models: MarineModels; active: boolean; level?: number; onSchoolPress?: () => void;
+  /**
+   * The explorer's (full screen, a camera of its own with no haze; Home's card leaves it out): the taller frame its animals keep to
+   * (`frameZ`, explorerFrameZ in explorer-view.ts), what its camera shows of the water now (`shows`, world units: arrivals and departures
+   * are judged against it), and where this island's middle is in the ocean (`x`, `z`). Read when a simulation starts, as `world` is.
+   */
+  explorer?: { frameZ: number; shows?: () => ShownWater; x: number; z: number };
   /** The species that comes on at this island's next turn, if any: its water is worked out ahead (`prepare`). */
   upcoming?: { model: MarineMember['model']; speciesId: string } | null;
   /** The scene isn't on show yet (Home's picture of it still covers it): an animal joining is simply there, rather than swimming in. */
@@ -115,8 +134,8 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   const waiting = arrivals?.waiting ?? [];
   const schoolPending = waiting.some((id) => schoolSpecies.includes(id));
   const holdable = schoolPending && !arrivals?.visible && !arrivals?.instant;
-  // The islands are read only when a simulation starts, like who is waiting: the same islands in the same places keep it.
-  const places = world ? JSON.stringify({ islands: world.islands, index: world.index }) : '';
+  // The islands are read only when a simulation starts, like who is waiting: the same islands in the same places (and the same explorer's frame) keep it.
+  const places = world || explorer ? JSON.stringify({ islands: world?.islands, index: world?.index, frameZ: explorer?.frameZ, shown: !!explorer?.shows }) : '';
   /** What the simulation has of each species: its lane, model and group size, and whether it was sent off at the end of its turn. */
   type Joined = { lane: number; model: MarineMember['model']; group: number; leaving: boolean };
   // The animals the scene may have so far: one more with each step (staging.tsx), the swimming itself starting with none, so that no
@@ -132,7 +151,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     const joined = new Map<string, Joined>(present.map((r, i) => [r.id, { lane: r.lane, model: r.model, group: sizes[i], leaving: false }]));
     const members = present.map((r, i): MarineMember => ({ model: r.model, lane: r.lane, group: sizes[i], speciesId: r.id }));
     const arriving = present.filter((r) => waiting.includes(r.id)).map((r) => r.lane);
-    const motion = createMarineMotion(members, level, { school, seed: SEED, leap: LEAP, arriving, shape, world });
+    const motion = createMarineMotion(members, level, { school, seed: SEED, leap: LEAP, arriving, shape, world, ...explorerOptions(explorer) });
     // A new tuna brings the whole school in, from out of sight (only ever before the scene is shown).
     if (holdable) motion.holdSchool(aspect);
     // Those on the island whose models are still loading (`late`), and those of them that came on show emerging (`emerging`, their lanes).

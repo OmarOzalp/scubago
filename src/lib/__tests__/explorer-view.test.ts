@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { ISLAND_PLACES } from '../archipelago';
-import { clampView, createExplorer, EXPLORER, islandView, nearestIsland, overview, panBy, panLimit, stretchZoom, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger } from '../explorer-view';
+import { clampView, createExplorer, EXPLORER, explorerFrameZ, islandShown, islandView, nearestIsland, overview, panBy, panLimit, shownWater, stretchZoom, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger } from '../explorer-view';
 import { oceanScale, WORLD } from '../steering';
 
 const PHONE: ExplorerFrame = { width: 390, height: 844, level: 1 };
@@ -571,4 +571,44 @@ test('a finger on the screen is touching, from the first one down until the last
   explorer.touch([{ id: 3, x: 0, y: 0 }], 64);
   explorer.touch([], 70, true);
   expect(explorer.touching).toBe(false);
+});
+
+test('what the screen shows, as an island\'s animals are told it, is what the camera draws: at every height, from any island', () => {
+  // The camera (explorer-camera.tsx) from (x, 12, z + 6) looking at (x, -.15, z): a point's place on screen (points from the middle, y down),
+  // from its offset from the point looked at along the screen's right and up.
+  const L = Math.hypot(12.15, 6), up = { y: 6 / L, z: -12.15 / L };
+  const onScreen = (view: ExplorerView, x: number, y: number, z: number) => ({ x: (x - view.x) * view.zoom, y: -((y + .15) * up.y + (z - view.z) * up.z) * view.zoom });
+  const rand = random(7);
+  for (const frame of [{ ...PHONE, islands: Object.values(ISLAND_PLACES) }, { ...TABLET, islands: Object.values(ISLAND_PLACES) }]) {
+    const range = zoomRange(frame), water = { x: 0, z: 0, halfX: 0, halfZ: 0 }, out = { x: 0, top: 0, bottom: 0, cx: 0 };
+    for (let n = 0; n < 400; n++) {
+      const view = clampView(frame, { x: (rand() - .5) * 10, z: (rand() - .5) * 60, zoom: range.min * (1 + rand() * 5) });
+      expect(shownWater(frame, view, water)).toBe(water);
+      const [px, pz] = frame.islands[n % frame.islands.length], y = -1.5 + rand() * 2.5;
+      const shown = islandShown(water, px, pz, y, out);
+      expect(shown).toBe(out);
+      // A point in the island's own frame inside what it is told is on screen, and one outside it is off, whichever edge.
+      for (let i = 0; i < 8; i++) {
+        const lx = shown.cx + (rand() * 2 - 1) * shown.x * 1.3, lz = shown.top + (shown.bottom - shown.top) * (rand() * 1.6 - .3);
+        const told = Math.abs(lx - shown.cx) <= shown.x && lz >= shown.top && lz <= shown.bottom;
+        const drawn = onScreen(view, px + lx, y, pz + lz), seen = Math.abs(drawn.x) <= frame.width / 2 + 1e-6 && Math.abs(drawn.y) <= frame.height / 2 + 1e-6;
+        expect(seen).toBe(told);
+      }
+      // Its edges are the screen's edges.
+      expect(Math.abs(onScreen(view, px + shown.cx + shown.x, y, pz + shown.top).x)).toBeCloseTo(frame.width / 2, 6);
+      expect(onScreen(view, px + shown.cx, y, pz + shown.top).y).toBeCloseTo(-frame.height / 2, 6);
+      expect(onScreen(view, px + shown.cx, y, pz + shown.bottom).y).toBeCloseTo(frame.height / 2, 6);
+    }
+  }
+});
+
+test('the explorer\'s animals keep to the last level\'s frame height at every level: taller than the level\'s own, never taller than the last level\'s', () => {
+  for (let level = 1; level <= 6; level++) {
+    expect(explorerFrameZ(level)).toBeLessThanOrEqual(WORLD.z * oceanScale(6) + 1e-12);
+    expect(explorerFrameZ(level)).toBeGreaterThanOrEqual(WORLD.z * oceanScale(level));
+    expect(explorerFrameZ(level)).toBeLessThanOrEqual(1.3 * WORLD.z * oceanScale(level));
+  }
+  // The first level's a fifth taller than its own; the last's its own.
+  expect(explorerFrameZ(1) / (WORLD.z * oceanScale(1))).toBeCloseTo(1.2, 2);
+  expect(explorerFrameZ(6)).toBe(WORLD.z * oceanScale(6));
 });
