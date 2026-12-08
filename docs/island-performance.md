@@ -1520,12 +1520,17 @@ those reports.
 
 Home's card and the explorer drew at a fixed 1.25 pixels a point on the web (the governor scaling that down further), soft on a phone's
 browser at 2. They now start, as on a phone, at the screen's own ratio up to 2 (`webDpr` in `three/scene-canvas.tsx`: never below 1 pixel a
-point), and the quality governor's GPU ladder steps them down 2 -> 1.75 -> 1.5 -> 1.25 as it does a phone's GL view. A ratio a screen gives
-(/inspect's 1.25) is kept as it was. `EXPO_PUBLIC_WEB_DPR` pins one (restart Metro with `--clear`), scaled by the governor's share of 2 as the
-fixed 1.25 was: the harness builds set `EXPO_PUBLIC_WEB_DPR=1.25`, so A/B runs draw the same pixels as builds before this
-(`scene-canvas-web.test.js` pins both). On a desktop screen at 1 the canvas is now 1 pixel a point, not 1.25.
+point), and the quality governor's GPU ladder steps them down 2 -> 1.75 -> 1.5 -> 1.25 as it does a phone's GL view. On a touch screen's
+browser (a coarse pointer: a phone's or a tablet's) no higher than 1.5 (`TOUCH_WEB_DPR`), until a phone browser's /perf run shows 2 is
+affordable there: at 2 a phone fills 2.56 times the old 1.25's pixels, and the governor steps a rung down only after seconds of slow frames
+(measured below: 46 s and more on SwiftShader); at 1.5, 1.44 times. A computer's screen (a fine pointer) draws at up to 2. A ratio a screen
+gives (/inspect's 1.25) is kept as it was. `EXPO_PUBLIC_WEB_DPR` pins one (restart Metro with `--clear`), scaled by the governor's share of 2
+as the fixed 1.25 was: the shared harness's `build.sh` sets `EXPO_PUBLIC_WEB_DPR=1.25` (`=0` for the screen's own), so A/B runs draw the
+same pixels as builds before this (`scene-canvas-web.test.js` pins all three). On a desktop screen at 1 the canvas is now 1 pixel a point,
+not 1.25.
 
-Measured on the web export (SwiftShader, the demo log, a 390 x 844 phone at 2x, the governor on, nothing pinned): Home's drawing buffer is
+Measured on the web export before the touch cap (SwiftShader, the demo log, a 390 x 844 phone at 2x, the governor on, nothing pinned, a
+fine pointer: Playwright's default): Home's drawing buffer is
 780 x 724 for a 390 x 362 card at once (2 a point); SwiftShader cannot keep up, so the governor took two rungs at once at 13.3 s (to 1.75 without
 caustics) and the last at 17.4 s, and by 18 s the buffer was 487 x 452 (1.25), as on the slowest phone. The explorer opened at 2 (780 x 1526 for
 390 x 763) and was still at 2 after 46 s (it took 22 s to build under that load, and the governor judges nothing while a scene builds); by
@@ -1535,14 +1540,18 @@ caustics) and the last at 17.4 s, and by 18 s the buffer was 487 x 452 (1.25), a
 
 What changed for the phone in the explorer (docs/island-explorer.md has the rest):
 
-- **Its animals' frame** is the last level's height at every level (`explorerFrameZ`), and they are told what the screen shows (`view`, one
-  object written over, read only as an animal arrives or swims off). Neither is a per-frame cost. The water each body keeps to is the same
-  whatever the frame (marine-view.test.ts), so no field is built differently, but a frame that reaches farther up and down the chain takes the
-  biggest bodies to its bound over the bank's shallow saddle more often: `SWIM_SCENE=explorer npm run verify:swim` (new: each island among the
-  other four, their land and the bank's cays and rocks counted as land) finds 92 samples clipped and 139 on land at 60 steps a second, 84 and
-  140 at 30, 81 and 156 at 20, against 46 and 137 with the explorer as it was (120 s sweeps of every model, about 1.1 million samples each; at
-  most 0.5 units deep). Home's sweep is unchanged: 0 clipped, 0 on land, 0 grazing at 60, 30 and 20.
+- **Its animals' frame** is the level's, clamped from level 3 on to 5.04 units up and down so that two neighbours' animals, held out to 1.13
+  of it at most, never share water (`explorerFrameZ`, `EXPLORER_WATERS`), and they are told what the screen shows (`view`, one object written
+  over, read only as an animal arrives or swims off). Neither is a per-frame cost. The water each body keeps to is the same whatever the frame
+  (marine-view.test.ts), so no field is built differently. `SWIM_SCENE=explorer npm run verify:swim` (each island among the other four, their
+  land and the bank's cays and rocks counted as land) finds 2 samples clipped (in a sweep's first second) and 90 on land at 60 steps a second,
+  4 and 88 at 30, 4 and 96 at 20 (120 s sweeps of every model, about 1.1 million samples each). The last level's height at every level, first
+  built, took the biggest bodies over the bank's shallow saddle: 92 and 139 at 60, 84/140 at 30, 81/156 at 20; the explorer as it was at
+  `0423ec4`, 46 and 137 at 60. The rest on land is bodies held at the frame's side passing the bank's rocks past its corners. Home's sweep is
+  unchanged: 0 clipped, 0 on land, 0 grazing at 60, 30 and 20.
 - **Zooming toward life** reads each island's animals only when + or a double tap asks (a list of 10-20 places), never per frame.
+- **Opening from Home's card** reads the card's place once, as it is tapped (`getBoundingClientRect`), and holds the explorer's camera there
+  for 0.3 s before it eases: nothing per frame beyond the eased move every button already makes.
 - **The window less the demo banner**: the explorer's canvas on a phone with the banner is 390 x 763, not 390 x 844 with its bottom off the
   screen: 10% fewer pixels drawn there.
 
