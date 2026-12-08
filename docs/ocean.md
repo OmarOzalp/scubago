@@ -26,11 +26,21 @@ open water. The shelf width varies around the coast (`shelfVariation`), so the
 shallows follow the island's geology instead of forming a perfect ring.
 
 **Color.** Water color goes from `shallow` to `mid` to `deep` with depth
-(`shoreDepthRange`). The seabed's sand fades into that color as the water deepens
-(`seabedVisibility`), which produces the turquoise halo around the island. The
+(`shoreDepthRange`). Home's island is a jewel sea: luminous aqua shallows
+(`#3ED8CE`), a cerulean drop-off (`#1C9AC2`) and a deep sapphire offshore (`#0E6190`),
+dark enough for the animals to stand out on and still a touch tealer than the
+Volcanic Pinnacle's cobalt, so each island's water stays its own. The seabed's sand
+is seen through the water's own hue (`absorption`, Beer-Lambert: each colour fades
+by its share of the water's shallow colour per unit of depth, red first;
+`waterAbsorption` works each water's out on the CPU into `uOceanRegionAbsorb`, and the
+lite map bakes the same), so the lagoon glows a saturated aqua instead of a milky
+mint, then fades into the water's colour as the water deepens (`seabedVisibility`),
+which produces the turquoise halo around the island. The
 seabed is a low-poly radial terrain drawn first, without depth testing. Its
 geometry adds relief and facet light, but it can never hide an animal, even one
-diving below the modeled floor.
+diving below the modeled floor. A steep facet (the Coral Reef's outer wall) fades by
+the water's true depth over it rather than the depth map's, so the wall falls evenly
+into the blue with no pale streaks down it.
 
 **Surface layer.** The surface itself is mostly clear (`opacity`: 0.16 in the
 shallows, 0.3 over deep water) and uses premultiplied blending, so what is below
@@ -40,7 +50,15 @@ stays visible. It adds:
 - soft sun highlights on only the few facets tilted toward the sun (`specular`);
 - a thin, broken foam line at the waterline (`foam`).
 
-The top and bottom of the view haze into the card color (`edgeFade`).
+Out over deep water, where the animals swim, the facets and glints calm by up to 55%
+(`deepCalm`, from 1.2 to 2.6 deep; lite reads the depth from its baked opacity), so
+the sea behind them is a quiet backdrop rather than a field of shards as busy as they are.
+
+The top and bottom of the view haze into the card color (`edgeFade`): only the outer
+15% at each end (from .70 of the way to the edge), easing in, a quarter of it halfway
+and all of it at the edge (`hazeAt` on the CPU, `hazeGLSL` in every shader that hazes),
+so the bands are short and have no line where they begin. Animals take only 60% of it
+(`underwater.hazeShare`), so they stay in sight round the whole island.
 
 **Animals.** Swimmers render inside `SanctuaryEnvironment` and read the same
 uniforms through `OceanContext`. Each vertex measures its depth below the moving
@@ -48,7 +66,10 @@ surface. Deeper parts take on more of the water color (`underwater.tintStrength`
 `visibility`, `clearDepth`) and lose saturation (`desaturation`), and a small
 refraction offset follows the wave slope (`distortion`), read at the animal's own middle so the
 whole animal shifts together: read at each vertex, a long whale's body bent with every passing
-wave, which showed close up in the explorer. A diving animal
+wave, which showed close up in the explorer. The slope is worked out once a draw on the CPU
+(`waveSlope`, the twin of the shaders' `oceanSlope`, in each animal mesh's `onBeforeRender`)
+into a per-animal uniform, rather than by every vertex (four cosines each, the same number
+every time). A diving animal
 first sinks into the blue, then fades head first. Pitch follows the animal's
 actual rise and fall, and its gentle vertical drift runs on its own clock,
 separate from the waves.
@@ -81,6 +102,50 @@ blue as a rounded form. The rim is mixed in, never added, and weakens in murkier
 The close-up (no water) has the light and the sheen but no rim. The reef's rocks, coral
 and wreck share the animals' program with a look of 0, which leaves them plain diffuse.
 
+In the water the sheen and the rim follow a key light of their own (`ANIMAL_KEY`, high and
+to the back left) rather than the island's sun, which is only 19° off the camera's axis:
+every back has one bright edge and one dark edge (the rim squared, its dark side .55), and
+the sheen slides along it rather than sitting as a dot in its middle; the back's own 12%
+darkening is dropped there. The close-up's program (`marine-animal-v1`) is untouched.
+The key light in view space is a uniform (`uOceanKey`), worked out on the CPU once a frame
+by the ocean's first layer (the seabed, or the lite backdrop, drawn before any animal:
+`animalKeyInView`), not at every pixel of every animal.
+
+**Vivid animals.** Three things make the animals pop out of the darker sea:
+
+- *The unveil.* The surface layer veils whatever is under it in about a third of the
+  water's colour. An animal's shader lays on beforehand 60% of what that layer will take
+  away (`underwater.unveil`, after its colour conversion: `(c - v S) / (1 - v)`), with the
+  surface's colour and opacity over that animal worked out on the CPU before each draw
+  (`surfaceOver`: the depth map read as the shaders read it, clearing at the waterline as
+  the surface does, with nothing made), so a shark over the drop-off and an octopus in the
+  lagoon each take back exactly their own patch of veil.
+  It waits on the depth below the surface (`smoothstep(0, .03, depth)`), so a leaping
+  dolphin, a breathing whale's back or a fin above the surface (the surface layer is depth
+  tested and does not cover them) keeps its true colour with no halo; less of it in the
+  haze, none for props. Lite has no surface layer: it lays 40% of its own veil on an
+  animal instead of 85% (props keep 85%). The tuna school takes back the open water's.
+- *A grade per model* (`GRADE` in `animal-shading.ts`, beside `SHEEN`): saturation,
+  contrast about the model's own back (the up-facing surface by area, as the camera sees
+  it), brightness, and how much of the water's own colour it takes with depth (its share
+  of the tint: 1 all of it). Paler grey sharks, the humpback and the orca take 1.25
+  contrast and 1.12 brightness; slate-backed sharks 1.1 and 1.5; the whale shark, whose
+  back is as dark as the deep water, 1.1 and 2.7; the manta and the sperm whale 1.25 and
+  1.15; the colourful fish and turtles 1.15 to 1.25 saturation and .7 of the water's tint,
+  so their colour keeps its hue deeper down. A grade only, never a recolour, so the field
+  guide's markings stay true. A reef animal's colour states (reef-life.ts) go on top of it
+  and keep their own average shade. (Less of the tint does not part a dark back from the
+  water: at an animal's depth the tint is a paler blue than the deep water seen from
+  above, so it only darkens it toward the water's shade. Light does.)
+- *A share of the haze* (60%) and the key light's rim, above.
+
+**The crest.** The Coral Reef's crest is a living mottle: two browns of reef rock with
+lime, ochre, rose and violet patches broad enough to keep their colour at the card's size
+(`reefCrest.coral`; rose and violet from one noise). Standing proud of the bottom just
+under the surface, the coral takes a quarter of the water's colour the sand at its depth
+takes (`reefCrest.clear`). The lite map bakes the same mottle (the same noise and stops,
+averaged over each texel at 3 by 3 points), not a colour picked at random per texel.
+
 **Shadows.** Animals over the lagoon and the shelf cast a soft oval of shade on the
 sand where the sun throws it (`marine-shadow.ts`, `marine-shadows.tsx`): darkest and
 tightest for one lying on the bottom (the octopus, the cuttlefish), paler, wider and
@@ -93,10 +158,27 @@ the page show through and paled it). Full quality only.
 **Cost.** The ocean adds two draw calls, the surface (about 3,900 triangles) and
 the seabed (about 4,600). Waves are evaluated per vertex, and reflection and foam
 break-up are per vertex too. Each surface or seabed pixel does one depth-map
-lookup, one facet normal and a few blend terms, plus the caustics' seven sines at full
-quality. There are no render targets, screen reads or post-processing. Animals add no
-draw calls for their light or caustics; their shadows add one per island, and none while
-no animal is over shallow water or the island is out of view.
+fetch, one facet normal and a few blend terms, plus the caustics' seven sines at full
+quality. The seabed works out the coral's four noises only where there is coral, and the
+caustics only under water shallower than three times their fade depth. There are no
+render targets, screen reads or post-processing. Animals add no
+draw calls for their light, caustics, unveil or grade; their shadows add one per island, and none while
+no animal is over shallow water or the island is out of view. Their refraction and the
+surface over them are worked out once a draw on the CPU (a few cosines and one depth-map
+read an animal), not per vertex or per pixel.
+
+**Kept pictures.** The pictures of Home's card and the explorer's opening view kept from
+one launch to the next (`home-start.ts`) carry the look they were taken with
+(`SCENE_LOOK`); a picture of another look is dropped as it is read, so an update that
+changes the scene's colours or framing opens straight on the new look. Raise
+`SCENE_LOOK` whenever the scene's still changes. The bundled starter picture
+(`assets/images/starter-island.jpg`, `scripts/make-starter-picture.mjs`) is made again from
+the merged build once the framing settles. Until it is, a first launch on the first level
+(and every launch whose kept picture was dropped) opens on the old pastel starter picture
+and cross-fades into the darker sea: making it again from the merged wave-1 build is a step
+before shipping, not optional. The darker sea also makes the top and bottom haze read as a
+pale band, and the zoomed explorer's crest shows broad flat facets of its colours: both
+are for the owner to judge on phone captures.
 
 ## Islands in one ocean
 
@@ -159,7 +241,8 @@ keeps the palette, halo, waves and animal tinting, but:
 - the static seabed and water colors are baked into one texture per level, and the ocean is
   drawn as a single opaque layer over the wave lattice;
 - facet shading is held flat per triangle and highlights are evaluated per vertex;
-- animals skip the per-vertex wave math and take the surface tint in their own shader;
+- animals skip the per-vertex wave math and take the surface tint in their own shader
+  (40% of it, where full quality unveils 60% of its separate layer);
 - no caustics and no animal shadows (the animals keep their light, sheen and rim).
 
 On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Force a tier with
@@ -181,6 +264,10 @@ On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Forc
 | Less shore foam | `foam.strength` (0 disables it) | `foam.depth` for the band width |
 | Subtler caustics | `caustics.strength` (0 disables them) | `caustics.depth` to keep them nearer the surface; `caustics.scale` for finer cells |
 | Glossier or duller animals | the species' `SHEEN` (strength, sharpness) in `animal-shading.ts` | `ANIMAL_LOOK` for every other animal; its last term is the rim |
+| Animals that pop more or sit deeper in the water | `underwater.unveil` (keep it near .6, or they sit on the water) | a model's `GRADE` brightness and contrast; `underwater.hazeShare` |
+| A calmer or livelier open sea | `deepCalm.amount` | `facetShading`, `specular.strength` |
+| A more or less saturated lagoon | `absorption` | `palettes.<habitat>.shallow` |
+| A shorter or longer haze | `edgeFade.start` (motion's clear-view bound follows it) | — |
 | Darker or softer shadows | `MARINE_SHADOW.opacity` (`src/lib/marine-shadow.ts`) | `reach` for how high an animal still casts one; `deep` for how deep the water may be |
 
 Keep `specular.tilt` above about three times `specular.spread`. Otherwise flat
@@ -189,9 +276,10 @@ water catches the sun too, and the whole surface washes out.
 ## Verifying
 
 ```sh
-npx jest src/lib/__tests__/ocean.test.ts   # calm, traveling, unsynchronized waves; seabed profile; palettes
+npx jest src/lib/__tests__/ocean.test.ts   # calm, traveling, unsynchronized waves; seabed profile; palettes, absorption, haze, deep calm; the CPU slope against the GLSL
 npm run verify:ocean       # real meshes and depth maps for levels 1–6: budgets, shoaling, depth
-npm run verify:underwater  # every GLB: dive fade orientation, private materials, shared ocean uniforms, the animals' light and caustics
+npm run verify:underwater  # every GLB: dive fade orientation, private materials, shared ocean uniforms, the animals' light, caustics, key light, unveil, grade, haze share and CPU refraction
+npx jest src/components/home/__tests__/home-start.test.js   # kept pictures: dropped when their look is not the current one
 npx jest src/lib/__tests__/marine-shadow.test.ts   # shadows: darker on the bottom, paler and wider higher up, none in the deep
 ```
 

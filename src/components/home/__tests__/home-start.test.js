@@ -32,7 +32,8 @@ afterEach(async () => { await AsyncStorage.clear(); jest.dontMock('expo-file-sys
 test('a first launch has nothing kept; what Home shows is kept and read back at the next launch', async () => {
   expect(await home.readHomeScene()).toBeNull();
   home.rememberHomeScene(3, 'island', ['reef-fish', 'great-white-shark', 'reef-fish']);
-  expect(JSON.parse(await AsyncStorage.getItem(KEY))).toEqual({ level: 3, habitat: 'island', models: ['great-white-shark', 'reef-fish'] });
+  // (stamped with the look of the scene it keeps: SCENE_LOOK)
+  expect(JSON.parse(await AsyncStorage.getItem(KEY))).toEqual({ level: 3, habitat: 'island', models: ['great-white-shark', 'reef-fish'], look: home.SCENE_LOOK });
   // The next launch.
   jest.resetModules();
   const next = require('../home-start');
@@ -142,9 +143,50 @@ test('a first launch straight into the explorer keeps its picture too, and a rec
   expect(first).toEqual(expect.objectContaining({ level: 1, habitat: 'island', models: [] }));
   expect(home.explorerPictureFor(first, '1|a|1|coral-reef|0.46')).toMatch(/^file:\/\/\/documents\/home-island-\d+\.png$/);
   jest.resetModules();
-  await AsyncStorage.setItem(KEY, JSON.stringify({ level: 2, habitat: 'island', models: ['manta'], views: [{ uri: 5, key: 'x' }, 'nonsense', { uri: 'file:///documents/v.png', key: 'k' }] }));
+  await AsyncStorage.setItem(KEY, JSON.stringify({ level: 2, habitat: 'island', models: ['manta'], views: [{ uri: 5, key: 'x' }, 'nonsense', { uri: 'file:///documents/v.png', key: 'k' }], look: home.SCENE_LOOK }));
   const next = require('../home-start');
   const scene = await next.readHomeScene();
   expect(scene.models).toEqual(['manta']);
   expect(scene.views).toEqual([{ uri: 'file:///documents/v.png', key: 'k' }]);
+});
+
+test('pictures kept by an app whose scene looked different are not shown: the island, level and models are kept, the pictures let go of', async () => {
+  // A record from before looks were kept (none), then one of an older look: each opens with no picture and no explorer views.
+  for (const look of [undefined, home.SCENE_LOOK - 1]) {
+    jest.resetModules();
+    files.clear();
+    files.set('file:///documents/home-island-1.png', 'png-old'); files.set('file:///documents/home-island-2.png', 'png-view');
+    await AsyncStorage.setItem(KEY, JSON.stringify({
+      level: 4, habitat: 'island', models: ['manta', 'whale-shark'], picture: { uri: 'file:///documents/home-island-1.png', level: 4, habitat: 'island' },
+      views: [{ uri: 'file:///documents/home-island-2.png', key: '1|a|4|coral-reef|0.46' }], ...(look === undefined ? {} : { look }),
+    }));
+    const next = require('../home-start');
+    const scene = await next.readHomeScene();
+    expect(scene).toEqual({ level: 4, habitat: 'island', models: ['manta', 'whale-shark'], picture: undefined });
+    expect(next.pictureFor(scene, 4, 'island')).toBeNull();
+    expect(next.explorerPictureFor(scene, '1|a|4|coral-reef|0.46')).toBeNull();
+    // Their files are deleted on a phone, and the record is kept without them, in the current look (so the next launch reads it as it is).
+    expect(files.size).toBe(0);
+    expect(await latest()).toEqual({ level: 4, habitat: 'island', models: ['manta', 'whale-shark'], look: next.SCENE_LOOK });
+    // What the card shows still loads at launch: its island, level and models are handed on.
+    const listener = jest.fn();
+    next.onHomeStart(listener);
+    await Promise.resolve(); await Promise.resolve();
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ level: 4, models: ['manta', 'whale-shark'] }));
+  }
+});
+
+test('pictures kept with the current look are shown, and keep their look through the next launch', async () => {
+  files.set('file:///cache/GLView/now.png', 'png-now');
+  await home.rememberHomePicture('file:///cache/GLView/now.png', 2, 'island');
+  files.set('file:///cache/GLView/view.png', 'png-view');
+  jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+  await home.rememberExplorerPicture('file:///cache/GLView/view.png', '1|a|2|coral-reef|0.46');
+  expect((await latest()).look).toBe(home.SCENE_LOOK);
+  jest.resetModules();
+  const next = require('../home-start');
+  const scene = await next.readHomeScene();
+  expect(next.pictureFor(scene, 2, 'island')).toMatch(/^file:\/\/\/documents\/home-island-\d+\.png$/);
+  expect(next.explorerPictureFor(scene, '1|a|2|coral-reef|0.46')).toMatch(/^file:\/\/\/documents\/home-island-\d+\.png$/);
+  expect([...files.keys()].filter((uri) => uri.startsWith('file:///documents/'))).toHaveLength(2);
 });

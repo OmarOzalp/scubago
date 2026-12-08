@@ -23,6 +23,14 @@ export type ExplorerPicture = { uri: string; key: string };
 export type HomeScene = { level: number; habitat: Habitat; models: MarineModel[]; picture?: HomePicture; views?: ExplorerPicture[] };
 /** How many views of the explorer are kept, the last opened first: each is a picture the size of the screen (on the web a data URL held in storage, so fewer). */
 export const KEPT_VIEWS = Platform.OS === 'web' ? 2 : 4;
+/**
+ * The look of the scene the kept pictures show: its colours and its framing. Every record kept carries the look it was kept with, and a
+ * record of another look (or of none: an app from before looks were kept) loses its pictures as it is read, keeping its island, level and
+ * models (so their preload at launch goes on as before): an update that changes how the scene looks then opens straight on the new look,
+ * never on a picture of the old one fading into it. Raise it whenever the scene's still changes (its colours, its light or its framing).
+ * 2: the jewel sea and its unveiled animals, and the card's framing round the island (December 2026).
+ */
+export const SCENE_LOOK = 2;
 
 /** Undefined until storage has answered; null when nothing is kept (a first launch). */
 let kept: HomeScene | null | undefined;
@@ -32,25 +40,37 @@ const listeners = new Set<() => void>();
 const starters: ((last: HomeScene | null) => void)[] = [];
 const changed = () => listeners.forEach((listener) => listener());
 
-function parse(value: string | null): HomeScene | null {
-  if (!value) return null;
+/** A kept record as it is read: the scene (null if nothing is kept or it can't be read) and the pictures it had of another look (SCENE_LOOK). */
+function parse(value: string | null): { scene: HomeScene | null; stale: string[] } {
+  if (!value) return { scene: null, stale: [] };
   try {
-    const scene = JSON.parse(value) as Partial<HomeScene>;
-    if (typeof scene.level !== 'number' || typeof scene.habitat !== 'string' || !Array.isArray(scene.models)) return null;
+    const scene = JSON.parse(value) as Partial<HomeScene> & { look?: unknown };
+    if (typeof scene.level !== 'number' || typeof scene.habitat !== 'string' || !Array.isArray(scene.models)) return { scene: null, stale: [] };
     const picture = scene.picture && typeof scene.picture.uri === 'string' ? scene.picture : undefined;
     const views = Array.isArray(scene.views) ? scene.views.filter((v): v is ExplorerPicture => !!v && typeof v.uri === 'string' && typeof v.key === 'string') : [];
-    return { level: scene.level, habitat: scene.habitat, models: scene.models.filter((m): m is MarineModel => typeof m === 'string'), picture, ...(views.length ? { views } : {}) };
+    const kept = { level: scene.level, habitat: scene.habitat, models: scene.models.filter((m): m is MarineModel => typeof m === 'string') };
+    // Pictures of another look are not shown (nor kept): the island, level and models are.
+    if (scene.look !== SCENE_LOOK) return { scene: { ...kept, picture: undefined }, stale: [picture?.uri, ...views.map((view) => view.uri)].filter((uri): uri is string => !!uri) };
+    return { scene: { ...kept, picture, ...(views.length ? { views } : {}) }, stale: [] };
   } catch {
-    return null;
+    return { scene: null, stale: [] };
   }
 }
 
 /** What Home last showed (read once; null if nothing is kept or it can't be read). */
 export function readHomeScene(): Promise<HomeScene | null> {
   if (!reading) {
-    reading = AsyncStorage.getItem(KEY).then(parse, () => null).then((scene) => {
+    reading = AsyncStorage.getItem(KEY).then(parse, () => ({ scene: null, stale: [] })).then(({ scene, stale }) => {
       // (a scene remembered meanwhile is newer)
-      if (kept === undefined) { kept = scene; changed(); }
+      if (kept === undefined) {
+        kept = scene;
+        changed();
+        // Pictures of an older look are let go of (their files too, on a phone), and the record kept without them.
+        if (scene && stale.length) {
+          store(scene);
+          if (Platform.OS !== 'web') for (const old of stale) discard(old);
+        }
+      }
       return kept ?? null;
     });
     for (const listener of starters.splice(0)) void reading.then(listener);
@@ -87,10 +107,11 @@ export function useHomeScene() {
   return useSyncExternalStore(subscribe, () => kept, () => undefined);
 }
 
+/** Keep `scene`, stamped with the look its pictures show (SCENE_LOOK: every picture kept is taken by this app). */
 function store(scene: HomeScene) {
   kept = scene;
   changed();
-  AsyncStorage.setItem(KEY, JSON.stringify(scene)).catch(() => undefined);
+  AsyncStorage.setItem(KEY, JSON.stringify({ ...scene, look: SCENE_LOOK })).catch(() => undefined);
 }
 
 /** Home's card now shows this island at this level with these animals (their models): kept for the next launch. */

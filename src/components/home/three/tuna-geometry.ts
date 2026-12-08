@@ -4,7 +4,8 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
  * A low-poly tuna for the school, built once at runtime (a few hundred triangles, vertex colors,
  * no textures): a spindle-shaped body with a pointed snout, a slender keeled tail stock, a deeply
  * forked crescent tail, sickle second dorsal and anal fins, long slim pectorals and small finlets.
- * Metallic blue-gray above, a pale iridescent band along the flank, silver below.
+ * Metallic blue above (bright enough to read as blue, not black, against the deep water), a bright
+ * iridescent band along the flank, silver below.
  *
  * Model space matches the other species: snout at z = +0.5, tail tips at z = -0.5, +X on the
  * fish's left, Y up. The school's shader sways everything behind the middle (see school-material.ts).
@@ -13,8 +14,8 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
  * triangles: six sides and fewer rings, no finlets or eyes, which are too small to see there anyway.
  */
 
-const BACK = new Color('#1c3048'), UPPER = new Color('#2f4c6c'), BAND = new Color('#8fa7b8');
-const LOWER = new Color('#c3ced4'), BELLY = new Color('#e6ebed'), FIN = new Color('#243a50');
+const BACK = new Color('#2a5582'), UPPER = new Color('#3b6a96'), BAND = new Color('#b4cbda');
+const LOWER = new Color('#cad6dc'), BELLY = new Color('#e9eef0'), FIN = new Color('#2a4b6e');
 const FINLET = new Color('#b8a55a'), EYE = new Color('#0b1016');
 
 /** Body stations along the fish: z, half-height above and below the midline, half-width, midline height. */
