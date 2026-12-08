@@ -695,9 +695,10 @@ const PASS_SINK = PASS.depth * DIVE_DEPTH;
 /**
  * How far it may sink for what is drawn of it (`reach`, `viewReach`): looked for at `looks` places along the way, every `every` steps
  * while a dive is under way or due within `ahead` seconds; easing up to a deeper reach over a second, and rising back at no more than
- * `fall` units a second (about a breath's rise). Over water no shallower than `crest` (or than where it is drawn now).
+ * `fall` units a second (about a breath's rise). Over water no shallower than `crest` (or than where it is drawn now). In the explorer,
+ * whose frame has no haze at its edges, no farther out than `edge` of it either (or than where it is drawn now): its outer tenth.
  */
-const REACH = { looks: 4, ahead: 3, ease: 1, fall: .5, crest: .5, every: 3 };
+const REACH = { looks: 4, ahead: 3, ease: 1, fall: .5, crest: .5, every: 3, edge: .9 };
 /** How far (units) a body passing deep under another it overlaps on screen keeps below it (`holdUnder`). */
 const UNDER_CLEAR = .3;
 /** The most a leap's run-up turns to line up (rad), and how much nimbler it turns while doing so. */
@@ -1204,19 +1205,21 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * near side toward the bottom of the view. So it sinks no farther than keeps what is drawn of it, from where it is drawn at its swimming
    * height, no nearer the shore than its island clearance (or where it is, if nearer), no nearer the shallows it keeps off than its swimming
    * keeps it, over water no shallower than REACH.crest (the reef's crest, drawn where it is: near the surface; or than where it is drawn now,
-   * if shallower), and inside its clear view (CLEAR_VIEW: none at all outside it). Looked at REACH.looks places along the way.
+   * if shallower), and inside its clear view (CLEAR_VIEW: none at all outside it; in the explorer, whose frame is its clear view, out of
+   * its outer tenth, REACH.edge, unless its swimming has it there already). Looked at REACH.looks places along the way.
    * Nor does it sink down into another animal it is over on screen: it stays FOLLOWER_CLEAR above any body under it there (its own group's
    * aside, which dive one after another), so a pass is always under the others or over them, never through.
    */
   function viewReach(a: Animal) {
     const x = a.x, z = a.z + apparentShift(a.level), under = a.z + a.shift;
-    if (ovalEdge(a, x, z) > 1) return 0;
+    const edge = ovalEdge(a, x, z), outer = card ? 1 : Math.max(REACH.edge, edge);
+    if (edge > 1) return 0;
     const land = Math.min(field.shore(x, z), a.m.islandClearance) - .02, keep = Math.min(a.free(x, under), shallowClearOf(a.hull) * KEEP_OFF_SHALLOWS) - .02;
     const water = Math.min(SURFACE_Y - seabed.floor(x, z), REACH.crest) - .02;
     let reach = 0;
     for (let k = 1; k <= REACH.looks; k++) {
       const s = k / REACH.looks * PASS_SINK / 2;
-      if (field.shore(x, z + s) < land || a.free(x, under + s) < keep || SURFACE_Y - seabed.floor(x, z + s) < water || ovalEdge(a, x, z + s) > 1) break;
+      if (field.shore(x, z + s) < land || a.free(x, under + s) < keep || SURFACE_Y - seabed.floor(x, z + s) < water || ovalEdge(a, x, z + s) > outer) break;
       reach = 2 * s;
     }
     for (const o of everyone) {
