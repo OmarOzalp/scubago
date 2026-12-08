@@ -3,7 +3,6 @@ import { flatSeabed } from '../../test-support/flat-seabed';
 import { shoreDistance, shorePolygons, type IslandShape } from '../island-outline';
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMember } from '../marine-motion';
 import { OCEAN } from '../ocean';
-import { sampleDive } from '../ocean-depth';
 import { oceanScale, smoothstep, viewHeight, type World } from '../steering';
 import type { MarineModel } from '../swimming';
 
@@ -134,9 +133,12 @@ test('each species moves with its own personality', () => {
   expect(whale.bank).toBeLessThan(.1);
   expect(mola.tilt).toBeGreaterThan(.75);
   expect(Math.min(hammer.bank, dolphin.bank)).toBeGreaterThan(white.bank);
-  // The manta rises and falls the most of the sharks and rays; the dolphin most of all (it comes up to breathe).
+  // The manta rises and falls the most of the sharks and rays; the air-breathers most of all (they come up to breathe: the dolphin, and since
+  // the turtles breathe too, the green turtle), each twice as much as any shark or ray.
   expect(manta.drift).toBeGreaterThan(Math.max(whale.drift, tiger.drift, white.drift, hammer.drift));
-  expect(dolphin.drift).toBeGreaterThan(2 * Math.max(...SIX.map((model) => stats[model].drift), hammer.drift));
+  const fish = Math.max(...SIX.filter((model) => !MOVEMENT[model].breathe).map((model) => stats[model].drift), hammer.drift);
+  expect(dolphin.drift).toBeGreaterThan(2 * fish);
+  expect(turtle.drift).toBeGreaterThan(2 * fish);
 });
 
 test('each species keeps its own distance from the island', () => {
@@ -205,18 +207,26 @@ test('smaller, nimbler animals make most of the room', () => {
   expect(moved[1]).toBeGreaterThan(moved[0] * 2);
 });
 
+/** Its height as drawn (a deep pass included: every animal stays in sight through one), and whether it is in sight at all. */
+const drawn = (motion: ReturnType<typeof createMarineMotion>, lane: number) => {
+  const dive = motion.dive(lane);
+  return { y: motion.get(lane)!.y + dive.y, seen: dive.opacity >= .4 };
+};
+
 // (over a flat deep bottom: how the two part in depth when they meet, not how far apart the thin water at the edge of the Coral Reef's
 // shelf, where a whale shark has a third of a unit between its keel and its back, lets them be)
+// Judged where they are drawn (inspect's places, nearer the viewer the deeper they are) and at the heights they are drawn at, a deep pass
+// below the other included: on screen a body passing deep under another is still there.
 test('the visiting whale shark and manta never collide at the same depth', () => {
   const members = [{ model: 'whale-shark' as const, lane: 0 }, { model: 'reef-manta' as const, lane: 2 }];
   const motion = createMarineMotion(members, 1, flat);
   for (let frame = 0; frame < 12000; frame++) {
     motion.step(.05, true);
-    const t = motion.clock();
-    if (members.some(({ lane }) => sampleDive(t, lane, 2).opacity < .4)) continue;
+    const whale = drawn(motion, 0), manta = drawn(motion, 2);
+    if (!whale.seen || !manta.seen) continue;
     const a = motion.inspect(0)!, b = motion.inspect(2)!;
-    // Where their footprints meet, the manta glides clearly above the whale shark.
-    if (footprintGap(a, b) < 0) expect(Math.abs(motion.get(0)!.y - motion.get(2)!.y)).toBeGreaterThan(.25);
+    // Where their footprints meet, the manta glides clearly above the whale shark (or one passes deep below the other).
+    if (footprintGap(a, b) < 0) expect(Math.abs(whale.y - manta.y)).toBeGreaterThan(.25);
   }
 });
 
@@ -226,12 +236,13 @@ test('a crowd of eight keeps apart or passes at different depths', () => {
   let clashes = 0, seenFrames = 0;
   for (let frame = 0; frame < 6000; frame++) {
     motion.step(.05, true);
-    const t = motion.clock();
     for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) {
-      if (sampleDive(t, members[i].lane, 8).opacity < .4 || sampleDive(t, members[j].lane, 8).opacity < .4) continue;
+      // (every pair in sight, a deep pass included, by where and how deep each is drawn)
+      const p = drawn(motion, members[i].lane), q = drawn(motion, members[j].lane);
+      if (!p.seen || !q.seen) continue;
       seenFrames++;
       const a = motion.inspect(members[i].lane)!, b = motion.inspect(members[j].lane)!;
-      if (footprintGap(a, b) < -.3 && Math.abs(motion.get(members[i].lane)!.y - motion.get(members[j].lane)!.y) < .15) clashes++;
+      if (footprintGap(a, b) < -.3 && Math.abs(p.y - q.y) < .15) clashes++;
     }
   }
   expect(clashes / seenFrames).toBeLessThan(.02);
@@ -243,15 +254,86 @@ test('the eight species together keep apart or pass at different depths', () => 
   let clashes = 0, seenFrames = 0;
   for (let frame = 0; frame < 6000; frame++) {
     motion.step(.05, true);
-    const t = motion.clock();
     for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) {
-      if (sampleDive(t, members[i].lane, 8).opacity < .4 || sampleDive(t, members[j].lane, 8).opacity < .4) continue;
+      // (every pair in sight, a deep pass included, by where and how deep each is drawn)
+      const p = drawn(motion, members[i].lane), q = drawn(motion, members[j].lane);
+      if (!p.seen || !q.seen) continue;
       seenFrames++;
       const a = motion.inspect(members[i].lane)!, b = motion.inspect(members[j].lane)!;
-      if (footprintGap(a, b) < -.3 && Math.abs(motion.get(members[i].lane)!.y - motion.get(members[j].lane)!.y) < .15) clashes++;
+      if (footprintGap(a, b) < -.3 && Math.abs(p.y - q.y) < .15) clashes++;
     }
   }
   expect(clashes / seenFrames).toBeLessThan(.02);
+});
+
+// Breaths show on the water, and the sounders' sound-outs come one at a time (plan item steady-cast). On the Coral Reef's first level, its
+// own seabed: the four turtles, a pod of dolphins and a humpback, all of them air-breathers and sounders.
+describe('breaths and sound-outs', () => {
+  const BREATHERS: MarineMember[] = [
+    { model: 'green-turtle', lane: 0 }, { model: 'hawksbill-turtle', lane: 1 }, { model: 'loggerhead-turtle', lane: 2 }, { model: 'leatherback-turtle', lane: 3 },
+    { model: 'bottlenose-dolphin', lane: 4, group: 3 }, { model: 'humpback-whale', lane: 5 },
+  ];
+  /** A run at `fps` for `seconds`: each breather's rings (times), its breaths (as its body comes up near the surface), and its sound-outs. */
+  const run = (fps: number, seconds: number) => {
+    const motion = createMarineMotion(BREATHERS, 1, { shape: 'reef', seed: .37, leap: 0 });
+    const rings = new Map<number, number[]>(), breaths = new Map<number, number>(), up = new Set<number>(), sounding = new Map<number, number[]>(), leaders = new Map<number, number>();
+    const seen = new Set<number>(), outs: { lane: number; at: number }[] = [], down = new Map<number, { x: number; z: number }>(), back: number[] = [];
+    let together = 0;
+    for (let frame = 1; frame <= seconds * fps; frame++) {
+      motion.step(1 / fps, true);
+      const now = motion.clock();
+      for (const s of motion.splashes) if (s.breath && Number.isFinite(s.time) && !seen.has(s.time * 1000 + s.lane)) {
+        seen.add(s.time * 1000 + s.lane);
+        rings.set(s.lane, [...(rings.get(s.lane) ?? []), s.time]);
+      }
+      let under = 0;
+      for (const { lane, model, index, leader } of motion.swimmers) {
+        leaders.set(lane, leader);
+        const pose = motion.get(lane)!, dive = motion.dive(lane), top = OCEAN.surfaceLevel - MOVEMENT[model].breathe!.clearance;
+        // (risen from its depth: not lifted there by the reef's bottom rising under it, which is no breath)
+        const level = motion.inspect(lane)!.bottom.level;
+        if (pose.y + dive.y > top - .08 && level < top - .3 && !up.has(lane)) { up.add(lane); breaths.set(lane, (breaths.get(lane) ?? 0) + 1); }
+        else if (pose.y + dive.y < top - .3) up.delete(lane);
+        if (index) continue;
+        // A group's sound-out (its leader's), out of sight from where it went under to where it came back.
+        const out = dive.sound && dive.depth > 0;
+        if (out) { under++; sounding.set(lane, [...(sounding.get(lane) ?? []), now]); if (!outs.some((o) => o.lane === lane && now - o.at < 20)) outs.push({ lane, at: now }); }
+        if (dive.sound && dive.opacity < .5 && !down.has(lane)) down.set(lane, { x: pose.x, z: pose.z });
+        if (dive.opacity >= .5 && down.has(lane)) { const d = down.get(lane)!; back.push(Math.hypot(pose.x - d.x, pose.z - d.z)); down.delete(lane); }
+      }
+      if (under > 1) together++;
+    }
+    /** Seconds a breather's group spent sounding out between two times. */
+    const soundedBetween = (lane: number, from: number, to: number) => (sounding.get(leaders.get(lane) ?? lane) ?? []).filter((t) => t > from && t < to).length / fps;
+    return { rings, breaths, outs, back, together, soundedBetween, lanes: [...leaders.keys()] };
+  };
+
+  it('every turtle comes up at least twice in four minutes, every breather at least once in two, and each breath leaves one ring, at any frame rate', () => {
+    const slow = run(20, 240), fast = run(60, 240);
+    for (const lane of [0, 1, 2, 3]) expect((fast.rings.get(lane) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(fast.lanes.length).toBe(8);
+    for (const lane of fast.lanes) {
+      const times = fast.rings.get(lane) ?? [];
+      // (from the start, between rings and to the end: two minutes at most of the time it was not sounding out)
+      const marks = [0, ...times, 240];
+      for (let i = 1; i < marks.length; i++) expect([lane, marks[i] - marks[i - 1] - fast.soundedBetween(lane, marks[i - 1], marks[i]) <= 120]).toEqual([lane, true]);
+      // One ring for each breath (a breath under way as the run ends may not have reached the surface yet).
+      expect(Math.abs(times.length - (fast.breaths.get(lane) ?? 0))).toBeLessThanOrEqual(1);
+      // The same rings at 20 frames a second as at 60, at the same steps.
+      const other = slow.rings.get(lane) ?? [];
+      expect(other.length).toBe(times.length);
+      other.forEach((t, i) => expect(Math.abs(t - times[i])).toBeLessThanOrEqual(1 / 60 + 1e-9));
+    }
+  });
+
+  it('sound-outs come one at a time, none in the first 30 s, and each sounder comes back up near where it went down', () => {
+    const { outs, back, together } = run(60, 600);
+    expect(together).toBe(0);
+    expect(outs.length).toBeGreaterThanOrEqual(5);
+    for (const out of outs) expect(out.at).toBeGreaterThanOrEqual(30);
+    expect(back.length).toBeGreaterThanOrEqual(5);
+    for (const d of back) expect(d).toBeLessThan(2.5);
+  });
 });
 
 test('the dolphin comes up to breathe now and then, just below the surface, and never next to a dive', () => {
@@ -263,7 +345,7 @@ test('the dolphin comes up to breathe now and then, just below the surface, and 
     let breaths = 0, up = false, highest = -Infinity, frames = 0, near = 0, climb = 0;
     for (let frame = 0; frame < 12000; frame++) {
       motion.step(.05, true);
-      const pose = motion.get(0)!, dive = sampleDive(motion.clock(), 0, count), y = pose.y + dive.y;
+      const pose = motion.get(0)!, dive = motion.dive(0), y = pose.y + dive.y;
       if (motion.inspect(0)!.leap) { up = true; continue; }
       highest = Math.max(highest, y);
       frames++;
@@ -290,7 +372,7 @@ test('the dolphin comes up to breathe now and then, just below the surface, and 
   const whale = createMarineMotion([{ model: 'whale-shark', lane: 0 }], 1, flat);
   for (let frame = 0; frame < 6000; frame++) {
     whale.step(.05, true);
-    expect(whale.get(0)!.y + sampleDive(whale.clock(), 0, 1).y).toBeLessThan(-.7);
+    expect(whale.get(0)!.y + whale.dive(0).y).toBeLessThan(-.7);
   }
 });
 

@@ -2,9 +2,9 @@ import { expect, test } from '@jest/globals';
 import { flatSeabed } from '../../test-support/flat-seabed';
 import { breachFlight, breachHeight, DOLPHIN_BREACH } from '../breach';
 import { shorePolygons, shoreDistance } from '../island-outline';
-import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion } from '../marine-motion';
+import { createMarineMotion, MOVEMENT, SPLASH_LIFE, type MarineMember, type MarineMotion } from '../marine-motion';
 import { OCEAN } from '../ocean';
-import { sampleDive, SWIM_LEVEL } from '../ocean-depth';
+import { SWIM_LEVEL } from '../ocean-depth';
 import { frame, viewHeight, worldFor } from '../steering';
 
 const C = DOLPHIN_BREACH, SURFACE = OCEAN.surfaceLevel - SWIM_LEVEL;
@@ -165,12 +165,14 @@ test('each leap leaves a splash where it breaks the surface, a stronger one wher
   const seenSplashes = new Set<number>();
   const records: { at: number; x: number; z: number; strength: number }[] = [];
   const { flown, motion } = watch([dolphin(0)], 6, 900, { leap: 1 }, (m) => {
-    for (const splash of m.splashes) if (Number.isFinite(splash.time) && !seenSplashes.has(splash.time)) {
+    // (a leap's: the dolphin's ordinary breaths leave rings of their own, breath.test's)
+    for (const splash of m.splashes) if (Number.isFinite(splash.time) && !splash.breath && !seenSplashes.has(splash.time)) {
       seenSplashes.add(splash.time);
       records.push({ at: splash.time, x: splash.x, z: splash.z, strength: splash.strength });
     }
   });
-  expect(motion.splashes.length).toBe(8);
+  // (twelve, since every breath leaves a ring too: plan item steady-cast)
+  expect(motion.splashes.length).toBe(12);
   const complete = flown.filter((leap) => leap.stages.some((s) => s.stage === 'reentry'));
   expect(records.length).toBe(complete.length * 2);
   for (const leap of complete) {
@@ -183,12 +185,36 @@ test('each leap leaves a splash where it breaks the surface, a stronger one wher
   }
 });
 
+test('a leap\'s re-entry splash is never dropped from the pool, however busy the surface is with breaths', () => {
+  // A pod that leaps at every breath with room, among turtles, a whale and seals all coming up to breathe: every leap's splashes stay on the
+  // water for their whole life (SPLASH_LIFE), whatever breaths' rings come after them; a breath's ring is what is left out when it is full.
+  const busy: MarineMember[] = [dolphin(0, 3), { model: 'green-turtle', lane: 1 }, { model: 'hawksbill-turtle', lane: 2 }, { model: 'humpback-whale', lane: 3 },
+    { model: 'loggerhead-turtle', lane: 4 }, { model: 'leatherback-turtle', lane: 5 }, { model: 'california-sea-lion', lane: 6, group: 3 }, { model: 'dugong', lane: 7 }];
+  const kept = new Map<number, { x: number; z: number }>();
+  let rings = 0, checked = 0;
+  watch(busy, 6, 900, { leap: 1, flat: true, fps: 60 }, (m) => {
+    const now = m.clock();
+    for (const splash of m.splashes) if (Number.isFinite(splash.time)) {
+      if (!splash.breath && !kept.has(splash.time)) kept.set(splash.time, { x: splash.x, z: splash.z });
+      if (splash.breath && splash.time > now - 1 / 60) rings++;
+    }
+    for (const [at, where] of kept) {
+      if (now - at >= SPLASH_LIFE) continue;
+      checked++;
+      expect(m.splashes.some((s) => s.time === at && s.x === where.x && s.z === where.z && !s.breath)).toBe(true);
+    }
+  });
+  expect(kept.size).toBeGreaterThan(6);
+  expect(rings).toBeGreaterThan(30);
+  expect(checked).toBeGreaterThan(100);
+});
+
 test('a dolphin never leaps by a dive, and other species never leap', () => {
   watch([dolphin(0), { model: 'whale-shark', lane: 1 }, { model: 'scalloped-hammerhead', lane: 2, group: 2 }], 4, 600, { leap: 1 }, (motion) => {
     for (const { lane, model } of motion.swimmers) {
       const leap = motion.inspect(lane)!.leap;
       if (model !== 'bottlenose-dolphin') expect(leap).toBeNull();
-      else if (leap && leap.stage !== 'settle') expect(sampleDive(motion.clock(), 0, 3).depth).toBe(0);
+      else if (leap && leap.stage !== 'settle') expect(motion.dive(0).depth).toBe(0);
     }
   });
 });

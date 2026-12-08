@@ -1,5 +1,10 @@
 import { expect, test } from '@jest/globals';
-import type { IslandShape } from '../island-outline';
+import { shoreDistance, shorePolygons, type IslandShape } from '../island-outline';
+import { hullOf } from '../marine-bodies';
+import { createMarineMotion } from '../marine-motion';
+import { SWIM_LEVEL } from '../ocean-depth';
+import { createSeabed, SURFACE_Y } from '../seabed';
+import { apparentShift } from '../steering';
 import type { MarineModel } from '../swimming';
 import { clearFailures, surveyScene, swimScenes, type Survey } from '../../test-support/swim-clearance';
 
@@ -64,4 +69,45 @@ test('on the Coral Reef the biggest animals swim in view, in water deep enough f
       expect(s.stranded / s.settled).toBeLessThan(.2);
     }
   }
+});
+
+/** Each island's open water, with its air-breathers (whose sound-outs and passes both come) and its biggest bodies. */
+const PASSERS: Record<IslandShape, MarineModel[]> = {
+  reef: ['whale-shark', 'reef-manta', 'grey-reef-shark', 'green-turtle', 'oceanic-whitetip', 'bumphead-parrotfish', 'bottlenose-dolphin', 'hawksbill-turtle'],
+  kelp: ['orca', 'harbor-seal', 'great-white-shark', 'humpback-whale', 'garibaldi', 'sea-otter', 'california-sea-lion', 'leafy-seadragon'],
+  volcanic: ['thresher-shark', 'galapagos-shark', 'giant-trevally', 'scalloped-hammerhead', 'marine-iguana', 'king-angelfish', 'mola-mola', 'sailfish'],
+  mangrove: ['dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon', 'green-turtle', 'bull-shark', 'cownose-ray'],
+  wreck: ['sand-tiger-shark', 'nurse-shark', 'loggerhead-turtle', 'goliath-grouper', 'batfish', 'zebra-shark', 'bull-ray', 'great-barracuda'],
+};
+
+// A deep pass keeps an animal in sight, sunk below the others: drawn nearer the viewer the deeper it is (apparentShift), so on the island's far
+// side toward the island, on its near side toward the bottom of the view. Where it is drawn, sunk, is judged against where it is drawn at its
+// swimming height (plan item steady-cast, the critique's first point): never nearer the island's land than that (or its own half span), never
+// over the reef's crest (water shallower than half a unit, or than where it is drawn at its height), and never out of the card's clear view.
+test('a deep pass is drawn where the swimming keeps the animal: never over land or the crest, never out of the clear view, on every island at every level', () => {
+  const failures: string[] = [];
+  let sunk = 0;
+  for (const shape of Object.keys(PASSERS) as IslandShape[]) for (let level = 1; level <= 6; level++) {
+    const motion = createMarineMotion(PASSERS[shape].map((model, lane) => ({ model, lane })), level, { shape, seed: .37 });
+    const land = shorePolygons(level, 24, shape), seabed = createSeabed(level, shape), water = (x: number, z: number) => SURFACE_Y - seabed.floor(x, z);
+    for (let step = 1; step <= 90 * 30; step++) {
+      motion.step(1 / 30, true);
+      if (step % 15) continue;
+      const view = motion.clearView;
+      for (const { lane, model } of motion.swimmers) {
+        const seen = motion.inspect(lane), dive = motion.dive(lane);
+        // (passing: below its swimming height and drawn all the while)
+        if (!seen || dive.fade > 0 || SWIM_LEVEL - dive.y < .05) continue;
+        sunk++;
+        const x = seen.x, z = seen.z, high = seen.z - seen.shift + apparentShift(seen.bottom.level - SWIM_LEVEL), hull = hullOf(model);
+        const oval = (at: number) => Math.hypot(x / (view.x * seen.factor), (at - view.cz) / view.z);
+        const where = `${shape} level ${level}, ${model} at ${motion.clock().toFixed(1)} s`;
+        if (shoreDistance(land, x, z) < Math.min(shoreDistance(land, x, high), hull.width) - .05) failures.push(`${where}: drawn over land`);
+        if (water(x, z) < Math.min(water(x, high), .5) - .05) failures.push(`${where}: drawn over the crest (${water(x, z).toFixed(2)} deep)`);
+        if (oval(z) > Math.max(1, oval(high)) + .01) failures.push(`${where}: drawn out of the clear view (${oval(z).toFixed(3)})`);
+      }
+    }
+  }
+  expect(sunk).toBeGreaterThan(5000);
+  expect(failures).toEqual([]);
 });
