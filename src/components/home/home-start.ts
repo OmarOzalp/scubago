@@ -29,8 +29,9 @@ export const KEPT_VIEWS = Platform.OS === 'web' ? 2 : 4;
  * models (so their preload at launch goes on as before): an update that changes how the scene looks then opens straight on the new look,
  * never on a picture of the old one fading into it. Raise it whenever the scene's still changes (its colours, its light or its framing).
  * 2: the jewel sea and its unveiled animals, and the card's framing round the island (December 2026).
+ * 3: the reef's crest in one warm family of rock and coral, and its wall falling evenly into the blue (December 2026).
  */
-export const SCENE_LOOK = 2;
+export const SCENE_LOOK = 3;
 
 /** Undefined until storage has answered; null when nothing is kept (a first launch). */
 let kept: HomeScene | null | undefined;

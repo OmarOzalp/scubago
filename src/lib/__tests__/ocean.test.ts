@@ -1,4 +1,6 @@
 import { expect, test } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { hazeAt, OCEAN, seabedProfile, shelfStretch, waterAbsorption, waveOffset, waveSlope, waveSlopeTerms, waveTerms, type OceanConfig } from '../ocean';
 
 const layers = Object.entries(OCEAN.waves);
@@ -142,6 +144,44 @@ test('the island’s sea is a jewel: luminous aqua shallows over a deep sapphire
   const blue = (hex: string) => parseInt(hex.slice(5, 7), 16) - parseInt(hex.slice(3, 5), 16);
   expect(blue(OCEAN.palettes.volcanic.deep)).toBeGreaterThan(blue(deep) + 20);
   expect(lightness(OCEAN.palettes.kelp.deep)).toBeLessThan(lightness(OCEAN.palettes.kelp.mid) - 8);
+});
+
+/** A colour's CIELAB lightness, chroma and hue (degrees). */
+const lch = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+  const f = (t: number) => (t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((.4124 * r + .3576 * g + .1805 * b) / .95047), y = f(.2126 * r + .7152 * g + .0722 * b), z = f((.0193 * r + .1192 * g + .9505 * b) / 1.08883);
+  const a = 500 * (x - y), bb = 200 * (y - z);
+  return { l: 116 * y - 16, c: Math.hypot(a, bb), h: (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360 };
+};
+
+test('the reef’s crest is one warm family of rock and coral, not a rainbow', () => {
+  const { rock, ochre, rose, sage } = OCEAN.reefCrest.coral;
+  const all = [...rock, ochre, rose, sage].map(lch);
+  // It costs no more than the old mottle did: the seabed's shader (oceanCoral, read from its source, as three.js is kept out of Jest) reads
+  // at most three noises a crest pixel for it (the old one read four), and mixes in each colour once.
+  const source = readFileSync(join(process.cwd(), 'src/components/home/three/ocean-mesh.ts'), 'utf8');
+  const coral = /\nvec3 oceanCoral\(vec2 p\) \{[\s\S]*?\n\}/.exec(source)?.[0] ?? '';
+  expect(coral).not.toBe('');
+  expect(coral.match(/oceanNoise\(/g)?.length).toBeLessThanOrEqual(3);
+  for (const name of ['rock[0]', 'rock[1]', 'ochre', 'rose', 'sage']) expect(coral.split(`OCEAN.reefCrest.coral.${name}`).length - 1).toBe(1);
+  for (const { c, h } of all) {
+    // Warm: from coral rose round through ochre to sage and olive, never violet, blue or a cool green.
+    expect(h).toBeGreaterThan(25);
+    expect(h).toBeLessThan(125);
+    // Muted: no candy colours (the old rose was 39, the lime 61, the violet 50).
+    expect(c).toBeLessThan(46);
+  }
+  // Reef rock is two tones, a sand-brown and a darker umber, both quieter than the patches of colour on them.
+  const [sand, umber] = rock.map(lch);
+  expect(umber.l).toBeLessThan(sand.l - 10);
+  for (const patch of [ochre, rose].map(lch)) expect(patch.c).toBeGreaterThan(Math.max(sand.c, umber.c));
+  // A soft coral rose, the reddest of them, and an ochre: the crest keeps a little colour, it does not go grey.
+  expect(lch(rose).h).toBe(Math.min(...all.map((color) => color.h)));
+  expect(lch(ochre).c).toBeGreaterThan(35);
+  // The sage is the one cooler note, and a muted one.
+  expect(lch(sage).h).toBe(Math.max(...all.map((color) => color.h)));
+  expect(lch(sage).c).toBeLessThan(30);
 });
 
 test('the shallows are seen through the water’s own hue: what it lets through least fades first, nothing goes negative or infinite', () => {

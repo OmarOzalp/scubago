@@ -97,7 +97,8 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     uOceanDepthArea: { value: new Vector4(-DEPTH.margin, -DEPTH.margin, 2 * DEPTH.margin, 2 * DEPTH.margin) },
     // The waters the surface and seabed blend (OCEAN_REGIONS palettes, REGION_COLORS each), how much of
     // each is where (the region map, one channel a palette), and each one's clarity: seabed
-    // visibility and the surface's opacity in the shallows and out deep.
+    // visibility and the surface's opacity in the shallows and out deep, then (w) 1 for the Coral
+    // Reef's water, where its reef's wall stands, 0 for any other.
     uOceanRegionMap: { value: null as DataTexture | null }, uOceanRegionMore: { value: null as DataTexture | null },
     uOceanRegion: { value: Array.from({ length: OCEAN_REGIONS * REGION_COLORS.length }, () => new Color()) },
     uOceanRegionClarity: { value: Array.from({ length: OCEAN_REGIONS }, () => new Vector4()) },
@@ -142,9 +143,9 @@ export function applyOceanPalette(uniforms: OceanUniforms, habitat: Habitat, car
 /** The waters the surface and seabed blend between, in the region map's channel order (OceanDepthField.habitats). */
 export function applyRegionPalettes(uniforms: OceanUniforms, habitats: readonly Habitat[], config: OceanConfig = OCEAN) {
   for (let slot = 0; slot < OCEAN_REGIONS; slot++) {
-    const p = config.palettes[habitats[Math.min(slot, habitats.length - 1)]], clarity = clarityOf(p, config);
+    const habitat = habitats[Math.min(slot, habitats.length - 1)], p = config.palettes[habitat], clarity = clarityOf(p, config);
     REGION_COLORS.forEach((key, k) => uniforms.uOceanRegion.value[slot * REGION_COLORS.length + k].copy(linear(p[key])));
-    uniforms.uOceanRegionClarity.value[slot].set(clarity.seabed, clarity.opacity[0], clarity.opacity[1], 0);
+    uniforms.uOceanRegionClarity.value[slot].set(clarity.seabed, clarity.opacity[0], clarity.opacity[1], habitat === 'island' ? 1 : 0);
     uniforms.uOceanRegionAbsorb.value[slot].fromArray(waterAbsorption(p, config));
   }
 }
@@ -274,22 +275,47 @@ export type DepthField = ReturnType<typeof buildDepthField>;
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const mottle = new Color();
-/** How many points across (and down) a lite map texel the crest's coral is sampled at: its mottle is about a texel across, so one would speckle. */
-const CORAL_SAMPLES = 3;
 /**
- * The crest's coral as the seabed's shader paints it (oceanCoral: the same noise, stops and order, `corals` its colours, linear) averaged
- * over the lite map's texel at (x, z), `across` by `down` units, into `out`: what the full tier shows there, seen a texel at a time.
+ * The crest's mottle, one recipe for the seabed's shader (oceanCoral) and the lite map's bake (coralOver). Reef rock is most of it, its two
+ * tones (OCEAN.reefCrest.coral.rock) broken up by a fine grain (`grain` features a unit); where one broad noise (`lay`, laying the patches
+ * out) is high, a patch of rose or ochre (a second, `kind`, picks which), and where the same noise is low, a little sage. The grain also breaks
+ * up every patch's edge, so the patches read as clusters of coral heads rather than flat blobs; the broad noises only place them. Three noises.
  */
-function coralOver(x: number, z: number, across: number, down: number, corals: readonly Color[], out: Color) {
+const MOTTLE = {
+  /** How many of each noise's features fit in a unit: the fine grain, and the two broad ones. */
+  grain: 14, lay: 3, kind: 2.2,
+  /** Where a rose or ochre patch begins and is all coral (of `lay`, with a quarter of the grain), and how much of the patch's colour it takes. */
+  bloom: [.52, .8, .85] as const,
+  /** Where sage is all sage and where it ends (of `lay`, rising: sage where it is low, with a fifth of the grain), and how much of it. */
+  sage: [.17, .36, .7] as const,
+};
+
+const mottle = new Color(), patch = new Color();
+/** How many points across (and down) a lite map texel the crest's coral is sampled at: its mottle is finer than a texel, so one would speckle. */
+const CORAL_SAMPLES = 3;
+type CoralColors = { rock: readonly [Color, Color]; ochre: Color; rose: Color; sage: Color };
+/** The crest's colours (OCEAN.reefCrest.coral), linear. */
+const coralColors = (config: OceanConfig): CoralColors => {
+  const { rock, ochre, rose, sage } = config.reefCrest.coral;
+  return { rock: [linear(rock[0]), linear(rock[1])], ochre: linear(ochre), rose: linear(rose), sage: linear(sage) };
+};
+/** The crest's mottle at (x, z) into `out`: oceanCoral, on the CPU (the same noise, stops and order). */
+function coralAt(x: number, z: number, corals: CoralColors, out: Color) {
+  const grain = valueNoise(x * MOTTLE.grain, z * MOTTLE.grain), lay = valueNoise(x * MOTTLE.lay + 3.7, z * MOTTLE.lay + 3.7);
+  const kind = valueNoise(x * MOTTLE.kind - 5.1, z * MOTTLE.kind - 5.1);
+  out.copy(corals.rock[0]).lerp(corals.rock[1], smooth(.25, .75, grain * .55 + kind * .45));
+  patch.copy(corals.rose).lerp(corals.ochre, smooth(.4, .6, kind));
+  out.lerp(patch, smooth(MOTTLE.bloom[0], MOTTLE.bloom[1], lay * .75 + grain * .25) * MOTTLE.bloom[2]);
+  return out.lerp(corals.sage, (1 - smooth(MOTTLE.sage[0], MOTTLE.sage[1], lay * .8 + grain * .2)) * MOTTLE.sage[2]);
+}
+/**
+ * The crest's coral as the seabed's shader paints it (coralAt) averaged over the lite map's texel at (x, z), `across` by `down` units, into
+ * `out`: what the full tier shows there, seen a texel at a time.
+ */
+function coralOver(x: number, z: number, across: number, down: number, corals: CoralColors, out: Color) {
   out.setRGB(0, 0, 0);
   for (let si = 0; si < CORAL_SAMPLES; si++) for (let sj = 0; sj < CORAL_SAMPLES; sj++) {
-    const px = x + ((si + .5) / CORAL_SAMPLES - .5) * across, pz = z + ((sj + .5) / CORAL_SAMPLES - .5) * down;
-    mottle.copy(corals[0]).lerp(corals[1], smooth(.3, .7, valueNoise(px * 6, pz * 6)));
-    mottle.lerp(corals[2], smooth(.5, .72, valueNoise(px * 5 + 3.7, pz * 5 + 3.7)));
-    const bloom = valueNoise(px * 4 - 5.1, pz * 4 - 5.1);
-    mottle.lerp(corals[4], smooth(.6, .8, bloom)).lerp(corals[5], smooth(.36, .18, bloom) * .9);
-    mottle.lerp(corals[3], smooth(.62, .85, valueNoise(px * 3 + 8.2, pz * 3 + 8.2)) * .8);
+    coralAt(x + ((si + .5) / CORAL_SAMPLES - .5) * across, z + ((sj + .5) / CORAL_SAMPLES - .5) * down, corals, mottle);
     out.r += mottle.r; out.g += mottle.g; out.b += mottle.b;
   }
   return out.multiplyScalar(1 / (CORAL_SAMPLES * CORAL_SAMPLES));
@@ -313,7 +339,7 @@ export function buildLiteOceanMap(field: DepthField, config: OceanConfig = OCEAN
   const { mid: midStop, deep: deepStop } = config.shoreDepthRange;
   const [shallow, mid, deep, wetSand, shallowSand, patch] = Array.from({ length: 6 }, () => new Color());
   const bed = new Color(), water = new Color(), foam = linear(config.palettes.island.foam);
-  const corals = config.reefCrest.coral.map(linear), coral = new Color(), absorb = [0, 0, 0];
+  const corals = coralColors(config), coral = new Color(), absorb = [0, 0, 0];
   const { x0, z0, width: across, depth: down } = field.area, texel = { x: across / columns, z: down / rows };
   for (let k = 0; k < columns * rows; k++) {
     const r = source[k * 4] / 255, g = source[k * 4 + 1] / 255, b = source[k * 4 + 2] / 255, a = source[k * 4 + 3] / 255 * 2;
@@ -440,7 +466,8 @@ const regionGlsl = (regions: number) => {
   const n = Math.max(1, Math.min(OCEAN_REGIONS, regions)), weight = (slot: number) => (slot < 4 ? `w[${slot}]` : `v[${slot - 4}]`);
   return /* glsl */ `
 uniform sampler2D uOceanRegionMap; uniform sampler2D uOceanRegionMore; uniform vec3 uOceanRegion[${n * REGION_COLORS.length}]; uniform vec4 uOceanRegionClarity[${n}]; uniform vec3 uOceanRegionAbsorb[${n}];
-struct OceanWater { ${REGION_NAMES.map((name) => `vec3 ${name};`).join(' ')} vec3 clarity; vec3 absorb; };
+// (clarity: seabed visibility, then the surface's opacity in the shallows and out deep; w, how much of the water here is the Coral Reef's)
+struct OceanWater { ${REGION_NAMES.map((name) => `vec3 ${name};`).join(' ')} vec4 clarity; vec3 absorb; };
 OceanWater oceanWaterAt(vec2 xz) {
   vec2 uv = (xz - uOceanDepthArea.xy) / uOceanDepthArea.zw;
   vec4 w = texture2D(uOceanRegionMap, uv), v = ${n > 4 ? 'texture2D(uOceanRegionMore, uv)' : 'vec4(0.0)'};
@@ -448,7 +475,7 @@ OceanWater oceanWaterAt(vec2 xz) {
   w /= total; v /= total;
   OceanWater o;
 ${REGION_NAMES.map((name, k) => `  o.${name} = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegion[${slot * REGION_COLORS.length + k}]`).join(' + ')};`).join('\n')}
-  o.clarity = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionClarity[${slot}].xyz`).join(' + ')};
+  o.clarity = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionClarity[${slot}]`).join(' + ')};
   o.absorb = ${Array.from({ length: n }, (_, slot) => `${weight(slot)} * uOceanRegionAbsorb[${slot}]`).join(' + ')};
   return o;
 }
@@ -529,8 +556,12 @@ float oceanSurf(vec2 p, float strength) {
   if (strength <= 0.0) return 0.0;
   float set = .5 + .5 * sin(uOceanTime * 1.25 - dot(p, vec2(.9, .6)) * 1.4 + oceanNoise(p * .7) * 5.0);
   float torn = oceanNoise(p * 5.0 + vec2(uOceanTime * .35, -uOceanTime * .2)) * .6 + oceanNoise(p * 13.0 - uOceanTime * .6) * .4;
-  // Between sets the white water never quite clears: a broken line always marks the crest.
-  return strength * max(smoothstep(.55, .85, torn) * .55, smoothstep(.25, .7, torn * .7 + set * .5));
+  // Between sets the white water never quite clears: a broken line always marks the crest. (The strength steps from texel to texel of the
+  // depth map, coarser than the crest's grooves: scaling the white by it as it is drew a staircase of flat white blocks along the crest when
+  // zoomed in, so the torn water dithers it first. The dither shrinks with the strength below a quarter, so the white still falls to
+  // nothing where the strength does, with no edge where the reef ends; on average it stays within 7% of the undithered white.)
+  float s = clamp(strength + (torn - .5) * .6 * min(1.0, strength * 4.0), 0.0, 1.0);
+  return s * max(smoothstep(.55, .85, torn) * .55, smoothstep(.25, .7, torn * .7 + set * .5));
 }
 void main() {
   // One normal per facet keeps the low-poly character as the waves move.
@@ -560,7 +591,7 @@ void main() {
   // Whitecaps out over deep water, as the view pulls back.
   float cap = uOceanCalm > 0.0 ? oceanWhitecap(vWorld.xz) * uOceanCalm * smoothstep(1.4, 2.4, depthAt.x) * (.55 + .45 * wind) : 0.0;
   foam = max(foam, cap * .85);
-  foam = max(foam, oceanSurf(vWorld.xz, oceanReefOf(depthTexel).y) * smoothstep(.22, .06, depthAt.x));
+  foam = max(foam, oceanSurf(vWorld.xz, oceanReefOf(depthTexel).y) * (1.0 - smoothstep(.06, .22, depthAt.x)));
   color = mix(color, uOceanFoam, foam);
   alpha = max(alpha, foam);
   float edge = 1.0 - ${hazeGLSL('abs(vClipY)')};
@@ -640,15 +671,17 @@ uniform vec2 uOceanStops;
 ${DEPTH_GLSL}
 ${regionGlsl(regions)}
 ${NOISE_GLSL}
-// The Coral Reef's coral seen from above: a living mottle over two browns of reef rock, lime, ochre, rose and violet (OCEAN.reefCrest.coral).
+// The Coral Reef's coral seen from above (MOTTLE, OCEAN.reefCrest.coral): reef rock in two tones under a fine grain, patches of rose or
+// ochre where one broad noise is high and sage where the same is low (one more colour for no more noise), their edges broken by the grain.
 vec3 oceanCoral(vec2 p) {
-  vec3 c = mix(${glslColor(OCEAN.reefCrest.coral[0])}, ${glslColor(OCEAN.reefCrest.coral[1])}, smoothstep(.3, .7, oceanNoise(p * 6.0)));
-  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[2])}, smoothstep(.5, .72, oceanNoise(p * 5.0 + 3.7)));
-  // (rose where one noise is high, violet where the same is low: one more colour for no more noise)
-  float bloom = oceanNoise(p * 4.0 - 5.1);
-  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[4])}, smoothstep(.6, .8, bloom));
-  c = mix(c, ${glslColor(OCEAN.reefCrest.coral[5])}, smoothstep(.36, .18, bloom) * .9);
-  return mix(c, ${glslColor(OCEAN.reefCrest.coral[3])}, smoothstep(.62, .85, oceanNoise(p * 3.0 + 8.2)) * .8);
+  float grain = oceanNoise(p * ${MOTTLE.grain.toFixed(1)});
+  float lay = oceanNoise(p * ${MOTTLE.lay.toFixed(1)} + 3.7);
+  float kind = oceanNoise(p * ${MOTTLE.kind.toFixed(1)} - 5.1);
+  vec3 c = mix(${glslColor(OCEAN.reefCrest.coral.rock[0])}, ${glslColor(OCEAN.reefCrest.coral.rock[1])}, smoothstep(.25, .75, grain * .55 + kind * .45));
+  vec3 bloom = mix(${glslColor(OCEAN.reefCrest.coral.rose)}, ${glslColor(OCEAN.reefCrest.coral.ochre)}, smoothstep(.4, .6, kind));
+  c = mix(c, bloom, smoothstep(${MOTTLE.bloom[0].toFixed(2)}, ${MOTTLE.bloom[1].toFixed(2)}, lay * .75 + grain * .25) * ${MOTTLE.bloom[2].toFixed(2)});
+  // (sage where lay is low: one less the rising step, as GLSL leaves a step whose edges are the wrong way round undefined)
+  return mix(c, ${glslColor(OCEAN.reefCrest.coral.sage)}, (1.0 - smoothstep(${MOTTLE.sage[0].toFixed(2)}, ${MOTTLE.sage[1].toFixed(2)}, lay * .8 + grain * .2)) * ${MOTTLE.sage[2].toFixed(2)});
 }
 ${CAUSTICS_GLSL}
 uniform vec3 uOceanCard;
@@ -663,25 +696,47 @@ void main() {
   vec3 depthAt = oceanDepthOf(depthTexel);
   // The depth map is read from above, so a wall (the Coral Reef's outer slope) would keep the depth of its top all the way down it: the
   // deeper it really is here than the map says (by more than the seabed's own relief and a facet's sag from the profile, .3), the deeper the water over it reads (and the sooner it is all water color).
-  // A steep facet (the wall's) reads the water's true depth over it, so the wall fades evenly into the blue as it falls, with no pale streaks down it.
-  float trueDepth = max(0.0, uOceanSurface - vWorld.y);
-  depthAt.x = mix(depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3), max(depthAt.x, trueDepth), 1.0 - smoothstep(.35, .75, n.y));
+  // A steep facet reads the water's true depth over it where that is the deeper; a cliff (the top of the reef's wall, far steeper than any
+  // island's drop-off) only its true depth, for the water's colour and for how its rock is seen through it: the map smears the deep floor's
+  // depth up it, by as much as the crest wanders, which drew pale and dark streaks down it. So the wall fades evenly into the blue as it falls.
+  // (level: 1 on the crest's top and the gentle slopes, 0 on the wall; cliff: 1 on a facet as steep as the reef's wall, to 1.2 under, on the
+  // reef's coral or where the water is mostly the Coral Reef's (water.clarity.w over .7 to .8). The explorer's bank cays and its other
+  // islands' islets have sides as steep, and keep the depth they always read: their water is at most .7 the reef's.)
+  // (wallClear: how much of the coral's clear share a facet keeps, OCEAN.reefCrest.clear, below. A gentle facet, most of the picture, skips
+  // the steep ones' work: level 1, cliff 0 and wallClear 1 there.)
   OceanWater water = oceanWaterAt(vWorld.xz);
+  float trueDepth = max(0.0, uOceanSurface - vWorld.y), sunk = depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3);
+  float level = 1.0, wallClear = 1.0;
+  if (n.y < .75) {
+    level = smoothstep(.35, .75, n.y);
+    float cliff = (1.0 - smoothstep(.2, .4, n.y)) * (1.0 - smoothstep(1.2, 1.6, trueDepth));
+    cliff *= max(smoothstep(0.0, .02, depthTexel.a), smoothstep(.7, .8, water.clarity.w));
+    depthAt.x = mix(mix(max(depthAt.x, trueDepth), trueDepth, cliff), sunk, level);
+    depthAt.y = mix(depthAt.y, trueDepth, cliff);
+    wallClear = 1.0 - (1.0 - level) * smoothstep(.2, .6, trueDepth);
+  } else depthAt.x = sunk;
   // Wet sand at the waterline brightens to clean sand under the shallows, broken by seagrass.
   vec3 sand = mix(water.sandWet, water.sandShallow, smoothstep(-.02, .18, depthAt.y));
   sand = mix(sand, water.seagrass, depthAt.z * uOceanSeabed.z);
-  // (the coral's noise only where there is coral)
+  // (the coral's noise only where there is coral; on the wall, plain reef rock: the map is read from above, so down a facet that falls away
+  // the mottle's every colour would be drawn out into a streak)
   float reef = oceanReefOf(depthTexel).x;
-  if (reef > 0.0) sand = mix(sand, oceanCoral(vWorld.xz), reef * .92);
-  // (a wall steeper than the reef's inner slope gets no light and shade of its facets: tall thin ones would read as stripes)
-  sand *= 1.0 + uOceanSeabed.y * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 6.0, -1.0, 1.0);
+  if (reef > 0.0) {
+    vec3 coral = ${glslColor(OCEAN.reefCrest.coral.rock[0])} * .5 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .5;
+    if (level > 0.0) coral = mix(coral, oceanCoral(vWorld.xz), level);
+    sand = mix(sand, coral, reef * .92);
+  }
+  // (a wall steeper than the reef's inner slope gets no light and shade of its facets: tall thin ones would read as stripes; nor, mostly,
+  // does the crest's coral, whose grain is its texture: lit a facet at a time, its triangles would read as flat polygons of colour)
+  sand *= 1.0 + uOceanSeabed.y * (1.0 - .7 * reef) * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 6.0, -1.0, 1.0);
   // Sunlight the waves focus dances over the sand of the shallows, under water only, fading as it deepens (none worked out where it has faded to almost nothing).
   if (uOceanCaustics.x > 0.0 && depthAt.y > 0.0 && depthAt.x < 3.0 * uOceanCaustics.w) sand *= 1.0 + uOceanCaustics.x * oceanCaustics(vWorld.xz, uOceanTime) * smoothstep(0.0, .05, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
   // Seen through the water's own hue (Beer-Lambert: red fades first), so the shallows glow aqua rather than milky.
   sand *= exp(-max(depthAt.y, 0.0) * water.absorb);
   // The deeper the seabed, the more it disappears into the water color.
-  // (the crest's coral stands proud of the bottom, just under the surface: less of the water over it, OCEAN.reefCrest.clear)
-  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef);
+  // (the crest's coral stands proud of the bottom, just under the surface: less of the water over it, OCEAN.reefCrest.clear; but down the
+  // wall it takes the water's colour as the sand does once it is a little under, so the wall fades evenly into the blue)
+  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef * wallClear);
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
