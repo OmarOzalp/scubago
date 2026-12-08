@@ -142,12 +142,13 @@ describe('steady steps: a change of cadence never moves what is drawn', () => {
   });
 
   // A dolphin's leap (every breath with room for one a leap, over a flat deep seabed, as breach.test.ts has it): its run-up begins at about
-  // 0.9 s, it leaves the water at about 2.5 s, plunges back in about 1.05 s later and swims back down to its depth over 2.8 s.
-  const leaper = (cadence: number) => createMarineMotion([{ model: 'bottlenose-dolphin', lane: 7, group: 1 }], 3, { seed: 7, leap: 1, seabed: flatSeabed(3), cadence });
+  // 2.1 s, it leaves the water at about 3.7 s, plunges back in about 1.05 s later and swims back down to its depth over 2.8 s. (Lane 0: since
+  // breaths keep time with the dive cycle, lane 7's first comes at 12 s; the moments below moved with the leap, 1.2 s later than before.)
+  const leaper = (cadence: number) => createMarineMotion([{ model: 'bottlenose-dolphin', lane: 0, group: 1 }], 3, { seed: 7, leap: 1, seabed: flatSeabed(3), cadence });
 
   it.each(CHANGES)('$what in the run-up, the flight or the plunge of a leap never moves a drawn pose more than .01 units', (change) => {
     let leapt = false;
-    for (const at of [2.2, 2.9, 3.7]) {
+    for (const at of [3.4, 4.1, 4.9]) {
       const { worst, A } = excess(leaper, change, at, at + 3.5);
       leapt ||= A.leaps.some(Boolean);
       expect(worst).toBeLessThan(.01);
@@ -158,7 +159,7 @@ describe('steady steps: a change of cadence never moves what is drawn', () => {
 
   it('an island off focus steps 30 times a second through a leap of one of its animals, and 20 again once it is over', () => {
     const [leaving] = CHANGES.filter((change) => change.to === 20 && !change.quick[1]);
-    for (const at of [2.2, 2.9]) {
+    for (const at of [3.4, 4.1]) {
       const { A } = excess(leaper, leaving, at, at + 3.5);
       // From .2 s after the leap leaves the water (a change waits for a step, then takes two) until it is over: 30.
       const held = A.leaps.map((leap, i) => leap && A.leaps.slice(Math.max(0, i - 6), i).every(Boolean));
