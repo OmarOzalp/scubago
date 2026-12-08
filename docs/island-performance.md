@@ -1521,7 +1521,8 @@ those reports.
 Home's card and the explorer drew at a fixed 1.25 pixels a point on the web (the governor scaling that down further), soft on a phone's
 browser at 2. They now start, as on a phone, at the screen's own ratio up to 2 (`webDpr` in `three/scene-canvas.tsx`: never below 1 pixel a
 point), and the quality governor's GPU ladder steps them down 2 -> 1.75 -> 1.5 -> 1.25 as it does a phone's GL view. On a touch screen's
-browser (a coarse pointer: a phone's or a tablet's) no higher than 1.5 (`TOUCH_WEB_DPR`), until a phone browser's /perf run shows 2 is
+browser (a coarse pointer: a phone's or a tablet's) no higher than 1.5 (`TOUCH_WEB_DPR`; Home's card no higher than 1.25, `CARD_TOUCH_WEB_DPR`, since
+"Cost of the full cast" below), until a phone browser's /perf run shows 2 is
 affordable there: at 2 a phone fills 2.56 times the old 1.25's pixels, and the governor steps a rung down only after seconds of slow frames
 (measured below: 46 s and more on SwiftShader); at 1.5, 1.44 times. A computer's screen (a fine pointer) draws at up to 2. A ratio a screen
 gives (/inspect's 1.25) is kept as it was. `EXPO_PUBLIC_WEB_DPR` pins one (restart Metro with `--clear`), scaled by the governor's share of 2
@@ -1581,7 +1582,7 @@ inside that spread costs nothing measurable.
 | Left out | GPU ms a frame | Against nothing left out |
 |---|---|---|
 | Nothing (five runs) | 52.6-55.1 | |
-| The open-water animals (10 drawn) | 43.4, 45.4 | -9.5 (18%) |
+| The open-water animals (10 drawn) | 43.4, 45.4 | -9.5 (18%); after this change -3.2 (see below) |
 | Their skinning (bind pose) | 53.3, 54.7 | none |
 | Their shadows | 53.5, 57.3 | none |
 | Their transparency (drawn opaque) | 56.4 | none |
@@ -1615,3 +1616,69 @@ The software renderer pays for every triangle, however small: setting it up, cli
 samples is half of an animal's cost even with shaders that do nothing. On the card a shark of 4,000 triangles covers a few hundred pixels,
 more than ten triangles to a pixel. Its fragment shader is most of the rest, spread over the whole of it (caustics, rim, sheen or unveil
 alone are each inside the noise). Drawing every animal with fewer triangles is the lever; making any one of them cheaper to shade is not.
+
+### What changed
+
+- **Fewer triangles on the card** (`three/card-lod.ts`). On Home's card, on the web, each animal is drawn with 40% of its triangles: the
+  same vertices, skin, normals and colours, only fewer triangles between them, chosen once per model by meshoptimizer's simplifier (three.js
+  ships it; 1-3 ms a model, worked out ahead with the model's other measures in `measureMarine`). Its normals and vertex colours count in the
+  error, so a body keeps its shading and its markings (a whale shark's spots, a whitetip's tips), and its open edges (fins, a manta's wing tips)
+  are locked where they are. Across the 57 models, 227,938 triangles become 93,739 (41%; the zebra shark and the wobbegong, whose many open
+  edges are locked, keep 54% and 46%). An animal is made light as it mounts on the card and stays so: the explorer and the close-up, which
+  zoom in, keep every triangle, so no body ever changes while it is drawn. Web only: the simplifier is WebAssembly, which Hermes lacks (and a
+  browser without it, such as Safari in Lockdown Mode, draws every animal in full), and a phone's GPU sets up small triangles as cheaply as big
+  ones. No program, uniform or draw call is added.
+- **The card at wave 1's sharpness on a touch screen** (`CARD_TOUCH_WEB_DPR` in `three/scene-canvas.tsx`). A phone's browser drew the card at
+  1.5 pixels a point (the touch cap from "The web canvas at the screen's sharpness"), 1.44 times wave 1's fixed 1.25; on the software renderer
+  at 390 x 844 @2 with touch that took a quarter longer a frame (p50 67-83 ms against wave 1's 61-67, two runs each). The card now draws at
+  1.25 there; the explorer keeps 1.5, at which it measures as base did at 1.25 (p50 185.3 and 185.3 against 186.5 and 183.0).
+- **Only the reef fish that show are sent.** The fish are in rank order and Home's card shows the first 30 of up to 136; the draw now stops
+  there instead of sending the rest to a point off screen.
+
+### Measured after
+
+The same harness (the demo log, 390 x 844, the governor off, Math.random fixed per round so every arm of a round has the same cast, arms
+alternating). Another agent's simulations and test runs kept the machine's load between 2 and 17 through most of these runs, and SwiftShader's
+frame times rise with it, so each table gives every run and, where the load swung, which runs had the machine to themselves; the GPU process's
+processor time a frame (the least of four 2 s windows, as above) moves far less with the load.
+
+**The animals' share, before and after** (the switch build and the final build, each with and without `?cost=animals`, three rounds
+alternating; GPU ms a frame, least of four windows): before, 50.4-53.5 with the animals and 42.2-44.7 without (about 8 ms theirs); after,
+46.0-50.2 and 40.6-48.2 (about 3 ms). Everything else draws as before (the other rows of the table above are code this change leaves alone).
+
+**Home, the canvas pinned at 1.25** (five rounds; mean frame and p50 in ms, stalls over 250 ms, GPU ms a frame):
+
+| Build | All five rounds: mean / p50 | Quiet rounds (load under 6): mean / p50 | Stalls | GPU ms a frame |
+|---|---|---|---|---|
+| base `fb227db` | 62.9-149.6 / 60.3-134.9 | 63.8 / 65.8, 62.9 / 60.3 | 2-39 | 62.5 |
+| wave 1 `0423ec4` | 59.2-102.9 / 57.8-92.9 | 59.2 / 57.9, 59.6 / 57.8 | 3-21 | 56.5 |
+| wave 2 `5ccd47e` | 65.4-110.8 / 66.5-97.4 | 65.4 / 66.5, 67.1 / 66.5 | 2-21 | 57.8 |
+| this change | 57.9-97.9 / 50.9-90.2 | 60.8 / 61.7, 57.9 / 50.9 | 3-16 | 51.7 |
+
+In the quiet rounds Home's frame is back to wave 1's (a mean of 59.4 against 59.4, a p50 of 56.3 against 57.9) with every animal drawn, and
+in every round it does less drawing work than wave 1 (51.7 GPU ms a frame against 56.5) and 10% less than wave 2. 29-30 draw calls (wave 2:
+28-30) and 63-66k triangles (wave 2: 85-93k; wave 1: 79-88k). Programs: 19 (warm-up exact, full 16 / lite 15).
+
+**Home on a phone's browser** (390 x 844 at 2 with touch, so the web's own sharpness rules apply: wave 1 draws at its fixed 1.25, wave 2 at
+the touch cap of 1.5, this change at 1.25; three rounds, all with the machine to themselves):
+
+| Build | Drawing buffer | Mean frame | p50 | Stalls | GPU ms a frame |
+|---|---|---|---|---|---|
+| wave 1 | 487 x 452 | 57.9, 56.7, 59.2 | 56.7, 50.3, 56.4 | 1, 2, 3 | 53.3 |
+| wave 2 | 585 x 543 | 73.3, 77.9, 77.5 | 67.1, 82.5, 78.6 | 2, 2, 2 | 69.6 |
+| this change | 487 x 452 | 55.8, 56.7, 56.3 | 50.2, 53.0, 51.1 | 2, 1, 2 | 49.6 |
+
+**The explorer** (`/explore`, the canvas pinned at 1.25, two rounds; its animals keep every triangle): p50 152.0 and 162.2 ms against wave
+2's 154.0 and 158.7 and base's 182.4 and 185.2; 62-64 draw calls and 281-289k triangles (wave 2: 62-63, 284-289k).
+
+**The cast is all there.** The simulation is untouched: the steady-cast measure (the demo log, 300 s) gives open water visible 100%, a
+mean of 10.00 in view at level 1 (60 steps a second) and 9.98 at level 5 (30), never 2 or fewer, as at wave 2. A 60 s capture of Home on a
+phone's screen (390 x 844, a frame every 2 s, the skinned draws of each frame counted with a WebGL hook) has 9 open-water bodies drawn in
+every one of its 30 frames, the reef's octopus and cuttlefish besides.
+
+**Looks.** Before and after at the card's size, the same seed and time (390 x 844 and 1280 x 800, where the card is half as large again),
+and 4x crops of a manta, an oceanic whitetip and two dolphins lower in the water: the bodies' outlines, the whitetip's white fin tips,
+the manta's pale shoulder patches and the shading across a back are the same. Fewer triangles show only as slightly different facets
+on a body's back at 4x, which at the card's own size is under a pixel. The explorer and the close-ups are unchanged (they draw every
+triangle).
+
