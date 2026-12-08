@@ -10,7 +10,7 @@ import { CATALOG } from '@/lib/catalog';
 import { GROUP_SIZES } from '@/lib/marine-groups';
 import { MOVEMENT } from '@/lib/marine-motion';
 import { BACK_SATURATION, isVivid, VIVID_SATURATION } from '@/lib/marine-vividness';
-import { BIG_MODELS, castRole, MARINE_MODELS, marineModelFor, reefBound, speciesMarineModel, TURTLE_MODELS, type MarineModel } from '@/lib/swimming';
+import { BIG_MODELS, BODY_SHAPES, castRole, MARINE_MODELS, marineModelFor, reefBound, speciesMarineModel, TURTLE_MODELS, type BodyShape, type MarineModel } from '@/lib/swimming';
 
 // tap-target.ts measures bodies with three.js, whose ESM entry is outside the Expo Jest transform: only its sizes are wanted here.
 jest.mock('three', () => ({ Box3: class {}, Vector3: class {} }));
@@ -90,6 +90,19 @@ test('the four turtles are heroes (the olive ridley with them), and a species in
     const own = speciesMarineModel(species.id);
     if (own && !Object.hasOwn(GROUP_SIZES, species.id)) expect(castRole(model, species.id)).toBe(castRole(own, own));
   }
+});
+
+test("body shapes: each model's is its species' family, as drawn (the sawfish, a ray, swims with a shark's body)", () => {
+  expect(Object.keys(BODY_SHAPES).sort()).toEqual([...MARINE_MODELS].sort());
+  const byFamily: Record<string, BodyShape> = { shark: 'shark', ray: 'ray', turtle: 'turtle', mammal: 'mammal', cephalopod: 'cephalopod', fish: 'fish', other: 'jellyfish', reptile: 'iguana' };
+  const drawnAs: Partial<Record<MarineModel, BodyShape>> = { sawfish: 'shark' };
+  for (const species of CATALOG) {
+    const own = speciesMarineModel(species.id);
+    if (own) expect([own, BODY_SHAPES[own]]).toEqual([own, drawnAs[own] ?? byFamily[species.category]]);
+  }
+  expect([BODY_SHAPES.shark, BODY_SHAPES.manta, BODY_SHAPES['reef-fish']]).toEqual(['shark', 'ray', 'fish']);
+  // A borrowed model's shape is the lender's: the angelshark lies on the sand drawn as the southern stingray.
+  expect(BODY_SHAPES[marineModelFor({ id: 'angelshark', category: 'shark' })!]).toBe('ray');
 });
 
 test('the reef-bound are the reef-life kinds', () => {

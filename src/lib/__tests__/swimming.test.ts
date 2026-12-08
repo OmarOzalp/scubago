@@ -8,8 +8,8 @@ import { deriveHome } from '@/lib/home';
 import { isVivid } from '@/lib/marine-vividness';
 import { variation } from '@/lib/steering';
 import {
-  sampleSwimPath, advanceSwimTime, ageLineup, castRole, hasSchool, islandPresence, lineupSwimmers, marineModelFor, onIslandFor, pickSwimmers, reefBound,
-  schoolSpeciesFor, noneSwim, speciesMarineModel, startLineup, swimmerPages, swimsInSchool, syncLineup, takeTurn, turnAfter, CAST, MAX_ANIMATED, TURNS,
+  sampleSwimPath, advanceSwimTime, ageLineup, castRole, castScore, hasSchool, islandPresence, lineupSwimmers, marineModelFor, onIslandFor, pickSwimmers, reefBound,
+  schoolSpeciesFor, noneSwim, sizeUp, speciesMarineModel, startLineup, swimmerPages, swimsInSchool, syncLineup, takeTurn, turnAfter, BODY_SHAPES, CAST, MAX_ANIMATED, TURNS,
   type Lineup, type Swimmer,
 } from '@/lib/swimming';
 import { TUNA_SCHOOL } from '@/lib/tuna-school';
@@ -167,6 +167,11 @@ test("the demo Home: a varied opening cast, and over 30 turns at least 6 models,
   expect(opening.shown.filter((s) => roleIn(s) === 'generic').length).toBeLessThanOrEqual(1);
   expect(opening.shown.filter((s) => roleIn(s) === 'hero').length).toBeGreaterThanOrEqual(2);
   expect(new Set(models.filter(isVivid)).size).toBeGreaterThanOrEqual(2);
+  // Different-looking animals, not one shape over and over: the reef manta or the dolphin pod (both logged here) among them, and no
+  // more than two shark-shaped models (base fb227db's cast opened with four: the oceanic whitetip, grey reef, whale and whitetip reef).
+  const shapes = models.map((model) => BODY_SHAPES[model]);
+  expect(shapes.some((shape) => shape === 'ray' || shape === 'mammal')).toBe(true);
+  expect(shapes.filter((shape) => shape === 'shark').length).toBeLessThanOrEqual(2);
   expect(steps).toHaveLength(30);
   const good = steps.filter(({ after }) => new Set(after.shown.map((s) => s.model)).size >= 6
     && after.shown.filter((s) => roleIn(s) === 'generic').length <= 1 && after.shown.filter((s) => roleIn(s) === 'hero').length >= 2);
@@ -186,6 +191,24 @@ test("the demo Home: a varied opening cast, and over 30 turns at least 6 models,
   const allOn = steps.find(({ came }) => { seen.add(came.species.id); return seen.size === E; })!;
   expect(allOn.turn).toBeLessThanOrEqual(E - MAX_ANIMATED + 3);
   expect(allOn.time).toBeLessThan(14 * 60);
+});
+
+test('the opening cast varies its body shapes before following the collection order: no third shark while a ray, a mammal or a fish waits', () => {
+  const residents = ([['oceanic-whitetip', 'shark'], ['grey-reef-shark', 'shark'], ['whale-shark', 'shark'], ['tiger-shark', 'shark'], ['lemon-shark', 'shark'],
+    ['galapagos-shark', 'shark'], ['reef-manta', 'ray'], ['bottlenose-dolphin', 'mammal'], ['hawksbill-turtle', 'turtle'], ['king-angelfish', 'fish'],
+    ['mola-mola', 'fish'], ['napoleon-wrasse', 'fish'], ['giant-moray', 'fish']] as const).map(([id, category]) => entry(id, category));
+  const shapes = startLineup(residents).shown.map((s) => BODY_SHAPES[s.model]);
+  expect(shapes).toHaveLength(MAX_ANIMATED);
+  expect(shapes.filter((shape) => shape === 'shark').length).toBeLessThanOrEqual(2);
+  expect(shapes).toContain('ray');
+  expect(shapes).toContain('mammal');
+  expect(shapes).toContain('turtle');
+  // The weights: a shape not on the island yet counts for it, a third of one against it (on islands otherwise alike: characters, no hero).
+  const stage = (...models: Swimmer['model'][]) => sizeUp(models.map((model, lane) => ({ species: entry(model, 'shark').species, model, lane })));
+  const lemon = entry('lemon-shark', 'shark');
+  expect(castScore(lemon, 'lemon-shark', stage('mola-mola'), 0) - castScore(lemon, 'lemon-shark', stage('mola-mola', 'whitetip-reef-shark'), 0)).toBe(CAST.newShape);
+  expect(castScore(lemon, 'lemon-shark', stage('whitetip-reef-shark'), 0) - castScore(lemon, 'lemon-shark', stage('whitetip-reef-shark', 'blacktip-reef-shark'), 0))
+    .toBe(CAST.thirdShape);
 });
 
 test('the composition holds wherever the collection allows it', () => {

@@ -112,6 +112,31 @@ export function castRole(model: MarineModel, speciesId: string): CastRole {
 export function reefBound(model: MarineModel) {
   return isReefModel(model);
 }
+/**
+ * The body shapes the casting director keeps varied (castScore): three or four sharks at once read as one animal over and over,
+ * however different their species. The golden jellyfish and the marine iguana are each unlike anything else.
+ */
+export type BodyShape = 'shark' | 'ray' | 'turtle' | 'mammal' | 'cephalopod' | 'fish' | 'jellyfish' | 'iguana';
+/**
+ * Each model's body shape, as drawn (so not always its species' family: the angelshark borrows the southern stingray's flat body, a
+ * ray; the sawfish, a ray, swims with a shark's).
+ */
+export const BODY_SHAPES: Readonly<Record<MarineModel, BodyShape>> = {
+  shark: 'shark', manta: 'ray', 'reef-fish': 'fish',
+  'whale-shark': 'shark', 'tiger-shark': 'shark', 'great-white-shark': 'shark', 'scalloped-hammerhead': 'shark', 'reef-manta': 'ray',
+  'mola-mola': 'fish', 'green-turtle': 'turtle', 'bottlenose-dolphin': 'mammal',
+  'day-octopus': 'cephalopod', 'giant-cuttlefish': 'cephalopod', 'giant-moray': 'fish',
+  'great-barracuda': 'fish', sailfish: 'fish', 'california-sea-lion': 'mammal', 'spotted-eagle-ray': 'ray', 'golden-jellyfish': 'jellyfish', clownfish: 'fish',
+  'humpback-whale': 'mammal', 'sperm-whale': 'mammal', 'oceanic-whitetip': 'shark', 'leatherback-turtle': 'turtle', 'oceanic-manta': 'ray',
+  'harbor-seal': 'mammal', 'sea-otter': 'mammal', garibaldi: 'fish', 'leafy-seadragon': 'fish', orca: 'mammal',
+  'marine-iguana': 'iguana', 'galapagos-shark': 'shark', 'thresher-shark': 'shark', 'giant-trevally': 'fish', 'king-angelfish': 'fish',
+  dugong: 'mammal', sawfish: 'shark', 'lemon-shark': 'shark', 'southern-stingray': 'ray', tarpon: 'fish',
+  'grey-reef-shark': 'shark', 'blacktip-reef-shark': 'shark', 'whitetip-reef-shark': 'shark', 'hawksbill-turtle': 'turtle',
+  'napoleon-wrasse': 'fish', 'bumphead-parrotfish': 'fish',
+  'sand-tiger-shark': 'shark', 'loggerhead-turtle': 'turtle', 'goliath-grouper': 'fish', lionfish: 'fish', batfish: 'fish',
+  'bull-shark': 'shark', 'bull-ray': 'ray', 'cownose-ray': 'ray',
+  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark',
+};
 
 /**
  * The tuna the island's school stands for (src/lib/tuna-school.ts), the species it is drawn after
@@ -195,13 +220,14 @@ export function onIslandFor(since: number, turn: number) {
 }
 /**
  * The casting director's weights (castScore): a model not on the island yet, against a second of one there (or a second generic);
- * a hero while fewer than `heroes` are on; a vivid back; and each turn waited since last on the island. And its rules, kept unless
+ * a body shape not on the island yet (`newShape`, BODY_SHAPES), against a third of one there (`thirdShape`: a third shark); a hero
+ * while fewer than `heroes` are on; a vivid back; and each turn waited since last on the island. And its rules, kept unless
  * a species is due (takeTurn): never two of one species model (two identical octopuses), one generic at a time, at most `heroesMost`
  * heroes (so heroes take turns too) and `reefBound` of the reef's own animals (they have places of their own, reef-life.ts); never one
  * drawn just like the animal swimming off, nor a generic for a generic (swaps no one would notice); and none back within `rest` turns
  * of leaving.
  */
-export const CAST = { fresh: 3, repeat: 4, hero: 2, heroes: 2, heroesMost: 4, vivid: 2, waited: .8, reefBound: 2, rest: 3 };
+export const CAST = { fresh: 3, repeat: 4, newShape: 1, thirdShape: 2, hero: 2, heroes: 2, heroesMost: 4, vivid: 2, waited: .8, reefBound: 2, rest: 3 };
 
 /** One of the island's species on show: `leaving` while it swims off at the end of its turn. */
 export type Turn = Swimmer & { leaving?: boolean };
@@ -237,30 +263,34 @@ const turnIn = (record: Readonly<Record<string, number>>, id: string, otherwise:
 const withTurn = (record: Readonly<Record<string, number>>, id: string, value: number) => ({ ...record, [id]: value });
 
 /** What the casting director weighs about who is on the island (`stage`), with `gone` (if any) swimming off. */
-function sizeUp(stage: readonly Swimmer[], gone: Swimmer | null = null) {
+export function sizeUp(stage: readonly Swimmer[], gone: Swimmer | null = null) {
   let generics = 0, heroes = 0, reef = 0;
+  const shapes = new Map<BodyShape, number>();
   for (const s of stage) {
     const role = roleOf(s);
     if (role === 'generic') generics++;
     else if (role === 'hero') heroes++;
     if (reefBound(s.model)) reef++;
+    shapes.set(BODY_SHAPES[s.model], (shapes.get(BODY_SHAPES[s.model]) ?? 0) + 1);
   }
-  return { models: new Set(stage.map((s) => s.model)), generics, heroes, reef, gone: gone && { model: gone.model, role: roleOf(gone) } };
+  return { models: new Set(stage.map((s) => s.model)), shapes, generics, heroes, reef, gone: gone && { model: gone.model, role: roleOf(gone) } };
 }
 export type Stage = ReturnType<typeof sizeUp>;
 
 /**
  * How much the island (`stage`) wants `entry` (drawn with `model`) to come on, the species having waited `waited` turns (CAST): a
- * model not there yet, not a second of one there nor a second generic, a hero while few are on, a vivid back, and fairness. -Infinity
- * against the rules (CAST: a second of a species model, a second generic, one hero too many, a third of the reef's own, a swap no one
- * would notice, back too soon),
- * with `rest` the turns one must be away before it comes back (`soft`: each rule broken only weighs it down heavily, for when one
- * must come).
+ * model not there yet, not a second of one there nor a second generic, a body shape not there yet and not a third of one, a hero
+ * while few are on, a vivid back, and fairness. -Infinity against the rules (CAST: a second of a species model, a second generic, one
+ * hero too many, a third of the reef's own, a swap no one would notice, back too soon), with `rest` the turns one must be away before
+ * it comes back (`soft`: each rule broken only weighs it down heavily, for when one must come).
  */
 export function castScore(entry: DexEntry, model: MarineModel, stage: Stage, waited: number, soft = false, rest = 0) {
   const role = castRole(model, entry.species.id);
   const twin = stage.models.has(model);
   let score = (twin ? 0 : CAST.fresh) - (twin || (role === 'generic' && stage.generics > 0) ? CAST.repeat : 0);
+  const alike = stage.shapes.get(BODY_SHAPES[model]) ?? 0;
+  if (alike === 0) score += CAST.newShape;
+  else if (alike >= 2) score -= CAST.thirdShape;
   if (role === 'hero' && stage.heroes < CAST.heroes) score += CAST.hero;
   if (isVivid(model)) score += CAST.vivid;
   const unnoticed = stage.gone !== null && (model === stage.gone.model || (role === 'generic' && stage.gone.role === 'generic'));
@@ -311,8 +341,9 @@ function best(lineup: Lineup, entries: DexEntry[], stage: Stage, turn: number, s
  * Who may leave at turn `turn`, in the order they would (empty: nobody may). Never one of `keep` (a new discovery being shown). A hero
  * only once on the island `heroStay` × `every` seconds, and only while another hero is waiting (`heroWaiting`) or more than `heroesMost`
  * are on (after one was due), unless nobody else could make way. First the most over-represented: a second of a model, then a
- * generic, then a third of the reef's own; then anyone. In each, the longest on the island first, and of those that came together (the
- * cast a visit opened with) the plainest: a generic, then a character, then a hero, a vivid back last.
+ * generic, then a third of the reef's own, then a third of a body shape (a third shark); then anyone. In each, the longest on the
+ * island first, and of those that came together (the cast a visit opened with) the plainest: a generic, then a character, then a
+ * hero, a vivid back last.
  */
 function leavers(lineup: Lineup, turn: number, keep: readonly string[], heroWaiting: boolean): Swimmer[] {
   const free = lineup.shown.filter((s) => !keep.includes(s.species.id));
@@ -327,10 +358,13 @@ function leavers(lineup: Lineup, turn: number, keep: readonly string[], heroWait
   const counts = new Map<MarineModel, number>();
   for (const s of lineup.shown) counts.set(s.model, (counts.get(s.model) ?? 0) + 1);
   const reef = lineup.shown.filter((s) => reefBound(s.model)).length;
+  const shapes = new Map<BodyShape, number>();
+  for (const s of lineup.shown) shapes.set(BODY_SHAPES[s.model], (shapes.get(BODY_SHAPES[s.model]) ?? 0) + 1);
   const classes = [
     may.filter((s) => counts.get(s.model)! > 1),
     may.filter((s) => roleOf(s) === 'generic'),
     reef > CAST.reefBound ? may.filter((s) => reefBound(s.model)) : [],
+    may.filter((s) => shapes.get(BODY_SHAPES[s.model])! > 2),
     may,
   ];
   return [...new Set(classes.flat())];
@@ -415,7 +449,7 @@ export function takeTurn(lineup: Lineup, residents: DexEntry[], keep: readonly s
   if (!waiting.length) return lineup;
   const turn = lineup.turns + 1, spare = Math.max(1, eligible.length - limit);
   const entries = callable(lineup, waiting, turn, spare);
-  const order = leavers(lineup, turn, keep, waiting.some((r) => entryRole(r) === 'hero'));
+  const order = leavers(lineup, turn, keep, entries.some((r) => entryRole(r) === 'hero'));
   // The first who may leave for whom someone may come on by the rules (CAST); with no such pair, the pair that breaks the fewest.
   const pairFor = (out: Swimmer, soft: boolean) => {
     const up = best(lineup, entries, sizeUp(lineup.shown.filter((s) => s !== out), out), turn, soft, Math.min(CAST.rest, spare));
