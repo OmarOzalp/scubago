@@ -689,16 +689,23 @@ void main() {
   vec3 depthAt = oceanDepthOf(depthTexel);
   // The depth map is read from above, so a wall (the Coral Reef's outer slope) would keep the depth of its top all the way down it: the
   // deeper it really is here than the map says (by more than the seabed's own relief and a facet's sag from the profile, .3), the deeper the water over it reads (and the sooner it is all water color).
-  // A steep facet (the wall's) reads the water's true depth over it, so the wall fades evenly into the blue as it falls, with no pale streaks down it.
+  // A steep facet reads the water's true depth over it where that is the deeper; the top of the reef's wall (a cliff, far steeper than any
+  // island's drop-off, and shallower than the deep floor's seams far out) only its true depth, for the water's colour and for how its rock
+  // is seen through it: the map smears the deep floor's depth up it, by as much as the crest wanders, which drew pale and dark streaks down
+  // it. So the wall fades evenly into the blue as it falls.
+  // (level: 1 on the crest's top and the gentle slopes, 0 on the wall; cliff: 1 only on the reef's wall, to 1.2 under)
   float trueDepth = max(0.0, uOceanSurface - vWorld.y);
-  depthAt.x = mix(depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3), max(depthAt.x, trueDepth), 1.0 - smoothstep(.35, .75, n.y));
+  float level = smoothstep(.35, .75, n.y), cliff = (1.0 - smoothstep(.2, .4, n.y)) * (1.0 - smoothstep(1.2, 1.6, trueDepth));
+  depthAt.x = mix(mix(max(depthAt.x, trueDepth), trueDepth, cliff), depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3), level);
+  depthAt.y = mix(depthAt.y, trueDepth, cliff);
   OceanWater water = oceanWaterAt(vWorld.xz);
   // Wet sand at the waterline brightens to clean sand under the shallows, broken by seagrass.
   vec3 sand = mix(water.sandWet, water.sandShallow, smoothstep(-.02, .18, depthAt.y));
   sand = mix(sand, water.seagrass, depthAt.z * uOceanSeabed.z);
-  // (the coral's noise only where there is coral)
+  // (the coral's noise only where there is coral; on the wall, plain reef rock: the map is read from above, so down a facet that falls away
+  // the mottle's every colour would be drawn out into a streak)
   float reef = oceanReefOf(depthTexel).x;
-  if (reef > 0.0) sand = mix(sand, oceanCoral(vWorld.xz), reef * .92);
+  if (reef > 0.0) sand = mix(sand, mix(${glslColor(OCEAN.reefCrest.coral.rock[0])} * .5 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .5, oceanCoral(vWorld.xz), level), reef * .92);
   // (a wall steeper than the reef's inner slope gets no light and shade of its facets: tall thin ones would read as stripes; nor, mostly,
   // does the crest's coral, whose grain is its texture: lit a facet at a time, its triangles would read as flat polygons of colour)
   sand *= 1.0 + uOceanSeabed.y * (1.0 - .7 * reef) * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 6.0, -1.0, 1.0);
@@ -707,8 +714,9 @@ void main() {
   // Seen through the water's own hue (Beer-Lambert: red fades first), so the shallows glow aqua rather than milky.
   sand *= exp(-max(depthAt.y, 0.0) * water.absorb);
   // The deeper the seabed, the more it disappears into the water color.
-  // (the crest's coral stands proud of the bottom, just under the surface: less of the water over it, OCEAN.reefCrest.clear)
-  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef);
+  // (the crest's coral stands proud of the bottom, just under the surface: less of the water over it, OCEAN.reefCrest.clear; but down the
+  // wall it takes the water's colour as the sand does once it is a little under, so the wall fades evenly into the blue)
+  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef * (1.0 - (1.0 - level) * smoothstep(.1, .45, trueDepth)));
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
