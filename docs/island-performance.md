@@ -1426,7 +1426,8 @@ A web build with the governor on, the explorer at rest 40 s in SwiftShader (ever
 rungs at once to 1.75 without caustics at 19.4 s, then 1.25 at 23.5 s; then, the resolution ladder at its end, the JavaScript ladder a rung every
 4 s. That run also showed the rungs row stuck at "GPU 0/4 full · JS 0/3" under five changes: the React Compiler keeps what a render works out from
 the governor for as long as it is the same object, so FrameReport now reads the rungs when the governor changes and keeps them as state (anything
-read from the governor, a motion or a focus belongs in a frame callback or in state set by a subscription, never in the render).
+read from the governor, a motion or a focus belongs in a frame callback or in state set by a subscription, never in the render). The same run
+after the fix: "GPU 4/4 dpr 1.25 · JS 3/3 steady 30 fps".
 
 ### Measured
 
@@ -1445,8 +1446,13 @@ The explorer's JavaScript at rest is 10-16% less, not the third the plan hoped f
 so with the demo log's 33 animals the swimming at 60 steps was about a third of the frame's JavaScript (about 5 of 14.6 ms); the rest is
 three.js's render and the animals' rigs, which run every frame whatever the cadence. Halving a third gives a sixth. The earlier "Phase 2"
 measurement (62 species, the swimming 27 ms of a 47 ms frame, and 30 steps took the frame from 47-51 to 31-32 ms) is where the cadence pays
-most: a heavy collection on a phone. Home's JavaScript is a quarter less under the interpreter (V8 makes it small either way). Frame times
-are within noise: the explorer's p50 a little lower, Home's the same (62.1 and 66.6 ms against 61.4 and 66.7).
+most: a heavy collection on a phone. Home's JavaScript is a quarter less under the interpreter (V8 makes it small either way).
+
+Frame times are within SwiftShader's noise. More alternating V8 runs later (two more of the explorer, four of Home; other work sharing the
+CPU): the explorer's p50 168.6 and 177.1 ms before, 166.7 and 169.9 after (JS 5.8 and 5.3 ms, 4.1 and 5.5); Home's 52.4, 53.7, 52.9 and
+53.4 ms before, 54.3, 53.4, 58.7 and 52.5 after, the same draw calls. Over all its runs the explorer's p50 is 3% lower; Home's mean p50 is 2%
+higher, the branch lower in three pairs of six and higher in three (by up to 5.8 ms in one), with less JavaScript a frame and nothing more
+drawn: no cause found in the change, to be read on a phone.
 
 ### On a phone, to do
 
