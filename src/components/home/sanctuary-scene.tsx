@@ -38,7 +38,7 @@ import { FrameWatch, InstantPicture, useInstantPicture } from './instant-picture
 import { MACRO_SPECIES, macroResidents, type MacroSpecies } from '@/lib/macro-life';
 import { clamp, oceanScale } from '@/lib/steering';
 import {
-  ageLineup, hasSchool, lineupSwimmers, MAX_ANIMATED, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, turnAfter,
+  ageLineup, comesNext, hasSchool, lineupSwimmers, MAX_ANIMATED, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, turnAfter,
   type Lineup, type MarineModel,
 } from '@/lib/swimming';
 import type { DexEntry } from '@/lib/types';
@@ -323,11 +323,11 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const onIsland = swimmers.filter((s) => !s.leaving).length;
   const school = lineups.some((lineup) => lineup.school);
   // The models of everyone in the scene, and of whoever comes on at each island's next turn (loaded ahead of it).
-  // (each island's: its swimming works out the newcomer's water ahead too)
+  // (each island's: its swimming works out the newcomer's water ahead too; comesNext works it out once for each lineup, not on every render)
   const comingNext = turns.map((lineup, i) => {
     if (preview) return null;
-    const turn = takeTurn(lineup, places[i].residents, i === 0 ? moments?.featured ?? NONE : NONE), next = turn.shown[turn.shown.length - 1];
-    return turn === lineup ? null : { model: next.model, speciesId: next.species.id };
+    const next = comesNext(lineup, places[i].residents, i === 0 ? moments?.featured ?? NONE : NONE);
+    return next && { model: next.model, speciesId: next.species.id };
   });
   const upNext = comingNext.flatMap((next) => (next ? [next.model] : []));
   const shownModels = (preview ? visitors : swimmers.filter((s) => !s.leaving)).map((s) => s.model);

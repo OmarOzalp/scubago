@@ -65,8 +65,9 @@ const RELATIVES: Readonly<Record<string, SpeciesMarineModel>> = {
   'common-minke-whale': 'humpback-whale',
   'common-dolphin': 'bottlenose-dolphin',
 };
+const SPECIES_MODEL_SET: ReadonlySet<string> = new Set(SPECIES_MODELS);
 export function speciesMarineModel(id: string): SpeciesMarineModel | null {
-  return SPECIES_MODELS.includes(id) ? id as SpeciesMarineModel : null;
+  return SPECIES_MODEL_SET.has(id) ? id as SpeciesMarineModel : null;
 }
 /** Exact art takes precedence, then a close relative's; other supported species use a family representative. */
 export function marineModelFor(species: Pick<Species, 'id' | 'category'> | Category): MarineModel | null {
@@ -468,6 +469,20 @@ export function takeTurn(lineup: Lineup, residents: DexEntry[], keep: readonly s
     lastOn: withTurn(lineup.lastOn, out.species.id, turn),
     turns: turn,
   };
+}
+
+/** What comesNext worked out for a lineup (a lineup is never changed, only replaced), and for which collection and `keep`. */
+const NEXT = new WeakMap<Lineup, { residents: DexEntry[]; keep: readonly string[]; next: Swimmer | null }>();
+/**
+ * The species that comes on at the lineup's next turn (takeTurn), or null if none would: worked out once for each lineup, collection
+ * and `keep`, so a scene can ask on every render (the casting director weighs every waiting species against each who may leave).
+ */
+export function comesNext(lineup: Lineup, residents: DexEntry[], keep: readonly string[] = []): Swimmer | null {
+  const known = NEXT.get(lineup);
+  if (known && known.residents === residents && known.keep.length === keep.length && known.keep.every((id, i) => id === keep[i])) return known.next;
+  const turn = takeTurn(lineup, residents, keep), next = turn === lineup ? null : turn.shown[turn.shown.length - 1];
+  NEXT.set(lineup, { residents, keep, next });
+  return next;
 }
 
 /** `seconds` of the scene on show: leaving species whose time is up free their lanes. Unchanged (the same object) if none. */

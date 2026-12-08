@@ -8,7 +8,7 @@ import { deriveHome } from '@/lib/home';
 import { isVivid } from '@/lib/marine-vividness';
 import { variation } from '@/lib/steering';
 import {
-  sampleSwimPath, advanceSwimTime, ageLineup, castRole, castScore, hasSchool, islandPresence, lineupSwimmers, marineModelFor, onIslandFor, pickSwimmers, reefBound,
+  sampleSwimPath, advanceSwimTime, ageLineup, castRole, castScore, comesNext, hasSchool, islandPresence, lineupSwimmers, marineModelFor, onIslandFor, pickSwimmers, reefBound,
   schoolSpeciesFor, noneSwim, sizeUp, speciesMarineModel, startLineup, swimmerPages, swimsInSchool, syncLineup, takeTurn, turnAfter, BODY_SHAPES, CAST, MAX_ANIMATED, TURNS,
   type Lineup, type Swimmer,
 } from '@/lib/swimming';
@@ -287,6 +287,26 @@ test('determinism: the same collection gives the same opening cast, lanes and tu
     expect(a.opening.shown.map((s) => [s.species.id, s.lane])).toEqual(b.opening.shown.map((s) => [s.species.id, s.lane]));
     expect(a.steps.map(({ out, came }) => [out.species.id, came.species.id, came.lane])).toEqual(b.steps.map(({ out, came }) => [out.species.id, came.species.id, came.lane]));
   }
+});
+
+test('who comes on next is what the turn brings, worked out once for each lineup, collection and kept species', () => {
+  const residents = demoHome();
+  let lineup = startLineup(residents);
+  for (let turn = 0; turn < 12; turn++) {
+    const next = comesNext(lineup, residents), taken = takeTurn(lineup, residents);
+    expect(next).toEqual(taken.shown[taken.shown.length - 1]);
+    // Asked again (a render): the same answer, not worked out again.
+    expect(comesNext(lineup, residents)).toBe(next);
+    lineup = ageLineup(taken, TURNS.every);
+  }
+  // Another collection, or another species kept, is worked out afresh.
+  const fewer = residents.filter((r) => r.species.id !== comesNext(lineup, residents)!.species.id);
+  expect(comesNext(lineup, fewer)?.species.id).not.toBe(comesNext(lineup, residents)!.species.id);
+  const kept = [lineup.shown[0].species.id];
+  expect(comesNext(lineup, residents, kept)).toEqual(lineupSwimmers(takeTurn(lineup, residents, kept)).filter((s) => !s.leaving).at(-1));
+  // Everyone fits: no one comes.
+  const few = residents.slice(0, 5);
+  expect(comesNext(startLineup(few), few)).toBeNull();
 });
 
 test('small collections: 0, 1, 3 and 8 species all swim, in collection order, with no turns; 9 take turns, one away at a time; an empty island stays empty', () => {
