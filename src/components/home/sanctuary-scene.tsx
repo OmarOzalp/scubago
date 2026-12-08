@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { useFrame, useThree } from '@react-three/fiber';
-import { SceneCanvas as Canvas } from './three/scene-canvas';
+import { CARD_TOUCH_WEB_DPR, SceneCanvas as Canvas } from './three/scene-canvas';
 import { useSceneQuality } from './three/scene-quality';
 import { SceneBoundary, SceneUnavailable } from './scene-boundary';
 import { SceneCamera } from './three/scene-camera';
@@ -588,8 +588,9 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   return <View style={frame} onLayout={onLayout}>
     <SceneBoundary fallback={fallback}>
       <View style={styles.canvas} accessible accessibilityRole="image" accessibilityLabel={description}>
-      {/* (on the web it draws at the screen's sharpness up to 2, the quality governor stepping it down to 1.25 if need be: scene-canvas.tsx webDpr) */}
-      <Canvas orthographic flat frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA}
+      {/* (on the web it draws at the screen's sharpness up to 2, the quality governor stepping it down to 1.25 if need be; on a touch screen the card no
+          sharper than 1.25 and the explorer than 1.5: scene-canvas.tsx webDpr) */}
+      <Canvas orthographic flat frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA} touchDpr={explorer ? undefined : CARD_TOUCH_WEB_DPR}
         gl={{ antialias: Platform.OS === 'web' }}
         onCreated={lookAtCard} style={styles.canvas}>
         <StagingProvider stager={stager} hidden={!visible}><SceneMarksContext.Provider value={marks}>
