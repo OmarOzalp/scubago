@@ -285,8 +285,8 @@ const MOTTLE = {
   grain: 14, lay: 3, kind: 2.2,
   /** Where a rose or ochre patch begins and is all coral (of `lay`, with a quarter of the grain), and how much of the patch's colour it takes. */
   bloom: [.52, .8, .85] as const,
-  /** Where sage begins and is all sage (of `lay`, falling, with a fifth of the grain), and how much of it. */
-  sage: [.36, .17, .7] as const,
+  /** Where sage is all sage and where it ends (of `lay`, rising: sage where it is low, with a fifth of the grain), and how much of it. */
+  sage: [.17, .36, .7] as const,
 };
 
 const mottle = new Color(), patch = new Color();
@@ -305,7 +305,7 @@ function coralAt(x: number, z: number, corals: CoralColors, out: Color) {
   out.copy(corals.rock[0]).lerp(corals.rock[1], smooth(.25, .75, grain * .55 + kind * .45));
   patch.copy(corals.rose).lerp(corals.ochre, smooth(.4, .6, kind));
   out.lerp(patch, smooth(MOTTLE.bloom[0], MOTTLE.bloom[1], lay * .75 + grain * .25) * MOTTLE.bloom[2]);
-  return out.lerp(corals.sage, smooth(MOTTLE.sage[0], MOTTLE.sage[1], lay * .8 + grain * .2) * MOTTLE.sage[2]);
+  return out.lerp(corals.sage, (1 - smooth(MOTTLE.sage[0], MOTTLE.sage[1], lay * .8 + grain * .2)) * MOTTLE.sage[2]);
 }
 /**
  * The crest's coral as the seabed's shader paints it (coralAt) averaged over the lite map's texel at (x, z), `across` by `down` units, into
@@ -589,7 +589,7 @@ void main() {
   // Whitecaps out over deep water, as the view pulls back.
   float cap = uOceanCalm > 0.0 ? oceanWhitecap(vWorld.xz) * uOceanCalm * smoothstep(1.4, 2.4, depthAt.x) * (.55 + .45 * wind) : 0.0;
   foam = max(foam, cap * .85);
-  foam = max(foam, oceanSurf(vWorld.xz, oceanReefOf(depthTexel).y) * smoothstep(.22, .06, depthAt.x));
+  foam = max(foam, oceanSurf(vWorld.xz, oceanReefOf(depthTexel).y) * (1.0 - smoothstep(.06, .22, depthAt.x)));
   color = mix(color, uOceanFoam, foam);
   alpha = max(alpha, foam);
   float edge = 1.0 - ${hazeGLSL('abs(vClipY)')};
@@ -678,7 +678,8 @@ vec3 oceanCoral(vec2 p) {
   vec3 c = mix(${glslColor(OCEAN.reefCrest.coral.rock[0])}, ${glslColor(OCEAN.reefCrest.coral.rock[1])}, smoothstep(.25, .75, grain * .55 + kind * .45));
   vec3 bloom = mix(${glslColor(OCEAN.reefCrest.coral.rose)}, ${glslColor(OCEAN.reefCrest.coral.ochre)}, smoothstep(.4, .6, kind));
   c = mix(c, bloom, smoothstep(${MOTTLE.bloom[0].toFixed(2)}, ${MOTTLE.bloom[1].toFixed(2)}, lay * .75 + grain * .25) * ${MOTTLE.bloom[2].toFixed(2)});
-  return mix(c, ${glslColor(OCEAN.reefCrest.coral.sage)}, smoothstep(${MOTTLE.sage[0].toFixed(2)}, ${MOTTLE.sage[1].toFixed(2)}, lay * .8 + grain * .2) * ${MOTTLE.sage[2].toFixed(2)});
+  // (sage where lay is low: one less the rising step, as GLSL leaves a step whose edges are the wrong way round undefined)
+  return mix(c, ${glslColor(OCEAN.reefCrest.coral.sage)}, (1.0 - smoothstep(${MOTTLE.sage[0].toFixed(2)}, ${MOTTLE.sage[1].toFixed(2)}, lay * .8 + grain * .2)) * ${MOTTLE.sage[2].toFixed(2)});
 }
 ${CAUSTICS_GLSL}
 uniform vec3 uOceanCard;
@@ -716,7 +717,11 @@ void main() {
   // (the coral's noise only where there is coral; on the wall, plain reef rock: the map is read from above, so down a facet that falls away
   // the mottle's every colour would be drawn out into a streak)
   float reef = oceanReefOf(depthTexel).x;
-  if (reef > 0.0) sand = mix(sand, mix(${glslColor(OCEAN.reefCrest.coral.rock[0])} * .5 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .5, oceanCoral(vWorld.xz), level), reef * .92);
+  if (reef > 0.0) {
+    vec3 coral = ${glslColor(OCEAN.reefCrest.coral.rock[0])} * .5 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .5;
+    if (level > 0.0) coral = mix(coral, oceanCoral(vWorld.xz), level);
+    sand = mix(sand, coral, reef * .92);
+  }
   // (a wall steeper than the reef's inner slope gets no light and shade of its facets: tall thin ones would read as stripes; nor, mostly,
   // does the crest's coral, whose grain is its texture: lit a facet at a time, its triangles would read as flat polygons of colour)
   sand *= 1.0 + uOceanSeabed.y * (1.0 - .7 * reef) * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 6.0, -1.0, 1.0);
