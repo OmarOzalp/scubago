@@ -1100,10 +1100,12 @@ mean of 65.4–70.8 ms against 55.8–57.9 (wave 1) and 65.8–67.9 (before the 
 shading or transparency but their triangles: the software renderer sets up and rasterizes each one at every sample, and a body on
 the card has over ten to a pixel. On the web each animal on the card is now drawn with 40% of its triangles (three/card-lod.ts; the
 explorer and the close-up keep them all), and a phone's browser draws the card at wave 1's 1.25 pixels a point: Home's frame is back
-to wave 1's with every animal drawn (a mean of 59.4 ms against 59.4 in quiet runs; on a phone's browser 56.3 against 57.9), so no
-trade between the cast and the frame is left to make. A pass covered by another body on screen still rests its rig and clip (the
-processor's share), and on the lite tier, which emulated and weak GPUs and the quality governor's lower rungs use, it is not drawn
-while covered. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
+to wave 1's with every animal drawn (three rounds alternating with wave 1's merge, the same load in each: a mean of 52.8 ms against
+56.3 and a median of 50.0 against 53.7, at or below wave 1's in every round; on a phone's browser 52.8 against 57.9), so on the web no
+trade between the cast and the frame is left to make. The phone app draws every animal with all its triangles; what the full cast
+costs a phone's GPU is for a /perf run on a device (island-performance.md, "Cost of the full cast", "Open"). A pass covered by
+another body on screen still rests its rig and clip (the processor's share), and on the lite tier, which emulated and weak GPUs
+and the quality governor's lower rungs use, it is not drawn while covered. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
 median of 165.5–165.6 ms against 166.0–167.2, two runs each) with as many triangles (294k against 294k). The breaths' rings share
 the leaps' two instanced draws, drawn only while one is on the water. Each body now asks the motion for its dive once a frame (it
 asked twice), and the dive it gets is made for that call, not copied again.

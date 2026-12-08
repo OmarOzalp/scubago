@@ -1633,10 +1633,11 @@ alone are each inside the noise). Drawing every animal with fewer triangles is t
   drawn. The explorer and the close-up never ask for them. A model takes 0.9-6 ms in Node, 12.5 ms for the first (the simplifier warming
   up), and under load up to 44 ms for the first and 6-14 for several; a phone's processor takes several times that. As first written it ran
   inside `AnimatedMarine`'s render for every model already on Home (`measureMarine` only reached the one coming next): a CPU profile of
-  Home's first 20 s put 31-61 ms of `lightenForCard` inside the React commit that mounts the cast. Now none is (0.0-0.3 ms): the same
-  simplification, 26-74 ms in all under that load, runs in 9-10 tasks of its own of 0.3-14 ms each (two profiles of each build, alternating).
+  Home's first 20 s put 31-61 ms of `lightenForCard` inside the React commit that mounts the cast. Now none is (0.0 ms in two profiles of
+  the final build, alternating with wave 2's on a quiet machine): `AnimatedMarine` takes 47 and 59 ms in all over those 20 s against wave
+  2's 49 and 46, and the simplification, 36 and 41 ms in all, runs in 9-11 tasks of its own of 0.3-11 ms each, none of them a render.
 - **The simplifier only where the card asks for it.** It is WebAssembly with its JavaScript, a chunk of its own (42 KB, a dynamic import)
-  fetched as the card first asks, with Home's models at launch, rather than part of every web visit's common bundle: `__common` is 4,419,734
+  fetched as the card first asks, with Home's models at launch, rather than part of every web visit's common bundle: `__common` is 4,420,005
   bytes against wave 2's 4,414,411 (it was 4,461,552 with the simplifier in it). A browser without WebAssembly (Safari in Lockdown Mode, for
   one), or one that cannot fetch or compile it within a second of a model's parse, draws every animal in full. A simplification that fails
   (an assertion, its memory), or a mesh in groups or with a draw range of its own, leaves that animal in full; the scene goes on.
@@ -1655,44 +1656,58 @@ alone are each inside the noise). Drawing every animal with fewer triangles is t
 
 ### Measured after
 
-The same harness (the demo log, 390 x 844, the governor off, Math.random fixed per round so every arm of a round has the same cast, arms
-alternating). Another agent's simulations and test runs kept the machine's load between 2 and 17 through most of these runs, and SwiftShader's
-frame times rise with it, so each table gives every run and, where the load swung, which runs had the machine to themselves; the GPU process's
-processor time a frame (the least of four 2 s windows, as above) moves far less with the load.
+The same harness (the demo log, 390 x 844, the governor off, Math.random fixed per round so every arm of a round has the same cast), on the
+final build of this change. Every table is in rounds: in each, the arms run back to back, so they share the machine's load (the one-minute
+load average as each ran is given; SwiftShader's frame times rise with it). The GPU process's processor time a frame (the least of four 2 s
+windows, as above) moves far less with the load than the frame times do.
 
-**The animals' share, before and after** (the switch build and the final build, each with and without `?cost=animals`, three rounds
-alternating; GPU ms a frame, least of four windows): before, 50.4-53.5 with the animals and 42.2-44.7 without (about 8 ms theirs); after,
-46.0-50.2 and 40.6-48.2 (about 3 ms). Everything else draws as before (the other rows of the table above are code this change leaves alone).
+**The animals' share, before and after** (the switch build and the change's first build, which draws the same lighter triangles as the
+final one, each with and without `?cost=animals`, three rounds alternating; GPU ms a frame, least of four windows): before, 50.4-53.5 with
+the animals and 42.2-44.7 without (about 8 ms theirs); after, 46.0-50.2 and 40.6-48.2 (about 3 ms). Everything else draws as before (the
+other rows of the table above are code this change leaves alone).
 
-**Home, the canvas pinned at 1.25** (five rounds; mean frame and p50 in ms, stalls over 250 ms, GPU ms a frame):
+**Home, the canvas pinned at 1.25** (three rounds; in each cell the mean frame / p50 in ms, the stalls over 250 ms, and GPU ms a frame):
 
-| Build | All five rounds: mean / p50 | Quiet rounds (load under 6): mean / p50 | Stalls | GPU ms a frame |
+| Round (load) | base `fb227db` | wave 1 `0423ec4` | wave 2 `5ccd47e` | this change |
 |---|---|---|---|---|
-| base `fb227db` | 62.9-149.6 / 60.3-134.9 | 63.8 / 65.8, 62.9 / 60.3 | 2-39 | 62.5 |
-| wave 1 `0423ec4` | 59.2-102.9 / 57.8-92.9 | 59.2 / 57.9, 59.6 / 57.8 | 3-21 | 56.5 |
-| wave 2 `5ccd47e` | 65.4-110.8 / 66.5-97.4 | 65.4 / 66.5, 67.1 / 66.5 | 2-21 | 57.8 |
-| this change | 57.9-97.9 / 50.9-90.2 | 60.8 / 61.7, 57.9 / 50.9 | 3-16 | 51.7 |
+| 1 (3.3-3.7) | 60.4 / 60.4, 2, 47.1 | 53.3 / 51.0, 2, 48.6 | 61.7 / 63.8, 3, 52.1 | 51.7 / 49.9, 2, 43.9 |
+| 2 (0.9-2.2) | 59.2 / 57.6, 1, 56.7 | 58.8 / 59.2, 2, 54.8 | 66.3 / 66.6, 2, 54.8 | 55.0 / 50.2, 0, 45.1 |
+| 3 (0.9-1.0) | 58.3 / 56.9, 1, 52.8 | 56.7 / 50.8, 1, 50.3 | 64.6 / 66.5, 2, 53.4 | 51.7 / 50.0, 1, 43.8 |
+| The three (means; stalls in all) | 59.3 / 58.3, 4, 52.2 | 56.3 / 53.7, 5, 51.2 | 64.2 / 65.6, 7, 53.4 | 52.8 / 50.0, 3, 44.3 |
 
-In the quiet rounds Home's frame is back to wave 1's (a mean of 59.4 against 59.4, a p50 of 56.3 against 57.9) with every animal drawn, and
-in every round it does less drawing work than wave 1 (51.7 GPU ms a frame against 56.5) and 10% less than wave 2. 29-30 draw calls (wave 2:
-28-30) and 63-66k triangles (wave 2: 85-93k; wave 1: 79-88k). Programs: 19 (warm-up exact, full 16 / lite 15).
+In every round Home's frame is at or below wave 1's with every animal drawn: a mean of 52.8 against 56.3 over the three (-6%) and a p50 of
+50.0 against 53.7 (-7%; it is 49.9-50.2 in each round, three vsync steps, where wave 1's moves between 50.8 and 59.2). Stalls over 250 ms
+are 2, 0 and 1 against wave 1's 2, 2 and 1: as few, and one or two a run is the noise of the window. The drawing work is 13% below wave 1's
+(44.3 GPU ms a frame against 51.2) and 17% below wave 2's. 28-30 draw calls (wave 2: 28-30; wave 1: 27-29) and 63-66k triangles (wave 2:
+85-93k; wave 1: 84-92k); the same 10-12 animals drawn as wave 1 and wave 2 in each round; JavaScript 1.7-1.9 ms a frame (wave 1 1.6-1.7,
+wave 2 1.8-2.1). The scene is fully built in 1.1-1.3 s (wave 1 1.2-3.0, wave 2 1.2-2.1), so waiting for each model's lighter triangles
+does not hold the cast back. Programs: 19 (warm-up exact, full 16 / lite 15).
+
+(A five-round run of the change's first build, under another agent's load of 2-17, gave the same order in GPU time, 51.7 against wave 1's
+56.5 and wave 2's 57.8, but its frame times swung with the load, and comparing its quietest rounds paired different rounds for different
+builds; the rounds above replace it.)
 
 **Home on a phone's browser** (390 x 844 at 2 with touch, so the web's own sharpness rules apply: wave 1 draws at its fixed 1.25, wave 2 at
-the touch cap of 1.5, this change at 1.25; three rounds, all with the machine to themselves):
+the touch cap of 1.5, this change at the card's 1.25; three rounds at a load of 0.8-1.0, each column of figures one round's, in order):
 
 | Build | Drawing buffer | Mean frame | p50 | Stalls | GPU ms a frame |
 |---|---|---|---|---|---|
-| wave 1 | 487 x 452 | 57.9, 56.7, 59.2 | 56.7, 50.3, 56.4 | 1, 2, 3 | 53.3 |
-| wave 2 | 585 x 543 | 73.3, 77.9, 77.5 | 67.1, 82.5, 78.6 | 2, 2, 2 | 69.6 |
-| this change | 487 x 452 | 55.8, 56.7, 56.3 | 50.2, 53.0, 51.1 | 2, 1, 2 | 49.6 |
+| wave 1 | 487 x 452 | 57.1, 58.3, 58.3 | 51.6, 62.8, 55.9 | 1, 1, 2 | 49.7 |
+| wave 2 | 585 x 543 | 70.4, 71.3, 70.8 | 66.8, 66.8, 66.9 | 3, 1, 1 | 61.7 |
+| this change | 487 x 452 | 50.4, 56.7, 51.3 | 49.8, 50.8, 49.9 | 1, 1, 0 | 45.8 |
 
-**The explorer** (`/explore`, the canvas pinned at 1.25, two rounds; its animals keep every triangle): p50 152.0 and 162.2 ms against wave
-2's 154.0 and 158.7 and base's 182.4 and 185.2; 62-64 draw calls and 281-289k triangles (wave 2: 62-63, 284-289k).
+Below wave 1 in every round (a mean of 52.8 against 57.9, a p50 of 50.2 against 56.8; stalls 2 in all against 4), and wave 2's extra
+pixels gone.
+
+**The explorer** (`/explore`, the canvas pinned at 1.25, two rounds at a load of 0.9-1.0; its animals keep every triangle): p50 150.1 and
+150.0 ms against wave 2's 151.0 and 150.4 and base's 171.5 and 182.5 in the same rounds; 62-64 draw calls and 281-289k triangles (wave 2:
+62-63, 284-288k; base 76-77, 300-303k).
 
 **The cast is all there.** The simulation is untouched: the steady-cast measure (the demo log, 300 s) gives open water visible 100%, a
 mean of 10.00 in view at level 1 (60 steps a second) and 9.98 at level 5 (30), never 2 or fewer, as at wave 2. A 60 s capture of Home on a
 phone's screen (390 x 844, a frame every 2 s, the skinned draws of each frame counted with a WebGL hook) has 9 open-water bodies drawn in
-every one of its 30 frames, the reef's octopus and cuttlefish besides.
+every one of its 30 frames, the reef's octopus and cuttlefish besides; on the final build, the same 15 skinned draws in every frame, each at
+its lighter count (no animal mounted before its model was made light).
 
 **Looks.** Before and after at the card's size, the same seed and time (390 x 844 and 1280 x 800, where the card is half as large again),
 and 4x crops of a manta, an oceanic whitetip and two dolphins lower in the water: the bodies' outlines, the whitetip's white fin tips,
