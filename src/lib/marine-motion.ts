@@ -697,10 +697,12 @@ const LANE = { least: .12, most: .88, drift: .14, edge: .88, frameEdge: .92 };
  * sides it reaches out to where the card's haze would take `past` more than its start (OCEAN.edgeFade, read when the motion is made),
  * where an animal is all but clear of it; at the sides, where there is no haze, out past the frame, so that its lanes (`LANE.edge` of it)
  * reach `sides` of the frame there. An inward pull grows from `pull` of it. Where the water a body fits in leaves it less than `need`
- * (units) of lane inside it, it gives way for that body there, as far as it needs and no farther than `LANE.frameEdge` of the frame: still
- * an oval. In the explorer (no haze) it is the frame's own oval.
+ * (units) of lane inside it, it gives way for that body there, as far as it needs and no farther than `LANE.frameEdge` of the frame, nor
+ * up or down the view past where the haze would take `cap` more than its start (`short` of the clear view's height short of it), where the
+ * pull back in is firm whatever its lane: still an oval. Its height is the view's, the same for every body (a big body's
+ * wider ocean, `factor`, widens its frame, not the clear view). In the explorer (no haze) it is the frame's own oval.
  */
-export const CLEAR_VIEW = { past: .04, pull: .8, need: .35, sides: .9 };
+export const CLEAR_VIEW = { past: .04, cap: .06, short: .03, pull: .8, need: .35, sides: .9 };
 /**
  * An animal's share of the way across its range (0 its nearest, 1 its farthest) where its lane runs now. (The island's species, lanes 0, 1, 2
  * and on, are spread across their ranges by the golden ratio: the first in the middle, the next two near either end, and so on, each new one
@@ -982,6 +984,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const clearZ = (scale: number) => options.frameZ ?? Math.max(clearAt * (seen.bottom - seen.top) / 2, WORLD.z) * scale;
   const clear = { cz: middle, z: 0 };
   /**
+   * The card's haze lies along the top and bottom of the view, so a body giving way past its clear view where its water leaves it too little
+   * lane inside it (CLEAR_VIEW.need) is held out of it by a band: no farther up or down the view from the clear view's middle than where the
+   * haze would take `CLEAR_VIEW.cap` more than its start (as the clear view's edge is where it takes `past` more: both no lower than the
+   * frame), a share of the clear view's height (`capAt`: `clear.z` times it). Its pull back in is firm there whatever its lane. The sides,
+   * where there is no haze, and the explorer, which has none, have no such bound.
+   */
+  const capAt = options.frameZ ? Infinity : (OCEAN.edgeFade.start + CLEAR_VIEW.cap) / clearAt;
+  /**
    * The frame animals keep to at a level: the level's own, centred where the camera shows the swimming; the explorer's, `frameZ` high. Only
    * the last resort now (the clear view is what they keep to), and the same whatever the haze: a later haze widens the clear view alone.
    */
@@ -1113,11 +1123,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /**
    * Where an apparent place (x, z) sits in an animal's clear view (1 at its edge: CLEAR_VIEW, `clear`), and the inward direction there
-   * (`towardIn`, written in place). Its oval is as wide as its own frame (a big body's ocean may be wider than the usual: `factor`).
+   * (`towardIn`, written in place). Its oval is as wide as its own frame (a big body's ocean may be wider than the usual: `factor`), and on
+   * the card as high as the view's clear middle whatever the body (the haze is the view's); in the explorer, its frame's own.
    */
   const towardIn = { nx: 0, nz: 0 };
   function ovalEdge(a: Animal, x: number, z: number) {
-    const ex = a.world.x * (options.frameZ ? 1 : CLEAR_VIEW.sides / LANE.edge), ez = clear.z * a.factor, u = x / ex, v = (z - clear.cz) / ez, gx = u / ex, gz = v / ez, g = Math.sqrt(gx * gx + gz * gz) || 1;
+    const ex = a.world.x * (options.frameZ ? 1 : CLEAR_VIEW.sides / LANE.edge), ez = options.frameZ ? clear.z * a.factor : clear.z, u = x / ex, v = (z - clear.cz) / ez, gx = u / ex, gz = v / ez, g = Math.sqrt(gx * gx + gz * gz) || 1;
     towardIn.nx = -gx / g; towardIn.nz = -gz / g;
     return Math.sqrt(u * u + v * v);
   }
@@ -1776,6 +1787,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /** Decide every animal's desired direction from one snapshot, so the result never depends on update order. */
   function steer() {
     for (const a of animals) if (a.hunt && settled(a)) stalk(a, a.hunt);
+    // (how far up or down the view from the clear view's middle a lane may give way to: see `capAt`)
+    const lanesTo = (capAt - CLEAR_VIEW.short) * clear.z, middleZ = clear.cz;
     const snapshot = animals.map((a) => {
       const m = a.m, hx = Math.sin(a.heading), hz = Math.cos(a.heading), x = a.x, z = a.z + a.shift, r2 = x * x + z * z || 1;
       const shore = a.field.island(x, z, a.allowance);
@@ -1805,8 +1818,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const oval = ovalEdge(a, x, z), toOval = Math.max(.08, (ovalEdge(a, x + shore.nx * .5, z + shore.nz * .5) - oval) / .5);
       const inOval = Math.min(shore.distance + a.ridge, shore.distance + (LANE.edge - oval) / toOval) - spread;
       // Where the water it fits in leaves it less lane than CLEAR_VIEW.need inside that, the clear view gives way for it there, as far out
-      // as it needs and no farther than it went before the clear view (`LANE.frameEdge` of the frame), still an oval.
-      const inFrame = Math.min(shore.distance + a.ridge, shore.distance + (LANE.frameEdge - edge) / Math.max(.08, (outward - edge) / .5)) - spread;
+      // as it needs and no farther than it went before the clear view (`LANE.frameEdge` of the frame), nor up or down the view into the
+      // haze (`capAt`, `CLEAR_VIEW.short` of the clear view short of it: its pull in is firm there), still an oval.
+      const off = Math.abs(z - middleZ), toBand = Math.max(.08, (Math.abs(z + shore.nz * .5 - middleZ) - off) / .5);
+      const inFrame = Math.min(shore.distance + a.ridge, shore.distance + (LANE.frameEdge - edge) / Math.max(.08, (outward - edge) / .5),
+        shore.distance + (lanesTo - off) / toBand) - spread;
       const high = Math.max(low, Math.min(Math.max(inOval, low + CLEAR_VIEW.need), Math.max(inOval, inFrame)));
       // (how far out in its clear view its lane reaches: LANE.edge, or past it where it gives way; its pull in begins there)
       const limit = Math.max(LANE.edge, oval + (high + spread - shore.distance) * toOval), gives = smoothstep(LANE.edge, LANE.edge + .1, limit);
@@ -1991,7 +2007,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // (charging the school it runs its line, and is only turned back at the clear view's edge, as at the frame's before)
       const ahead = rushing ? 0 : smoothstep(from, from + .22, ovalAhead) * 1.2;
       const pull = ahead + smoothstep(edgeOut - .08, edgeOut + .03, ovalHere) * 1.5 + Math.max(0, ovalHere - edgeOut) * 10;
-      const bx = towardIn.nx * pull, bz = towardIn.nz * pull;
+      // (and straight back down or up the view, firm whatever its lane, where the haze would take it: `capAt`, a little past where its lane
+      // may give way to)
+      const off = (pz - clear.cz) / clear.z, band = Math.abs(off), firm = capAt < Infinity ? smoothstep(capAt - .08, capAt + .03, band) * 1.5 + Math.max(0, band - capAt) * 10 : 0;
+      const bx = towardIn.nx * pull, bz = towardIn.nz * pull - Math.sign(off) * firm;
 
       // Close calls the lanes do not settle (an animal cutting across, a reversal): find when footprints would
       // touch on the current courses and, if that is soon, step sideways. Each yields by the other's share of heft.

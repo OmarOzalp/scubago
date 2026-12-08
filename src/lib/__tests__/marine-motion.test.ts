@@ -1,10 +1,10 @@
-import { describe, expect, it, test } from '@jest/globals';
+import { afterEach, describe, expect, it, test } from '@jest/globals';
 import { flatSeabed } from '../../test-support/flat-seabed';
 import { shoreDistance, shorePolygons, type IslandShape } from '../island-outline';
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMember } from '../marine-motion';
 import { OCEAN } from '../ocean';
 import { sampleDive } from '../ocean-depth';
-import type { World } from '../steering';
+import { oceanScale, smoothstep, viewHeight, type World } from '../steering';
 import type { MarineModel } from '../swimming';
 
 const SIX: MarineModel[] = ['whale-shark', 'great-white-shark', 'tiger-shark', 'reef-manta', 'mola-mola', 'green-turtle'];
@@ -466,4 +466,36 @@ test('a grey reef shark leans visibly into its turns, at the phones\' 30 steps a
     expect(median(7)).toBeGreaterThanOrEqual(6);
     expect(median(0)).toBeGreaterThanOrEqual(3);
   }
+});
+
+// The card's haze along the top and bottom of the view (look-pass's: from .70 of its half-height, where the clear view's oval is fitted
+// when the motion is made; animals take .6 of it). On the Coral Reef's first level the deep water the biggest bodies keep to lies close to
+// the edge of the view on the near side; where they give way past their clear view for it, they still keep out of the haze.
+describe('the biggest bodies stay out of the card\'s haze', () => {
+  const start = OCEAN.edgeFade.start;
+  afterEach(() => { OCEAN.edgeFade.start = start; });
+  const BIG: MarineModel[] = ['reef-manta', 'whitetip-reef-shark', 'whale-shark', 'oceanic-whitetip', 'grey-reef-shark', 'green-turtle'];
+  /** How much of the haze an animal takes (OCEAN.underwater.hazeShare, look-pass), eased in from its start as the haze is. */
+  const SHARE = .6;
+  it.each([60, 30])('a manta, a green turtle and the reef\'s sharks at %i steps a second: in their own haze under a tenth of the time seen, on every side', (cadence) => {
+    OCEAN.edgeFade.start = .7;
+    const motion = createMarineMotion(school(BIG), 1, { shape: 'reef', seed: .37, cadence }), scale = oceanScale(1);
+    const arcs: Record<string, [number, number]> = { far: [0, 0], near: [0, 0], left: [0, 0], right: [0, 0] };
+    for (let step = 1; step <= 300 * 60; step++) {
+      motion.step(1 / 60, true);
+      if (step % 15) continue;
+      const w = motion.ocean.world;
+      for (const { lane } of motion.swimmers) {
+        const pose = motion.get(lane)!, dive = motion.dive(lane), seen = motion.inspect(lane)!;
+        if (dive.opacity <= .5) continue;
+        // (which side of the island it is on, round the middle of the view; and the haze where it is drawn)
+        const dz = seen.z - (w.cz ?? 0), arc = Math.abs(dz / w.z) > Math.abs(seen.x / w.x) ? (dz < 0 ? 'far' : 'near') : (seen.x < 0 ? 'left' : 'right');
+        const haze = SHARE * smoothstep(OCEAN.edgeFade.start, OCEAN.edgeFade.end, Math.abs(viewHeight(pose.y + dive.y, pose.z, scale)));
+        arcs[arc][1]++;
+        if (haze > .1) arcs[arc][0]++;
+      }
+    }
+    // (before: 11% of the time seen on the near side; with the clear view's oval as tall as a body's widened ocean, 18%)
+    for (const [side, [hazy, seen]] of Object.entries(arcs)) expect([side, hazy / seen < .1]).toEqual([side, true]);
+  });
 });
