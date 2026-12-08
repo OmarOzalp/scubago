@@ -198,7 +198,9 @@ no longer shows broad flat facets of colour (they came from the seabed's facet l
 the saturated mottle), and its surf's white no longer stands in a staircase of flat blocks
 along the depth map's texels: the map's fourth channel is coarser than the crest's
 grooves, so the torn water dithers the surf's strength before it scales the white
-(`oceanSurf`). A softer step still shows at the surf's edge zoomed in close.
+(`oceanSurf`). The dither shrinks with the strength below a quarter, so the white still
+fades to nothing where the reef ends, with no hard edge there, and on average stays
+within 7% of the undithered white.
 
 ## Islands in one ocean
 

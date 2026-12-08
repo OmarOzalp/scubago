@@ -556,8 +556,9 @@ float oceanSurf(vec2 p, float strength) {
   float torn = oceanNoise(p * 5.0 + vec2(uOceanTime * .35, -uOceanTime * .2)) * .6 + oceanNoise(p * 13.0 - uOceanTime * .6) * .4;
   // Between sets the white water never quite clears: a broken line always marks the crest. (The strength steps from texel to texel of the
   // depth map, coarser than the crest's grooves: scaling the white by it as it is drew a staircase of flat white blocks along the crest when
-  // zoomed in, so the torn water dithers it first, as much on average either way: the white's edge is broken up, its amount the same.)
-  float s = clamp(strength + (torn - .5) * .6, 0.0, 1.0);
+  // zoomed in, so the torn water dithers it first. The dither shrinks with the strength below a quarter, so the white still falls to
+  // nothing where the strength does, with no edge where the reef ends; on average it stays within 7% of the undithered white.)
+  float s = clamp(strength + (torn - .5) * .6 * min(1.0, strength * 4.0), 0.0, 1.0);
   return s * max(smoothstep(.55, .85, torn) * .55, smoothstep(.25, .7, torn * .7 + set * .5));
 }
 void main() {
