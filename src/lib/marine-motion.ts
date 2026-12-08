@@ -1965,8 +1965,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const normal = Math.hypot(nx, nz) || 1;
       nx /= normal; nz /= normal;
       // Slide along the coast the way it is already heading (straight at the shore, just push away).
-      // (the way it goes round the island, so a bend never turns it back)
-      const slide = clamp((nx * tz - nz * tx) * 4, -1, 1);
+      // (the way it goes round the island, so a bend never turns it back; charging the school, the way to the school, so the coast between
+      // never turns a charge off round the island away from it)
+      const rushing = a.hunt?.phase === 'charge', sx = rushing ? rx : tx, sz = rushing ? rz : tz;
+      const slide = clamp((nx * sz - nz * sx) * 4, -1, 1);
       // Held at the frame's bound with the water too shallow for it close inside (an islet's shelf at the edge of the view): it goes on round
       // along the frame, the shallows no longer turning it (it rides over them there: HOLD_GIVE), though the land still does.
       const bound = holdOf(a);
@@ -1984,7 +1986,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const reaches = Math.max(self.limit, self.oval + (target + self.spread - here.distance) * self.toOval);
       const ovalAhead = ovalEdge(a, px + hx * reach, pz + hz * reach), from = Math.max(CLEAR_VIEW.pull, reaches - .02), edgeOut = Math.max(1, reaches + .12);
       // (charging the school it runs its line, and is only turned back at the clear view's edge, as at the frame's before)
-      const charging = a.hunt?.phase === 'charge', ahead = charging ? 0 : smoothstep(from, from + .22, ovalAhead) * 1.2;
+      const ahead = rushing ? 0 : smoothstep(from, from + .22, ovalAhead) * 1.2;
       const pull = ahead + smoothstep(edgeOut - .08, edgeOut + .03, ovalHere) * 1.5 + Math.max(0, ovalHere - edgeOut) * 10;
       const bx = towardIn.nx * pull, bz = towardIn.nz * pull;
 
