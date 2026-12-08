@@ -8,8 +8,12 @@ import { GrowthContext } from '../three/unlock';
 // The scene's steps (staging.tsx) over the stager (stager.ts): what a component builds waits for its step, and the next step waits
 // for it to be on screen.
 let frames, mockInvalidate;
+// (each frame callback mounted counts as a subscription until its component unmounts, as fiber's own do)
 jest.mock('@react-three/fiber', () => ({
-  useFrame: (callback) => { global.__frames.push(callback); },
+  useFrame: (callback) => {
+    global.__frames.push(callback);
+    require('react').useEffect(() => { global.__subscribed++; return () => { global.__subscribed--; }; }, []);
+  },
   useThree: (select) => select({ invalidate: () => global.__invalidate() }),
 }));
 let root;
@@ -17,7 +21,7 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
   frames = []; mockInvalidate = jest.fn();
-  global.__frames = frames; global.__invalidate = mockInvalidate;
+  global.__frames = frames; global.__invalidate = mockInvalidate; global.__subscribed = 0;
 });
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
@@ -117,10 +121,15 @@ test('with growing arrival, what arrives into a scene on show grows in from noth
   const node = made.at(-1);
   expect(node.scale.value).toBeCloseTo(.001);
   const tick = frames.at(-1);
+  expect(global.__subscribed).toBe(1);
   for (let i = 0; i < 20; i++) tick(undefined, ARRIVE_SECONDS / 20);
   expect(node.scale.value).toBeGreaterThan(.99);
   for (let i = 0; i < 5; i++) tick(undefined, ARRIVE_SECONDS / 20);
   expect(node.scale.value).toBe(1);
+  // Grown in, it asks nothing more of the frames, and stays.
+  await act(async () => {});
+  expect(global.__subscribed).toBe(0);
+  expect(names()).toEqual(['props']);
   await act(async () => root.unmount());
 
   // Under a picture of the scene (not shown): there at full size at once, in no group of its own.
@@ -163,6 +172,8 @@ test('with whole arrival (the default), what arrives is simply there at full siz
   await act(async () => { jest.advanceTimersByTime(0); });
   expect(names()).toEqual(['props']);
   expect(made.at(-1).scale.value).toBe(1);
+  // Simply there: nothing is asked of the frames.
+  expect(global.__subscribed).toBe(0);
 });
 
 test('the provider hands the stager the canvas’s frames and its way to ask for another, and holds the building while the scene is hidden', async () => {

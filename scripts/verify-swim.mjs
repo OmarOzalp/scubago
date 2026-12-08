@@ -4,7 +4,11 @@
  * had some part of a body below the seabed or inside the island, per island and level and per species. The jest
  * test (src/lib/__tests__/swim-depth.test.ts) runs the same measure coarsely; this is the exhaustive one.
  *
- *   npm run verify:swim -- [--seconds 120] [--islands reef,kelp] [--levels 1,6] [--seeds 2] [--every .5] [--one-by-one] [--json out.json]
+ *   npm run verify:swim -- [--seconds 120] [--islands reef,kelp] [--levels 1,6] [--seeds 2] [--every .5] [--one-by-one] [--cadence 30] [--json out.json]
+ *
+ * The swimming steps at the rate the picture is drawn (quality-governor.ts `swimCadence`): 60 times a second under a finger and on a canvas
+ * drawn at every refresh, 30 at rest on a paced canvas, and 20 on an island off focus on a phone short of JavaScript time. Each must clip
+ * nothing: run the sweep at all three, `--cadence 60` (the default), 30 and 20 (or SWIM_CADENCE=30, SWIM_CADENCE=20).
  *
  * Besides clipping it reports where the animals swim (height over the drawn seabed and depth under the calm surface, by how they live
  * in the water: bottom, reef, open, the school's tuna), how many samples had a body too big for the water it was in ("stranded": more
@@ -22,6 +26,11 @@ for (let i = 2; i < process.argv.length; i++) {
   if (name.startsWith('--')) args.set(name.slice(2), process.argv[i + 1]?.startsWith('--') || i + 1 >= process.argv.length ? 'true' : process.argv[++i]);
 }
 const seconds = Number(args.get('seconds') ?? 120), every = Number(args.get('every') ?? .5), seeds = Number(args.get('seeds') ?? 1);
+// (the simulation's steps a second: swim-clearance.ts hands SWIM_CADENCE to every motion it makes)
+const CADENCES = [60, 30, 20];
+const cadence = Number(args.get('cadence') ?? process.env.SWIM_CADENCE ?? 60);
+if (!CADENCES.includes(cadence)) throw new Error(`unknown cadence ${cadence} (${CADENCES.join(', ')} steps a second)`);
+process.env.SWIM_CADENCE = String(cadence);
 // --one-by-one: nobody on the island to start with, each species joining in its own turn (as the scene's steps bring them in), not all at once.
 const oneByOne = args.get('one-by-one') === 'true';
 const islands = (args.get('islands') ?? ISLANDS.join(',')).split(',');
@@ -33,6 +42,7 @@ const f = (n) => n.toFixed(2), pct = (n, of) => `${(100 * n / of).toFixed(0)}%`;
 const result = {};
 let clips = 0, onLand = 0, failures = [];
 const started = performance.now();
+console.log(`swimming at ${cadence} steps a second${cadence === 60 ? '' : ' (SWIM_CADENCE)'}`);
 for (const shape of islands) {
   for (const level of levels) {
     const key = `${shape}:${level}`, merged = (result[key] = {});
@@ -72,7 +82,7 @@ for (const shape of islands) {
     console.log(`    swims (10/50/90th percentile) ${Object.entries(bands).map(([band, b]) => `${band}: ${b.above.map((v) => f(v / b.n)).join('/')} above the seabed, ${b.below.map((v) => f(v / b.n)).join('/')} below the surface`).join('  |  ')}`);
   }
 }
-console.log(`\n${clips} samples clipped, ${onLand} on land, over ${islands.length} island(s) and ${levels.length} level(s) in ${((performance.now() - started) / 1000).toFixed(0)} s`);
+console.log(`\n${clips} samples clipped, ${onLand} on land, over ${islands.length} island(s) and ${levels.length} level(s) at ${cadence} steps a second in ${((performance.now() - started) / 1000).toFixed(0)} s`);
 if (args.has('json')) writeFileSync(args.get('json'), JSON.stringify(result, null, 1));
 if (failures.length) {
   console.log(`\n${failures.length} problem(s):\n${failures.slice(0, 40).join('\n')}${failures.length > 40 ? `\n... and ${failures.length - 40} more` : ''}`);

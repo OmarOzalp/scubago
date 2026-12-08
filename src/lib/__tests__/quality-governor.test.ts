@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { createGovernor, GOVERNOR_LEVELS, JS_LEVELS } from '../quality-governor';
+import { createGovernor, GOVERNOR_LEVELS, JS_LEVELS, LEAP_CADENCE, swimCadence } from '../quality-governor';
 
 /** Feed `seconds` of frames at `fps` asked, each `ms` apart, with every `missEvery`-th frame late (0: none). */
 const feed = (g: ReturnType<typeof createGovernor>, seconds: number, fps: number, ms: number, missEvery = 0, lateMs = 3 * ms) => {
@@ -9,6 +9,15 @@ const feed = (g: ReturnType<typeof createGovernor>, seconds: number, fps: number
     const d = late ? lateMs : ms;
     g.frame(d, fps); t += d; i++;
   }
+};
+
+/**
+ * A phone a little over its budget: every third frame of a 30 fps scene 100 ms late (a third of the frames miss: a bad window, but not twice
+ * the share that makes one bad), its JavaScript `jsMs` a frame and its wait on the GL thread `glMs`.
+ */
+const over = (g: ReturnType<typeof createGovernor>, seconds: number, jsMs = 0, glMs = -1) => {
+  let t = 0, i = 0;
+  while (t < seconds * 1000) { const d = i++ % 3 === 0 ? 100 : 33.4; g.frame(d, 30, jsMs, glMs); t += d; }
 };
 
 describe('quality governor', () => {
@@ -21,12 +30,12 @@ describe('quality governor', () => {
 
   it('steps down after two bad windows in a row, not after one', () => {
     const g = createGovernor();
-    feed(g, 2.05, 30, 60); // one bad window
+    over(g, 2.05); // one bad window
     expect(g.level()).toBe(0);
     feed(g, 2.1, 30, 33.4); // a good one breaks the run
-    feed(g, 2.1, 30, 60);
+    over(g, 2.1);
     expect(g.level()).toBe(0);
-    feed(g, 2.1, 30, 60);
+    over(g, 2.1);
     expect(g.level()).toBe(1);
     expect(g.current()).toBe(GOVERNOR_LEVELS[1]);
   });
@@ -39,7 +48,7 @@ describe('quality governor', () => {
 
   it('steps back up only after a long run of headroom', () => {
     const g = createGovernor();
-    feed(g, 4.2, 30, 60);
+    over(g, 4.2);
     expect(g.level()).toBe(1);
     feed(g, 8, 30, 33.4);
     expect(g.level()).toBe(1);
@@ -50,7 +59,7 @@ describe('quality governor', () => {
   it('does not flap: a step up soon undone makes the next step up wait twice as long', () => {
     const g = createGovernor();
     // A phone that misses at full quality and keeps up one level down.
-    const cycle = () => { if (g.level() === 0) feed(g, 2, 30, 60); else feed(g, 2, 30, 33.4); };
+    const cycle = () => { if (g.level() === 0) over(g, 2); else feed(g, 2, 30, 33.4); };
     for (let i = 0; i < 120; i++) cycle(); // four minutes
     const changes = g.changes();
     // Each flap doubles the wait, so in four minutes it went up only a few times.
@@ -66,7 +75,7 @@ describe('quality governor', () => {
     feed(g, 30, 30, 70);
     expect(g.level()).toBe(0);
     g.hold(false);
-    feed(g, 4.2, 30, 70);
+    over(g, 4.2);
     expect(g.level()).toBe(1);
   });
 
@@ -81,48 +90,206 @@ describe('quality governor', () => {
   it('tells listeners when the level changes', () => {
     const g = createGovernor(), seen: number[] = [];
     const stop = g.subscribe(() => seen.push(g.level()));
-    feed(g, 4.2, 30, 60);
+    over(g, 4.2);
     stop();
-    feed(g, 4.2, 30, 60);
+    over(g, 4.2);
     expect(seen).toEqual([1]);
   });
 });
 
-describe('quality governor: the JavaScript ladder', () => {
-  /** `seconds` of frames `ms` apart whose JavaScript took `jsMs` each. */
-  const feedJs = (g: ReturnType<typeof createGovernor>, seconds: number, fps: number, ms: number, jsMs: number) => {
-    for (let t = 0; t < seconds * 1000; t += ms) g.frame(ms, fps, jsMs);
-  };
+describe('quality governor: the resolution ladder', () => {
+  it('from the look as designed: a little resolution with the caustics kept, then the caustics, then more resolution', () => {
+    expect(GOVERNOR_LEVELS.map((l) => [l.dpr, l.caustics])).toEqual([[2, true], [1.75, true], [1.75, false], [1.5, false], [1.25, false]]);
+  });
 
-  it('late frames whose JavaScript took most of the frame step the swimming down, not the resolution', () => {
+  it('a phone a little over its GPU budget keeps the caustics through its first step down in resolution', () => {
+    const g = createGovernor();
+    over(g, 4.2, 6);
+    expect(g.level()).toBe(1);
+    expect(g.current()).toMatchObject({ dpr: 1.75, caustics: true });
+    over(g, 4.2, 6);
+    expect(g.current()).toMatchObject({ dpr: 1.75, caustics: false });
+  });
+
+  it('a window at least twice over the threshold takes two rungs at once, and a step up undoes one at a time', () => {
+    const g = createGovernor();
+    feed(g, 4.2, 30, 70); // every frame late
+    expect(g.level()).toBe(2);
+    expect(g.changes()).toEqual([expect.objectContaining({ ladder: 'gpu', from: 0, to: 2 })]);
+    feed(g, 12, 30, 33.4);
+    expect(g.level()).toBe(1);
+    feed(g, 12, 30, 33.4);
+    expect(g.level()).toBe(0);
+  });
+
+  it('a phone far over its budget settles no slower than on the old four-rung ladder (three steps, 12 s)', () => {
+    const g = createGovernor();
+    feed(g, 8.5, 30, 70);
+    expect(g.level()).toBe(GOVERNOR_LEVELS.length - 1);
+  });
+
+  it('with no GL-thread wait and a low JS share, the old GPU behaviour is reproduced: the same steps at the same times', () => {
+    // The change log of the governor before the caustics rung (fb227db) for the same frames: a phone a little over, headroom, over again.
+    const BEFORE = ['gpu 0->1 @4003', 'gpu 1->2 @8006', 'gpu 2->3 @12010', 'gpu 3->2 @24031', 'gpu 2->1 @34051', 'gpu 1->2 @42129', 'gpu 2->1 @64171',
+      'gpu 1->0 @84211', 'gpu 0->1 @108320', 'gpu 1->2 @112324', 'gpu 2->1 @134367', 'gpu 1->0 @154407'];
+    const OLD_LADDER = [{ name: 'full', dpr: 2, caustics: true }, { name: 'dpr 1.75', dpr: 1.75, caustics: false }, { name: 'dpr 1.5', dpr: 1.5, caustics: false }, { name: 'dpr 1.25', dpr: 1.25, caustics: false }];
+    const scenario = (g: ReturnType<typeof createGovernor>) => {
+      over(g, 14, 6); feed(g, 24, 30, 33.4); over(g, 6, 6); feed(g, 60, 30, 33.4); over(g, 9, 6); feed(g, 100, 30, 33.4);
+      return g.changes().map((c) => `${c.ladder} ${c.from}->${c.to} @${Math.round(c.at)}`);
+    };
+    expect(scenario(createGovernor({ levels: OLD_LADDER }))).toEqual(BEFORE);
+    // The new ladder steps at the same times; only what each rung gives up differs.
+    expect(scenario(createGovernor())).toEqual(BEFORE);
+  });
+});
+
+/** `seconds` of frames `ms` apart whose JavaScript took `jsMs` each. */
+const feedJs = (g: ReturnType<typeof createGovernor>, seconds: number, fps: number, ms: number, jsMs: number) => {
+  for (let t = 0; t < seconds * 1000; t += ms) g.frame(ms, fps, jsMs);
+};
+
+describe('quality governor: the JavaScript ladder', () => {
+  it('late frames whose JavaScript took most of the frame shed the cheapest unseen work first, never the resolution', () => {
     const g = createGovernor();
     feedJs(g, 4.2, 30, 60, 45);
     expect(g.jsLevel()).toBe(1);
     expect(g.level()).toBe(0);
-    expect(g.jsCurrent().cadence).toBe(30);
+    expect(g.describe()).toBe('islands off focus at 20 steps');
+    feedJs(g, 4.2, 30, 60, 45);
     expect(g.describe()).toBe('swimming at 30 steps');
     feedJs(g, 4.2, 30, 60, 45);
     expect(g.jsCurrent().touchFps).toBe(30);
     expect(g.describe()).toBe('steady 30 fps');
+    expect(g.level()).toBe(0);
+  });
+
+  it('the rungs in order: islands off focus at 20 steps, then the swimming at 30 under a finger too, then a steady 30 fps under a finger', () => {
+    expect(JS_LEVELS.map((l) => [l.offFocus, l.quick, l.touchFps])).toEqual([[0, 60, 60], [20, 60, 60], [20, 30, 60], [20, 30, 30]]);
+    // Each rung sheds something the one before kept, and gives nothing back.
+    for (let i = 1; i < JS_LEVELS.length; i++) {
+      const [was, is] = [JS_LEVELS[i - 1], JS_LEVELS[i]];
+      expect((is.offFocus || 60) <= (was.offFocus || 60) && is.quick <= was.quick && is.touchFps <= was.touchFps).toBe(true);
+      expect((is.offFocus || 60) < (was.offFocus || 60) || is.quick < was.quick || is.touchFps < was.touchFps).toBe(true);
+    }
+  });
+
+  it('the swimming steps at the drawn rate: 30 at rest on a paced canvas, 60 under a finger or easing and on a 60 fps canvas', () => {
+    const designed = JS_LEVELS[0];
+    expect(swimCadence(designed, 30, false, true)).toBe(30);
+    expect(swimCadence(designed, 30, true, true)).toBe(60);
+    expect(swimCadence(designed, 60, false, true)).toBe(60);
+    // As designed, an island off focus steps as the one in focus.
+    expect(swimCadence(designed, 30, false, false)).toBe(30);
+    expect(swimCadence(designed, 30, true, false)).toBe(60);
+  });
+
+  it('in the explorer at rest the first JavaScript step reduces work: the islands off focus at 20 steps; Home’s one island (in focus) loses nothing', () => {
+    const [designed, first] = JS_LEVELS;
+    expect(swimCadence(first, 30, false, false)).toBe(20);
+    expect(swimCadence(first, 30, false, false)).toBeLessThan(swimCadence(designed, 30, false, false));
+    expect(swimCadence(first, 30, false, true)).toBe(swimCadence(designed, 30, false, true));
+    // Under a finger, off focus stays at 20; the island in focus keeps 60 until the next rung.
+    expect(swimCadence(first, 30, true, false)).toBe(20);
+    expect(swimCadence(first, 30, true, true)).toBe(60);
+    expect(swimCadence(JS_LEVELS[2], 30, true, true)).toBe(30);
+  });
+
+  it('an island off focus whose animal leaps steps at least 30 times a second, never more than the picture is drawn', () => {
+    for (const level of JS_LEVELS.slice(1)) {
+      expect(swimCadence(level, 30, false, false, true)).toBe(LEAP_CADENCE);
+      expect(swimCadence(level, 30, true, false, true)).toBe(LEAP_CADENCE);
+      // (the island in focus, and every island as designed, are not slowed by a leap or sped up by one)
+      expect(swimCadence(level, 30, false, true, true)).toBe(swimCadence(level, 30, false, true));
+    }
+    expect(swimCadence(JS_LEVELS[0], 30, true, false, true)).toBe(60);
+    expect(swimCadence(JS_LEVELS[1], 20, false, false, true)).toBe(20);
   });
 
   it('late frames with little JavaScript are the GPU’s: the resolution steps', () => {
     const g = createGovernor();
-    feedJs(g, 4.2, 30, 60, 6);
+    over(g, 4.2, 6);
     expect(g.level()).toBe(1);
     expect(g.jsLevel()).toBe(0);
   });
 
-  it('with its own ladder at the end, a bound frame steps the other', () => {
+  it('JavaScript windows never step the resolution, even with the JavaScript ladder at its end', () => {
     const g = createGovernor();
-    feedJs(g, 13, 30, 60, 45);
+    feedJs(g, 120, 30, 60, 45);
     expect(g.jsLevel()).toBe(JS_LEVELS.length - 1);
-    expect(g.level()).toBeGreaterThan(0);
+    expect(g.level()).toBe(0);
+    expect(g.current()).toBe(GOVERNOR_LEVELS[0]);
+    expect(g.changes().every((c) => c.ladder === 'js')).toBe(true);
+    expect(g.judged()).toBe('js');
   });
+
+  it('a GPU-bound phone at the end of the resolution ladder goes straight to a steady 30 under a finger, and back one rung at a time', () => {
+    const g = createGovernor();
+    feedJs(g, 13, 30, 70, 6);
+    expect(g.level()).toBe(GOVERNOR_LEVELS.length - 1);
+    // (the rungs before it draw no less: not two dead steps first)
+    expect(g.jsCurrent().touchFps).toBe(30);
+    expect(g.changes().map((c) => `${c.ladder} ${c.from}->${c.to}`)).toEqual(['gpu 0->2', 'gpu 2->4', `js 0->${JS_LEVELS.length - 1}`]);
+    feedJs(g, 12, 30, 33.4, 6);
+    expect(g.jsLevel()).toBe(JS_LEVELS.length - 2);
+  });
+});
+
+describe('quality governor: the GL thread (a phone with back-pressure)', () => {
+  /**
+   * A phone at 30 fps whose JavaScript takes `jsMs` a frame and whose GL thread `glMs`, each frame's from the end of its JavaScript (Expo GL
+   * hands a frame to the GL thread at endFrameEXP) and in order. One frame in `every` waits, just after the pacer has timed the next frame,
+   * until the GL thread has done what is queued (scene-canvas.native.tsx), and the next frame starts when it is due or when this one is done:
+   * the frames as FrameReport hands them on (the JS without the wait; the wait, or -1 on a frame that did not wait).
+   */
+  const pipeline = (g: ReturnType<typeof createGovernor>, seconds: number, jsMs: number, glMs: number, every = 3) => {
+    const pace = 1000 / 30;
+    let start = 0, glFree = 0, last = -1, n = 0;
+    while (start < seconds * 1000) {
+      const wait = ++n % every === 0 ? Math.max(0, glFree - start) : -1, end = start + Math.max(0, wait) + jsMs;
+      glFree = Math.max(glFree, end) + glMs;
+      if (last >= 0) g.frame(end - last, 30, jsMs, wait);
+      last = end;
+      start = Math.max(start + pace, end);
+    }
+  };
+
+  it('a GL thread that cannot keep up is the GPU’s, even with the JavaScript most of the frame: the wait on one frame in three says so', () => {
+    const g = createGovernor();
+    pipeline(g, 4.3, 22, 40);
+    expect(g.level()).toBe(1);
+    expect(g.jsLevel()).toBe(0);
+    expect(g.judged()).toBe('gpu');
+    // (the wait reported is the waiting frames' own, not shared out over the others)
+    expect(g.changes()[0]).toMatchObject({ ladder: 'gpu', jsMs: 22 });
+    expect(g.changes()[0].glMs).toBeGreaterThan(30);
+  });
+
+  it('a GL thread far behind (later each frame than a missed frame is) takes two rungs at once', () => {
+    const g = createGovernor();
+    pipeline(g, 4.3, 2, 60);
+    expect(g.level()).toBe(2);
+  });
+
+  it('a frame is not late for its own wait: a phone whose GL thread keeps up stays as designed, however much the wait serialises', () => {
+    for (const [js, gl] of [[22, 30], [15, 25], [10, 20], [20, 28]]) {
+      const g = createGovernor();
+      pipeline(g, 30, js, gl);
+      expect([js, gl, g.describe(), g.judged()]).toEqual([js, gl, 'full', 'ok']);
+    }
+  });
+
+  it('a JavaScript-bound phone is still the JavaScript’s with back-pressure on', () => {
+    const g = createGovernor();
+    pipeline(g, 4.3, 55, 10);
+    expect([g.level(), g.jsLevel(), g.judged()]).toEqual([0, 1, 'js']);
+  });
+});
+
+describe('quality governor: both ladders', () => {
 
   it('steps back up the latest step first, after the same long run of headroom', () => {
     const g = createGovernor();
-    feedJs(g, 4.2, 30, 60, 6); // resolution down
+    over(g, 4.2, 6); // resolution down
     feedJs(g, 4.2, 30, 60, 45); // then the swimming
     expect([g.level(), g.jsLevel()]).toEqual([1, 1]);
     feedJs(g, 12, 30, 33.4, 10);

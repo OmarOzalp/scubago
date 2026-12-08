@@ -13,6 +13,10 @@ jest.mock('@/components/home/three/marine-loader', () => ({
     return Object.fromEntries(ready.map((model) => [model, mockLoaded[model]]));
   }),
 }));
+// (tap-target.ts brings three.js, whose ESM entry is outside this Jest transform: the sizes alone, as it has them)
+jest.mock('@/components/home/three/tap-target', () => ({
+  MARINE_SIZE: { shark: 2.45, manta: 2.25, 'reef-fish': .85, 'whale-shark': 3, 'reef-manta': 2.2, 'green-turtle': 1.2, clownfish: .46, 'giant-moray': 1.65 },
+}));
 /** A load the test finishes (or fails) by hand. */
 function pending() {
   let resolve, reject;
@@ -100,4 +104,12 @@ test('nothing asked for is nothing to wait for', async () => {
   await act(async () => { root = create(<Harness requested={[]} />); });
   expect(current.models).toEqual({});
   expect(current.failed).toBe(false);
+});
+
+test('a lineup’s models are all asked for at once, the biggest first', async () => {
+  loadMarineModel.mockImplementation(() => new Promise(() => {}));
+  mockLoaded = { manta: { name: 'manta' } };
+  await act(async () => { root = create(<Harness requested={['clownfish', 'green-turtle', 'whale-shark', 'manta', 'giant-moray', 'shark']} />); });
+  // (in the one effect, before any has loaded; one loaded already is not asked for again)
+  expect(loadMarineModel.mock.calls.map(([model]) => model)).toEqual(['whale-shark', 'shark', 'giant-moray', 'green-turtle', 'clownfish']);
 });

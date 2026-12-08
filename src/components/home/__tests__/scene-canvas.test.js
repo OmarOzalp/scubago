@@ -5,21 +5,40 @@ import { PixelRatio, View } from 'react-native';
 import { nextFrameDelay, SceneCanvas } from '../three/scene-canvas.native';
 import { LEAD_MS } from '../three/frame-pacer';
 import { useSceneQuality } from '../three/scene-quality';
+import { FrameReport } from '../three/scene-performance';
+import { useGovernor } from '../three/governor';
+import { perfReport } from '@/lib/perf-report';
 
 let mockDevice = false;
 jest.mock('expo-device', () => ({ get isDevice() { return mockDevice; } }));
 const mockInvalidate = jest.fn();
 let mockFrame;
+// (each mounted component's frame callback, its latest, with its priority; and the after effects: for running whole frames)
+const mockSlots = [], mockAfter = new Set();
+let mockGl = {};
+const mockFiber = {
+  useFrame(callback, priority = 0) {
+    mockFrame = callback;
+    const { useEffect, useRef } = require('react');
+    const slot = useRef({ priority });
+    slot.current.callback = callback;
+    useEffect(() => {
+      const mine = slot.current;
+      mockSlots.push(mine);
+      return () => { mockSlots.splice(mockSlots.indexOf(mine), 1); };
+    }, []);
+  },
+};
 jest.mock('@react-three/fiber/native', () => ({
   Canvas: (props) => <canvas {...props} />,
   useThree: (select) => select({ invalidate: (...args) => mockInvalidate(...args) }),
-  useFrame: (callback) => { mockFrame = callback; },
+  useFrame: (...args) => mockFiber.useFrame(...args),
 }));
 // (the frame pacer, shared with the web canvas, reads the same renderer through the package's own entry)
 jest.mock('@react-three/fiber', () => ({
-  useThree: (select) => select({ invalidate: (...args) => mockInvalidate(...args), gl: {}, scene: {} }),
-  useFrame: (callback) => { mockFrame = callback; },
-  addAfterEffect: () => () => {},
+  useThree: (select) => select({ invalidate: (...args) => mockInvalidate(...args), gl: mockGl, scene: {} }),
+  useFrame: (...args) => mockFiber.useFrame(...args),
+  addAfterEffect: (callback) => { mockAfter.add(callback); return () => mockAfter.delete(callback); },
 }));
 let root;
 beforeEach(() => {
@@ -27,12 +46,15 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockInvalidate.mockClear();
   mockFrame = undefined;
+  mockAfter.clear(); mockGl = {};
   mockDevice = false;
+  delete process.env.EXPO_PUBLIC_GL_BACKPRESSURE;
   jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
 });
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   root = null;
+  delete process.env.EXPO_PUBLIC_GL_BACKPRESSURE;
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -133,4 +155,119 @@ test('on a phone a paused scene schedules nothing, and asked for 60 it is a plai
   await act(async () => root.update(<SceneCanvas frameloop="demand" />));
   await act(async () => jest.advanceTimersByTime(1000));
   expect(mockInvalidate).not.toHaveBeenCalled();
+});
+
+/**
+ * A phone whose GL thread takes `cost` ms over each frame the JavaScript hands it (Expo GL runs them on its own thread, in order): the
+ * JavaScript's clock alone sees every frame on time, while they queue up behind. flushEXP returns once the GL thread has run what is queued.
+ */
+function slowGl(cost) {
+  const finishes = [];
+  let busy = 0, flushes = 0, most = 0;
+  const queued = () => finishes.filter((at) => at > performance.now()).length;
+  const context = { flushEXP: () => { flushes++; jest.advanceTimersByTime(Math.max(0, busy - performance.now())); } };
+  return {
+    gl: { getContext: () => context, getPixelRatio: () => 1, info: { render: { calls: 30, triangles: 80000 }, memory: { geometries: 40, textures: 6 }, programs: ['lambert', 'basic', 'points'].map((cacheKey) => ({ cacheKey, usedTimes: 1 })) } },
+    /** Three.js issues the frame's draw calls: the GL thread does them once it has done those before. */
+    submit() { busy = Math.max(busy, performance.now()) + cost; finishes.push(busy); most = Math.max(most, queued()); },
+    queued, most: () => most, flushes: () => flushes,
+  };
+}
+
+/**
+ * The phone draws paced frames for `seconds`: each frame runs the canvas's frame callbacks in their order (the latest of each component), its
+ * JavaScript takes `jsMs`, three.js submits it, the after effects report it; the next starts when the pacer asks for it (plus the lead it asks
+ * early by). Returns how many frames it drew.
+ */
+async function drawFor(fake, seconds, jsMs = 0) {
+  const end = performance.now() + seconds * 1000;
+  let frames = 0;
+  await act(async () => {
+    while (performance.now() < end) {
+      mockInvalidate.mockClear();
+      frames++;
+      // (in priority order, and in the order they were mounted within one)
+      for (const slot of [...mockSlots].sort((a, b) => a.priority - b.priority)) slot.callback({ gl: fake.gl, scene: {}, camera: {} }, 1 / 30);
+      jest.advanceTimersByTime(jsMs);
+      fake.submit();
+      for (const after of mockAfter) after();
+      let waited = 0;
+      while (!mockInvalidate.mock.calls.length && waited < 1000) { jest.advanceTimersByTime(1); waited++; }
+      jest.advanceTimersByTime(LEAD_MS);
+    }
+  });
+  return frames;
+}
+
+const backpressured = async (cost) => {
+  mockDevice = true;
+  const fake = slowGl(cost);
+  mockGl = fake.gl;
+  perfReport.reset();
+  let governor;
+  const Probe = () => { governor = useGovernor(); return null; };
+  await act(async () => { root = create(<SceneCanvas frameloop="always"><FrameReport name="phone" /><Probe /></SceneCanvas>); });
+  await layout();
+  return { fake, governor: () => governor };
+};
+
+test('with back-pressure on, a phone whose GL thread falls behind never has more than 3 frames queued, and its wait is reported', async () => {
+  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
+  const { fake } = await backpressured(60);
+  await drawFor(fake, 3);
+  expect(fake.flushes()).toBeGreaterThan(0);
+  expect(fake.most()).toBeLessThanOrEqual(3);
+  const summary = perfReport.summary('phone');
+  expect(summary.glWait.samples).toBeGreaterThan(0);
+  expect(summary.glWait.p95).toBeGreaterThan(20);
+});
+
+test('with back-pressure on, the governor steps the resolution within two windows when the GL thread is what keeps the frames waiting', async () => {
+  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
+  const { fake, governor } = await backpressured(60);
+  // (two judging windows of two seconds' frames, and a frame or so)
+  await drawFor(fake, 4.3);
+  expect(governor().level()).toBeGreaterThanOrEqual(1);
+  expect(governor().jsLevel()).toBe(0);
+  const [change] = governor().changes();
+  expect(change.ladder).toBe('gpu');
+  expect(change.glMs).toBeGreaterThan(change.jsMs);
+  expect(fake.most()).toBeLessThanOrEqual(3);
+  // The report follows it: the rungs it is on, and the change with what decided it.
+  expect(perfReport.sceneInfo('phone').rungs).toBe(`GPU ${governor().level()}/4 ${governor().current().name} · JS 0/3 as designed`);
+  expect(perfReport.notes('phone').at(-1).text).toMatch(/^governor GPU full to .+ \(\d+% late · JS [\d.]+ · GL wait [\d.]+ ms\)$/);
+  // The canvas draws at the new resolution (its pixels a point: 2 as designed).
+  expect(root.root.findByType('canvas').props.style.width * PixelRatio.get()).toBeCloseTo(360 * governor().current().dpr);
+});
+
+test('with back-pressure on, a phone whose GL thread keeps up draws as many frames as without it: a wait comes out of its frame’s slack', async () => {
+  // JS 15 ms and GL 25 ms a frame at 30 fps: the GL thread keeps up when it overlaps the JavaScript; a frame that waits does not overlap it.
+  const plain = await backpressured(25);
+  const without = await drawFor(plain.fake, 3, 15);
+  await act(async () => root.unmount());
+  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
+  const { fake, governor } = await backpressured(25);
+  const frames = await drawFor(fake, 3, 15);
+  expect(fake.flushes()).toBeGreaterThan(20);
+  expect(frames).toBeGreaterThanOrEqual(without - 1);
+  // Nothing late for its wait: the governor stays as designed, and the JavaScript time it is told is the JavaScript's own.
+  expect([governor().describe(), governor().judged()]).toEqual(['full', 'ok']);
+  expect(perfReport.summary('phone').jsMean).toBeCloseTo(15, 0);
+});
+
+test('with back-pressure off (production) a phone never waits for the GL thread: frames queue as before and the JavaScript clock looks on time', async () => {
+  const { fake, governor } = await backpressured(60);
+  expect(mockSlots.some((slot) => slot.priority === -1001)).toBe(false);
+  await drawFor(fake, 4.3);
+  expect(fake.flushes()).toBe(0);
+  expect(fake.queued()).toBeGreaterThan(3);
+  expect(governor().level()).toBe(0);
+  expect(perfReport.summary('phone').glWait).toBeNull();
+});
+
+test('back-pressure is never on in the simulator, which waits for its GL worker every frame anyway', async () => {
+  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
+  await act(async () => { root = create(<SceneCanvas frameloop="always" />); });
+  await layout();
+  expect(mockSlots.some((slot) => slot.priority === -1001)).toBe(false);
 });

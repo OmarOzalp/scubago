@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { Group as Object3DGroup } from 'three';
 import { markBuilt } from './built-islands';
 import { STAGE, type Group, type Stager } from './stager';
-import { GrowthContext } from './unlock';
+import { Frames, GrowthContext } from './unlock';
 
 /**
  * A scene built in steps (stager.ts): what a component is to build, it builds when its step opens, in a task of its own, with the screen
@@ -81,25 +81,31 @@ const easeInOut = (t: number) => t * t * (3 - 2 * t);
 /**
  * With `grow` arrival (see `arrival`), what arrives into a scene that is on show grows from its place over `ARRIVE_SECONDS`, as an island's new
  * corals and palm do at a level-up (unlock.tsx), instead of appearing all at once; what arrives under a picture of the scene, with the first frame,
- * or on an island built before, is simply there. With `whole` arrival it is simply there too (the island shows it whole: `Whole`).
+ * or on an island built before, is simply there. With `whole` arrival it is simply there too (the island shows it whole: `Whole`). Only while it
+ * grows does it ask anything of the frames (`Frames`): once in place, or simply there, it costs a frame nothing.
  */
 function Arrive({ children }: { children: ReactNode }) {
   const stager = useContext(StagerContext), growth = useContext(GrowthContext), seen = useContext(SeenContext);
   const group = useRef<Object3DGroup>(null);
   // (the scene on show and moving: not under a picture of it, not still or paused; and not what was built before)
   const [animate] = useState(() => arrival() === 'grow' && growth.animate && !!stager?.shown && !seen);
+  const [growing, setGrowing] = useState(animate);
   const progress = useRef(animate ? 0 : 1);
   useLayoutEffect(() => {
     group.current?.scale.setScalar(Math.max(.001, easeInOut(progress.current)));
   }, []);
   const invalidate = useThree((state) => state.invalidate);
-  useFrame((_, delta) => {
-    if (progress.current >= 1 || !group.current) return;
+  const grow = (delta: number) => {
+    if (!group.current) return;
     progress.current = Math.min(1, progress.current + Math.min(delta, .05) / ARRIVE_SECONDS);
     group.current.scale.setScalar(Math.max(.001, easeInOut(progress.current)));
     if (progress.current < 1) invalidate();
-  });
-  return <group ref={group}>{children}</group>;
+    else setGrowing(false);
+  };
+  return <>
+    <group ref={group}>{children}</group>
+    {growing && <Frames onFrame={grow} />}
+  </>;
 }
 
 /** The stages whose being all shown makes an island built: its coast, and what grows on and round it (the animals and the small life are different every time). */

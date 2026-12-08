@@ -45,8 +45,8 @@ export type Ocean = ReturnType<typeof useOcean>;
 
 /**
  * Advances the shared water clock (frozen while paused or still for Reduce Motion: the caustics hold still with it) and draws the
- * ocean's meshes. The caustics are on at full quality while the quality governor is at its first step: the first thing a
- * phone short of GPU time gives up, with the first step down in resolution (quality-governor.ts).
+ * ocean's meshes. The caustics are on at full quality while the quality governor's level keeps them: a phone a little short of GPU
+ * time keeps them through its first, small step down in resolution, and gives them up at the next (quality-governor.ts).
  */
 export function WaterSurface({ ocean, active }: { ocean: Ocean; active: boolean }) {
   const elapsed = useRef(0);
@@ -54,7 +54,7 @@ export function WaterSurface({ ocean, active }: { ocean: Ocean; active: boolean 
   useFrame((_, delta) => {
     elapsed.current = advanceSwimTime(elapsed.current, delta, active);
     setOceanTime(ocean.uniforms, elapsed.current);
-    setOceanCaustics(ocean.uniforms, full && (governor?.level() ?? 0) === 0);
+    setOceanCaustics(ocean.uniforms, full && (governor?.current().caustics ?? true));
   }, -2);
   return <>{ocean.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} dispose={null} />)}</>;
 }
