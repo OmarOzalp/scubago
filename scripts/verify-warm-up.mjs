@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  Camera, Color, DirectionalLight, DoubleSide, FrontSide, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, Scene, WebGLRenderer, BufferGeometry,
+  Camera, DirectionalLight, DoubleSide, FrontSide, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, Scene, WebGLRenderer, BufferGeometry,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -31,6 +31,7 @@ import { WRECK_WIND } from '../src/components/home/three/wreck-coast.tsx';
 import { MANGROVE_WIND } from '../src/components/home/three/mangrove-coast.tsx';
 import { KELP_WIND } from '../src/components/home/three/kelp-coast.tsx';
 import { BANK_WIND } from '../src/components/home/three/archipelago-sea.tsx';
+import { createSteamMaterial } from '../src/components/home/three/volcanic-coast.tsx';
 import { kindsFor } from '../src/components/home/three/warm-kinds.ts';
 import { drawWarmed, warmNext, warmUp, warmedKinds } from '../src/components/home/three/warm-up.tsx';
 import { ISLAND_PLACES, ISLANDS } from '../src/lib/archipelago.ts';
@@ -123,7 +124,8 @@ async function realScene(lite) {
     root.add(part);
   });
   root.add(box(createKelpMaterial(ocean, lite)), box(createSeagrassMaterial(ocean, lite)));
-  root.add(box(new MeshLambertMaterial({ color: new Color('#F4F2EE'), transparent: true, depthWrite: false, emissive: '#5A5A5A' })));
+  // the volcano's steam: one instanced mesh
+  root.add(new InstancedMesh(triangle(false), createSteamMaterial(), 8));
   root.add(new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 20));
   const islet = new Group(); islet.add(box(createCoastMaterial(ocean, REEF_WIND, true)), box(createCoastMaterial(ocean, KELP_WIND, false)));
   submerge(islet, ocean, lite);
@@ -138,9 +140,11 @@ for (const lite of [false, true]) {
   cold.compile(await realScene(lite), camera, coldScene);
   const needed = cold.info.programs.length;
   assert(needed >= 8, `${quality}: the real scene needs several programs (${needed})`);
-  // Every coast in its wind: two coast programs (one- and two-sided) for all of them.
+  // Every coast in its wind: two coast programs (one- and two-sided) for all of them, and no Lambert left without a program of its own making.
   const keys = cold.info.programs.map((p) => normal(p.cacheKey));
   assert.equal(keys.filter((k) => k.endsWith(`,${COAST_KEY}`)).length, 2, `${quality}: exactly two coast programs`);
+  assert.equal(keys.filter((k) => k.startsWith('lambert,') && k.endsWith(',onBeforeCompile')).length, 0, `${quality}: no plain Lambert program`);
+  assert.equal(keys.filter((k) => k.endsWith(',volcano-steam')).length, 1, `${quality}: one steam program`);
 
   // With one, it finds them all.
   const renderer = makeRenderer(), scene = makeScene();

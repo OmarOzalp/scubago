@@ -1,5 +1,5 @@
 import {
-  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, InstancedMesh, Mesh, MeshLambertMaterial, Scene, Skeleton, SkinnedMesh, Uint16BufferAttribute,
+  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, Scene, Skeleton, SkinnedMesh, Uint16BufferAttribute,
   type Light, type Material, type Object3D,
 } from 'three';
 import { createCoastMaterial, STILL } from './coast-material';
@@ -11,6 +11,7 @@ import { createSchoolMaterial } from './school-material';
 import { createSeagrassMaterial } from './seagrass-meadow';
 import { FLOOR_BIAS, prepareUnderwater } from './underwater-material';
 import { createTunaGeometry } from './tuna-geometry';
+import { createSteamMaterial } from './volcanic-coast';
 import type { WarmKind } from './warm-kinds';
 
 export type SpecimenContext = {
@@ -70,7 +71,8 @@ const SPECIMENS: Record<WarmKind, (context: SpecimenContext) => Object3D[]> = {
   },
   kelp: ({ ocean, lite }) => [mesh(createKelpMaterial(ocean, lite))],
   seagrass: ({ ocean, lite }) => [mesh(createSeagrassMaterial(ocean, lite))],
-  steam: () => [mesh(new MeshLambertMaterial({ color: '#F4F2EE', transparent: true, depthWrite: false, emissive: '#5A5A5A' }))],
+  // (an instanced mesh, as the volcano's: each puff an instance with its own opacity)
+  steam: () => { const puff = triangle(0); puff.setAttribute('aPuff', new InstancedBufferAttribute(new Float32Array(1), 1)); return [new InstancedMesh(puff, createSteamMaterial(), 1)]; },
   school: ({ ocean, lite }) => [new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 1)],
   islet: ({ ocean, lite }) => {
     // An islet's own materials, made to look under water as it rises: the same copies of the coast's (swaying in the wind as they do).
