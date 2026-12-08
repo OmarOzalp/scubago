@@ -57,8 +57,8 @@ const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
 
 /** How long an animal takes to emerge from the deep where it is (s), when it comes on show late (its model just loaded). */
 const EMERGE_SECONDS = 1.6;
-/** How long (s) an animal's deep passes take to start or stop hiding it as its island leaves or takes the explorer's focus. */
-const HIDE_SECONDS = 1;
+/** How long (s) an animal's deep passes take to start or stop hiding it as its island leaves or takes the explorer's focus (its shadow's too). */
+export const HIDE_SECONDS = 1;
 
 /**
  * Measure ahead, on a clone of its own that is then let go, what an animal of this model measures as it mounts: where along its body
