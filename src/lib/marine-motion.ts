@@ -727,20 +727,22 @@ const SPACING = { faster: .25, slower: .39, full: 1.5, ease: .5 };
  * - A newcomer joins its ring in the middle of its widest free stretch (`freeAngle`; `join` of the room from everyone else breaks a tie),
  *   and one still swimming in to its place already counts in its ring's spacing.
  * - One that cannot keep back from the one ahead of it in its ring (still within `zone` units of it, nose to tail, after `wait` seconds of
- *   easing off as much as it may) passes it instead of trailing it, if it is `quicker` by nature (paceOf: the one ahead is much slower, or
- *   stops to rest): the two leave each other out of their spacing, the passer quickening and the other easing off, until the passer is
- *   `zone` clear ahead (or `limit` seconds have gone by). A pass is brief, never a long ride nose to tail. (One held up behind a quicker one
- *   that has only paused keeps back, and the other moves on.)
- * - Where its stretch of the ring (`reach` rad either way, everyone there counted whichever way round they go, the reef's own animals and
- *   the school too) is more crowded than an even spread would make it, it moves on through: up to `crowd` of its pace's quickening, in
- *   full where it is `full` times as crowded. It never lingers for it: slowing down in the empty stretches would take the lean out of its
- *   turns (a slower body banks less for the same curve).
+ *   easing off as much as it may) passes it instead of trailing it, if the one ahead stops to rest now and then (Movement.pause) and the
+ *   other is `quicker` by nature for it (paceOf): the two leave each other out of their spacing, the passer quickening and the other easing
+ *   off, until the passer is `zone` clear ahead (or `limit` seconds have gone by). A pass is brief, never a long ride nose to tail behind
+ *   one resting. (One held up behind a quicker one that has only paused keeps back, and the other moves on. Passing any slower one was
+ *   tried: two going side by side across the ring's water left no room for those coming the other way, and a pod crossing them clashed
+ *   with them four times as often.)
+ * - Where its stretch of the ring (`reach` rad either way, everyone there counted whichever way round they go, the school too, but never
+ *   the reef's own animals: the open water pays them no attention) is more crowded than an even spread would make it, it moves on through:
+ *   up to `crowd` of its pace's quickening, in full where it is `full` times as crowded, and only in open water: not while it is making room
+ *   for another in its lane (`busy`), where hurrying would leave the two no time to part, and never while it hunts the school (its stalking
+ *   decides its pace). It never lingers for it: slowing down in the empty stretches would take the lean out of its turns (a slower body
+ *   banks less for the same curve).
  */
 const CAROUSEL = { join: .25, zone: 1, wait: 8, limit: 30, quicker: 1.15, reach: .87, full: 3, crowd: .6 };
 /** A species' pace round the island by nature (units/s): its cruise, less the time it spends stopped in its pauses (Movement.pause). */
 const paceOf = (m: Movement) => m.cruise * (m.pause ? 1 - m.pause.hold / m.pause.every * (1 - m.pause.slow) : 1);
-/** The reef's animals' and the school's angles round the island, worked out once a step for every leader's CAROUSEL crowding (reused). */
-const EXTRA_ANGLES = new Float64Array(16);
 /** Which way round the island a species goes: +1 or -1 by its lane (about two in three the one way), always (`turnAbout` aside). */
 const wayRound = (lane: number) => variation(lane, 0) < .68 ? 1 : -1;
 /**
@@ -2223,24 +2225,20 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // Each keeps the pace it has while a leap is under way: the leap's room was judged with everyone going on as they were.
     let leaping = false;
     for (const o of everyone) if (o.leap && o.leap.stage !== 'settle') { leaping = true; break; }
-    // (the others round the island besides the leaders: the reef's own animals and the school, by angle: CAROUSEL's crowding)
-    let extras = 0;
-    if (card && !leaping) {
-      if (reef) for (const r of reef.swimmers) { const p = reef.get(r.lane); if (p && extras < EXTRA_ANGLES.length) EXTRA_ANGLES[extras++] = Math.atan2(p.z, p.x); }
-      if (school && extras < EXTRA_ANGLES.length) EXTRA_ANGLES[extras++] = Math.atan2(school.state.centerZ, school.state.centerX);
-    }
+    // (the school round the island besides the leaders, by angle, for CAROUSEL's crowding; never the reef's own animals)
+    const schoolAngle = card && school ? Math.atan2(school.state.centerZ, school.state.centerX) : 0;
     for (let i = 0; i < animals.length && !leaping; i++) {
       const a = animals[i], self = snapshot[i];
       let want = 0, pass = 0, still = false;
       if (card && spreads(a) && self.presence >= .5) {
         // How crowded its stretch of the ring is (everyone there, either way round), against an even spread: it moves on through a crowd.
-        let crowd = 0, others = extras;
+        let crowd = 0, others = school ? 1 : 0;
         for (let j = 0; j < animals.length; j++) {
           if (j === i || snapshot[j].presence < .5) continue;
           others++;
           crowd += Math.max(0, 1 - Math.abs(wrap(snapshot[j].angle - self.angle)) / CAROUSEL.reach) * snapshot[j].presence;
         }
-        for (let k = 0; k < extras; k++) crowd += Math.max(0, 1 - Math.abs(wrap(EXTRA_ANGLES[k] - self.angle)) / CAROUSEL.reach);
+        if (school) crowd += Math.max(0, 1 - Math.abs(wrap(schoolAngle - self.angle)) / CAROUSEL.reach);
         const even = others * CAROUSEL.reach / TAU, crowding = clamp(Math.log((crowd + .5) / (even + .5)) / Math.log(CAROUSEL.full), -1, 1);
         let ahead = Infinity, behind = Infinity, next = -1;
         for (let j = 0; j < animals.length; j++) {
@@ -2262,12 +2260,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         }
         // (free water either side, never taken as less than a little: overlapping one, it still eases away from it)
         if (ahead < Infinity) want = clamp(Math.log(Math.max(ahead, .1) / Math.max(behind, .1)) / Math.log(SPACING.full), -1, 1);
-        want = clamp(want + CAROUSEL.crowd * Math.max(0, crowding), -1, 1);
+        // (in open water only, as of its last step's lanes, and never while it hunts the school)
+        if (!a.hunt) want = clamp(want + CAROUSEL.crowd * Math.max(0, crowding), -1, 1);
         // Pressed up behind the one ahead while easing off all it may: after a while it passes it instead.
         a.pressed = ahead < CAROUSEL.zone && a.spacing < -.8 ? a.pressed + STEP : 0;
-        // (only one quicker by nature than the one ahead passes it: one held up behind a quicker one that has only stopped for a while
-        // keeps back, and the other moves on)
-        if (a.passing < 0 && next >= 0 && a.pressed > CAROUSEL.wait && paceOf(a.base) > paceOf(animals[next].base) * CAROUSEL.quicker) {
+        // (only one that rests now and then is passed, and only by one quicker by nature: one held up behind a quicker one that has only
+        // stopped for a while keeps back, and the other moves on)
+        const slow = next >= 0 ? animals[next].base : null;
+        if (a.passing < 0 && slow?.pause && a.pressed > CAROUSEL.wait && paceOf(a.base) > paceOf(slow) * CAROUSEL.quicker) {
           a.passing = animals[next].lane; a.passSince = time; still = true; pass = 1;
         }
       }

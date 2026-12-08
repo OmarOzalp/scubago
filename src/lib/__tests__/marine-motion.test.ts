@@ -350,11 +350,11 @@ describe('the cast keeps apart on the card', () => {
 // mimic octopus, the flamboyant cuttlefish, an oceanic whitetip, a crocodilefish, three bumphead parrotfish, a reef manta, a whitetip reef
 // shark and three bottlenose dolphins) with its turns, judged as the card draws it four times a second over five minutes:
 // - a knot, four or more bodies of three or more groups each within a body length of another on the card (centre to centre, their two
-//   hulls' half lengths), in at most 5% of moments (here wave 2, 5ccd47e, had 12% at the first level, a quick group riding nose to
-//   tail behind a slow one while others crossed them; wave 1, 0423ec4, 13-27%; the carousel 2-4%);
+//   hulls' half lengths), in at most 5% of moments (here wave 2, 5ccd47e, had 12% at the first level, the dolphins riding nose to
+//   tail behind the whitetip reef shark resting on the bottom while others crossed them; wave 1, 0423ec4, 13-27%; the carousel 2%);
 // - an empty quarter, one of the card's four quarters round the island's middle (split by its diagonals) with no group in it while
 //   another holds four or more (every open-water group by its leader, each of the reef's own animals, and the school), in at most 15%
-//   (wave 1 13-19%, wave 2 3-8%, the carousel 10-11%: about even with wave 2 over other join times, docs/marine-navigation.md).
+//   (wave 1 13-19%, wave 2 3-8%, the carousel 7-12%: about even with wave 2 over other join times, docs/marine-navigation.md).
 // The reef's turn-taking is the casting's (turnAfter's times as the demo log's Home took them on the web, a leaver swimming off as the
 // next comes on). docs/marine-navigation.md, "The cast on the card", has the probe and the figures.
 describe('the cast goes round the island as a carousel', () => {
