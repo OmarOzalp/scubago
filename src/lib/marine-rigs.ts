@@ -1050,10 +1050,11 @@ export type SwimRig = ReturnType<typeof createSwimRig>;
  * again, seamlessly: a cruise, a left turn with its bend, a burst and the coast after it, a glance either way, a right turn, and a gentle
  * climb as it turns back to where it began. Each beat is a smooth swell (sin²) over its seconds, so the turn rate's integral (the yaw
  * the close-up turns it by, rad from its resting yaw, positive to its left) is exact; it stays within SHOWREEL_YAW either way and is back
- * at 0 as the reel loops. `intent` leads each turn by half a second, as an animal sets itself to turn.
+ * at 0 as the reel loops. `ahead` is the turn it will be making half a second on (rad/s), as an animal sets itself to turn (the close-up
+ * makes its intent of it); `glance` is a look either way with its head alone (rad), its body going straight on.
  */
 export const SHOWREEL_SECONDS = 28, SHOWREEL_YAW = .6;
-export type ShowreelBeat = { pace: number; turn: number; intent: number; thrust: number; climb: number; yaw: number };
+export type ShowreelBeat = { pace: number; turn: number; ahead: number; glance: number; thrust: number; climb: number; yaw: number };
 const REEL = {
   // (the turns' areas: +.3, -.85 and +.55 rad, so it spends its time three-quarters on or broadside, never turned to face the camera)
   left: { from: 3, to: 7, rate: .15 }, right: { from: 16.5, to: 22.5, rate: -.85 / 3 }, back: { from: 23, to: 28, rate: .55 / 2.5 },
@@ -1068,14 +1069,14 @@ const swellArea = (t: number, from: number, to: number) => {
 const turnAt = (t: number) => REEL.left.rate * swell(t, REEL.left.from, REEL.left.to) + REEL.right.rate * swell(t, REEL.right.from, REEL.right.to)
   + REEL.back.rate * swell(t, REEL.back.from, REEL.back.to);
 /** The showreel's beat at `t` seconds (looping every SHOWREEL_SECONDS), written into `out`. Deterministic: a function of `t` alone. */
-export function showreel(t: number, out: ShowreelBeat = { pace: 1, turn: 0, intent: 0, thrust: 0, climb: 0, yaw: 0 }): ShowreelBeat {
+export function showreel(t: number, out: ShowreelBeat = { pace: 1, turn: 0, ahead: 0, glance: 0, thrust: 0, climb: 0, yaw: 0 }): ShowreelBeat {
   const at = ((t % SHOWREEL_SECONDS) + SHOWREEL_SECONDS) % SHOWREEL_SECONDS;
   const { burst, coast, glance, climb, left, right, back } = REEL;
   out.turn = turnAt(at);
   out.yaw = left.rate * swellArea(at, left.from, left.to) + right.rate * swellArea(at, right.from, right.to) + back.rate * swellArea(at, back.from, back.to);
-  // It looks into each turn half a second ahead (rad: about twice the rate it will turn at), and glances left, then right.
-  out.intent = clamp(2 * turnAt((at + .5) % SHOWREEL_SECONDS), -.8, .8)
-    + .6 * (swell(at, glance.from, glance.from + 1.5) - swell(at, glance.from + 1.5, glance.to));
+  // It sets itself into each turn half a second ahead, and glances left, then right.
+  out.ahead = turnAt((at + .5) % SHOWREEL_SECONDS);
+  out.glance = .6 * (swell(at, glance.from, glance.from + 1.5) - swell(at, glance.from + 1.5, glance.to));
   // The burst kicks it up to 2.4 times its cruise; it coasts down to .8 of it after, and eases back.
   const rise = swell(at, burst.from, burst.to + 2.4);
   out.pace = 1 + 1.4 * rise - .2 * swell(at, coast.from + 1, coast.to + 1.5);

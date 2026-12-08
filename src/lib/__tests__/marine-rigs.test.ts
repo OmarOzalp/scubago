@@ -534,8 +534,9 @@ test('the close-up showreel: turns either way with their bend, a burst and a coa
   expect(Math.max(...beats.map((b) => b.pace))).toBeGreaterThanOrEqual(1.6);
   expect(Math.max(...beats.map((b) => b.thrust))).toBeGreaterThan(1);
   expect(Math.min(...beats.map((b) => b.thrust))).toBeLessThanOrEqual(-.5);
-  // A glance: its head turns with no turn of its body; and a climb.
-  expect(beats.some((b) => Math.abs(b.intent) > .4 && b.turn === 0)).toBe(true);
+  // It sets itself to each turn half a second ahead; a glance turns its head alone, with no turn of its body; and a climb.
+  for (const t of [4, 5.5, 18, 20, 25]) expect(showreel(t).ahead).toBeCloseTo(showreel(t + .5).turn, 9);
+  expect(beats.some((b) => b.glance > .4 && b.turn === 0) && beats.some((b) => b.glance < -.4 && b.turn === 0)).toBe(true);
   expect(Math.max(...beats.map((b) => b.climb))).toBeGreaterThan(.3);
   // The yaw is the turn integrated (so the bend matches the turn), within SHOWREEL_YAW either way, and back where it began to loop.
   let yaw = 0;

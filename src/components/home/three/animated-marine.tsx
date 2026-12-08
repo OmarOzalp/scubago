@@ -218,9 +218,11 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       showreel(next, beat);
       const hover = close?.effort;
       reelPose.pace = hover === undefined ? beat.pace : hover + Math.max(0, beat.pace - 1);
-      reelPose.turn = beat.turn; reelPose.intent = beat.intent; reelPose.thrust = beat.thrust; reelPose.climb = beat.climb;
+      // (its intent the course it still wants, as the motion's: the turn it will make over how readily it turns; the glance its head's alone)
+      reelPose.turn = beat.turn; reelPose.intent = Math.max(-.8, Math.min(.8, beat.ahead / m.turnEase)); reelPose.thrust = beat.thrust; reelPose.climb = beat.climb;
       reelPose.speed = reelPose.pace * m.cruise;
       const d = swimDrive(reelPose, SIZE[model], 0, m, drive.current);
+      d.intent = reelPose.intent + beat.glance;
       if (states) {
         let state = states[0][1];
         for (const [from, value] of states) if (next % SHOWREEL_SECONDS >= from) state = value;
