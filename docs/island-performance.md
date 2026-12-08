@@ -1560,3 +1560,58 @@ runs alternating): the explorer's frame p50 150.5, 149.8, 149.7 and 150.0 ms aga
 and 166.1; JS per frame 4.4-6.3 ms (base 5.7-6.3, merge 4.6-5.1); 57-60 draw calls and 275-288k triangles against 76 and 299k (base) and 70-73
 and 291-304k (merge), the opening view looking where the card does and the canvas the banner's height shorter. Home: 29 draw calls and 91,725
 triangles, the same as the merge.
+
+## Cost of the full cast (December 2026)
+
+Keeping every animal on Home's card through its deep passes (marine-navigation.md, "Dives, deep passes and breaths") draws about 10 of
+them where wave 1 drew about 6 on average, and on the software renderer Home's frame went from a mean of about 56 ms to about 67 (a median
+of 50.3 to 66.6, stalls over 250 ms from 0-2 to 2-3). JavaScript per frame rose only 1.6 to 2.0 ms, so the time went to drawing. Before
+changing anything, the drawing was taken apart.
+
+### Where the frame goes
+
+Measured on the web export (Chromium on SwiftShader driven by Playwright, the demo log, 390 x 844, the quality governor off, the canvas
+pinned at 1.25 pixels a point, Math.random fixed so every run has the same cast). Each part was left out with a measuring switch
+(`?cost=` on the web address, `three/cost-switches.ts`: read once at start, applied where the part is built, nothing in a frame) and the
+build run with and without it, alternating. The figure is the GPU process's processor time per frame drawn (SwiftShader draws on the
+processor, so this is the drawing's own cost, with the machine's other work mostly left out): the least of four 2-3 s windows of a run,
+after 15 s on Home. Five runs of the same build with nothing switched off gave 52.6-55.1 ms (mean 53.9); a part whose figure falls
+inside that spread costs nothing measurable.
+
+| Left out | GPU ms a frame | Against nothing left out |
+|---|---|---|
+| Nothing (five runs) | 52.6-55.1 | |
+| The open-water animals (10 drawn) | 43.4, 45.4 | -9.5 (18%) |
+| Their skinning (bind pose) | 53.3, 54.7 | none |
+| Their shadows | 53.5, 57.3 | none |
+| Their transparency (drawn opaque) | 56.4 | none |
+| Their rim, unveil and grade | 55.6 (54.6, 55.2, 56.6 each) | none |
+| Their CPU refraction | 54.6 | none |
+| The waves' height at each of their vertices | 55.0 | none |
+| Reef fish, coast wind, anemones, splashes together | 52.8 (56.2, 52.3, 52.3, 52.7 each) | about -1, inside the spread |
+
+What a frame draws (a sampled frame at wave 2's head, counted with a WebGL hook): 30 draw calls and 93,141 triangles, of which the animals'
+16 skinned draws (10-12 bodies, the reef's octopuses and cuttlefish among them) are 129,600 indices, 43,200 triangles: 46% of the frame's
+triangles for a few percent of its pixels. Each body is one draw: their materials are two-sided but drawn in a single pass (no back-then-front
+pass for the transparent ones), there is no depth pre-pass, and all their shadows are one instanced draw. About 25-30k vertices are skinned a
+frame. 19 programs, against wave 1's 17: the reef fish and the anemones have one each.
+
+So the animals are the cost, and of an animal, neither its skinning nor any one term of its shading. A bench of the animals alone shows
+what is (a page of ten of the demo log's bodies at the card's size on a 487 x 452 canvas, the app's own materials,
+SwiftShader, timed by reading a pixel back after each frame; ms a frame, best of five):
+
+| Ten animals, 38,500 triangles | ms a frame |
+|---|---|
+| As drawn | 13.3-14.9 |
+| Not skinned | 13.8, 16.8 |
+| A constant colour for every pixel (the fragment shader's whole cost) | 9.0-10.4 |
+| Trivial vertex and fragment shaders | 7.0-7.7 |
+| No multisampling | 10.4-10.7 |
+| Half their size on screen (a quarter of the pixels) | 10.8-11.3 |
+| Half their triangles | 9.4-9.9 |
+| 35% of their triangles | 7.2-7.4 |
+
+The software renderer pays for every triangle, however small: setting it up, clipping it and rasterizing it at each of the canvas's four
+samples is half of an animal's cost even with shaders that do nothing. On the card a shark of 4,000 triangles covers a few hundred pixels,
+more than ten triangles to a pixel. Its fragment shader is most of the rest, spread over the whole of it (caustics, rim, sheen or unveil
+alone are each inside the noise). Drawing every animal with fewer triangles is the lever; making any one of them cheaper to shade is not.
