@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { Camera } from 'three';
+import { DOLPHIN_BREACH } from '@/lib/breach';
 import type { MarineMotion } from '@/lib/marine-motion';
 import { projectPoint } from './project-point';
 
@@ -9,11 +10,15 @@ import { projectPoint } from './project-point';
  * Focus: of the islands a canvas draws (the explorer's archipelago; Home's card has one), the one whose frame fills most of the screen. The
  * quality governor's first JavaScript rung (quality-governor.ts) steps the others' swimming 20 times a second, where it cannot be seen: they
  * are small at the edges of the view. Each island's MarineSwimmers judges its frame's share of the screen every frame, with the camera that
- * view-cull.ts's `onScreen` uses, and provides its focus to what it draws (`IslandFocusContext`), for a level of detail by focus. The island in
- * focus keeps it until another fills a quarter more of the screen than it does, so panning between two never flickers between them.
+ * view-cull.ts's `onScreen` uses. The island in focus keeps it until another fills a quarter more of the screen than it does, so panning
+ * between two never flickers between them. A leap is the exception (`leaping`): its island steps at least 30 times a second while it lasts.
  */
 export type IslandFocus = { readonly focused: boolean };
-/** The island what is drawn belongs to is in focus (always, where nothing says otherwise: Home's one island, the close-up, the tests). */
+/**
+ * The island what is drawn belongs to is in focus (always, where nothing says otherwise: Home's one island, the close-up, the tests). Each
+ * island's MarineSwimmers provides it; nothing reads it yet. It is there for a level of detail by focus (the plan's steady-cast item, which
+ * keeps the deep passes of the island in focus only), read in frame callbacks: it changes without a render.
+ */
 export const IslandFocusContext = createContext<IslandFocus>({ focused: true });
 
 /** How much more of the screen (a factor) another island must fill than the one in focus to take the focus from it. */
@@ -86,6 +91,22 @@ export function drawPaceOf(scene: object | undefined): Readonly<DrawPace> {
 /** The explorer's camera, every frame: whether its canvas draws at every refresh now. */
 export const drawQuick = (scene: object | undefined, quick: boolean) => { (drawPaceOf(scene) as DrawPace).quick = quick; };
 
+/**
+ * How long (s) after a leap breaks the surface (as it leaves the water, and as it plunges back in: marine-motion.ts `splashes`) its island
+ * counts as leaping: past the flight, to the plunge's splash, which renews it, and through the plunge's fastest part.
+ */
+export const LEAP_HOLD = DOLPHIN_BREACH.air + .25;
+/**
+ * Whether one of an island's animals is in a leap, from leaving the water until a little after its plunge. An island off focus then steps
+ * at least 30 times a second (quality-governor.ts `swimCadence`): the leap is a showpiece, and 20 steps would draw its arc coarser (a second
+ * difference of .0073 units in the flight against .0050 at 30, the flight from 30 steps on). Eight numbers read, nothing made: every frame.
+ */
+export function leaping(motion: Pick<MarineMotion, 'splashes' | 'clock'>) {
+  const now = motion.clock(), splashes = motion.splashes;
+  for (let i = 0; i < splashes.length; i++) if (now - splashes[i].time < LEAP_HOLD) return true;
+  return false;
+}
+
 const corner = { x: 0, y: 0 };
 /**
  * The share of the screen (0 to 1) that a frame `halfX` by `halfZ` units round a point fills, as the camera last drew: its corners' place on
@@ -118,7 +139,7 @@ type Stepped = Pick<MarineMotion, 'step' | 'setCadence' | 'cadence' | 'clock'> &
  * at once.
  */
 export function createSteadySteps(motion: Stepped) {
-  let step = 1 / motion.cadence(), acc = 0, time = 0, tick = 0, trusted = true;
+  let step = 1 / motion.cadence(), acc = 0, time = 0, tick = 0, trusted = true, asked = motion.cadence();
   /** While a new cadence takes over: the share of a frame's time fed to the motion, and how many steps at the new cadence it lasts. */
   let scale = 1, later = 1, steps = 0;
   const feed = (delta: number) => {
@@ -138,6 +159,7 @@ export function createSteadySteps(motion: Stepped) {
   return {
     /** One frame of `delta` seconds at `cadence` steps a second (unless the scene is still, when nothing steps). */
     step(delta: number, active: boolean, cadence: number) {
+      asked = cadence;
       if (!active) { motion.step(delta, false); return; }
       if (trusted && Math.abs(motion.clock() - time - acc) > 1e-6) trusted = false;
       let frame = Math.max(0, Math.min(delta, .05));
@@ -175,6 +197,14 @@ export function createSteadySteps(motion: Stepped) {
     },
     /** The cadence it steps at now (the new one once a change has begun). */
     cadence: () => Math.round(1 / step),
+    /** Whether it steps at the cadence last asked for, with no change still waiting for its step or feeding the clock at another rate. */
+    settled: () => steps === 0 && Math.round(1 / step) === asked,
+    /**
+     * Whether its mirror of marine-motion.ts's step still agrees with the motion's clock. Should the motion's step change (its clamp, the
+     * school's every other step, setCadence's carry), this turns false and every change of cadence is made at once, with a jump: the tests
+     * hold it true.
+     */
+    mirrored: () => trusted,
   };
 }
 export type SteadySteps = ReturnType<typeof createSteadySteps>;

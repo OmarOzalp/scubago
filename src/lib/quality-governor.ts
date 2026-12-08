@@ -50,14 +50,18 @@ export const JS_LEVELS: readonly JsLevel[] = [
   { name: 'steady 30 fps', offFocus: 20, quick: 30, touchFps: 30 },
 ];
 
+/** The fewest steps a second an island off focus takes while one of its animals leaps (island-focus.ts `leaping`): its arc is a showpiece. */
+export const LEAP_CADENCE = 30;
+
 /**
  * The swimming's steps a second on a JS level: at the rate the picture is drawn (`fps`, the canvas's paced rate, unless `quick`: a finger is down
- * or the view eases, and the canvas draws at every refresh), and for an island off focus no more than its level allows. Home's one island is
- * always in focus.
+ * or the view eases, and the canvas draws at every refresh), and for an island off focus no more than its level allows, or LEAP_CADENCE while
+ * one of its animals is `leaping`. Home's one island is always in focus. (Positional: it is asked every frame for every island.)
  */
-export function swimCadence(level: JsLevel, at: { fps: number; quick: boolean; focused: boolean }) {
-  const drawn = at.fps < 60 && !at.quick ? Math.min(level.quick, at.fps) : level.quick;
-  return !at.focused && level.offFocus > 0 ? Math.min(drawn, level.offFocus) : drawn;
+export function swimCadence(level: JsLevel, fps: number, quick: boolean, focused: boolean, leaping = false) {
+  const drawn = fps < 60 && !quick ? Math.min(level.quick, fps) : level.quick;
+  if (focused || level.offFocus <= 0) return drawn;
+  return Math.min(drawn, leaping ? Math.max(level.offFocus, LEAP_CADENCE) : level.offFocus);
 }
 
 export type GovernorOptions = {

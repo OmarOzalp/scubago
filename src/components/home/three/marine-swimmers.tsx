@@ -26,7 +26,7 @@ import { perfReport } from '@/lib/perf-report';
 import { JS_LEVELS, swimCadence } from '@/lib/quality-governor';
 import { useGovernor } from './governor';
 import { useFrameRate } from './frame-pacer';
-import { createSteadySteps, drawPaceOf, focusBoardFor, IslandFocusContext, screenShare, type FocusEntry } from './island-focus';
+import { createSteadySteps, drawPaceOf, focusBoardFor, IslandFocusContext, leaping, screenShare, type FocusEntry } from './island-focus';
 
 /** Tuning overlay (EXPO_PUBLIC_MARINE_DEBUG=1, then restart Metro with --clear), loaded only when switched on. */
 const MarineDebug: ComponentType<{ motion: MarineMotion }> | null =
@@ -254,7 +254,9 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
       inView.current = onScreen(camera, middle, area.x + 2, area.z + 2);
       board.judge(focus, screenShare(camera, middle, area.x, area.z));
     }
-    const cadence = FORCED_CADENCE || swimCadence(governor?.jsCurrent() ?? JS_LEVELS[0], { fps, quick: pace.quick, focused: focus.focused });
+    const js = governor?.jsCurrent() ?? JS_LEVELS[0];
+    // (whether one of its animals leaps is looked at only where it could matter: an island off focus on a rung that slows it)
+    const cadence = FORCED_CADENCE || swimCadence(js, fps, pace.quick, focus.focused, !focus.focused && js.offFocus > 0 && leaping(motion));
     if (inView.current) steps.step(delta, active, cadence);
     if (motion.version !== roster.current) { roster.current = motion.version; redraw(motion.version); }
   }, -1);

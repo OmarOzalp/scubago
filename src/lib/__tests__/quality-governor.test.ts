@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { createGovernor, GOVERNOR_LEVELS, JS_LEVELS, swimCadence } from '../quality-governor';
+import { createGovernor, GOVERNOR_LEVELS, JS_LEVELS, LEAP_CADENCE, swimCadence } from '../quality-governor';
 
 /** Feed `seconds` of frames at `fps` asked, each `ms` apart, with every `missEvery`-th frame late (0: none). */
 const feed = (g: ReturnType<typeof createGovernor>, seconds: number, fps: number, ms: number, missEvery = 0, lateMs = 3 * ms) => {
@@ -175,24 +175,34 @@ describe('quality governor: the JavaScript ladder', () => {
 
   it('the swimming steps at the drawn rate: 30 at rest on a paced canvas, 60 under a finger or easing and on a 60 fps canvas', () => {
     const designed = JS_LEVELS[0];
-    expect(swimCadence(designed, { fps: 30, quick: false, focused: true })).toBe(30);
-    expect(swimCadence(designed, { fps: 30, quick: true, focused: true })).toBe(60);
-    expect(swimCadence(designed, { fps: 60, quick: false, focused: true })).toBe(60);
+    expect(swimCadence(designed, 30, false, true)).toBe(30);
+    expect(swimCadence(designed, 30, true, true)).toBe(60);
+    expect(swimCadence(designed, 60, false, true)).toBe(60);
     // As designed, an island off focus steps as the one in focus.
-    expect(swimCadence(designed, { fps: 30, quick: false, focused: false })).toBe(30);
-    expect(swimCadence(designed, { fps: 30, quick: true, focused: false })).toBe(60);
+    expect(swimCadence(designed, 30, false, false)).toBe(30);
+    expect(swimCadence(designed, 30, true, false)).toBe(60);
   });
 
   it('in the explorer at rest the first JavaScript step reduces work: the islands off focus at 20 steps; Home’s one island (in focus) loses nothing', () => {
     const [designed, first] = JS_LEVELS;
-    const atRest = { fps: 30, quick: false };
-    expect(swimCadence(first, { ...atRest, focused: false })).toBe(20);
-    expect(swimCadence(first, { ...atRest, focused: false })).toBeLessThan(swimCadence(designed, { ...atRest, focused: false }));
-    expect(swimCadence(first, { ...atRest, focused: true })).toBe(swimCadence(designed, { ...atRest, focused: true }));
+    expect(swimCadence(first, 30, false, false)).toBe(20);
+    expect(swimCadence(first, 30, false, false)).toBeLessThan(swimCadence(designed, 30, false, false));
+    expect(swimCadence(first, 30, false, true)).toBe(swimCadence(designed, 30, false, true));
     // Under a finger, off focus stays at 20; the island in focus keeps 60 until the next rung.
-    expect(swimCadence(first, { fps: 30, quick: true, focused: false })).toBe(20);
-    expect(swimCadence(first, { fps: 30, quick: true, focused: true })).toBe(60);
-    expect(swimCadence(JS_LEVELS[2], { fps: 30, quick: true, focused: true })).toBe(30);
+    expect(swimCadence(first, 30, true, false)).toBe(20);
+    expect(swimCadence(first, 30, true, true)).toBe(60);
+    expect(swimCadence(JS_LEVELS[2], 30, true, true)).toBe(30);
+  });
+
+  it('an island off focus whose animal leaps steps at least 30 times a second, never more than the picture is drawn', () => {
+    for (const level of JS_LEVELS.slice(1)) {
+      expect(swimCadence(level, 30, false, false, true)).toBe(LEAP_CADENCE);
+      expect(swimCadence(level, 30, true, false, true)).toBe(LEAP_CADENCE);
+      // (the island in focus, and every island as designed, are not slowed by a leap or sped up by one)
+      expect(swimCadence(level, 30, false, true, true)).toBe(swimCadence(level, 30, false, true));
+    }
+    expect(swimCadence(JS_LEVELS[0], 30, true, false, true)).toBe(60);
+    expect(swimCadence(JS_LEVELS[1], 20, false, false, true)).toBe(20);
   });
 
   it('late frames with little JavaScript are the GPU’s: the resolution steps', () => {
