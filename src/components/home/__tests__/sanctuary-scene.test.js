@@ -81,6 +81,8 @@ test('nothing is built until the collection is read and the level known, with a 
   expect(built()).toBe(false);
   await act(async () => root.update(<SanctuaryScene {...props} explorer={explorer} />));
   expect(built()).toBe(true);
+  // (its animals keep every triangle: their models are not made lighter for it, as Home's card's are, card-lod.ts)
+  expect(useMarineModels).toHaveBeenLastCalledWith([], false);
 });
 test('a new island’s ocean stays empty until the first discovery: no visitors, no school', async () => {
   useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
@@ -88,7 +90,7 @@ test('a new island’s ocean stays empty until the first discovery: no visitors,
   expect(root.root.findAllByType('environment')).toHaveLength(1);
   expect(root.root.findAllByType('swimmer')).toHaveLength(0);
   await act(async () => root.update(<SanctuaryScene {...props} />));
-  expect(useMarineModels).toHaveBeenLastCalledWith([]);
+  expect(useMarineModels).toHaveBeenLastCalledWith([], true);
   expect(root.root.findAllByType('swimmer')).toHaveLength(0);
   expect(root.root.findAllByType('school')).toHaveLength(0);
   expect(root.root.findByProps({ accessibilityRole: 'image' }).props.accessibilityLabel).toContain('ocean still empty');
@@ -99,7 +101,7 @@ test('a logged tuna is shown by the school alone, never also as a generic fish, 
   useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
   const residents = [logged('dogtooth-tuna', 'fish'), logged('clown-triggerfish', 'fish')];
   await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} />); });
-  expect(useMarineModels).toHaveBeenLastCalledWith(['reef-fish']);
+  expect(useMarineModels).toHaveBeenLastCalledWith(['reef-fish'], true);
   expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['reef-fish']);
   expect(root.root.findAllByType('school')).toHaveLength(1);
   // One school, one species: the logged tuna.
@@ -123,7 +125,7 @@ test('no tuna swim unless one is logged, and deleting the last one takes the sch
 test('a collection of only tuna is the school: no visitors, no swimmers', async () => {
   useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
   await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('yellowfin-tuna', 'fish')]} />); });
-  expect(useMarineModels).toHaveBeenLastCalledWith([]);
+  expect(useMarineModels).toHaveBeenLastCalledWith([], true);
   expect(root.root.findAllByType('swimmer')).toHaveLength(0);
   expect(root.root.findAllByType('school')).toHaveLength(1);
 });
@@ -132,7 +134,7 @@ test('a logged dolphin swims as a pod whose every member opens its one page; a g
   const residents = [logged('bottlenose-dolphin', 'mammal'), logged('great-hammerhead', 'shark')];
   await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} />); });
   // Each species is loaded, counted and labeled once, however many animals it shows as.
-  expect(useMarineModels).toHaveBeenLastCalledWith(['bottlenose-dolphin', 'scalloped-hammerhead']);
+  expect(useMarineModels).toHaveBeenLastCalledWith(['bottlenose-dolphin', 'scalloped-hammerhead'], true);
   expect(root.root.findByProps({ accessibilityRole: 'image' }).props.accessibilityLabel).toContain('home to 2 discovered species, 2 swimming');
   const swimmers = root.root.findAllByType('swimmer');
   const dolphins = swimmers.filter((swimmer) => swimmer.props.model === 'bottlenose-dolphin');
@@ -150,7 +152,7 @@ test('reef animals swim as one animal each, opening their own page, with rocks o
   const morays = [logged('giant-moray', 'fish'), logged('green-moray', 'fish')];
   await act(async () => { root = create(<SanctuaryScene {...props} residents={[octopus, cuttlefish, ...morays]} />); });
   // (the loader fetches each model once)
-  expect(useMarineModels).toHaveBeenLastCalledWith(['day-octopus', 'giant-cuttlefish', 'giant-moray', 'giant-moray']);
+  expect(useMarineModels).toHaveBeenLastCalledWith(['day-octopus', 'giant-cuttlefish', 'giant-moray', 'giant-moray'], true);
   const swimmers = root.root.findAllByType('swimmer');
   expect(swimmers.map((swimmer) => swimmer.props.model)).toEqual(['day-octopus', 'giant-cuttlefish', 'giant-moray', 'giant-moray']);
   ['day-octopus', 'broadclub-cuttlefish', 'giant-moray', 'green-moray'].forEach((id, i) => {

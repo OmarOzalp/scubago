@@ -350,7 +350,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const upNext = comingNext.flatMap((next) => (next ? [next.model] : []));
   const shownModels = (preview ? visitors : swimmers.filter((s) => !s.leaving)).map((s) => s.model);
   const requested = loading ? [] : [...shownModels, ...upNext];
-  const loaded = useMarineModels(requested), { failed, retry } = loaded;
+  // (Home's card, and any scene but the explorer, draws its animals with lighter triangles: their models come with them, card-lod.ts)
+  const loaded = useMarineModels(requested, !explorer), { failed, retry } = loaded;
   // (the turns, above, need to know which are loaded)
   if (loaded.models !== models) setModels(loaded.models);
   // The ocean is built once its seabed, built ahead of time, is loaded (at launch, for the island Home shows), or at once when there is none to wait for.

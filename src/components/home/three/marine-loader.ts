@@ -4,6 +4,7 @@ import type { MarineModel } from '@/lib/swimming';
 import { readAssetBytes } from './asset-bytes';
 import { animalLook } from './animal-shading';
 import { animalMaterial, standardizeVertexColors } from './marine-colors';
+import { cardLodSettled, forCard } from './card-lod';
 
 const modules: Record<MarineModel, number> = {
   'whale-shark': require('@/assets/models/marine/whale-shark.glb'),
@@ -111,15 +112,25 @@ const loaded: MarineModels = {};
 /** Whether a name is one of the marine models (a list kept from an earlier launch may name one no longer here). */
 export const isMarineModel = (name: string): name is MarineModel => Object.hasOwn(modules, name);
 
-/** Those of the requested rigs already loaded (each as soon as it is: the scene doesn't wait for the slowest); null while none of them is. */
-export function getLoadedMarineModels(requested: readonly MarineModel[]): MarineModels | null {
-  const ready = requested.filter((model) => loaded[model]);
+/**
+ * Those of the requested rigs already loaded (each as soon as it is: the scene doesn't wait for the slowest); null while none of them is.
+ * For Home's card (`card`), a rig counts once its lighter triangles are worked out too (card-lod.ts), so no animal's are worked out as it mounts.
+ */
+export function getLoadedMarineModels(requested: readonly MarineModel[], card = false): MarineModels | null {
+  const ready = requested.filter((model) => loaded[model] && (!card || cardLodSettled(loaded[model].scene)));
   if (requested.length > 0 && ready.length === 0) return null;
   return Object.fromEntries(ready.map((model) => [model, loaded[model]]));
 }
 
-/** Load one rig (once: a loaded or loading one is shared), within a time limit. */
-export function loadMarineModel(model: MarineModel): Promise<GLTF> {
+/**
+ * Load one rig (once: a loaded or loading one is shared), within a time limit. For Home's card (`card`), it resolves once the rig's lighter
+ * triangles are worked out too, after its parse, a mesh a task (card-lod.ts `forCard`; on a phone, at once).
+ */
+export function loadMarineModel(model: MarineModel, card = false): Promise<GLTF> {
+  return card ? forCard(loadParsed(model)) : loadParsed(model);
+}
+
+function loadParsed(model: MarineModel): Promise<GLTF> {
   if (loaded[model]) return Promise.resolve(loaded[model]!);
   const existing = pending.get(model);
   if (existing) return existing;
