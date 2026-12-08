@@ -581,11 +581,11 @@ An island animates at most `MAX_ANIMATED` (8) of its species. With more in the c
 nobody else is moved or restarted: the scene keeps one simulation for its whole life (`src/components/home/three/marine-swimmers.tsx`;
 a level change still goes through `setLevel`).
 
-- **When.** About every 40 s of the scene on show (`TURNS` in `src/lib/swimming.ts`: `every` 40, each turn up to a quarter longer
-  or shorter, each island on its own clock, so they never change together), never while a discovery moment plays (`moments.busy`),
-  never while the scene is not on show, and not until the newcomer's model has loaded (it is fetched ahead).
-- **Who.** The species longest on the island leaves (never a new discovery being shown), and the next in the collection that is not
-  on the island comes on (round robin, so everyone gets a turn). A species leaving keeps its lane for `leave` (30) seconds.
+- **When and who.** The casting director decides (`src/lib/swimming.ts`, `docs/island-cast.md`): the first turn a minute or more
+  into a visit, then about every 42 s (`TURNS`), each island on its own clock, never while a discovery moment plays
+  (`moments.busy`), never while the scene is not on show, and not until the newcomer's model has loaded (it is fetched ahead). Who
+  leaves and who comes on is chosen for a varied, vivid cast in which every logged species still comes round (roles, body shapes,
+  heroes staying longer, fairness in turns and in time). A species leaving keeps its lane for `leave` (30) seconds.
 - **Leaving** (`depart()` in `src/lib/marine-motion.ts`). It swims out to sea, away from the island and on from its way round,
   past the edge of the view, its group with it, fading out past 1.1 of the frame (`DEPART_FADE`), and is gone once out of sight
   (or at once if it is down on a dive); it is passed over by the others as it goes. The reef's own animals fade out where they are

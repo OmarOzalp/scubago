@@ -15,8 +15,8 @@ Islands with 8 or fewer swimming species are unchanged: everyone swims, in colle
 turns are taken. An empty island stays empty. Stored collection data is never touched, and every
 species keeps its tap destination.
 
-This replaces the round robin that `docs/marine-navigation.md` still describes under Taking turns (a
-turn about every 40 s, everyone in order); that section is to point here.
+This replaces the round robin (a turn about every 40 s, everyone in order); `docs/marine-navigation.md`'s
+Taking turns now points here for when a turn comes and who leaves and comes on.
 
 | Where | What |
 | --- | --- |
