@@ -166,31 +166,38 @@ export function oceanSlopeTerms(uniforms: OceanUniforms) {
 
 const surfaceColor = new Color();
 const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** One channel of the depth map at texel `at` (its red's index), blended with its neighbours across (`fu`) and down (`fv`), as the GPU's filter does. */
+const bilinear = (data: ArrayLike<number>, at: number, row: number, fu: number, fv: number) =>
+  ((data[at] * (1 - fu) + data[at + 4] * fu) * (1 - fv) + (data[at + row] * (1 - fu) + data[at + row + 4] * fu) * fv) / 255;
+/** The signed depth at the shore (negative where the beach rises above the water) where oceanDepthAt last read the map. */
+let shoreDepth = 0;
 /**
  * The water depth at (x, z) as the shaders read it from the depth map (bilinear between texel centres, its square root filtered as the
- * GPU's is, then decoded); open water's where no map is set.
+ * GPU's is, then decoded); open water's where no map is set. Makes nothing (it is read before every draw of every animal).
  */
 export function oceanDepthAt(uniforms: OceanUniforms, x: number, z: number, config: OceanConfig = OCEAN) {
   const map = uniforms.uOceanDepthMap.value, area = uniforms.uOceanDepthArea.value;
   const image = map?.image as { data?: ArrayLike<number>; width: number; height: number } | undefined;
-  if (!image?.data) return config.seabed.openDepth;
+  if (!image?.data) return (shoreDepth = config.seabed.openDepth);
   const { data, width, height } = image;
   const u = Math.min(width - 1, Math.max(0, (x - area.x) / area.z * width - .5)), v = Math.min(height - 1, Math.max(0, (z - area.y) / area.w * height - .5));
-  const i = Math.min(width - 2, Math.floor(u)), j = Math.min(height - 2, Math.floor(v)), fu = u - i, fv = v - j;
-  const at = (ii: number, jj: number) => data[(jj * width + ii) * 4] / 255;
-  const r = (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv;
-  return r * r * DEPTH.maxDepth;
+  const i = Math.min(width - 2, Math.floor(u)), j = Math.min(height - 2, Math.floor(v)), at = 4 * (j * width + i), row = 4 * width;
+  const r = bilinear(data, at, row, u - i, v - j), depth = r * r * DEPTH.maxDepth;
+  // (as oceanDepthOf: the beach's height above the water, in G)
+  shoreDepth = depth - bilinear(data, at + 1, row, u - i, v - j) * .2;
+  return depth;
 }
 
 /**
  * The surface layer over (x, z) as the full ocean draws it there, in the island's own water (these uniforms): its colour as display
- * values (rgb) and its opacity (w), from the depth under it. Worked out on the CPU once a draw for an animal's unveil (underwater-material.ts),
- * so a reef animal in the lagoon and a shark over the drop-off each take back exactly what their own patch of surface veils them in. Makes nothing.
+ * values (rgb) and its opacity (w), from the depth under it, clearing at the waterline as the surface does. Worked out on the CPU once a
+ * draw for an animal's unveil (underwater-material.ts), so a reef animal in the lagoon and a shark over the drop-off each take back exactly
+ * what their own patch of surface veils them in. Makes nothing.
  */
 export function surfaceOver(uniforms: OceanUniforms, x: number, z: number, out: Vector4, config: OceanConfig = OCEAN) {
   const depth = oceanDepthAt(uniforms, x, z, config), stops = uniforms.uOceanStops.value, opacity = uniforms.uOceanOpacity.value;
   surfaceColor.copy(uniforms.uOceanShallow.value).lerp(uniforms.uOceanMid.value, step(0, stops.x, depth)).lerp(uniforms.uOceanDeep.value, step(stops.x * .5, stops.y, depth)).convertLinearToSRGB();
-  return out.set(surfaceColor.r, surfaceColor.g, surfaceColor.b, opacity.x + (opacity.y - opacity.x) * step(0, stops.y, depth));
+  return out.set(surfaceColor.r, surfaceColor.g, surfaceColor.b, (opacity.x + (opacity.y - opacity.x) * step(0, stops.y, depth)) * step(0, uniforms.uOceanShoreClear.value, shoreDepth));
 }
 
 /** Advance the shared water clock (the waves, foam and animal wobble all follow it). */
