@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import React, { act } from 'react';
 import { create } from 'react-test-renderer';
 import { router } from 'expo-router';
-import { SanctuaryScene } from '../sanctuary-scene';
+import { lookAtCard, SanctuaryScene, SCENE_CAMERA } from '../sanctuary-scene';
 import { useMarineModels } from '../three/use-marine-models';
 import { QUICK_EMERGE_SECONDS } from '../three/marine-swimmers';
 import { registerSeabedBake } from '@/lib/seabed-bake';
@@ -438,4 +438,68 @@ test('a reef animal whose turn ends leaves its rock in place while it is away, f
   } finally {
     jest.useRealTimers();
   }
+});
+test('the canvas is made with the card’s own pose, the one its camera keeps (motion-core’s cardCamera): no first frame of another', () => {
+  const { cardCamera, CARD_FOCUS_Z } = jest.requireActual('@/lib/steering');
+  expect(SCENE_CAMERA.position).toEqual([...cardCamera().position]);
+  expect(SCENE_CAMERA.position[2]).toBe(6 + CARD_FOCUS_Z);
+  const lookAt = jest.fn();
+  lookAtCard({ camera: { lookAt } });
+  expect(lookAt).toHaveBeenCalledWith(...cardCamera().target);
+});
+test('in the explorer each island’s animals keep to its own frame (explorerFrameZ), centred on the island as its camera is, and a newcomer swims in from out of what the screen shows', async () => {
+  const { explorerFrameZ } = jest.requireActual('@/lib/explorer-view');
+  const { worldFor } = jest.requireActual('@/lib/steering');
+  useMarineModels.mockReturnValue({ models: { 'great-white-shark': {}, 'reef-manta': {} }, failed: false, retry: jest.fn() });
+  const motionOf = (model) => root.root.findAllByType('swimmer').find((s) => s.props.model === model).props.motion;
+  // Home's card: the level's own frame, centred where its camera shows the swimming.
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} />); });
+  expect(motionOf('great-white-shark').ocean.world.z).toBeCloseTo(worldFor(1).z, 9);
+  expect(motionOf('great-white-shark').ocean.world.cz).toBeGreaterThan(0);
+  await act(async () => root.unmount());
+  // The explorer, looking at a small patch of water by the island (world units).
+  const shows = jest.fn(() => ({ x: 0, z: 0, halfX: 2.5, halfZ: 2.5 }));
+  const explorer = exploring({ pictureKey: undefined, shows });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} explorer={explorer} />); });
+  const motion = motionOf('great-white-shark');
+  expect(motion.ocean.world).toEqual({ x: worldFor(1).x, z: explorerFrameZ(1), cz: 0 });
+  // Another species logged: it swims in from out of what the screen shows, judged where it is (at its height the patch reaches a little nearer).
+  shows.mockClear();
+  await act(async () => root.update(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark'), logged('reef-manta', 'ray')]} explorer={explorer} />));
+  expect(shows).toHaveBeenCalled();
+  const lane = root.root.findAllByType('swimmer').find((s) => s.props.model === 'reef-manta').props.lane;
+  expect(motion.arrival(lane).stage).toBe('entering');
+  const start = motion.get(lane);
+  expect(Math.abs(start.x) > 2.5 || Math.abs(start.z) > 2.5).toBe(true);
+});
+test('the explorer’s zoom toward life finds the island’s animals: over its dry land, one on screen or the reef’s edge; over the water, nothing', async () => {
+  useMarineModels.mockReturnValue({ models: { 'great-white-shark': {} }, failed: false, retry: jest.fn() });
+  let finder = null;
+  const stop = jest.fn();
+  const explorer = exploring({ pictureKey: undefined, lookForLife: (f) => { finder = f; return stop; } });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} explorer={explorer} />); });
+  expect(finder).not.toBeNull();
+  // (a view wide enough that the zoom may head anywhere on it: EXPLORER.lifeReach of its shorter half, zoomed by 1.6, is 12 units)
+  const wide = { x: 0, z: 0, halfX: 24, halfZ: 30 }, away = { x: 30, z: 30, halfX: 20, halfZ: 20 };
+  // Over the water: nothing. Over the land with the shark on screen: the shark, where it is seen; with nothing on screen: the reef's edge.
+  expect(finder(9, 0, wide, 1.6)).toBeNull();
+  const { motion, lane } = root.root.findByType('swimmer').props, shark = motion.get(lane), dive = motion.dive;
+  try {
+    // Drawn (whatever the dive its seed has it in now): the shark.
+    motion.dive = (l) => ({ ...dive.call(motion, l), opacity: 1 });
+    const found = finder(0, 0, wide, 1.6);
+    expect(found.x).toBeCloseTo(shark.x, 9);
+    expect(Math.abs(found.z - shark.z)).toBeLessThan(1);
+    // Deep in a dive, not drawn: nothing on screen to head for, so the reef's edge.
+    motion.dive = (l) => ({ ...dive.call(motion, l), opacity: 0 });
+    expect(Math.hypot(finder(0, 0, wide, 1.6).x, finder(0, 0, wide, 1.6).z)).toBeGreaterThan(2);
+  } finally {
+    motion.dive = dive;
+  }
+  // (a view of the water far off, the shark not on it)
+  const edge = finder(0, 0, away, 1.6);
+  expect(Math.hypot(edge.x, edge.z)).toBeGreaterThan(2);
+  await act(async () => root.unmount());
+  root = null;
+  expect(stop).toHaveBeenCalled();
 });

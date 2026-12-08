@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import ExploreScreen from '@/app/(tabs)/explore';
 import { ISLAND_PLACES } from '@/lib/archipelago';
 import { EXPLORER, zoomRange } from '@/lib/explorer-view';
+import { CARD_FOCUS_Z } from '@/lib/steering';
 import { forgetKeeping, relieveMemory } from '../explorer-keep';
 
 /**
@@ -94,7 +95,8 @@ test('closed, the scene stays mounted; opened again it opens afresh on the islan
   expect(explorer.island).toBe(1);
   expect(explorer.opening).toBe(true);
   expect(explorer.view.x).toBeCloseTo(ISLAND_PLACES['kelp-forest'][0], 3);
-  expect(explorer.view.z).toBeCloseTo(ISLAND_PLACES['kelp-forest'][1], 3);
+  // (looked at where Home's card looks at an island: CARD_FOCUS_Z toward the viewer of its middle)
+  expect(explorer.view.z).toBeCloseTo(ISLAND_PLACES['kelp-forest'][1] + CARD_FOCUS_Z, 3);
   expect(explorer.view.zoom).toBeCloseTo(zoomRange({ width: 390, height: 844, level: 1 }).min, 3);
   // And again, for Home's own island (none asked for), after being taken away from the Kelp Forest.
   await act(async () => { explorer.zoomBy(EXPLORER.step); settle(explorer); });

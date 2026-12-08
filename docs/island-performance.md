@@ -45,7 +45,8 @@ On this Mac's Chrome development preview, warm reloads loaded and parsed the
 three animals in 26–128ms. A 120-frame sample of the two visiting animals
 averaged about 120fps with no frames over 25ms, 32 draw calls, and 6,540 triangles.
 These are short desktop measurements, not cold-start or phone benchmarks. The
-web drawing resolution is capped at 1.25 pixels per CSS pixel. Native rendering
+web drawing resolution was capped at 1.25 pixels per CSS pixel (since December 2026 it is
+the screen's own up to 2, as on a phone: [The web canvas at the screen's sharpness](#the-web-canvas-at-the-screens-sharpness-december-2026)). Native rendering
 now uses the layout-based resolution cap described below.
 
 Development builds log local-only asset and frame timings prefixed with
@@ -1514,3 +1515,48 @@ Two EAS builds on a mid-range Android and an iPhone: `eas build --profile previe
 frame rates from the plain build. From the other, read "GL-thread wait" against "JS per frame" (which of the two keeps the frames late), the
 governor's rungs and changes, and what the wait costs (its frame rate against the plain build's). Back-pressure stays off in production until
 those reports.
+
+## The web canvas at the screen's sharpness (December 2026)
+
+Home's card and the explorer drew at a fixed 1.25 pixels a point on the web (the governor scaling that down further), soft on a phone's
+browser at 2. They now start, as on a phone, at the screen's own ratio up to 2 (`webDpr` in `three/scene-canvas.tsx`: never below 1 pixel a
+point), and the quality governor's GPU ladder steps them down 2 -> 1.75 -> 1.5 -> 1.25 as it does a phone's GL view. On a touch screen's
+browser (a coarse pointer: a phone's or a tablet's) no higher than 1.5 (`TOUCH_WEB_DPR`), until a phone browser's /perf run shows 2 is
+affordable there: at 2 a phone fills 2.56 times the old 1.25's pixels, and the governor steps a rung down only after seconds of slow frames
+(measured below: 46 s and more on SwiftShader); at 1.5, 1.44 times. A computer's screen (a fine pointer) draws at up to 2. A ratio a screen
+gives (/inspect's 1.25) is kept as it was. `EXPO_PUBLIC_WEB_DPR` pins one (restart Metro with `--clear`), scaled by the governor's share of 2
+as the fixed 1.25 was: the shared harness's `build.sh` sets `EXPO_PUBLIC_WEB_DPR=1.25` (`=0` for the screen's own), so A/B runs draw the
+same pixels as builds before this (`scene-canvas-web.test.js` pins all three). On a desktop screen at 1 the canvas is now 1 pixel a point,
+not 1.25.
+
+Measured on the web export before the touch cap (SwiftShader, the demo log, a 390 x 844 phone at 2x, the governor on, nothing pinned, a
+fine pointer: Playwright's default): Home's drawing buffer is
+780 x 724 for a 390 x 362 card at once (2 a point); SwiftShader cannot keep up, so the governor took two rungs at once at 13.3 s (to 1.75 without
+caustics) and the last at 17.4 s, and by 18 s the buffer was 487 x 452 (1.25), as on the slowest phone. The explorer opened at 2 (780 x 1526 for
+390 x 763) and was still at 2 after 46 s (it took 22 s to build under that load, and the governor judges nothing while a scene builds); by
+96 s it was 487 x 953 (1.25), the governor having taken the same steps.
+
+## The explorer lands on life (December 2026)
+
+What changed for the phone in the explorer (docs/island-explorer.md has the rest):
+
+- **Its animals' frame** is the level's, clamped from level 3 on to 5.04 units up and down so that two neighbours' animals, held out to 1.13
+  of it at most, never share water (`explorerFrameZ`, `EXPLORER_WATERS`), and they are told what the screen shows (`view`, one object written
+  over, read only as an animal arrives or swims off). Neither is a per-frame cost. The water each body keeps to is the same whatever the frame
+  (marine-view.test.ts), so no field is built differently. `SWIM_SCENE=explorer npm run verify:swim` (each island among the other four, their
+  land and the bank's cays and rocks counted as land) finds 2 samples clipped (in a sweep's first second) and 90 on land at 60 steps a second,
+  4 and 88 at 30, 4 and 96 at 20 (120 s sweeps of every model, about 1.1 million samples each). The last level's height at every level, first
+  built, took the biggest bodies over the bank's shallow saddle: 92 and 139 at 60, 84/140 at 30, 81/156 at 20; the explorer as it was at
+  `0423ec4`, 46 and 137 at 60. The rest on land is bodies held at the frame's side passing the bank's rocks past its corners. Home's sweep is
+  unchanged: 0 clipped, 0 on land, 0 grazing at 60, 30 and 20.
+- **Zooming toward life** reads each island's animals only when + or a double tap asks (a list of 10-20 places), never per frame.
+- **Opening from Home's card** reads the card's place once, as it is tapped (`getBoundingClientRect`), and holds the explorer's camera there
+  for 0.3 s before it eases: nothing per frame beyond the eased move every button already makes.
+- **The window less the demo banner**: the explorer's canvas on a phone with the banner is 390 x 763, not 390 x 844 with its bottom off the
+  screen: 10% fewer pixels drawn there.
+
+Measured (the web export, SwiftShader, the demo log, `/explore` loaded directly at 390 x 844, `EXPO_PUBLIC_WEB_DPR=1.25`, the governor off,
+runs alternating): the explorer's frame p50 150.5, 149.8, 149.7 and 150.0 ms against `fb227db`'s 184.3 and 182.9 and the wave-1 merge's 154.5
+and 166.1; JS per frame 4.4-6.3 ms (base 5.7-6.3, merge 4.6-5.1); 57-60 draw calls and 275-288k triangles against 76 and 299k (base) and 70-73
+and 291-304k (merge), the opening view looking where the card does and the canvas the banner's height shorter. Home: 29 draw calls and 91,725
+triangles, the same as the merge.

@@ -1,10 +1,11 @@
-import { oceanScale, VIEW_ZOOM, WORLD } from './steering';
+import { CARD_FOCUS_Z, oceanScale, VIEW_SPAN, VIEW_ZOOM, WORLD, worldFor } from './steering';
 
 /**
- * The island explorer's camera (src/app/explore.tsx): the island camera's angle (SCENE_CAMERA in
- * sanctuary-scene.tsx, from (0, 12, 6) looking at (0, -.15, 0)), moved over the water and zoomed in
- * and out. A view is the point on the water in the middle of the screen (x, z) and the zoom, in
- * screen points per world unit.
+ * The island explorer's camera (src/app/explore.tsx): the island camera's angle (cardCamera in
+ * steering.ts, from 12 units up and 6 toward the viewer, looking 0.15 below the water's level), moved
+ * over the water and zoomed in and out. A view is the point on the water in the middle of the screen
+ * (x, z) and the zoom, in screen points per world unit. Over an island it looks where Home's card does
+ * (CARD_FOCUS_Z toward the viewer from the island's middle: islandView).
  */
 export type ExplorerView = { x: number; z: number; zoom: number };
 /**
@@ -54,6 +55,19 @@ export const EXPLORER = {
   /** How much each zoom button press zooms (×), and a double tap. */
   step: 1.6, doubleTap: 2,
   /**
+   * Zooming toward life (lifeNear): over an island's dry land with no animal on screen, a zoom heads for the reef's edge instead, this far
+   * off the shore (units): the crest and the deep water the animals swim in, not the palms.
+   */
+  ring: 1.6,
+  /**
+   * And how far it may carry the view from the spot, each way (a share of the zoomed view's shorter half, its half-width on a phone): the
+   * spot, over the island's land, stays on screen, so the island stays in view after a second press too (that one, over the water by then,
+   * zooms in about the middle). Two presses from the Coral Reef's opening view on a phone end with its land on screen and its name on the
+   * label every time (zoom-life2.ts, 40 tries at levels 1 and 5; at .6 fewer end with two animals wholly on screen: 23 and 28 of 40 against 30
+   * and 27; with no limit the view left the island 14 times and the label 22).
+   */
+  lifeReach: .8,
+  /**
    * A tap is one finger, down no longer than `tapTime` (ms) and moving no farther than `tapSlop`
    * (points); a double tap is two taps at most `tapGap` ms apart and `tapNear` points from each
    * other. Fingers that pinch, drag or linger are never a tap, however quick.
@@ -67,6 +81,11 @@ export const EXPLORER = {
   stretch: 1.25,
   /** How quickly an eased move (a button, a double tap) settles, and a fling's glide slows (1/s). */
   ease: 6, friction: 4.5,
+  /**
+   * Opened from Home's card, how long (s) the explorer holds the island where the card showed it (cardEntryView) before easing to its own
+   * view of it: the tab's fade from Home (300 ms), so the island stays put as one picture gives way to the other.
+   */
+  enterHold: .3,
   /** A finger lifting slower than this (points per second) just stops; faster ones glide on, up to the top speed. */
   flick: 250, topSpeed: 2500,
   /** The release speed is measured over the finger's last this many milliseconds, and only if it was still moving then. */
@@ -78,6 +97,119 @@ export const EXPLORER = {
    */
   pinchFloor: 12,
 };
+
+/**
+ * What keeps each island's water its own in the explorer (explorerFrameZ): an animal is held to at most `hold` times its frame from its
+ * island's middle (FRAME_HOLD in marine-motion.ts, the last resort past its clear view), the islands lie `apart` units from their neighbours
+ * up and down the archipelago (ISLAND_PLACES), and `sea` units of open sea are left between two neighbours' farthest water.
+ */
+export const EXPLORER_WATERS = { hold: 1.13, apart: 12.4, sea: 1 };
+
+/**
+ * How far up and down from its island's middle the explorer's animals keep to (units: createMarineMotion's `frameZ`, the frame's
+ * half-height; its width is the level's): the level's own frame, which their clear view then fills edge to edge (the explorer has no haze to
+ * squeeze it), but never so tall that two neighbours' animals could share water. Held out to 1.13 of it at most, two neighbours' animals
+ * leave a unit of open sea between them up to (12.4 - 1) / 2.26 = 5.04 (EXPLORER_WATERS): the first two levels' own frames (4.73, 4.87),
+ * and from the third the frame stops growing up and down there. A level's own frame from the fourth on would bring the held water onto
+ * the bank's shallow saddle between two islands, where big bodies clipped the bottom (verify-swim's explorer mode; explorer-frame.test.ts).
+ */
+export function explorerFrameZ(level: number) {
+  const { hold, apart, sea } = EXPLORER_WATERS;
+  return Math.min(worldFor(level).z, (apart - sea) / (2 * hold));
+}
+
+/**
+ * The camera's slant (explorer-camera.tsx: it looks down from 12 units above and 6 toward the viewer): a point `h` units higher is seen
+ * where one at the water's level is, `h` times this farther toward the viewer.
+ */
+const SLANT = 6 / 12.15;
+
+/** Where a point `y` high at depth `z` is seen: the depth of the point at the water's level (y -.15) that shows in the same place on screen. */
+export const seenAt = (z: number, y: number) => z - SLANT * (y + .15);
+
+/** What the screen shows of the water now (world units): its middle at the water's level (x, z) and half its width (`halfX`) and depth (`halfZ`). */
+export type ShownWater = { x: number; z: number; halfX: number; halfZ: number };
+
+/** What a view shows of the water (written into `out`, which is returned: it is asked every step while an animal swims off). */
+export function shownWater(frame: ExplorerFrame, view: ExplorerView, out: ShownWater = { x: 0, z: 0, halfX: 0, halfZ: 0 }): ShownWater {
+  out.x = view.x; out.z = view.z;
+  out.halfX = Math.max(1, frame.width) / (2 * view.zoom);
+  out.halfZ = Math.max(1, frame.height) * EXPLORER.depthStretch / (2 * view.zoom);
+  return out;
+}
+
+/**
+ * The same seen by an island's animals (createMarineMotion's `view`, ShownView in marine-motion.ts): in the island's own frame (its
+ * middle at (`placeX`, `placeZ`)), at world height `y`, where a body really is (one higher up shows nearer the top of the screen, so the
+ * water shown at its height reaches that much farther toward the viewer). Written into `out`.
+ */
+export function islandShown(water: ShownWater, placeX: number, placeZ: number, y: number, out: { x: number; top: number; bottom: number; cx: number }) {
+  const middle = water.z - placeZ + SLANT * (y + .15);
+  out.cx = water.x - placeX; out.x = water.halfX;
+  out.top = middle - water.halfZ; out.bottom = middle + water.halfZ;
+  return out;
+}
+
+/**
+ * Where a zoom in by `factor` heads instead of a spot on the water (the middle of the screen for the + button, the spot double-tapped): the
+ * point to bring to the middle of the screen, world units, at the water's level (where a point is seen on screen); or null to zoom about the spot
+ * itself. The scene answers it (sanctuary-scene.tsx, with lifeNear).
+ */
+export type LifeNear = (x: number, z: number, shown: ShownWater, factor: number) => { x: number; z: number } | null;
+
+/** Whether all of a body reaching `r` round (x, z) is inside a box about (cx, cz) reaching `hx` and `hz` each way. */
+const wholly = (a: { x: number; z: number; r: number }, cx: number, cz: number, hx: number, hz: number) => Math.abs(a.x - cx) + a.r <= hx && Math.abs(a.z - cz) + a.r <= hz;
+
+/** An animal as the explorer's zoom toward life sees it: where it is seen (world x, and z at the water's level), how far its body reaches, and its island (an index in the islands'). */
+export type SeenAnimal = { x: number; z: number; r: number; island?: number };
+
+/**
+ * Life near a spot (x, z) that is over an island's dry land, for a zoom in by `factor` to head for rather than the palms: the point to bring to
+ * the middle of the screen. Of that island's own animals wholly on screen (`animals`: where each drawn now is seen, at the water's level, how far
+ * its body reaches, and its island when told; another island's never lead it away), the one whose view once zoomed has the most of them wholly in
+ * it, the nearest the spot of those that have as many; or, with none on screen, the reef's edge nearest the spot (out from the island's middle
+ * through it, to EXPLORER.ring off the shore). Either way no farther from the spot, each way, than EXPLORER.lifeReach of the zoomed view's
+ * shorter half, so the island stays on screen (the life it heads for nearer the edge of the view, rather than the island, when it is far), nor
+ * from the island's middle than keeps the view over it (its name on the label: nearestIsland).
+ * Null over the water: a zoom there goes where it is asked. `islands`: each island's middle and its dry land (the distance to its shore, below 0
+ * on land, world units).
+ */
+export function lifeNear(x: number, z: number, shown: ShownWater, islands: readonly { x: number; z: number; land: (x: number, z: number) => number }[],
+  animals: readonly SeenAnimal[], factor = EXPLORER.step): { x: number; z: number } | null {
+  // (over the reef and its lagoon, where the small life is, a zoom goes where it is asked)
+  const at = islands.findIndex((i) => i.land(x, z) < 0);
+  if (at < 0) return null;
+  const island = islands[at], hx = shown.halfX / factor, hz = shown.halfZ / factor;
+  // (the point a zoom heading for (px, pz) brings to the middle: as far toward it as keeps the spot on screen, the same way each way, by the
+  // zoomed view's shorter half: on a tall phone a move up the screen as long as its height allows would take the view out between two islands)
+  const reach = EXPLORER.lifeReach * Math.min(hx, hz);
+  // (and never so far from the island's middle that the view is no longer over it, nearer it than any other by EXPLORER.between of the way:
+  // nearestIsland, the label; a press after a press over the land again adds up)
+  const nearest = Math.min(...islands.map((i) => (i === island ? Infinity : Math.hypot(i.x - island.x, i.z - island.z))));
+  const keep = nearest * (1 - EXPLORER.between) / 2;
+  const toward = (px: number, pz: number) => {
+    const gx = x + clamp(px - x, -reach, reach) - island.x, gz = z + clamp(pz - z, -reach, reach) - island.z, away = Math.hypot(gx, gz);
+    const fit = away > keep ? keep / away : 1;
+    return { x: island.x + gx * fit, z: island.z + gz * fit };
+  };
+  let pick: { x: number; z: number } | null = null, most = 0, best = Infinity;
+  for (const p of animals) {
+    if ((p.island ?? at) !== at || !wholly(p, shown.x, shown.z, shown.halfX, shown.halfZ)) continue;
+    const goal = toward(p.x, p.z);
+    let kept = 0;
+    for (const a of animals) if (wholly(a, goal.x, goal.z, hx, hz)) kept++;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (kept > most || (kept === most && d < best)) { most = kept; best = d; pick = goal; }
+  }
+  if (pick) return pick;
+  // (from the very middle of the island: toward the viewer, the near side)
+  const length = Math.hypot(x - island.x, z - island.z), ux = length > 1e-6 ? (x - island.x) / length : 0, uz = length > 1e-6 ? (z - island.z) / length : 1;
+  for (let t = 0; t < 12; t += .05) {
+    const px = x + ux * t, pz = z + uz * t;
+    if (island.land(px, pz) >= EXPLORER.ring) return toward(px, pz);
+  }
+  return null;
+}
 
 /** A box on the water (world units, from x0 to x1 and z0 to z1). */
 type Box = { x0: number; x1: number; z0: number; z1: number };
@@ -96,10 +228,15 @@ function area(frame: ExplorerFrame, extra: number) {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 /** Now, in milliseconds (when the fingers moved, for the release speed). */
 const clock = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
-/** The zoom (points per unit) showing every island's swimming area, with `EXPLORER.frame` of water around it. */
+/**
+ * The zoom (points per unit) showing every island's swimming area, with `EXPLORER.frame` of water around it. Up and down it allows
+ * CARD_FOCUS_Z more each side: the view looks that far toward the viewer of an island's middle (islandView), as its animals are seen
+ * shifted (those up near the surface farther up the screen, those deep farther down), so the far side keeps its water too. (Only a screen
+ * whose height sets the zoom, a computer's or a tablet's on its side, is zoomed out by it: a phone's width sets its zoom.)
+ */
 function wholeZoom(frame: ExplorerFrame) {
   const a = area(frame, EXPLORER.frame);
-  return Math.min(Math.max(1, frame.width) / (a.x1 - a.x0), Math.max(1, frame.height) * EXPLORER.depthStretch / (a.z1 - a.z0));
+  return Math.min(Math.max(1, frame.width) / (a.x1 - a.x0), Math.max(1, frame.height) * EXPLORER.depthStretch / (a.z1 - a.z0 + 2 * CARD_FOCUS_Z));
 }
 /** How far the explorer's water reaches from every island's middle (units, across and in depth). */
 export type WaterReach = { x: number; z: number };
@@ -179,8 +316,9 @@ export function panLimit(frame: ExplorerFrame, zoom: number) {
     const lo = Math.min(...middles) - reach, hi = Math.max(...middles) + reach;
     return { c: (lo + hi) / 2, r: (hi - lo) / 2 };
   };
+  // (up and down about where the card's camera looks at each island, CARD_FOCUS_Z toward the viewer: see islandView)
   const x = axis(islands.map((p) => p[0]), roam(WORLD.x * s + EXPLORER.margin, halfX, sea.x));
-  const z = axis(islands.map((p) => p[1]), roam(WORLD.z * s + EXPLORER.margin, halfZ, sea.z));
+  const z = axis(islands.map((p) => p[1] + CARD_FOCUS_Z), roam(WORLD.z * s + EXPLORER.margin, halfZ, sea.z));
   return { x: x.r, z: z.r, cx: x.c, cz: z.c };
 }
 
@@ -190,15 +328,39 @@ export function clampView(frame: ExplorerFrame, view: ExplorerView): ExplorerVie
   return { x: clamp(view.x, limit.cx - limit.x, limit.cx + limit.x), z: clamp(view.z, limit.cz - limit.z, limit.cz + limit.z), zoom };
 }
 
-/** The whole ocean, zoomed all the way out over every island: where the explorer opens (unless at an island), and goes back to. */
+/** The whole ocean, zoomed all the way out over every island: where the explorer opens (unless at an island), and goes back to. Looked at as the card looks at its island (see islandView). */
 export const overview = (frame: ExplorerFrame): ExplorerView => {
   const a = area(frame, 0);
-  return clampView(frame, { x: (a.x0 + a.x1) / 2, z: (a.z0 + a.z1) / 2, zoom: 0 });
+  return clampView(frame, { x: (a.x0 + a.x1) / 2, z: (a.z0 + a.z1) / 2 + CARD_FOCUS_Z, zoom: 0 });
 };
 
-/** One island (its middle, x and z) as the explorer would open on it alone: its whole swimming area on screen. */
+/**
+ * Where Home's card showed the island the explorer is opened on: the card's middle (points from the top left of the explorer's screen, as
+ * Home's card was on the window when it was tapped: explorer-origin.ts) and the card camera's zoom (cardZoom). The card's camera looks CARD_FOCUS_Z
+ * toward the viewer of the island's middle, as the explorer's opening view does.
+ */
+export type CardEntry = { x: number; y: number; zoom: number };
+
+/** The zoom (points per unit) of Home's card `width` x `height` points at a level: its camera fits VIEW_SPAN x the level's scale across its shorter side (scene-camera.tsx fit). */
+export const cardZoom = (width: number, height: number, level: number) => Math.max(1, Math.min(width, height)) / (VIEW_SPAN * oceanScale(level));
+
+/**
+ * The view that shows the island in the middle at (x, z) on the explorer's screen just as Home's card showed it (`card`): at the card's zoom,
+ * the island's middle where the card's was (so the explorer fades in from Home with the island staying put; it then eases to islandView).
+ */
+export function cardEntryView(frame: ExplorerFrame, x: number, z: number, card: CardEntry): ExplorerView {
+  const k = EXPLORER.depthStretch;
+  return { x: x - (card.x - Math.max(1, frame.width) / 2) / card.zoom, z: z + CARD_FOCUS_Z - (card.y - Math.max(1, frame.height) / 2) * k / card.zoom, zoom: card.zoom };
+}
+
+/**
+ * One island (its middle, x and z) as the explorer would open on it alone: its whole swimming area on screen, looked at where Home's card
+ * looks at it (CARD_FOCUS_Z toward the viewer, steering.ts), so the island is where it was on the card as the explorer fades in from it, at
+ * the same height above the middle of the picture (the animals swim a little below the beach and are seen shifted toward the viewer: this
+ * centres the water they are seen in too).
+ */
 export function islandView(frame: ExplorerFrame, x: number, z: number): ExplorerView {
-  return clampView(frame, { x, z, zoom: zoomRange({ ...frame, islands: [[x, z]] }).min });
+  return clampView(frame, { x, z: z + CARD_FOCUS_Z, zoom: zoomRange({ ...frame, islands: [[x, z]] }).min });
 }
 
 /**
@@ -234,7 +396,7 @@ export function islandsByView(frame: ExplorerFrame, view: ExplorerView, margin =
  * it opens on and the screen's shape (its width ÷ height to 1/50, so that a picture is stretched by a hundredth at most). Another of any,
  * and the picture is not of the view that opens; `version` goes up when the scene is drawn differently.
  */
-export const EXPLORER_PICTURE_VERSION = 1;
+export const EXPLORER_PICTURE_VERSION = 2;
 export function explorerViewKey({ islands, level, opens, width, height }: { islands: readonly string[]; level: number; opens: string; width: number; height: number }) {
   return `${EXPLORER_PICTURE_VERSION}|${islands.join(',')}|${level}|${opens}|${Math.round((Math.max(1, width) / Math.max(1, height)) * 50) / 50}`;
 }
@@ -298,8 +460,9 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     return island ? islandView(frame, island[0], island[1]) : overview(frame);
   };
   let view = opening(), goal: ExplorerView | null = null;
-  // Whether the view is still where it opened (nothing has moved it yet).
-  let untouched = true;
+  // Whether the view is still where it opened (nothing has moved it yet), and how long (s) it is still held where Home's card showed the island
+  // before easing to where it opens (reopen's `card`).
+  let untouched = true, holding = 0;
   let vx = 0, vz = 0, reported = view.zoom;
   // The fingers down now, whether this touch has had two at once, and where its middle was lately (for the release speed).
   let fingers: Finger[] = [], pinched = false, trail: { t: number; x: number; y: number }[] = [];
@@ -308,6 +471,21 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   // This touch as a tap (one finger that has barely moved: where and when it landed), and the last tap (where, and when it lifted).
   let tap: Tap | null = null, lastTap: Tap | null = null;
   const listeners = new Set<(zoom: number) => void>(), watchers = new Set<() => void>(), islands = new Set<(island: number) => void>();
+  // Where life is near a spot, if the scene says (lookForLife): what a zoom button or a double tap over dry land zooms about.
+  let life: LifeNear | null = null;
+  const shown: ShownWater = { x: 0, z: 0, halfX: 0, halfZ: 0 };
+  /**
+   * The point to zoom in by `factor` about (screen points from the middle of `from`) for a spot there: the spot itself, or, over an island's
+   * dry land, the one that brings the life near it (lookForLife) to the middle of the screen: a point on screen at `a` comes to the middle
+   * zoomed in by `factor` about `a` x factor / (factor - 1). Not zooming out, and never while a finger is down: it is the fingers' zoom then.
+   */
+  const aim = (from: ExplorerView, factor: number, fx: number, fy: number): readonly [number, number] => {
+    if (!life || fingers.length > 0 || factor <= 1) return [fx, fy];
+    const k = EXPLORER.depthStretch, spot = life(from.x + fx / from.zoom, from.z + fy * k / from.zoom, shownWater(frame, from, shown), factor);
+    if (!spot) return [fx, fy];
+    const toward = factor / (factor - 1);
+    return [(spot.x - from.x) * from.zoom * toward, (spot.z - from.z) * from.zoom / k * toward];
+  };
   // The island the view is over (nearest its middle), told to `near` listeners when it changes.
   let over = nearestIsland(frame, view);
   const place = () => {
@@ -322,7 +500,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     listeners.forEach((listener) => listener(view.zoom));
   };
   const moved = () => { place(); watchers.forEach((watcher) => watcher()); };
-  const stop = () => { goal = null; vx = 0; vz = 0; };
+  const stop = () => { goal = null; vx = 0; vz = 0; holding = 0; };
   // Follow the fingers' moves since the view was last read, all at once.
   const settle = () => {
     if (!pending) return;
@@ -338,15 +516,16 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   const head = (next: ExplorerView) => {
     settle();
     untouched = false;
-    vx = 0; vz = 0;
+    vx = 0; vz = 0; holding = 0;
     if (still) { view = next; goal = null; report(true); } else goal = next;
     moved();
   };
-  // A double tap: closer in on that spot, or all the way out again once as close as it goes.
+  // A double tap: closer in on that spot (over dry land, on the life near it), or all the way out again once as close as it goes.
   const toward = (fx: number, fy: number) => {
     settle();
-    if ((goal ?? view).zoom >= zoomRange(frame).max * .98) head(overview(frame));
-    else head(zoomAbout(frame, goal ?? view, EXPLORER.doubleTap, fx, fy));
+    const from = goal ?? view;
+    if (from.zoom >= zoomRange(frame).max * .98) head(overview(frame));
+    else { const [ax, ay] = aim(from, EXPLORER.doubleTap, fx, fy); head(zoomAbout(frame, from, EXPLORER.doubleTap, ax, ay)); }
   };
   // The last finger lifts at `time` (`lifted`: rather than the touch being taken away). A single finger still
   // moving fast glides on; pinched past a zoom limit, the view springs back to it; a second quick tap zooms in.
@@ -381,9 +560,14 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     get touching() { return fingers.length > 0; },
     /** Whether the view is still where it opened: nothing (a finger, a button, the wheel) has moved it yet. */
     get opening() { return untouched; },
-    /** The screen's size (and the island's level) changed. The first real size starts at the overview (or the island it opens on). */
+    /**
+     * The screen's size (and the island's level) changed. The first real size starts at the overview (or the island it opens on). The same
+     * screen measured again (a tab shown again lays it out afresh) changes nothing: not the view coming in from Home's card, which lies outside
+     * the limits until it eases in.
+     */
     resize(next: ExplorerFrame) {
       settle();
+      if (sized && next.width === frame.width && next.height === frame.height && next.level === frame.level && next.islands === frame.islands) return;
       frame = next;
       view = sized ? clampView(frame, view) : opening();
       if (goal) goal = clampView(frame, goal);
@@ -394,7 +578,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     /** Hold the view still (reduced motion): moves jump to their goal and nothing glides. */
     holdStill(value: boolean) {
       still = value;
-      if (still && goal) head(goal);
+      if (still && goal) { const opened = untouched; head(goal); untouched = opened; }
       if (still) { vx = 0; vz = 0; }
     },
     /**
@@ -430,8 +614,20 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     },
     /** Zoom by `factor` about a point at once (the mouse wheel; screen points from the middle). */
     zoomAt(factor: number, fx: number, fy: number) { settle(); stop(); untouched = false; view = zoomAbout(frame, view, factor, fx, fy); report(); moved(); },
-    /** Ease the zoom by `factor` about a point (screen points from the middle). */
-    zoomBy(factor: number, fx = 0, fy = 0) { settle(); head(zoomAbout(frame, goal ?? view, factor, fx, fy)); },
+    /**
+     * Ease the zoom by `factor` about a point (screen points from the middle); the zoom buttons give none: about the middle of the screen, or,
+     * with it over an island's dry land, the life near it (lookForLife).
+     */
+    zoomBy(factor: number, fx?: number, fy?: number) {
+      settle();
+      const from = goal ?? view, [ax, ay] = fx === undefined && fy === undefined ? aim(from, factor, 0, 0) : [fx ?? 0, fy ?? 0];
+      head(zoomAbout(frame, from, factor, ax, ay));
+    },
+    /** Where life is near a spot, for the zoom buttons and double taps over dry land (the scene's: lifeNear); returns the way to stop. */
+    lookForLife(finder: LifeNear) {
+      life = finder;
+      return () => { if (life === finder) life = null; };
+    },
     /** As a double tap there: closer in on that spot, or all the way out again once as close as it goes. */
     zoomToward(fx: number, fy: number) { toward(fx, fy); },
     /** Ease out to the whole ocean. */
@@ -455,12 +651,21 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     /**
      * Open again on an island (its index in the frame's, or the whole ocean without one), wherever the view has been taken since: as when the
      * explorer is opened for the first time, straight there, nothing moving and no finger down (a kept explorer is opened again like this).
+     * From Home's card (`card`, where it showed that island), it starts with the island just where the card had it and, once the fade from Home
+     * is over (EXPLORER.enterHold), eases there; it is still "opening" all the while. Held still (reduced motion), or not measured yet, straight there.
      */
-    reopen(island?: number) {
+    reopen(island?: number, card?: CardEntry | null) {
       opensAt = island !== undefined && islandsOf(frame)[island] ? island : undefined;
       untouched = true;
-      goal = null; vx = 0; vz = 0; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
+      goal = null; vx = 0; vz = 0; holding = 0; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
       view = opening(); asked = view.zoom;
+      const at = opensAt === undefined ? undefined : islandsOf(frame)[opensAt];
+      if (card && at && sized && !still && card.zoom > 0) {
+        goal = view;
+        view = cardEntryView(frame, at[0], at[1], card);
+        holding = EXPLORER.enterHold;
+        asked = view.zoom;
+      }
       report(true);
       moved();
     },
@@ -472,6 +677,8 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     step(dt: number) {
       settle();
       const t = Math.max(0, Math.min(dt, .1));
+      // (opened from Home's card: held where the card showed the island while the fade from Home plays)
+      if (holding > 0) { holding -= t; if (holding > 0) return view; }
       if (goal) {
         const k = 1 - Math.exp(-EXPLORER.ease * t);
         const zoom = Math.exp(Math.log(view.zoom) + (Math.log(goal.zoom) - Math.log(view.zoom)) * k);

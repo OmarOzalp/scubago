@@ -18,8 +18,10 @@ jest.mock('@/components/home/home-editor', () => ({ HomeEditor: () => <editor />
 jest.mock('@/components/home/three/sanctuary-environment', () => ({ WATER: { island: '#88ccc4', kelp: '#88ccc4', volcanic: '#88ccc4', mangrove: '#88ccc4', wreck: '#88ccc4' } }));
 jest.mock('@/hooks/use-home-preferences', () => ({ useHomePreferences: () => ({ loading: false, preferences: { name: 'Kai’s Atoll' }, error: '', saving: false, save: async () => true }) }));
 jest.mock('@/hooks/use-scene-active', () => ({ useSceneActive: () => false }));
+// (a test may play a level-up banner over the island)
+let mockBanner = null;
 jest.mock('@/hooks/use-discovery-moments', () => ({
-  useDiscoveryMoments: ({ level }) => ({ now: null, featured: [], waiting: [], level, loading: false, onArrived: () => {}, tag: null, banner: null, note: null, busy: false }),
+  useDiscoveryMoments: ({ level }) => ({ now: null, featured: [], waiting: [], level, loading: false, onArrived: () => {}, tag: null, banner: mockBanner, note: null, busy: false }),
 }));
 jest.mock('@/lib/macro-life', () => ({ macroResidents: () => [] }));
 let mockNoneSwim = true;
@@ -42,7 +44,7 @@ const REEF = ['reef-manta', 'clownfish'], OPEN_OCEAN = ['whale-shark'], KELP = [
 const logged = (ids) => ids.map((speciesId, i) => sighting(`s-${speciesId}`, speciesId, { sightedOn: `2026-03-${10 + i}` }));
 
 let root;
-beforeEach(async () => { global.IS_REACT_ACT_ENVIRONMENT = true; mockSightings = []; mockDives = []; mockNext = 1; mockNoneSwim = true; router.push.mockClear(); await AsyncStorage.clear(); });
+beforeEach(async () => { global.IS_REACT_ACT_ENVIRONMENT = true; mockSightings = []; mockDives = []; mockNext = 1; mockNoneSwim = true; mockBanner = null; router.push.mockClear(); await AsyncStorage.clear(); });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
 
 const render = async () => { await act(async () => { root = create(<HomeScreen />); }); };
@@ -184,6 +186,42 @@ describe('tapping the island', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/explore', params: { island: 'kelp-forest' } });
   });
 
+  test('on a phone, has a round expand chip a finger wide over the water that opens it too; not for a screen reader, which has the island as one button', async () => {
+    mockSightings = logged(REEF);
+    await render();
+    expect(buttons('Explore your ocean')).toHaveLength(0);
+    mockNoneSwim = false;
+    await act(async () => root.update(<HomeScreen />));
+    const chip = buttons('Explore your ocean');
+    expect(chip).toHaveLength(1);
+    const face = chip[0].findAll((n) => n.type === 'View').map((n) => StyleSheet.flatten(n.props.style)).find((style) => style?.borderRadius);
+    expect(face).toMatchObject({ width: 44, height: 44 });
+    // An icon alone: no words on it.
+    expect(chip[0].findAll((n) => n.type === 'Text')).toHaveLength(0);
+    await press(chip[0]);
+    expect(router.push).toHaveBeenCalledWith('/explore');
+    const spy = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    try {
+      await act(async () => root.unmount());
+      await render();
+      expect(buttons('Explore your ocean')).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('the chip steps aside while a level-up banner plays across the top of the island, and comes back after', async () => {
+    mockSightings = logged(REEF);
+    mockNoneSwim = false;
+    mockBanner = { level: 2, reward: 'A second islet', visible: true };
+    await render();
+    expect(mockScene.moments.banner).toBe(mockBanner);
+    expect(buttons('Explore your ocean')).toHaveLength(0);
+    mockBanner = null;
+    await act(async () => root.update(<HomeScreen />));
+    expect(buttons('Explore your ocean')).toHaveLength(1);
+  });
+
   test('is one button, “Explore your islands”, for a screen reader (it cannot tap the picture)', async () => {
     mockSightings = logged(REEF);
     mockNoneSwim = false;
@@ -260,7 +298,8 @@ describe('the line under the island', () => {
 });
 
 describe('the tip over the island', () => {
-  const TIP = 'Tap an animal to meet it.';
+  // (both ways in: an animal's page, and the island full screen, which a tap on the water opens)
+  const TIP = 'Tap an animal to meet it, or the water to dive in.';
 
   test('is said once: the first time an animal swims there, and never again', async () => {
     mockSightings = logged(REEF);

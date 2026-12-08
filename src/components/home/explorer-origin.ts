@@ -14,6 +14,18 @@ let remembered: string | undefined;
 /** The explorer's route says where it was opened from (its `from` param, as of the open it is on show for). */
 export const rememberOrigin = (from?: string) => { remembered = from; };
 
+/**
+ * Where Home's card showed the island as it was tapped to open the explorer (its middle on the window, points, and its camera's zoom), for the
+ * explorer to open with the island just there (explore.tsx, createExplorer's reopen): taken once, by the open it was for, and only soon after.
+ */
+let card: { x: number; y: number; zoom: number; at: number } | null = null;
+export const rememberCardEntry = (entry: { x: number; y: number; zoom: number } | null) => { card = entry && { ...entry, at: Date.now() }; };
+export function takeCardEntry() {
+  const entry = card;
+  card = null;
+  return entry && Date.now() - entry.at < 2000 ? { x: entry.x, y: entry.y, zoom: entry.zoom } : null;
+}
+
 /** Close the explorer: back to where it was opened from; with nothing to go back to (a link opened it), Home. */
 export function closeExplorer(from = remembered) {
   if (from === ORIGIN.islands) {

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { create } from 'react-test-renderer';
 import { LEAD_MS } from '../three/frame-pacer';
 // (the web canvas, by its full name: jest-expo would pick scene-canvas.native.tsx)
-import { SceneCanvas } from '../three/scene-canvas.tsx';
+import { SceneCanvas, TOUCH_WEB_DPR, webDpr } from '../three/scene-canvas.tsx';
+import { GOVERNOR_LEVELS } from '@/lib/quality-governor';
 
 const mockInvalidate = jest.fn();
 let mockFrame;
@@ -47,4 +48,63 @@ test('with no frameloop given the canvas is an always-on loop paced like any oth
   await act(async () => { root = create(<SceneCanvas />); });
   expect(canvas().props.frameloop).toBe('demand');
   expect(mockInvalidate).toHaveBeenCalledTimes(1);
+});
+
+test('a browser draws at the screen’s own sharpness, up to 2 pixels a point, and the governor steps it down to 1.25; a pinned ratio draws as the fixed 1.25 did', () => {
+  const was = process.env.EXPO_PUBLIC_WEB_DPR;
+  try {
+    delete process.env.EXPO_PUBLIC_WEB_DPR;
+    const rungs = GOVERNOR_LEVELS.map((level) => level.dpr);
+    // A phone browser at 2 (390 x 844 @2): 2 pixels a point at rest, then each rung's, down to 1.25.
+    expect(rungs.map((level) => webDpr(undefined, level, 2))).toEqual([2, 1.75, 1.75, 1.5, 1.25]);
+    // A sharper screen is drawn no sharper than 2; a plain one at its own 1 at every rung (never fewer pixels than points).
+    expect(webDpr(undefined, 2, 3)).toBe(2);
+    expect(rungs.map((level) => webDpr(undefined, level, 1))).toEqual([1, 1, 1, 1, 1]);
+    expect(webDpr(undefined, 2, .8)).toBe(1);
+    // EXPO_PUBLIC_WEB_DPR=1.25 (the harness's, for A/B runs): the pixels the web drew before, its 1.25 scaled by the rung's share of 2.
+    process.env.EXPO_PUBLIC_WEB_DPR = '1.25';
+    expect(rungs.map((level) => webDpr(undefined, level, 2))).toEqual(rungs.map((level) => 1.25 * level / 2));
+    expect(webDpr(undefined, 2, 3)).toBe(1.25);
+    // On a touch screen (a phone or tablet browser) no sharper than 1.5 until a phone browser's /perf run says 2 is affordable: 1.44 times the
+    // old 1.25's pixels at rest, not 2.56; the governor's lower rungs as before.
+    expect(TOUCH_WEB_DPR).toBe(1.5);
+    process.env.EXPO_PUBLIC_WEB_DPR = '';
+    expect(rungs.map((level) => webDpr(undefined, level, 2, true))).toEqual([1.5, 1.5, 1.5, 1.5, 1.25]);
+    expect(webDpr(undefined, 2, 1, true)).toBe(1);
+    // (pinned, a touch screen draws as pinned, as everything else does)
+    process.env.EXPO_PUBLIC_WEB_DPR = '1.25';
+    expect(webDpr(undefined, 2, 2, true)).toBe(1.25);
+    // A ratio given by the screen (/inspect's 1.25) is kept as it was, pinned or not.
+    delete process.env.EXPO_PUBLIC_WEB_DPR;
+    expect(webDpr(1.25, 2, 2)).toBe(1.25);
+    expect(webDpr(1.25, 1.25, 2)).toBe(1.25 * 1.25 / 2);
+  } finally {
+    if (was === undefined) delete process.env.EXPO_PUBLIC_WEB_DPR; else process.env.EXPO_PUBLIC_WEB_DPR = was;
+  }
+});
+
+test('the canvas is given that ratio: on a phone browser at 2, its drawing buffer is 2 pixels a point', async () => {
+  const device = window.devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+    await act(async () => { root = create(<SceneCanvas />); });
+    expect(canvas().props.dpr).toBe(2);
+    await act(async () => root.update(<SceneCanvas dpr={1.25} />));
+    expect(canvas().props.dpr).toBe(1.25);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: device, configurable: true });
+  }
+});
+
+test('on a touch screen (a coarse pointer: a phone browser at 2) the canvas is given 1.5 pixels a point', async () => {
+  const device = window.devicePixelRatio, media = window.matchMedia;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+    window.matchMedia = (query) => ({ matches: query === '(pointer: coarse)', media: query });
+    await act(async () => { root = create(<SceneCanvas />); });
+    expect(canvas().props.dpr).toBe(1.5);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: device, configurable: true });
+    window.matchMedia = media;
+  }
 });
