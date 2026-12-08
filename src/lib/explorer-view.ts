@@ -60,6 +60,14 @@ export const EXPLORER = {
    */
   ring: 1.6,
   /**
+   * And how far it may carry the view from the spot, each way (a share of the zoomed view's shorter half, its half-width on a phone): the
+   * spot, over the island's land, stays on screen, so the island stays in view after a second press too (that one, over the water by then,
+   * zooms in about the middle). Two presses from the Coral Reef's opening view on a phone end with its land on screen and its name on the
+   * label every time (zoom-life2.ts, 40 tries at levels 1 and 5; at .6 fewer end with two animals wholly on screen: 23 and 28 of 40 against 30
+   * and 27; with no limit the view left the island 14 times and the label 22).
+   */
+  lifeReach: .8,
+  /**
    * A tap is one finger, down no longer than `tapTime` (ms) and moving no farther than `tapSlop`
    * (points); a double tap is two taps at most `tapGap` ms apart and `tapNear` points from each
    * other. Fingers that pinch, drag or linger are never a tap, however quick.
@@ -147,33 +155,53 @@ export type LifeNear = (x: number, z: number, shown: ShownWater, factor: number)
 /** Whether all of a body reaching `r` round (x, z) is inside a box about (cx, cz) reaching `hx` and `hz` each way. */
 const wholly = (a: { x: number; z: number; r: number }, cx: number, cz: number, hx: number, hz: number) => Math.abs(a.x - cx) + a.r <= hx && Math.abs(a.z - cz) + a.r <= hz;
 
+/** An animal as the explorer's zoom toward life sees it: where it is seen (world x, and z at the water's level), how far its body reaches, and its island (an index in the islands'). */
+export type SeenAnimal = { x: number; z: number; r: number; island?: number };
+
 /**
- * Life near a spot (x, z) that is over an island's dry land, for a zoom in by `factor` to head for rather than the palms: an animal wholly on
- * screen to bring to the middle (`animals`: where each drawn now is seen, at the water's level, and how far its body reaches), the one whose
- * view once zoomed has the most of them wholly in it, the nearest the spot of those that have as many; or, with none on screen, the reef's edge
- * nearest the spot (out from the island's middle through it, to EXPLORER.ring off the shore). Null over the water: a zoom there goes where it
- * is asked. `islands`: each island's middle and its dry land (the distance to its shore, below 0 on land, world units).
+ * Life near a spot (x, z) that is over an island's dry land, for a zoom in by `factor` to head for rather than the palms: the point to bring to
+ * the middle of the screen. Of that island's own animals wholly on screen (`animals`: where each drawn now is seen, at the water's level, how far
+ * its body reaches, and its island when told; another island's never lead it away), the one whose view once zoomed has the most of them wholly in
+ * it, the nearest the spot of those that have as many; or, with none on screen, the reef's edge nearest the spot (out from the island's middle
+ * through it, to EXPLORER.ring off the shore). Either way no farther from the spot, each way, than EXPLORER.lifeReach of the zoomed view's
+ * shorter half, so the island stays on screen (the life it heads for nearer the edge of the view, rather than the island, when it is far), nor
+ * from the island's middle than keeps the view over it (its name on the label: nearestIsland).
+ * Null over the water: a zoom there goes where it is asked. `islands`: each island's middle and its dry land (the distance to its shore, below 0
+ * on land, world units).
  */
 export function lifeNear(x: number, z: number, shown: ShownWater, islands: readonly { x: number; z: number; land: (x: number, z: number) => number }[],
-  animals: readonly { x: number; z: number; r: number }[], factor = EXPLORER.step): { x: number; z: number } | null {
+  animals: readonly SeenAnimal[], factor = EXPLORER.step): { x: number; z: number } | null {
   // (over the reef and its lagoon, where the small life is, a zoom goes where it is asked)
-  const island = islands.find((i) => i.land(x, z) < 0);
-  if (!island) return null;
+  const at = islands.findIndex((i) => i.land(x, z) < 0);
+  if (at < 0) return null;
+  const island = islands[at], hx = shown.halfX / factor, hz = shown.halfZ / factor;
+  // (the point a zoom heading for (px, pz) brings to the middle: as far toward it as keeps the spot on screen, the same way each way, by the
+  // zoomed view's shorter half: on a tall phone a move up the screen as long as its height allows would take the view out between two islands)
+  const reach = EXPLORER.lifeReach * Math.min(hx, hz);
+  // (and never so far from the island's middle that the view is no longer over it, nearer it than any other by EXPLORER.between of the way:
+  // nearestIsland, the label; a press after a press over the land again adds up)
+  const nearest = Math.min(...islands.map((i) => (i === island ? Infinity : Math.hypot(i.x - island.x, i.z - island.z))));
+  const keep = nearest * (1 - EXPLORER.between) / 2;
+  const toward = (px: number, pz: number) => {
+    const gx = x + clamp(px - x, -reach, reach) - island.x, gz = z + clamp(pz - z, -reach, reach) - island.z, away = Math.hypot(gx, gz);
+    const fit = away > keep ? keep / away : 1;
+    return { x: island.x + gx * fit, z: island.z + gz * fit };
+  };
   let pick: { x: number; z: number } | null = null, most = 0, best = Infinity;
-  const hx = shown.halfX / factor, hz = shown.halfZ / factor;
   for (const p of animals) {
-    if (!wholly(p, shown.x, shown.z, shown.halfX, shown.halfZ)) continue;
+    if ((p.island ?? at) !== at || !wholly(p, shown.x, shown.z, shown.halfX, shown.halfZ)) continue;
+    const goal = toward(p.x, p.z);
     let kept = 0;
-    for (const a of animals) if (wholly(a, p.x, p.z, hx, hz)) kept++;
+    for (const a of animals) if (wholly(a, goal.x, goal.z, hx, hz)) kept++;
     const d = Math.hypot(p.x - x, p.z - z);
-    if (kept > most || (kept === most && d < best)) { most = kept; best = d; pick = p; }
+    if (kept > most || (kept === most && d < best)) { most = kept; best = d; pick = goal; }
   }
-  if (pick) return { x: pick.x, z: pick.z };
+  if (pick) return pick;
   // (from the very middle of the island: toward the viewer, the near side)
   const length = Math.hypot(x - island.x, z - island.z), ux = length > 1e-6 ? (x - island.x) / length : 0, uz = length > 1e-6 ? (z - island.z) / length : 1;
   for (let t = 0; t < 12; t += .05) {
     const px = x + ux * t, pz = z + uz * t;
-    if (island.land(px, pz) >= EXPLORER.ring) return { x: px, z: pz };
+    if (island.land(px, pz) >= EXPLORER.ring) return toward(px, pz);
   }
   return null;
 }

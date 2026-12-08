@@ -611,26 +611,45 @@ test('what the screen shows, as an island\'s animals are told it, is what the ca
   }
 });
 
-test('over an island’s dry land a zoom heads for life: the animal on screen whose zoomed view holds the most of them, else the reef’s edge; over the water, where it is asked', () => {
-  // A round island of radius 2 at the origin, and a phone's view of it.
+test('over an island’s dry land a zoom heads for life: its own animal on screen whose zoomed view holds the most of them, else the reef’s edge, never so far the island leaves the screen; over the water, where it is asked', () => {
+  // A round island of radius 2 at the origin, and a big screen's view of it (zoomed in by 2: a box reaching 10 each way, the life it heads
+  // for at most EXPLORER.lifeReach of that from the spot).
   const islands = [{ x: 0, z: 0, land: (x: number, z: number) => Math.hypot(x, z) - 2 }];
-  const shown = { x: 0, z: 0, halfX: 6, halfZ: 13 };
+  const shown = { x: 0, z: 0, halfX: 20, halfZ: 20 }, factor = 2, reach = EXPLORER.lifeReach * 10;
+  expect(reach).toBeGreaterThan(5.5);
   // Over the water: nothing to change.
-  expect(lifeNear(3, 0, shown, islands, [{ x: 4, z: 0, r: .5 }])).toBeNull();
+  expect(lifeNear(3, 0, shown, islands, [{ x: 4, z: 0, r: .5 }], factor)).toBeNull();
   // Over the land, with no animal wholly on screen (one off it, one half off its edge): the reef's edge, out from the middle through the spot.
-  const edge = lifeNear(.5, 0, shown, islands, [{ x: 30, z: 0, r: .5 }, { x: 5.8, z: 0, r: .5 }])!;
+  const edge = lifeNear(.5, 0, shown, islands, [{ x: 30, z: 0, r: .5 }, { x: 19.8, z: 0, r: .5 }], factor)!;
   expect(edge.z).toBeCloseTo(0, 9);
   expect(islands[0].land(edge.x, edge.z)).toBeGreaterThanOrEqual(EXPLORER.ring);
   expect(islands[0].land(edge.x, edge.z)).toBeLessThan(EXPLORER.ring + .06);
   // From the very middle: toward the viewer.
-  expect(lifeNear(0, 0, shown, islands, [])!.z).toBeGreaterThan(2);
+  expect(lifeNear(0, 0, shown, islands, [], factor)!.z).toBeGreaterThan(2);
   // Animals on screen: the one whose view, zoomed in with it in the middle, has the most of them wholly in it, not the nearest alone (a lone
-  // octopus by the shore); of those that have as many (the pod's first two each have all three), the nearest the spot.
-  const octopus = { x: 2.2, z: 0, r: .3 }, pod = [{ x: -4, z: 3, r: .5 }, { x: -4.5, z: 5, r: .5 }, { x: -3.8, z: 7, r: .5 }];
-  expect(lifeNear(0, 0, shown, islands, [octopus, ...pod], 2.56)).toEqual({ x: pod[0].x, z: pod[0].z });
-  expect(lifeNear(0, 0, shown, islands, [octopus, pod[1], pod[2]], 2.56)).toEqual({ x: pod[1].x, z: pod[1].z });
-  // As many either way: the nearest the spot.
-  expect(lifeNear(0, 0, shown, islands, [octopus, { x: -5, z: -10, r: .5 }], 1.6)).toEqual({ x: octopus.x, z: octopus.z });
+  // octopus by the shore, nearer the spot than the pod but too far from it to share its view); of those that have as many, the nearest the spot.
+  const octopus = { x: 5, z: 0, r: .3 }, pod = [{ x: -5.5, z: 0, r: .5 }, { x: -5.5, z: 1.5, r: .5 }, { x: -5.6, z: -1.5, r: .5 }];
+  expect(lifeNear(0, 0, shown, islands, [octopus, ...pod], factor)).toEqual({ x: pod[0].x, z: pod[0].z });
+  expect(lifeNear(0, 0, shown, islands, [octopus, pod[1], pod[2]], factor)).toEqual({ x: pod[1].x, z: pod[1].z });
+  expect(lifeNear(0, 0, shown, islands, [octopus, { x: -5.5, z: -9, r: .5 }], factor)).toEqual({ x: octopus.x, z: octopus.z });
+  // Another island's animals never lead it away, however many share a view: its own octopus still.
+  const neighbours = pod.map((a) => ({ ...a, island: 1 }));
+  expect(lifeNear(0, 0, shown, [...islands, { x: 0, z: -40, land: () => 1 }], [{ ...octopus, island: 0 }, ...neighbours], factor)).toEqual({ x: octopus.x, z: octopus.z });
+  // Nor so far toward a neighbour 12.4 away that the view is no longer over its island (the label would name neither): within 12.4 x .35.
+  const toward = lifeNear(0, 0, shown, [...islands, { x: 0, z: -12.4, land: () => 1 }], [{ x: 0, z: -6, r: .5, island: 0 }], factor)!;
+  expect(toward.x).toBeCloseTo(0, 9);
+  expect(toward.z).toBeCloseTo(-12.4 * (1 - EXPLORER.between) / 2, 9);
+  expect(nearestIsland({ width: 390, height: 844, level: 1, islands: [[0, 0], [0, -12.4]] }, toward)).toBe(0);
+  // Life far across the screen: only so far toward it that the spot stays well on screen (the next press finishes the move about the middle).
+  const far = lifeNear(0, 0, shown, islands, [{ x: 18, z: -18, r: .5 }], factor)!;
+  expect(far.x).toBeCloseTo(reach, 9);
+  expect(far.z).toBeCloseTo(-reach, 9);
+  // ...and the reef's edge too, on a phone's tall screen zoomed in (its shorter half sets how far: the view stays over the island).
+  const phone = { x: 0, z: 0, halfX: 6, halfZ: 13 }, near = EXPLORER.lifeReach * 6 / EXPLORER.step;
+  const ring = lifeNear(0, .5, phone, islands, [], EXPLORER.step)!;
+  expect(ring.x).toBeCloseTo(0, 9);
+  expect(ring.z - .5).toBeCloseTo(Math.min(near, 2 + EXPLORER.ring - .5), 1);
+  expect(Math.abs(ring.z - .5)).toBeLessThanOrEqual(near + 1e-9);
 });
 
 test('the + button and a double tap over dry land zoom in toward the life the scene finds, bringing it to the middle; never zooming out, nor while a finger is down', () => {

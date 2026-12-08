@@ -479,17 +479,25 @@ test('the explorer’s zoom toward life finds the island’s animals: over its d
   const explorer = exploring({ pictureKey: undefined, lookForLife: (f) => { finder = f; return stop; } });
   await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} explorer={explorer} />); });
   expect(finder).not.toBeNull();
-  const wide = { x: 0, z: 0, halfX: 12, halfZ: 20 }, tiny = { x: 30, z: 30, halfX: 1, halfZ: 1 };
+  // (a view wide enough that the zoom may head anywhere on it: EXPLORER.lifeReach of its shorter half, zoomed by 1.6, is 12 units)
+  const wide = { x: 0, z: 0, halfX: 24, halfZ: 30 }, away = { x: 30, z: 30, halfX: 20, halfZ: 20 };
   // Over the water: nothing. Over the land with the shark on screen: the shark, where it is seen; with nothing on screen: the reef's edge.
   expect(finder(9, 0, wide, 1.6)).toBeNull();
-  const { motion, lane } = root.root.findByType('swimmer').props, shark = motion.get(lane);
-  const found = finder(0, 0, wide, 1.6);
-  // (the swimming's seed is drawn at launch: a shark deep in a dive is not drawn, and then it is the reef's edge)
-  if (motion.dive(lane).opacity >= .5) {
+  const { motion, lane } = root.root.findByType('swimmer').props, shark = motion.get(lane), dive = motion.dive;
+  try {
+    // Drawn (whatever the dive its seed has it in now): the shark.
+    motion.dive = (l) => ({ ...dive.call(motion, l), opacity: 1 });
+    const found = finder(0, 0, wide, 1.6);
     expect(found.x).toBeCloseTo(shark.x, 9);
     expect(Math.abs(found.z - shark.z)).toBeLessThan(1);
-  } else expect(Math.hypot(found.x, found.z)).toBeGreaterThan(2);
-  const edge = finder(0, 0, tiny, 1.6);
+    // Deep in a dive, not drawn: nothing on screen to head for, so the reef's edge.
+    motion.dive = (l) => ({ ...dive.call(motion, l), opacity: 0 });
+    expect(Math.hypot(finder(0, 0, wide, 1.6).x, finder(0, 0, wide, 1.6).z)).toBeGreaterThan(2);
+  } finally {
+    motion.dive = dive;
+  }
+  // (a view of the water far off, the shark not on it)
+  const edge = finder(0, 0, away, 1.6);
   expect(Math.hypot(edge.x, edge.z)).toBeGreaterThan(2);
   await act(async () => root.unmount());
   root = null;

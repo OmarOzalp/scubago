@@ -4,7 +4,7 @@ import type { Group } from 'three';
 import type { IslandShape } from '@/lib/island-outline';
 import { GROUP_BUDGET, groupSizes } from '@/lib/marine-groups';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion, type ShownView } from '@/lib/marine-motion';
-import { islandShown, seenAt, type ShownWater } from '@/lib/explorer-view';
+import { islandShown, seenAt, type SeenAnimal, type ShownWater } from '@/lib/explorer-view';
 import { runSliced } from '@/lib/slices';
 import type { OceanIsland } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
@@ -85,19 +85,19 @@ const PREPARE_AFTER_MS = 4000, PREPARE_SLICE_MS = 6;
 
 /**
  * Where each of an island's animals drawn now (not faded into a dive) is seen in the ocean (world x, and the depth at the water's level it
- * shows at: seenAt), and how far its body reaches; the tuna school's middle too. For the explorer's zoom toward life (lifeNear), asked only
- * when a zoom is (it makes a list).
+ * shows at: seenAt), and how far its body reaches; the tuna school's middle too; each marked with the island (`island`, its index). For the
+ * explorer's zoom toward life (lifeNear), asked only when a zoom is (it makes a list).
  */
-export function animalsSeen(motion: MarineMotion | undefined, placeX: number, placeZ: number) {
-  const seen: { x: number; z: number; r: number }[] = [];
+export function animalsSeen(motion: MarineMotion | undefined, placeX: number, placeZ: number, island?: number) {
+  const seen: SeenAnimal[] = [];
   if (!motion) return seen;
   for (const { model, lane } of motion.swimmers) {
     const pose = motion.get(lane), dive = motion.dive(lane);
     if (!pose || dive.opacity < .5) continue;
-    seen.push({ x: placeX + pose.x, z: placeZ + seenAt(pose.z, pose.y + dive.y), r: MOVEMENT[model]?.halfLength ?? .5 });
+    seen.push({ x: placeX + pose.x, z: placeZ + seenAt(pose.z, pose.y + dive.y), r: MOVEMENT[model]?.halfLength ?? .5, island });
   }
   const hit = motion.school?.hitArea;
-  if (hit) seen.push({ x: placeX + hit.x, z: placeZ + seenAt(hit.z, hit.y), r: .8 });
+  if (hit) seen.push({ x: placeX + hit.x, z: placeZ + seenAt(hit.z, hit.y), r: .8, island });
   return seen;
 }
 
