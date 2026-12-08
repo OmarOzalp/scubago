@@ -40,8 +40,7 @@ test('at every level every animal and the tuna school stay in view and clear of 
         expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(MOVEMENT[model].halfWidth * .8);
       }
       const school = motion.school!;
-      // (in its own frame, which is the animals' widened as its water asks, and centred where theirs is)
-      expect(frame(school.state.centerX, school.state.centerZ + .4, { x: world.x * motion.schoolFactor, z: world.z * motion.schoolFactor, cz: motion.ocean.world.cz }).edge).toBeLessThan(1.02);
+      expect(frame(school.state.centerX, school.state.centerZ + .4, { x: world.x * motion.schoolFactor, z: world.z * motion.schoolFactor }).edge).toBeLessThan(1.02);
     }
   }
 });

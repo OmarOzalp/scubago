@@ -226,11 +226,11 @@ const PHASE_WRAP = TAU * 64;
 /** Where fish start turning back from the frame (its edge measure), tested as a sixth power without roots. */
 const EDGE_TEST = .92 ** 6, INSIDE = { edge: 0, nx: 0, nz: 0 };
 /**
- * steering's frame() (where a point sits in the ocean area, 1 at its edge, and the inward direction; about its middle along z, `cz`)
+ * steering's frame() (where a point sits in the ocean area, 1 at its edge, and the inward direction)
  * with products in place of powers, written into `out`: the school asks it often.
  */
 function frameAt(x: number, z: number, out: { edge: number; nx: number; nz: number }, world: World) {
-  const u = x / world.x, v = (z - (world.cz ?? 0)) / world.z, u2 = u * u, v2 = v * v, u4 = u2 * u2, v4 = v2 * v2;
+  const u = x / world.x, v = z / world.z, u2 = u * u, v2 = v * v, u4 = u2 * u2, v4 = v2 * v2;
   const gx = u4 * u / world.x, gz = v4 * v / world.z, g = Math.sqrt(gx * gx + gz * gz) || 1;
   out.edge = Math.pow(u4 * u2 + v4 * v2, 1 / 6); out.nx = -gx / g; out.nz = -gz / g;
   return out;
@@ -832,7 +832,7 @@ export function createTunaSchool(initialField: ShoreField, options: {
         dx += shoreNX[i] * margin * 5; dz += shoreNZ[i] * margin * 5;
       }
       // Frame: back into view. Depth: within the school's band, well below the surface.
-      const w = ocean.world, ez = z[i] + apparentShift(y[i] - LEVEL), dz0 = ez - (w.cz ?? 0), fu = x[i] * x[i] / (w.x * w.x), fv = dz0 * dz0 / (w.z * w.z);
+      const w = ocean.world, ez = z[i] + apparentShift(y[i] - LEVEL), fu = x[i] * x[i] / (w.x * w.x), fv = ez * ez / (w.z * w.z);
       const edge = !arrival.entering && fu * fu * fu + fv * fv * fv > EDGE_TEST ? frameAt(x[i], ez, frameFish, w) : INSIDE;
       if (edge.edge > .92) {
         const outward = -(dx * edge.nx + dz * edge.nz), over = edge.edge - .92;

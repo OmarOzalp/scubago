@@ -1082,8 +1082,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const atBottom = (free: Shallows): Shallows => Object.assign((x: number, z: number) => free(x, z + SHALLOWS_SHIFT), { sample: (x: number, z: number, out: ShoreSample) => free.sample(x, z + SHALLOWS_SHIFT, out) });
   const firstWater = size > 0 ? schoolWater() : null;
   let schoolFactor = firstWater?.factor ?? 1;
-  // (its frame is the animals' own, centred where theirs is: where the camera shows the swimming)
-  const schoolOcean = { world: { x: ocean.world.x * schoolFactor, z: ocean.world.z * schoolFactor, cz: middle }, get roam() { return ocean.roam; } };
+  // (its frame is the level's, as wide as its water asks, about the island's middle: with the haze from .70 its middle never reaches the
+  // haze, at most .67 of the view's half-height from its middle; centred where the animals' is, a split of the school in the scenes
+  // tuna-school.test watches left its tap target off its middle 7% of the calm time)
+  const schoolOcean = { world: { x: ocean.world.x * schoolFactor, z: ocean.world.z * schoolFactor }, get roam() { return ocean.roam; } };
   const school = firstWater ? createTunaSchool(firstWater.field, { seed, size, ocean: schoolOcean, seabed, keepOut: atBottom(firstWater.free) }) : null;
   /** Where the bottom puts an animal at (x, z), `ahead` seconds along its way; heights above the swimming level, which the motion works in. */
   function survey(a: Animal, now = false) {
