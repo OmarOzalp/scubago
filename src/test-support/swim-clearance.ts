@@ -3,6 +3,7 @@ import { shapeFor, shorePolygons, shoreDistance, type IslandShape } from '@/lib/
 import { GROUP_STYLES } from '@/lib/marine-groups';
 import { hullBottom, hullOf, hullTop, marginOf, POKE, stanceOf, type Hull } from '@/lib/marine-bodies';
 import { createMarineMotion, MOVEMENT, type MarineMember } from '@/lib/marine-motion';
+import { SWIM_LEVEL } from '@/lib/ocean-depth';
 import { isReefModel } from '@/lib/reef-life';
 import { createSeabed, SURFACE_Y, type OceanIsland, type Seabed } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
@@ -51,10 +52,10 @@ export type Survey = {
   unseen: number;
   /** The animals' middle above the bottom under it ("above": height over the drawn seabed), and below the calm surface ("below": depth under it) (units), at the 10th, 50th and 90th percentile. */
   above: [number, number, number]; below: [number, number, number];
-  /** The most its height changed between two frames (units), and the most its pitch did (rad), leaps and the like aside. */
+  /** The most its height changed between two frames (units), and the most its pitch did (rad), while it is drawn (sunk on a dive or not), a leap out of the water aside. */
   jump: number; tilt: number;
-  /** Where it went most clipped, and where it first stood on land: for a failure message. */
-  where?: string; landWhere?: string; grazeWhere?: string;
+  /** Where it went most clipped, where it first stood on land, and where it jumped and tipped most: for a failure message. */
+  where?: string; landWhere?: string; grazeWhere?: string; jumpWhere?: string; tiltWhere?: string;
 };
 
 const quantiles = (values: number[]): [number, number, number] => {
@@ -158,16 +159,18 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
       seabed = createSeabed(scene.grow.level, scene.shape, world);
       drawn = drawnSeabed(scene.grow.level, scene.shape, world);
     }
-    // Between frames, how far each drawn animal moves up or down and tips: no popping (a leap, a breath and the like aside; and an animal
-    // sunk on a dive, which follows the bottom down to as far as the water lets it sink, fading as it goes).
+    // Between frames, how far each drawn animal moves up or down and tips: no popping (a leap out of the water aside). Sunk on a dive
+    // counts too while it is drawn (in deep water a dive is seen well down before it fades); faded out, it is not judged (in shallow
+    // water a dive fades out where the animal swims, hardly sunk at all).
     for (const swimmer of motion.swimmers) {
       const pose = motion.get(swimmer.lane);
       if (!pose) continue;
       const dive = motion.dive(swimmer.lane), y = pose.y + dive.y, was = previous.get(swimmer.lane);
-      if (was && pose.air < .05 && dive.y > -.05) {
-        const s = entry(nameOf(swimmer), kindOf(swimmer)).s;
-        s.jump = Math.max(s.jump, Math.abs(y - was.y));
-        s.tilt = Math.max(s.tilt, Math.abs(pose.pitch - was.pitch));
+      if (was && pose.air < .05 && dive.opacity > .05) {
+        const s = entry(nameOf(swimmer), kindOf(swimmer)).s, jump = Math.abs(y - was.y), tilt = Math.abs(pose.pitch - was.pitch);
+        const here = () => `${nameOf(swimmer)} (lane ${swimmer.lane}) at (${pose.x.toFixed(2)}, ${pose.z.toFixed(2)}) t=${(step / 60).toFixed(2)}s, y ${was.y.toFixed(3)} to ${y.toFixed(3)}, pitch ${was.pitch.toFixed(3)} to ${pose.pitch.toFixed(3)}, sunk ${(SWIM_LEVEL - dive.y).toFixed(3)}, opacity ${dive.opacity.toFixed(2)}`;
+        if (jump > s.jump) { s.jump = jump; s.jumpWhere = here(); }
+        if (tilt > s.tilt) { s.tilt = tilt; s.tiltWhere = here(); }
       }
       previous.set(swimmer.lane, { y, pitch: pose.pitch });
     }
@@ -203,8 +206,8 @@ export function clearFailures(surveys: Record<string, Survey>, where: string) {
     if (s.clipped) failures.push(`${where}: ${s.where} (${s.clipped} of ${s.samples} samples)`);
     if (s.onLand) failures.push(`${where}: ${name} in the island's dry land, first ${s.landWhere} (${s.onLand} samples)`);
     if (s.grazed) failures.push(`${where}: ${name} grazed the bottom ${s.grazed} times, within ${s.leastRoom.toFixed(3)} of it, first ${s.grazeWhere}`);
-    if (s.jump > .08) failures.push(`${where}: ${name} jumped ${s.jump.toFixed(3)} up or down between two frames`);
-    if (s.tilt > .05) failures.push(`${where}: ${name} tipped ${s.tilt.toFixed(3)} rad between two frames`);
+    if (s.jump > .08) failures.push(`${where}: ${name} jumped ${s.jump.toFixed(3)} up or down between two frames, ${s.jumpWhere}`);
+    if (s.tilt > .05) failures.push(`${where}: ${name} tipped ${s.tilt.toFixed(3)} rad between two frames, ${s.tiltWhere}`);
   }
   return failures;
 }
