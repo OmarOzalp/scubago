@@ -662,8 +662,11 @@ const ISLET_MARGIN = .25;
 const SEEN_Y = SWIM_LEVEL + apparentShift(0) * .8966 / .4428;
 /** The calm surface as a height above the swimming level, like the animals' heights here (see ocean-depth.ts). */
 const SURFACE = OCEAN.surfaceLevel - SWIM_LEVEL;
-/** Seconds each member of a group dives after the one before it. */
-const DIVE_STAGGER = .8;
+/**
+ * Seconds each member of a group dives after the one before it: enough that a pod sounding out never has three of its members go out of
+ * sight, or come back, within two seconds of each other.
+ */
+const DIVE_STAGGER = 1.2;
 /**
  * Sound-outs (Movement.sounds): none in a scene's first `first` seconds on show, and none within `gap` seconds of another group's; down
  * past a deep pass's depth, a sounder slows to `slow` of its cruise (so it comes up near where it went down).
@@ -1508,7 +1511,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /**
    * Passing deep (or sounding out) under another animal it overlaps on screen, it keeps UNDER_CLEAR under it until it is past (`hold`: it
    * sinks to that no quicker than REACH.fall, and stays), then rises no quicker than that: a pass goes under the others, never up through
-   * them (the pass's `reach` keeps it from sinking down through one).
+   * them (the pass's `reach` keeps it from sinking down through one, and caps the hold too).
    */
   function holdUnder(a: Animal) {
     let hold = Math.max(0, a.hold - REACH.fall * STEP);
@@ -1521,7 +1524,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         hold = Math.max(hold, Math.min(a.sunk + REACH.fall * STEP, a.y - (o.y - o.sunk) + UNDER_CLEAR));
       }
     }
-    a.hold = hold;
+    // (never deeper than its reach: what is drawn of it stays where its swimming keeps it first)
+    a.hold = Math.min(hold, a.reach);
   }
   /** Swimming as usual: not waiting to arrive or on its way in, nor leaving. */
   const settled = (a: Animal) => (!a.group.arrival || a.group.arrival.stage === 'arrived') && !a.group.departure;
