@@ -195,10 +195,15 @@ function area(frame: ExplorerFrame, extra: number) {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 /** Now, in milliseconds (when the fingers moved, for the release speed). */
 const clock = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
-/** The zoom (points per unit) showing every island's swimming area, with `EXPLORER.frame` of water around it. */
+/**
+ * The zoom (points per unit) showing every island's swimming area, with `EXPLORER.frame` of water around it. Up and down it allows
+ * CARD_FOCUS_Z more each side: the view looks that far toward the viewer of an island's middle (islandView), as its animals are seen
+ * shifted (those up near the surface farther up the screen, those deep farther down), so the far side keeps its water too. (Only a screen
+ * whose height sets the zoom, a computer's or a tablet's on its side, is zoomed out by it: a phone's width sets its zoom.)
+ */
 function wholeZoom(frame: ExplorerFrame) {
   const a = area(frame, EXPLORER.frame);
-  return Math.min(Math.max(1, frame.width) / (a.x1 - a.x0), Math.max(1, frame.height) * EXPLORER.depthStretch / (a.z1 - a.z0));
+  return Math.min(Math.max(1, frame.width) / (a.x1 - a.x0), Math.max(1, frame.height) * EXPLORER.depthStretch / (a.z1 - a.z0 + 2 * CARD_FOCUS_Z));
 }
 /** How far the explorer's water reaches from every island's middle (units, across and in depth). */
 export type WaterReach = { x: number; z: number };
@@ -339,7 +344,7 @@ export function islandsByView(frame: ExplorerFrame, view: ExplorerView, margin =
  * it opens on and the screen's shape (its width ÷ height to 1/50, so that a picture is stretched by a hundredth at most). Another of any,
  * and the picture is not of the view that opens; `version` goes up when the scene is drawn differently.
  */
-export const EXPLORER_PICTURE_VERSION = 1;
+export const EXPLORER_PICTURE_VERSION = 2;
 export function explorerViewKey({ islands, level, opens, width, height }: { islands: readonly string[]; level: number; opens: string; width: number; height: number }) {
   return `${EXPLORER_PICTURE_VERSION}|${islands.join(',')}|${level}|${opens}|${Math.round((Math.max(1, width) / Math.max(1, height)) * 50) / 50}`;
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { ISLAND_PLACES } from '../archipelago';
-import { clampView, createExplorer, EXPLORER, explorerFrameZ, islandShown, islandView, lifeNear, nearestIsland, overview, panBy, panLimit, shownWater, stretchZoom, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger } from '../explorer-view';
+import { clampView, createExplorer, EXPLORER, explorerFrameZ, islandShown, islandView, lifeNear, nearestIsland, overview, panBy, panLimit, seenAt, shownWater, stretchZoom, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger } from '../explorer-view';
 import { CARD_FOCUS_Z, oceanScale, WORLD } from '../steering';
 
 const PHONE: ExplorerFrame = { width: 390, height: 844, level: 1 };
@@ -24,7 +24,7 @@ test('the depth stretch matches the island camera, from (0, 12, 6) looking at (0
 });
 
 test('it opens all the way out: the whole ocean and every animal in view, its water filling the screen to every edge', () => {
-  const frames: ExplorerFrame[] = [PHONE, { ...PHONE, level: 6 }, { width: 430, height: 932, level: 6 }, { width: 360, height: 800, level: 6 }, TABLET, { width: 1440, height: 900, level: 1 }];
+  const frames: ExplorerFrame[] = [PHONE, { ...PHONE, level: 6 }, { width: 430, height: 932, level: 6 }, { width: 360, height: 800, level: 6 }, TABLET, { width: 1440, height: 900, level: 1 }, { width: 1280, height: 800, level: 1 }, { width: 1180, height: 820, level: 3 }, { width: 844, height: 390, level: 1 }];
   for (const frame of frames) {
     const { min, max } = zoomRange(frame), half = halfView(frame, min), s = oceanScale(frame.level);
     // (looked at where Home's card looks at the island: CARD_FOCUS_Z toward the viewer)
@@ -32,6 +32,11 @@ test('it opens all the way out: the whole ocean and every animal in view, its wa
     // The swimming area, and a little water around it, all on screen.
     expect(half.x).toBeGreaterThanOrEqual(WORLD.x * s + EXPLORER.frame - 1e-9);
     expect(half.z).toBeGreaterThanOrEqual(WORLD.z * s + EXPLORER.frame - 1e-9);
+    // Its animals as they are seen, looked at CARD_FOCUS_Z toward the viewer: from one at the surface at the frame's top (seen farther up) to
+    // one deep at its bottom (seen farther down), with half a unit to spare each way (a body's half-length at the frame's edge).
+    const view = overview(frame), fz = explorerFrameZ(frame.level), top = seenAt(-fz, 0), bottom = seenAt(fz, -1.5);
+    expect(top - (view.z - half.z)).toBeGreaterThanOrEqual(.5);
+    expect(view.z + half.z - bottom).toBeGreaterThanOrEqual(.5);
     // Water to every edge of the screen: no haze, no background showing.
     expect(half.x).toBeLessThanOrEqual(WATER + 1e-9);
     expect(half.z).toBeLessThanOrEqual(WATER + 1e-9);

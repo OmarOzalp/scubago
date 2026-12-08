@@ -89,7 +89,7 @@ test('it tells the scene which islands to build first and which kept picture of 
   const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
   await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
   // The islands in the ocean, the level, the island it opens on and the shape of the screen.
-  expect(scene().pictureKey).toBe('1|coral-reef,kelp-forest|1|coral-reef|0.46');
+  expect(scene().pictureKey).toBe('2|coral-reef,kelp-forest|1|coral-reef|0.46');
   // The island it opens on is built first, its neighbours in view with it, then the rest (the Kelp Forest lies 25 units away: out of view on a phone).
   const { order, near } = scene().near();
   expect(order).toEqual(['coral-reef', 'kelp-forest']);
