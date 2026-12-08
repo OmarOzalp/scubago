@@ -692,11 +692,11 @@ void main() {
   vec3 depthAt = oceanDepthOf(depthTexel);
   // The depth map is read from above, so a wall (the Coral Reef's outer slope) would keep the depth of its top all the way down it: the
   // deeper it really is here than the map says (by more than the seabed's own relief and a facet's sag from the profile, .3), the deeper the water over it reads (and the sooner it is all water color).
-  // A steep facet reads the water's true depth over it where that is the deeper; the top of the reef's wall (a cliff, far steeper than any
-  // island's drop-off, and shallower than the deep floor's seams far out) only its true depth, for the water's colour and for how its rock
-  // is seen through it: the map smears the deep floor's depth up it, by as much as the crest wanders, which drew pale and dark streaks down
-  // it. So the wall fades evenly into the blue as it falls.
-  // (level: 1 on the crest's top and the gentle slopes, 0 on the wall; cliff: 1 only on the reef's wall, to 1.2 under)
+  // A steep facet reads the water's true depth over it where that is the deeper; a cliff (the top of the reef's wall, far steeper than any
+  // island's drop-off) only its true depth, for the water's colour and for how its rock is seen through it: the map smears the deep floor's
+  // depth up it, by as much as the crest wanders, which drew pale and dark streaks down it. So the wall fades evenly into the blue as it falls.
+  // (level: 1 on the crest's top and the gentle slopes, 0 on the wall; cliff: 1 on a facet as steep as the reef's wall, to 1.2 under. Away
+  // from the reef only the sides of a few small islets round the explorer's other islands are that steep, and read a touch lighter by it.)
   float trueDepth = max(0.0, uOceanSurface - vWorld.y);
   float level = smoothstep(.35, .75, n.y), cliff = (1.0 - smoothstep(.2, .4, n.y)) * (1.0 - smoothstep(1.2, 1.6, trueDepth));
   depthAt.x = mix(mix(max(depthAt.x, trueDepth), trueDepth, cliff), depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3), level);
