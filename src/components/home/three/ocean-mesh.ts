@@ -286,7 +286,7 @@ const MOTTLE = {
   /** Where a rose or ochre patch begins and is all coral (of `lay`, with a quarter of the grain), and how much of the patch's colour it takes. */
   bloom: [.52, .8, .85] as const,
   /** Where sage begins and is all sage (of `lay`, falling, with a fifth of the grain), and how much of it. */
-  sage: [.32, .15, .7] as const,
+  sage: [.36, .17, .7] as const,
 };
 
 const mottle = new Color(), patch = new Color();
@@ -716,7 +716,7 @@ void main() {
   // The deeper the seabed, the more it disappears into the water color.
   // (the crest's coral stands proud of the bottom, just under the surface: less of the water over it, OCEAN.reefCrest.clear; but down the
   // wall it takes the water's colour as the sand does once it is a little under, so the wall fades evenly into the blue)
-  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef * (1.0 - (1.0 - level) * smoothstep(.1, .45, trueDepth)));
+  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef * (1.0 - (1.0 - level) * smoothstep(.2, .6, trueDepth)));
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
