@@ -22,7 +22,7 @@ edge of the screen, and the reef's small life, too small for the card ([Macro li
 
 | To | Touch | Mouse (web) | Buttons |
 | --- | --- | --- | --- |
-| Look closer or farther | Pinch, about the fingers, to any zoom in between | Wheel (or a trackpad pinch), about the pointer | **+** and **−** (1.6× a press; over the island's land, toward its animals: [Zooming toward life](#zooming-toward-life)) |
+| Look closer or farther | Pinch, about the fingers, to any zoom in between | Wheel (or a trackpad pinch), about the pointer | **+** and **−** (1.6× a press; **+** over the island's land heads for its animals: [Zooming toward life](#zooming-toward-life)) |
 | Look closer at a spot | Double tap with one finger (2×; on the island's land, toward its animals) | Double click | |
 | Look around | Drag (let go fast to glide on), with one finger or several | Drag | |
 | See the whole ocean again | Double tap when all the way in | | **⌖** "Show the whole ocean" |
@@ -175,31 +175,35 @@ where it is. The mouse wheel zooms at once, about the pointer (`zoomAt`).
 
 ### Zooming toward life
 
-**+** and **−** zoom about the middle of the screen, and a double tap about its spot; but
-when that spot is over an island's dry land (the explorer opens with the middle of the
-screen on the island), zooming there gave the palms and the lagoon while the animals swam
-off the screen. So there the zoom goes about life instead (`lifeNear`, asked through
-`lookForLife`):
+**+** zooms in about the middle of the screen, and a double tap about its spot; but when
+that spot is over an island's dry land (the explorer opens with the middle of the screen on
+the island), zooming there gave the palms and the lagoon while the animals swam off the
+screen. So there the zoom heads for life instead, bringing it to the middle of the screen
+(`lifeNear`, asked through `lookForLife`; zooming in by `f` about a point `f / (f − 1)` times
+as far from the middle as the life brings the life to the middle):
 
 - Of the animals wholly on screen (each island's swimming says where its animals are drawn,
   at the water's level where they are seen, `animalsSeen`; one deep in a dive does not
-  count), the one whose zoom keeps the most of them wholly on screen: it stays where it is
-  on screen and the rest draws in toward it. Of those that keep as many, the nearest the spot.
-  (The nearest animal alone was tried first: it is mostly the reef's octopus by the shore,
-  and zooming about it was no better than about the middle.)
+  count), the one whose view, zoomed in with it in the middle, has the most of them wholly
+  in it; of those with as many, the nearest the spot. (The nearest animal alone was tried
+  first: it is mostly the reef's octopus by the shore, and zooming about it was no better
+  than about the middle. Zooming about the animal, so that it stayed where it was on screen,
+  was tried next: it kept the most of them on screen, but the island still filled most of it.)
 - With none on screen, the reef's edge nearest the spot: out from the island's middle
   through it, to `ring` (1.6 units) off the shore.
 
 Over the reef and its lagoon (where the small life is found), and over the open water, a
-zoom goes where it is asked, as before. Never while a finger is down: then it is the
-fingers' zoom. Pinch and the wheel are unchanged; held still (Reduce Motion) it jumps.
+zoom goes where it is asked, as before. **−** zooms out about the middle as before. Never
+while a finger is down: then it is the fingers' zoom. Pinch and the wheel are unchanged;
+held still (Reduce Motion) it jumps.
 
 Measured from the Coral Reef's island view on a 390 × 844 phone, two presses of **+**, 40
-trials 7 s apart (a copy of the review's zoom script): with the demo log's cast at level 1,
-at least two animals wholly on screen in 37 of 40 trials (17 before; 3.2 on average, 1.6
-before); at level 5, 40 of 40 (24); with a cast of six big bodies and two turtles and rays at
-level 1, 9 of 40 (none before; 1.1 on average against 0.13). Big bodies are hard to have
-*wholly* on screen at that zoom (a whale shark is 2.8 units long, the screen 4.7 across).
+trials 7 s apart (`zoom-life.ts` in the review's scratch): with the demo log's cast at level
+1, at least two animals wholly on screen in 39 of 40 trials (17 before; 3.5 on average, 1.6
+before); at level 5, 39 of 40 (24; 3.4 against 2.1); with a cast of six big bodies and two
+turtles and rays, 16 of 40 at level 1 (none before; 1.3 on average against 0.13) and 21 of
+40 at level 5 (7; 1.6 against 0.75). Big bodies are hard to have *wholly* on screen at that
+zoom (a whale shark is 2.8 units long, the screen 4.7 across).
 
 ### Its animals
 
@@ -416,9 +420,9 @@ The tests cover:
   reef); under the demo banner, the window less the banner;
 - what the screen shows, as an island's animals are told it, matching what the camera draws
   at every height from any island; the explorer's frame height at every level;
-- zooming toward life: over the land, the animal that keeps the most on screen, else the
-  reef's edge; over the water, the spot asked; the buttons and a double tap zooming about it,
-  never while a finger is down.
+- zooming toward life: over the land, the animal whose zoomed view holds the most of them,
+  else the reef's edge; over the water, the spot asked; the + button and a double tap bringing
+  it to the middle, never zooming out, nor while a finger is down.
 
 ```sh
 npx jest src/lib/__tests__/explorer-frame.test.ts src/lib/__tests__/explorer-opening.test.ts src/lib/__tests__/archipelago.test.ts src/lib/__tests__/banks.test.ts

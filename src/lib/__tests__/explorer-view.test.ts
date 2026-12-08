@@ -606,7 +606,7 @@ test('what the screen shows, as an island\'s animals are told it, is what the ca
   }
 });
 
-test('over an island’s dry land a zoom heads for life: the animal on screen that keeps the most of them in view, else the reef’s edge; over the water, where it is asked', () => {
+test('over an island’s dry land a zoom heads for life: the animal on screen whose zoomed view holds the most of them, else the reef’s edge; over the water, where it is asked', () => {
   // A round island of radius 2 at the origin, and a phone's view of it.
   const islands = [{ x: 0, z: 0, land: (x: number, z: number) => Math.hypot(x, z) - 2 }];
   const shown = { x: 0, z: 0, halfX: 6, halfZ: 13 };
@@ -619,37 +619,39 @@ test('over an island’s dry land a zoom heads for life: the animal on screen th
   expect(islands[0].land(edge.x, edge.z)).toBeLessThan(EXPLORER.ring + .06);
   // From the very middle: toward the viewer.
   expect(lifeNear(0, 0, shown, islands, [])!.z).toBeGreaterThan(2);
-  // Animals on screen: the one whose zoom keeps the most of them wholly on screen, not the nearest alone (a lone octopus by the shore).
+  // Animals on screen: the one whose view, zoomed in with it in the middle, has the most of them wholly in it, not the nearest alone (a lone
+  // octopus by the shore); of those that have as many (the pod's first two each have all three), the nearest the spot.
   const octopus = { x: 2.2, z: 0, r: .3 }, pod = [{ x: -4, z: 3, r: .5 }, { x: -4.5, z: 5, r: .5 }, { x: -3.8, z: 7, r: .5 }];
-  expect(lifeNear(0, 0, shown, islands, [octopus, ...pod], 2.56)).toEqual({ x: pod[1].x, z: pod[1].z });
+  expect(lifeNear(0, 0, shown, islands, [octopus, ...pod], 2.56)).toEqual({ x: pod[0].x, z: pod[0].z });
+  expect(lifeNear(0, 0, shown, islands, [octopus, pod[1], pod[2]], 2.56)).toEqual({ x: pod[1].x, z: pod[1].z });
   // As many either way: the nearest the spot.
   expect(lifeNear(0, 0, shown, islands, [octopus, { x: -5, z: -10, r: .5 }], 1.6)).toEqual({ x: octopus.x, z: octopus.z });
 });
 
-test('the zoom buttons and a double tap over dry land zoom about the life the scene finds, which stays where it is on screen; never while a finger is down', () => {
+test('the + button and a double tap over dry land zoom in toward the life the scene finds, bringing it to the middle; never zooming out, nor while a finger is down', () => {
   const spot = { x: 1.5, z: 2 }, asked: [number, number, number][] = [];
   const life = (x: number, z: number, _shown: unknown, factor: number) => { asked.push([x, z, factor]); return Math.hypot(x, z - CARD_FOCUS_Z) < .5 ? spot : null; };
   const onScreen = (view: ExplorerView) => ({ x: (spot.x - view.x) * view.zoom, y: (spot.z - view.z) * view.zoom / k });
-  // (zoomed in a little first, so the pan limits never move the view: what is zoomed about stays exactly where it is)
+  // (zoomed in a little first, so the pan limits never move the view: the life comes exactly to the middle)
   const explorer = opened(PHONE), stop = explorer.lookForLife(life);
   explorer.zoomAt(2.5, 0, 0);
-  const start = explorer.view, before = onScreen(start);
-  // The + button, the middle of the screen over the island: about the life found there.
+  const start = explorer.view;
+  // The + button, the middle of the screen over the island: in toward the life found there, which comes to the middle.
   explorer.zoomBy(EXPLORER.step);
   settle(explorer);
   expect(asked[0][0]).toBeCloseTo(start.x, 9);
   expect(asked[0][1]).toBeCloseTo(start.z, 9);
   expect(asked[0][2]).toBe(EXPLORER.step);
   expect(explorer.view.zoom).toBeCloseTo(start.zoom * EXPLORER.step, 6);
-  expect(onScreen(explorer.view).x).toBeCloseTo(before.x, 6);
-  expect(onScreen(explorer.view).y).toBeCloseTo(before.y, 6);
+  expect(onScreen(explorer.view).x).toBeCloseTo(0, 6);
+  expect(onScreen(explorer.view).y).toBeCloseTo(0, 6);
   // The middle now over the water (nothing found): about the middle.
   const middle = explorer.view;
   explorer.zoomBy(EXPLORER.step);
   settle(explorer);
   expect(explorer.view.x).toBeCloseTo(middle.x, 6);
   expect(explorer.view.z).toBeCloseTo(middle.z, 6);
-  // A finger down elsewhere: the button zooms about the middle, and the scene is not asked.
+  // A finger down elsewhere: the button zooms about the middle, and the scene is not asked; nor zooming out.
   explorer.showAll(); settle(explorer);
   const count = asked.length;
   explorer.touch([{ id: 1, x: 100, y: 200 }], 0);
@@ -658,7 +660,9 @@ test('the zoom buttons and a double tap over dry land zoom about the life the sc
   explorer.touch([], 10, true);
   settle(explorer);
   expect(explorer.view.x).toBeCloseTo(overview(PHONE).x, 6);
-  // A double tap over the land: about the life, at the double tap's zoom.
+  explorer.zoomBy(1 / EXPLORER.step);
+  expect(asked.length).toBe(count);
+  // A double tap over the land: in toward the life, at the double tap's zoom.
   explorer.showAll(); settle(explorer);
   explorer.zoomAt(2.5, 0, 0);
   let t = 1000;
@@ -667,7 +671,8 @@ test('the zoom buttons and a double tap over dry land zoom about the life the sc
   expect(asked[asked.length - 1][2]).toBe(EXPLORER.doubleTap);
   settle(explorer);
   expect(explorer.view.zoom).toBeCloseTo(start.zoom * EXPLORER.doubleTap, 6);
-  expect(onScreen(explorer.view).x).toBeCloseTo(before.x, 6);
+  expect(onScreen(explorer.view).x).toBeCloseTo(0, 6);
+  expect(onScreen(explorer.view).y).toBeCloseTo(0, 6);
   // Stopped: back to the middle, as before.
   stop();
   explorer.showAll(); settle(explorer);

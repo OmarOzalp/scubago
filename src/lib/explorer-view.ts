@@ -130,8 +130,9 @@ export function islandShown(water: ShownWater, placeX: number, placeZ: number, y
 }
 
 /**
- * Where a zoom by `factor` goes instead of a spot on the water (the middle of the screen for a zoom button, the spot double-tapped), or null for
- * the spot itself: world units, at the water's level (where a point is seen on screen). The scene answers it (sanctuary-scene.tsx, with lifeNear).
+ * Where a zoom in by `factor` heads instead of a spot on the water (the middle of the screen for the + button, the spot double-tapped): the
+ * point to bring to the middle of the screen, world units, at the water's level (where a point is seen on screen); or null to zoom about the spot
+ * itself. The scene answers it (sanctuary-scene.tsx, with lifeNear).
  */
 export type LifeNear = (x: number, z: number, shown: ShownWater, factor: number) => { x: number; z: number } | null;
 
@@ -139,12 +140,11 @@ export type LifeNear = (x: number, z: number, shown: ShownWater, factor: number)
 const wholly = (a: { x: number; z: number; r: number }, cx: number, cz: number, hx: number, hz: number) => Math.abs(a.x - cx) + a.r <= hx && Math.abs(a.z - cz) + a.r <= hz;
 
 /**
- * Life near a spot (x, z) that is over an island's dry land, for a zoom by `factor` to head for rather than the palms: an animal wholly on
- * screen to zoom about (`animals`: where each drawn now is seen, at the water's level, and how far its body reaches), the one that keeps the
- * most of them wholly on screen once zoomed (it stays where it is on screen and the rest draws in toward it), the nearest the spot of those
- * that keep as many; or, with none on screen, the reef's edge nearest the spot (out from the island's middle through it, to EXPLORER.ring off
- * the shore). Null over the water: a zoom there stays where it is. `islands`: each island's middle and its dry land (the distance to its shore,
- * below 0 on land, world units).
+ * Life near a spot (x, z) that is over an island's dry land, for a zoom in by `factor` to head for rather than the palms: an animal wholly on
+ * screen to bring to the middle (`animals`: where each drawn now is seen, at the water's level, and how far its body reaches), the one whose
+ * view once zoomed has the most of them wholly in it, the nearest the spot of those that have as many; or, with none on screen, the reef's edge
+ * nearest the spot (out from the island's middle through it, to EXPLORER.ring off the shore). Null over the water: a zoom there goes where it
+ * is asked. `islands`: each island's middle and its dry land (the distance to its shore, below 0 on land, world units).
  */
 export function lifeNear(x: number, z: number, shown: ShownWater, islands: readonly { x: number; z: number; land: (x: number, z: number) => number }[],
   animals: readonly { x: number; z: number; r: number }[], factor = EXPLORER.step): { x: number; z: number } | null {
@@ -155,9 +155,8 @@ export function lifeNear(x: number, z: number, shown: ShownWater, islands: reado
   const hx = shown.halfX / factor, hz = shown.halfZ / factor;
   for (const p of animals) {
     if (!wholly(p, shown.x, shown.z, shown.halfX, shown.halfZ)) continue;
-    const cx = p.x + (shown.x - p.x) / factor, cz = p.z + (shown.z - p.z) / factor;
     let kept = 0;
-    for (const a of animals) if (wholly(a, cx, cz, hx, hz)) kept++;
+    for (const a of animals) if (wholly(a, p.x, p.z, hx, hz)) kept++;
     const d = Math.hypot(p.x - x, p.z - z);
     if (kept > most || (kept === most && d < best)) { most = kept; best = d; pick = p; }
   }
@@ -410,13 +409,16 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   let life: LifeNear | null = null;
   const shown: ShownWater = { x: 0, z: 0, halfX: 0, halfZ: 0 };
   /**
-   * The point to zoom about (screen points from the middle of `from`) for a spot there: the spot itself, or, over an island's dry land, the
-   * life near it (the nearest animal on screen, or the reef's edge). Never while a finger is down: it is the fingers' zoom then.
+   * The point to zoom in by `factor` about (screen points from the middle of `from`) for a spot there: the spot itself, or, over an island's
+   * dry land, the one that brings the life near it (lookForLife) to the middle of the screen: a point on screen at `a` comes to the middle
+   * zoomed in by `factor` about `a` x factor / (factor - 1). Not zooming out, and never while a finger is down: it is the fingers' zoom then.
    */
   const aim = (from: ExplorerView, factor: number, fx: number, fy: number): readonly [number, number] => {
-    if (!life || fingers.length > 0) return [fx, fy];
+    if (!life || fingers.length > 0 || factor <= 1) return [fx, fy];
     const k = EXPLORER.depthStretch, spot = life(from.x + fx / from.zoom, from.z + fy * k / from.zoom, shownWater(frame, from, shown), factor);
-    return spot ? [(spot.x - from.x) * from.zoom, (spot.z - from.z) * from.zoom / k] : [fx, fy];
+    if (!spot) return [fx, fy];
+    const toward = factor / (factor - 1);
+    return [(spot.x - from.x) * from.zoom * toward, (spot.z - from.z) * from.zoom / k * toward];
   };
   // The island the view is over (nearest its middle), told to `near` listeners when it changes.
   let over = nearestIsland(frame, view);
