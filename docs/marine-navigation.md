@@ -443,7 +443,7 @@ went down. The dive itself is `src/lib/ocean-depth.ts`; deciding, judging and br
   spreads an island's sound-outs round the two; as its cycle begins a group decides (`decideSound`, on the steps, so the same at
   any frame rate) and never sounds out within 2 s of another group's sound-out decided before it, in the scene's first 30 s, or
   while arriving or leaving (`SOUNDING`). Below a pass's depth it eases to half its cruise, so it comes back up within about 2.5
-  units of where it went down (1.5 to 2.4 in the sims, against 4 to 8 for the old dives). A pod's members go down 1.2 s apart
+  units of where it went down (1.5 to 2.4 in the sims, against 4 to 8 for the old dives). A pod's members go down 1.4 s apart
   (`DIVE_STAGGER`), so no more than two of them go out of sight, or come back, in any two seconds.
 - **Breaths.** An air-breather's breaths keep time with its dive cycle (`breathCycle`, `BREATHS`): as many a cycle as fit `every`
   apart (one at least), the first 2 s into it, those that would meet a pass or a sound-out skipped. A sounder's last breath before
@@ -537,7 +537,7 @@ member has its own tail phase and depth (`depthSpread`).
 - **Breathing.** Members breathe one after another, `stagger` seconds apart (2.4 s for
   dolphins), those before a sound-out too, and a third member now and then stays under for a
   breath (`skip`).
-- **Dives.** The group passes deep and sounds out on its leader's cycle, each member 1.2 s
+- **Dives.** The group passes deep and sounds out on its leader's cycle, each member 1.4 s
   after the one before (`DIVE_STAGGER`), so a pod sinks one by one and never three of it go out
   of sight within two seconds.
 

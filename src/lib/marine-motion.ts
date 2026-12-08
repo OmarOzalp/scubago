@@ -666,7 +666,7 @@ const SURFACE = OCEAN.surfaceLevel - SWIM_LEVEL;
  * Seconds each member of a group dives after the one before it: enough that a pod sounding out never has three of its members go out of
  * sight, or come back, within two seconds of each other.
  */
-const DIVE_STAGGER = 1.2;
+const DIVE_STAGGER = 1.4;
 /**
  * Sound-outs (Movement.sounds): none in a scene's first `first` seconds on show, and none within `gap` seconds of another group's; down
  * past a deep pass's depth, a sounder slows to `slow` of its cruise (so it comes up near where it went down).
