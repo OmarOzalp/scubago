@@ -24,6 +24,7 @@ import {
   Tag,
   TextField,
 } from '@/components/ui';
+import { Grid } from '@/components/ui/grid';
 import { Colors, Radius, Space, TypeScale, type TypeName } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CATALOG_BY_ID } from '@/lib/catalog';
@@ -176,8 +177,19 @@ export default function DesignGallery() {
           </Card>
           <Card onPress={() => {}} accessibilityLabel="A card you can tap">
             <Text style={[TypeScale.bodyStrong, { color: theme.text }]}>A card you can tap</Text>
-            <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>Scales to 0.98 while pressed.</Text>
+            <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>Scales to 0.98 while pressed; on the web it lifts under the mouse.</Text>
           </Card>
+        </Section>
+
+        <Section title="Grid">
+          <Grid columns={{ compact: 1, medium: 2, wide: 3 }}>
+            {['One', 'Two', 'Three'].map((n) => (
+              <Card key={n}>
+                <Text style={[TypeScale.bodyStrong, { color: theme.text }]}>{n}</Text>
+                <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>One across on a phone, two at medium, three at wide.</Text>
+              </Card>
+            ))}
+          </Grid>
         </Section>
 
         <Section title="Lists" action={{ label: 'See all', onPress: () => {} }}>

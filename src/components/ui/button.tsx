@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { usePressScale } from '@/components/ui/press';
+import { isHovered, usePressScale } from '@/components/ui/press';
 import { continuous } from '@/components/ui/surface';
 import { OnFill, Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
@@ -50,11 +50,13 @@ export function Button({ title, onPress, variant = 'primary', size = 'lg', icon,
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       aria-disabled={inactive}
-      style={({ pressed }) => [
+      style={(state) => [
         styles.button,
         { minHeight: size === 'lg' ? Size.buttonLg : Size.buttonMd, backgroundColor: fill, opacity: disabled ? 0.4 : 1 },
         (variant === 'plain' || variant === 'quiet' || variant === 'destructivePlain') && styles.plain,
-        scale(pressed && !inactive),
+        // Under the mouse (web): a filled button deepens a shade; a plain one gets a soft fill of its colour.
+        isHovered(state) && !inactive && (fill === 'transparent' ? { backgroundColor: variant === 'destructivePlain' ? theme.dangerSoft : theme.lagoonSoft } : styles.hover),
+        scale(state.pressed && !inactive),
         style,
       ]}>
       <View style={styles.row}>
@@ -96,6 +98,9 @@ const styles = StyleSheet.create({
   plain: {
     paddingHorizontal: Space.s3,
   },
+  hover: {
+    filter: 'brightness(0.94)',
+  } as ViewStyle,
   row: {
     flexDirection: 'row',
     alignItems: 'center',

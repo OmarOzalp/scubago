@@ -35,6 +35,7 @@ let mockKept = null;
 jest.mock('../home-start', () => ({ ...jest.requireActual('../home-start'), useHomeScene: () => mockKept, rememberHomeScene: jest.fn(), rememberHomePicture: jest.fn(), rememberExplorerPicture: jest.fn() }));
 jest.mock('../three/tuna-school-mesh', () => ({ TunaSchoolMesh: () => <school /> }));
 jest.mock('../three/marine-splashes', () => ({ MarineSplashes: () => null }));
+jest.mock('../three/marine-shadows', () => ({ MarineShadows: () => null }));
 jest.mock('../three/reef-rocks', () => ({ ReefRocks: () => null }));
 jest.mock('../three/reef-anemone', () => ({ ReefAnemones: () => null }));
 jest.mock('../three/tap-target', () => ({ TAP_SLOP: 8 }));

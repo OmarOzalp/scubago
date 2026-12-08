@@ -13,6 +13,7 @@ import { cardFileName } from '@/components/share/card-spec';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { CATALOG_BY_ID, speciesForSighting } from '@/lib/catalog';
+import { DEMO_DIVER_ID, isDemoLogRow } from '@/lib/demo-log';
 import { releaseSnapshot } from '@/lib/scene-snapshot';
 import type { Dive, DiveSite, Sighting, Species } from '@/lib/types';
 
@@ -94,7 +95,8 @@ export function ShareDiscoveryButton({
   );
   const choice = usePrivateChoice(kept, shared === null);
   const data = (choice.include ? withPrivate : shared) ?? shared ?? withPrivate;
-  if (!data) return null;
+  // The demo log (src/lib/demo-log.ts) is nobody's: nothing of it is offered as a card to share.
+  if (!data || ownerId === DEMO_DIVER_ID) return null;
   return (
     <>
       <Button
@@ -154,6 +156,7 @@ export function ShareDiveButton({
     choice.reset();
     setOpen(true);
   };
+  if (isDemoLogRow(dive)) return null;
   return (
     <>
       {variant === 'header' ? (
@@ -259,7 +262,7 @@ export function ShareArchipelagoButton({
   }, []);
 
   const data = (choice.include ? withPrivate : shared) ?? shared ?? withPrivate;
-  if (!data) return null;
+  if (!data || ownerId === DEMO_DIVER_ID) return null;
   return (
     <>
       <IconButton icon="share" accessibilityLabel="Share your archipelago" accessibilityHint="Shows a picture of your islands to share" onPress={show} />

@@ -223,7 +223,7 @@ export function buildBatfish() {
   });
 
   // Eyes: a gold-brown iris and black pupil, set in the dark band; a small mouth low on the steep face.
-  ctx.eyes({ s: .122, theta: 1.34, radius: .035, color: EYE, sink: .45 });
+  ctx.eyes({ s: .122, theta: 1.34, radius: .035, color: EYE, sink: .45, glint: false });
   ctx.eyes({ s: .119, theta: 1.32, radius: .015, color: PUPIL, sink: -.1 });
   for (const side of [1, -1]) {
     const line = Array.from({ length: 5 }, (_, i) => [.004 + .028 * i / 4, side * (1.8 + .14 * i / 4)] as const);

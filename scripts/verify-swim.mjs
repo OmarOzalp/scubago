@@ -4,16 +4,26 @@
  * had some part of a body below the seabed or inside the island, per island and level and per species. The jest
  * test (src/lib/__tests__/swim-depth.test.ts) runs the same measure coarsely; this is the exhaustive one.
  *
- *   npm run verify:swim -- [--seconds 120] [--islands reef,kelp] [--levels 1,6] [--seeds 2] [--every .5] [--one-by-one] [--json out.json]
+ *   npm run verify:swim -- [--seconds 120] [--islands reef,kelp] [--levels 1,6] [--seeds 2] [--every .5] [--one-by-one] [--cadence 30] [--json out.json]
+ *
+ * The swimming steps at the rate the picture is drawn (quality-governor.ts `swimCadence`): 60 times a second under a finger and on a canvas
+ * drawn at every refresh, 30 at rest on a paced canvas, and 20 on an island off focus on a phone short of JavaScript time. Each must clip
+ * nothing: run the sweep at all three, `--cadence 60` (the default), 30 and 20 (or SWIM_CADENCE=30, SWIM_CADENCE=20).
  *
  * Besides clipping it reports where the animals swim (height over the drawn seabed and depth under the calm surface, by how they live
  * in the water: bottom, reef, open, the school's tuna), how many samples had a body too big for the water it was in ("stranded": more
  * of its back out of the water than is natural), and how many were outside what the camera shows ("unseen"), both after the first few seconds, while the animals swim out from where they start.
  * Exits 1 if anything clipped. Run with tsx (it resolves the app's path aliases); a full sweep takes several minutes,
  * so split it by island or level to use more than one core.
+ *
+ * `--scene explorer` (or SWIM_SCENE=explorer) sweeps the explorer's swimming instead of Home's card: each island among the archipelago's
+ * other four, over their bank and open sea's floor, with the explorer's own frame (explorerFrameZ), its camera centred on the island and
+ * what a phone's screen (390 x 844) shows of it as it opens there (the view arrivals and "unseen" are judged against). The other islands'
+ * land and the bank's cays and rocks count as land: no body may swim over them. Run it at all three cadences too.
  */
 import { writeFileSync } from 'node:fs';
-import { clearFailures, surveyScene, swimScenes } from '../src/test-support/swim-clearance.ts';
+import { archipelago, clearFailures, surveyScene, swimScenes } from '../src/test-support/swim-clearance.ts';
+import { explorerFrameZ, islandShown, islandView, shownWater } from '../src/lib/explorer-view.ts';
 
 const ISLANDS = ['reef', 'kelp', 'volcanic', 'mangrove', 'wreck'];
 const args = new Map();
@@ -22,24 +32,40 @@ for (let i = 2; i < process.argv.length; i++) {
   if (name.startsWith('--')) args.set(name.slice(2), process.argv[i + 1]?.startsWith('--') || i + 1 >= process.argv.length ? 'true' : process.argv[++i]);
 }
 const seconds = Number(args.get('seconds') ?? 120), every = Number(args.get('every') ?? .5), seeds = Number(args.get('seeds') ?? 1);
+// (the simulation's steps a second: swim-clearance.ts hands SWIM_CADENCE to every motion it makes)
+const CADENCES = [60, 30, 20];
+const cadence = Number(args.get('cadence') ?? process.env.SWIM_CADENCE ?? 60);
+if (!CADENCES.includes(cadence)) throw new Error(`unknown cadence ${cadence} (${CADENCES.join(', ')} steps a second)`);
+process.env.SWIM_CADENCE = String(cadence);
 // --one-by-one: nobody on the island to start with, each species joining in its own turn (as the scene's steps bring them in), not all at once.
 const oneByOne = args.get('one-by-one') === 'true';
 const islands = (args.get('islands') ?? ISLANDS.join(',')).split(',');
 const levels = (args.get('levels') ?? '1,2,3,4,5,6').split(',').map(Number);
 for (const island of islands) if (!ISLANDS.includes(island)) throw new Error(`unknown island ${island} (${ISLANDS.join(', ')})`);
+const SCENES = ['home', 'explorer'];
+const sceneKind = args.get('scene') ?? process.env.SWIM_SCENE ?? 'home';
+if (!SCENES.includes(sceneKind)) throw new Error(`unknown scene ${sceneKind} (${SCENES.join(', ')})`);
+/** The explorer's options for an island at a level: among the others, its own frame, centred, and what a phone's screen shows as it opens there. */
+function explorerScene(shape, level) {
+  const among = archipelago(shape), place = among.islands[among.index];
+  const phone = { width: 390, height: 844, level, islands: among.islands.map((island) => [island.x, island.z]) };
+  const water = shownWater(phone, islandView(phone, place.x, place.z)), seen = { x: 0, top: 0, bottom: 0, cx: 0 };
+  return { explorer: true, frameZ: explorerFrameZ(level), focus: 0, view: (y) => islandShown(water, place.x, place.z, y, seen) };
+}
 
 const f = (n) => n.toFixed(2), pct = (n, of) => `${(100 * n / of).toFixed(0)}%`;
 
 const result = {};
 let clips = 0, onLand = 0, failures = [];
 const started = performance.now();
+console.log(`swimming at ${cadence} steps a second${cadence === 60 ? '' : ' (SWIM_CADENCE)'}${sceneKind === 'explorer' ? ', in the explorer (among the other islands, its own frame and view; their land and the bank\'s cays and rocks count as land)' : ''}`);
 for (const shape of islands) {
   for (const level of levels) {
     const key = `${shape}:${level}`, merged = (result[key] = {});
     const t0 = performance.now();
     for (let seed = 0; seed < seeds; seed++) {
       swimScenes().forEach((scene, c) => {
-        const surveys = surveyScene({ shape, level, models: scene.models, species: scene.species, seed: c + 8 * seed, school: c === 0, oneByOne }, seconds, every);
+        const surveys = surveyScene({ shape, level, models: scene.models, species: scene.species, seed: c + 8 * seed, school: c === 0, oneByOne, ...(sceneKind === 'explorer' ? explorerScene(shape, level) : {}) }, seconds, every);
         failures.push(...clearFailures(surveys, `${key} seed ${seed}`));
         // (one scene per model, so a second seed's scene of the same models adds to the first's)
         for (const [name, s] of Object.entries(surveys)) {
@@ -72,7 +98,7 @@ for (const shape of islands) {
     console.log(`    swims (10/50/90th percentile) ${Object.entries(bands).map(([band, b]) => `${band}: ${b.above.map((v) => f(v / b.n)).join('/')} above the seabed, ${b.below.map((v) => f(v / b.n)).join('/')} below the surface`).join('  |  ')}`);
   }
 }
-console.log(`\n${clips} samples clipped, ${onLand} on land, over ${islands.length} island(s) and ${levels.length} level(s) in ${((performance.now() - started) / 1000).toFixed(0)} s`);
+console.log(`\n${clips} samples clipped, ${onLand} on land, over ${islands.length} island(s) and ${levels.length} level(s) at ${cadence} steps a second${sceneKind === 'explorer' ? ' in the explorer' : ''} in ${((performance.now() - started) / 1000).toFixed(0)} s`);
 if (args.has('json')) writeFileSync(args.get('json'), JSON.stringify(result, null, 1));
 if (failures.length) {
   console.log(`\n${failures.length} problem(s):\n${failures.slice(0, 40).join('\n')}${failures.length > 40 ? `\n... and ${failures.length - 40} more` : ''}`);

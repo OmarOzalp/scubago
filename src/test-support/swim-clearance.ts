@@ -1,8 +1,9 @@
 import { ISLAND_PLACES, ISLANDS } from '@/lib/archipelago';
-import { shapeFor, shorePolygons, shoreDistance, type IslandShape } from '@/lib/island-outline';
+import { archipelagoBank } from '@/lib/banks';
+import { islandReach, islandScale, shapeFor, shorePolygons, shoreDistance, type IslandShape } from '@/lib/island-outline';
 import { GROUP_STYLES } from '@/lib/marine-groups';
 import { hullBottom, hullOf, hullTop, marginOf, POKE, stanceOf, type Hull } from '@/lib/marine-bodies';
-import { createMarineMotion, MOVEMENT, type MarineMember } from '@/lib/marine-motion';
+import { createMarineMotion, MOVEMENT, type MarineMember, type ShownView } from '@/lib/marine-motion';
 import { isReefModel } from '@/lib/reef-life';
 import { createSeabed, SURFACE_Y, type OceanIsland, type Seabed } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
@@ -23,8 +24,16 @@ export type SurveyScene = {
   shape: IslandShape; level: number; models: readonly MarineModel[]; seed?: number; school?: boolean;
   /** The species ids of the models (a family's model may be a nurse shark or a guitarfish: how it lives in the water follows them). */
   species?: readonly (string | undefined)[];
-  /** Swim among the archipelago's other islands, as in the explorer (its bank and open sea's floor), not alone as on Home: how far its water reaches (true: as far as a phone sees). */
+  /**
+   * Swim among the archipelago's other islands, as in the explorer (its bank and open sea's floor), not alone as on Home: how far its water reaches (true: as far as a
+   * phone sees). The other islands' dry land and the bank's cays and rocks count as land too: no body may swim over them.
+   */
   explorer?: boolean | WaterExtent;
+  /**
+   * The explorer's options for the motion (createMarineMotion's): its frame's height (`frameZ`, explorerFrameZ), where its camera looks along z (`focus`), and what it
+   * shows (`view`: the island's own frame, at a height), which is also what `unseen` is judged against. Unless given, the card's.
+   */
+  frameZ?: number; focus?: number; view?: (y: number) => ShownView;
   /** A new level to move to, and when (s): the island grows under the animals. */
   grow?: { level: number; at: number };
   /** The island starts with nobody on it and each species joins in its own turn, placed at once, as the scene's steps bring them in (staging.tsx). */
@@ -41,13 +50,13 @@ export type Survey = {
   grazed: number;
   /** The least room between its lowest point and the seabed, over all samples (units; negative when clipped). */
   leastRoom: number;
-  /** Samples with a part of the body inside the island's dry land. */
+  /** Samples with a part of the body inside the island's dry land (in the explorer, any island's, or a cay or rock of the bank). */
   onLand: number;
   /** The samples after the first `SETTLE` seconds, when the animals have swum out from where they started: what `stranded` and `unseen` are counted among. */
   settled: number;
   /** Samples (of the settled ones) where the water was too shallow for its body (its lowest point over the bottom would be above where all but the top fifth of its back must be under the surface): it swims with more of its back out of the water than is natural. */
   stranded: number;
-  /** Samples (of the settled ones) of a body drawn (not faded out on a dive) outside what the camera shows at its depth, on a phone's canvas (`ASPECT`). */
+  /** Samples (of the settled ones) of a body drawn (not faded out on a dive) outside what the camera shows at its depth, on a phone's canvas (`ASPECT`; or the explorer's `view`). */
   unseen: number;
   /** The animals' middle above the bottom under it ("above": height over the drawn seabed), and below the calm surface ("below": depth under it) (units), at the 10th, 50th and 90th percentile. */
   above: [number, number, number]; below: [number, number, number];
@@ -96,6 +105,29 @@ export function drawnSeabed(level: number, shape: IslandShape, among?: { islands
   return createSeabed(level, shape, among).exact;
 }
 
+/**
+ * The dry land a body of an island's animals must never be over, in that island's own frame: its own island's at a level, and, swimming among
+ * the archipelago's other islands (`among`), theirs and the bank's cays (their dry sand) and rocks. Below 0 inside land.
+ */
+export function landAt(level: number, shape: IslandShape, among?: { islands: readonly OceanIsland[]; index: number }) {
+  const own = shorePolygons(level, 24, shape);
+  if (!among || among.islands.length < 2) return (x: number, z: number) => shoreDistance(own, x, z);
+  const here = among.islands[among.index];
+  // (each other island looked at only near it: its outline's reach, grown with the level, and some to spare)
+  const others = among.islands.filter((_, i) => i !== among.index).map((island) => {
+    const shoreShape = shapeFor(island.habitat);
+    return { dx: island.x - here.x, dz: island.z - here.z, land: shorePolygons(level, 24, shoreShape), reach: islandReach(shoreShape) * islandScale(level) + 2 };
+  });
+  const bank = archipelagoBank(among.islands)!;
+  const specks = [...bank.cays.map((cay) => ({ x: cay.x - here.x, z: cay.z - here.z, r: cay.radius })), ...bank.rocks.map((rock) => ({ x: rock.x - here.x, z: rock.z - here.z, r: rock.size }))];
+  return (x: number, z: number) => {
+    let d = shoreDistance(own, x, z);
+    for (const o of others) if (Math.abs(x - o.dx) < o.reach && Math.abs(z - o.dz) < o.reach) d = Math.min(d, shoreDistance(o.land, x - o.dx, z - o.dz));
+    for (const s of specks) d = Math.min(d, Math.hypot(x - s.x, z - s.z) - s.r);
+    return d;
+  };
+}
+
 /** Seconds a scene runs before `stranded` and `unseen` are counted: the animals start in the first water that is clear of the shallows, and swim out from there. */
 export const SETTLE = 8;
 /** What the camera's canvas is judged at: a phone's Home card, a little wider than tall (the arrival tests' too). */
@@ -109,10 +141,11 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
   const world = scene.explorer ? archipelago(scene.shape, scene.explorer === true ? undefined : scene.explorer) : undefined;
   // (SWIM_CADENCE=30: the swimming at half the steps a second, the quality governor's lever for a phone short of JavaScript time)
   const cadence = Number(process.env.SWIM_CADENCE) || undefined;
-  const motion = createMarineMotion(scene.oneByOne ? [] : members, scene.level, { shape: scene.shape, seed: scene.seed ?? 0, school: scene.school ?? false, world, cadence });
+  const explorerOptions = { ...(scene.frameZ === undefined ? {} : { frameZ: scene.frameZ }), ...(scene.focus === undefined ? {} : { focus: scene.focus }), ...(scene.view ? { view: scene.view } : {}) };
+  const motion = createMarineMotion(scene.oneByOne ? [] : members, scene.level, { shape: scene.shape, seed: scene.seed ?? 0, school: scene.school ?? false, world, cadence, ...explorerOptions });
   if (scene.oneByOne) for (const member of members) motion.add(member, { instant: true });
   // What the animals steer by, and the drawing it is judged against (the same island, level and neighbors).
-  let land = shorePolygons(scene.level, 24, scene.shape), seabed: Seabed = createSeabed(scene.level, scene.shape, world), drawn = drawnSeabed(scene.level, scene.shape, world);
+  let land = landAt(scene.level, scene.shape, world), seabed: Seabed = createSeabed(scene.level, scene.shape, world), drawn = drawnSeabed(scene.level, scene.shape, world);
   const raw: Record<string, { s: Survey; above: number[]; below: number[] }> = {};
   const entry = (name: string, kind: Survey['kind']) => raw[name] ??= {
     s: { kind, samples: 0, clipped: 0, clippedSeen: 0, worst: 0, grazed: 0, leastRoom: Infinity, onLand: 0, settled: 0, stranded: 0, unseen: 0, above: [0, 0, 0], below: [0, 0, 0], jump: 0, tilt: 0 }, above: [], below: [],
@@ -133,12 +166,14 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
     if (!reefAnimal && seen && room < marginOf(hull) / 2) { s.grazed++; s.grazeWhere ??= `${name} at (${x.toFixed(2)}, ${z.toFixed(2)}) t=${at.toFixed(1)}s: ${room.toFixed(3)} above the bottom (half its margin is ${(marginOf(hull) / 2).toFixed(3)}), y ${y.toFixed(2)}, pitch ${pitch.toFixed(2)}, roll ${roll.toFixed(2)}`; }
     // Any of the points of its hull inside the island's dry land (what is out of sight in a den aside).
     let inside = false;
-    for (let i = 0; i < 7; i++) if (!(hidden & (1 << i)) && shoreDistance(land, points[i * 3], points[i * 3 + 2]) < 0) inside = true;
+    for (let i = 0; i < 7; i++) if (!(hidden & (1 << i)) && land(points[i * 3], points[i * 3 + 2]) < 0) inside = true;
     if (inside) { s.onLand++; s.landWhere ??= `${name} at (${x.toFixed(2)}, ${z.toFixed(2)}) t=${at.toFixed(1)}s`; }
     if (at >= SETTLE) s.settled++;
     if (shallow && at >= SETTLE) s.stranded++;
-    const view = viewBounds(y, oceanScale(level), ASPECT);
-    if (seen && at >= SETTLE && (Math.abs(x) > view.x || z < view.top || z > view.bottom)) s.unseen++;
+    if (seen && at >= SETTLE) {
+      if (scene.view) { const v = scene.view(y); if (Math.abs(x - (v.cx ?? 0)) > v.x || z < v.top || z > v.bottom) s.unseen++; }
+      else { const view = viewBounds(y, oceanScale(level), ASPECT); if (Math.abs(x) > view.x || z < view.top || z > view.bottom) s.unseen++; }
+    }
     e.above.push(y - drawn(x, z));
     e.below.push(SURFACE_Y - y);
   };
@@ -154,7 +189,7 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
     if (scene.grow && step === Math.round(scene.grow.at * 60)) {
       motion.setLevel(scene.grow.level);
       level = scene.grow.level;
-      land = shorePolygons(scene.grow.level, 24, scene.shape);
+      land = landAt(scene.grow.level, scene.shape, world);
       seabed = createSeabed(scene.grow.level, scene.shape, world);
       drawn = drawnSeabed(scene.grow.level, scene.shape, world);
     }

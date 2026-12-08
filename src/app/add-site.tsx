@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
+import { DemoGate } from '@/components/demo/leave-demo-first';
 import { Space } from '@/constants/theme';
 import { DISMISS_ON_DRAG } from '@/hooks/use-keyboard';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,7 +24,11 @@ function startingCoordinates(lat?: string, lng?: string): string {
   return `${Number(a.toFixed(5))}, ${Number(b.toFixed(5))}`;
 }
 
-export default function AddSiteScreen() {
+export default function AddSiteRoute() {
+  return <DemoGate purpose="change"><AddSiteScreen /></DemoGate>;
+}
+
+function AddSiteScreen() {
   /** `then=log`: opened from the log screen, which carries on with the new site. `name` pre-fills a search. */
   const params = useLocalSearchParams<{ lat?: string; lng?: string; then?: string; name?: string }>();
   const addSite = useAppStore((s) => s.addSite);

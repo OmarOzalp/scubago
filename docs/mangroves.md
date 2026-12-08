@@ -38,6 +38,10 @@ the Kelp Forest's and the Volcanic Pinnacle's coasts (`coast-geometry.ts`):
   egrets wade off its tip.
 - From level 5 the islets (`islets()` in island-outline.ts) rise as clumps of red mangroves on their
   roots.
+- **The wind.** The canopy sways in gusts that roll across the island (`MANGROVE_WIND`,
+  `coast-material.ts`: docs/ambient-life.md). The band starts a little under the lowest crowns
+  (`TOP` + 0.2), so the mud, the prop roots, the boardwalk and the egrets stand still. The canopy is
+  dense, so it sways a little less than the palms elsewhere (0.016 units at most).
 
 ## The seagrass
 
@@ -52,6 +56,10 @@ dark green at the root to sunlit at the tip, a few dry and yellowed. They sway w
 wave travelling through the meadow, more toward their tips, on the island's water clock, so they
 still when the scene does; under the water they take the depth tint and haze like the animals.
 Lite quality keeps fewer tufts (`tufts.lite`) with fewer blades.
+
+Once a species swims at the island, clouds of silversides and yellow-tailed snappers mill in the
+shallows just off the roots. Where the water there is too shallow for them, a cloud sits a little
+farther out. They scatter for an open-water animal swimming through (docs/ambient-life.md).
 
 ## The water
 

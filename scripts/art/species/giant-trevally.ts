@@ -137,7 +137,7 @@ export function buildGiantTrevally() {
 
   // The large eye: a pale gold iris round a black pupil, set low on the cheek of the steep head.
   const eyeS = .105, eyeY = -.004;
-  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .03, color: IRIS, sink: .3 });
+  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .03, color: IRIS, sink: .3, glint: false });
   ctx.eyes({ s: eyeS - .001, theta: angle(eyeS, eyeY), radius: .0165, color: PUPIL, sink: -.15 });
   for (const side of [1, -1]) {
     const flank = (s: number, y: number) => [s, side * angle(s, y)] as const;

@@ -1,5 +1,6 @@
-import { expect, jest, test } from '@jest/globals';
+import { describe, expect, jest, test } from '@jest/globals';
 import type { Object3D } from 'three';
+import { ANIMAL_LOOK, animalGrade, animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../three/animal-shading';
 import { standardizeVertexColors } from '../three/marine-colors';
 
 // Three 0.186's ESM entry is outside this Expo Jest transform: a BufferAttribute that keeps its array, item size and normalized flag stands in for it.
@@ -68,4 +69,66 @@ test('a geometry shared by several meshes is converted once, and things that are
   const spy = jest.spyOn(shared.geometry, 'setAttribute');
   standardizeVertexColors(rootOf(shared, again as unknown as ReturnType<typeof mesh>));
   expect(spy).toHaveBeenCalledTimes(1);
+});
+
+// The grade each model takes in the water (animal-shading.ts): a grade only, never a recolour, and the one its look says it has.
+describe('a model\'s grade in the water', () => {
+  const GREYS = ['shark', 'grey-reef-shark', 'blacktip-reef-shark', 'humpback-whale', 'orca'] as const;
+  const SLATES = ['oceanic-whitetip', 'great-white-shark', 'tiger-shark', 'scalloped-hammerhead', 'bull-shark'] as const;
+  const DARKS = ['manta', 'reef-manta', 'oceanic-manta', 'sperm-whale'] as const;
+  const COLOURFUL = ['garibaldi', 'clownfish', 'king-angelfish', 'reef-fish', 'lionfish', 'green-turtle', 'hawksbill-turtle'] as const;
+  const PLAIN = ['bottlenose-dolphin', 'day-octopus', 'mola-mola', 'giant-moray'] as const;
+
+  test('grey and slate sharks and the whales take contrast and light, never more colour', () => {
+    for (const model of [...GREYS, ...SLATES, ...DARKS]) {
+      const [saturation, contrast, brightness] = animalGrade(model);
+      expect(saturation).toBe(1);
+      expect(contrast).toBeGreaterThanOrEqual(1.1);
+      expect(contrast).toBeLessThanOrEqual(1.3);
+      expect(brightness).toBeGreaterThan(1.05);
+      expect(brightness).toBeLessThanOrEqual(1.5);
+    }
+    // The slate-backed sharks, no paler than the deep water, take the most light; the paler grey ones less.
+    for (const slate of SLATES) for (const grey of GREYS) expect(animalGrade(slate)[2]).toBeGreaterThan(animalGrade(grey)[2]);
+  });
+
+  test('the colourful fish and turtles take a little more of their own colour and less of the water\'s, no more light', () => {
+    for (const model of COLOURFUL) {
+      const [saturation, contrast, brightness, water] = animalGrade(model);
+      expect(saturation).toBeGreaterThanOrEqual(1.1);
+      expect(saturation).toBeLessThanOrEqual(1.25);
+      expect(contrast).toBe(1);
+      expect(brightness).toBe(1);
+      expect(water).toBeGreaterThanOrEqual(.5);
+      expect(water).toBeLessThan(1);
+    }
+  });
+
+  test('the whale shark, its back as dark as the deep water, takes the most light, its spots no more apart; the grey ones all of the water\'s tint', () => {
+    const [saturation, contrast, brightness, water] = animalGrade('whale-shark');
+    expect(saturation).toBe(1);
+    expect(contrast).toBeGreaterThanOrEqual(1);
+    expect(contrast).toBeLessThanOrEqual(1.1);
+    for (const model of [...GREYS, ...SLATES, ...DARKS]) expect(brightness).toBeGreaterThan(animalGrade(model)[2]);
+    expect(brightness).toBeLessThanOrEqual(3);
+    for (const model of [...GREYS, ...SLATES, ...DARKS, 'whale-shark'] as const) expect(animalGrade(model)[3]).toBe(1);
+    expect(water).toBe(1);
+  });
+
+  test('a model with nothing of its own, a prop and no model are drawn as painted', () => {
+    expect([...NO_GRADE]).toEqual([1, 1, 1, 1]);
+    for (const model of PLAIN) expect(animalGrade(model)).toBe(NO_GRADE);
+    expect(animalGrade()).toBe(NO_GRADE);
+    expect(gradeOf(PROP_LOOK)).toBe(NO_GRADE);
+    expect(gradeOf(ANIMAL_LOOK)).toBe(NO_GRADE);
+    expect(gradeOf(undefined)).toBe(NO_GRADE);
+  });
+
+  test('the look a model\'s material carries says whose grade it is', () => {
+    for (const model of [...GREYS, ...SLATES, ...DARKS, 'whale-shark', ...COLOURFUL, ...PLAIN] as const) {
+      expect(gradeOf(animalLook(model))).toBe(animalGrade(model));
+      // (made once: every material of the model carries the very same look)
+      expect(animalLook(model)).toBe(animalLook(model));
+    }
+  });
 });

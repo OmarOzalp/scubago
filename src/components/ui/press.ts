@@ -30,14 +30,23 @@ export function useReduceMotion(): boolean {
  * Motion.press (120 ms); on a phone the scale is set at once (it is 2%, too small to read as a jump).
  * Under Reduce Motion nothing scales. Never a "sink".
  */
-export function usePressScale(): (pressed: boolean) => ViewStyle {
+export function usePressScale(): (pressed: boolean, lift?: boolean) => ViewStyle {
   const reduced = useReduceMotion();
-  return (pressed) => {
+  return (pressed, lift = false) => {
     if (reduced) return {};
-    const scale: ViewStyle = { transform: [{ scale: pressed ? Motion.pressScale : 1 }] };
-    if (Platform.OS !== 'web') return scale;
-    return { ...scale, transitionProperty: 'transform, background-color', transitionDuration: `${Motion.press}ms`, transitionTimingFunction: EASE } as ViewStyle;
+    // A card under the mouse rises 2 (web only: `lift` is a hover); pressed, it settles back as it scales.
+    const scale: ViewStyle = { transform: [{ translateY: lift && !pressed ? -2 : 0 }, { scale: pressed ? Motion.pressScale : 1 }] };
+    if (Platform.OS !== 'web') return { transform: [{ scale: pressed ? Motion.pressScale : 1 }] };
+    return { ...scale, transitionProperty: 'transform, background-color, box-shadow, opacity', transitionDuration: `${Motion.standard}ms`, transitionTimingFunction: EASE } as ViewStyle;
   };
+}
+
+/**
+ * Whether a Pressable is under the mouse: the web only (react-native-web hands its style function
+ * `hovered`; a phone has no hover, and its state never says so).
+ */
+export function isHovered(state: { pressed: boolean; hovered?: boolean }): boolean {
+  return Platform.OS === 'web' && !!state.hovered;
 }
 
 /** Web only: background colour eases on press (rows); elsewhere it changes at once. */

@@ -2,7 +2,7 @@
 // real and substitute only its scene/material boundary (no renderer is needed).
 jest.mock('three', () => {
   class MeshStandardMaterial { constructor(values) { Object.assign(this, values); } dispose() {} }
-  class MeshLambertMaterial { constructor(values) { Object.assign(this, values); } }
+  class MeshLambertMaterial { userData = {}; constructor(values) { Object.assign(this, values); } }
   class Mesh { constructor(geometry, material) { this.material = material; } }
   class Group { children = []; add(mesh) { this.children.push(mesh); } traverse(visit) { this.children.forEach(visit); } }
   class SkinnedMesh extends Mesh { normalizeSkinWeights() { this.renormalized = true; } }
@@ -135,6 +135,9 @@ test('Lambert conversion retains vertex markings and transparent double-sided fi
   expect(mesh.material.side).toBe(THREE.DoubleSide);
   expect(mesh.material.alphaTest).toBe(.1);
   expect(mesh.material.depthWrite).toBe(false);
+  // The species' own light (animal-shading.ts): kept with the material, so the water's copy of it keeps it too.
+  expect(mesh.material.userData.animalLook).toEqual(require('@/components/home/three/animal-shading').animalLook('whale-shark'));
+  expect(mesh.material.customProgramCacheKey()).toBe('marine-animal-v1');
 });
 
 test('while models parse, the loader keeps their skin weights as stored, and renormalizes again after', async () => {

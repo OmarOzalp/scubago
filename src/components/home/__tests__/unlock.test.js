@@ -6,11 +6,15 @@ import { GrowthContext, ISLET_DEPTH, Unlock } from '../three/unlock';
 
 jest.mock('@react-three/fiber', () => ({ useFrame: jest.fn() }));
 
-let frames;
+let frames, subscribed;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  frames = [];
-  useFrame.mockImplementation((callback) => { frames.push(callback); });
+  frames = []; subscribed = 0;
+  // (each frame callback mounted counts as a subscription until its component unmounts, as fiber's own do)
+  useFrame.mockImplementation((callback) => {
+    frames.push(callback);
+    React.useEffect(() => { subscribed++; return () => { subscribed--; }; }, []);
+  });
 });
 /** Stand-ins for the three.js groups the renderer would create. */
 const groups = [];
@@ -97,4 +101,32 @@ test('while it rises the islet looks under water below the surface, and looks as
   expect(log).toEqual(['under', 'surfaced']);
   await act(async () => root.unmount());
   expect(log).toEqual(['under', 'surfaced']);
+});
+
+test('an unlock in place asks nothing of the frames: there from the start, or once it has risen', async () => {
+  groups.length = 0;
+  let root;
+  await act(async () => { root = create(islet(6), { createNodeMock }); });
+  expect(subscribed).toBe(0);
+  await act(async () => root.update(islet(4)));
+  await act(async () => root.update(islet(5)));
+  expect(subscribed).toBe(1);
+  for (let i = 0; i < 60 * 4; i++) tick(1 / 60);
+  await act(async () => {});
+  expect(subscribed).toBe(0);
+  expect(groups.at(-1).position.y).toBe(0);
+  expect(root.root.findAllByType('mesh')).toHaveLength(1);
+  await act(async () => root.unmount());
+});
+
+test('with reduced motion an unlock is in place at once and leaves the frames after the first', async () => {
+  groups.length = 0;
+  let root;
+  await act(async () => { root = create(islet(4, false), { createNodeMock }); });
+  await act(async () => root.update(islet(5, false)));
+  tick(1 / 60);
+  await act(async () => {});
+  expect(subscribed).toBe(0);
+  expect(groups.at(-1).position.y).toBe(0);
+  await act(async () => root.unmount());
 });

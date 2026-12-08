@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'r
 
 import { addSeen, knownSeen, loadSeen, seenKey, subscribeSeen } from '@/lib/badges-seen';
 import { earnedIds, newlyEarned, type BadgeResult } from '@/lib/rewards';
+import { DEMO_DIVER_ID } from '@/lib/demo-log';
 import { LOCAL_USER_ID, useAppStore } from '@/lib/store';
 
 /**
@@ -28,7 +29,7 @@ export function useNewBadges({ owner, badges, ready }: { owner: string; badges: 
   // Load this diver's record (once the log has loaded: an empty log has earned nothing yet). With no
   // record, what is earned is taken as seen only once the log is all here: for a signed-in diver,
   // once a sync has brought theirs down and finished.
-  const pulled = useAppStore((s) => owner === LOCAL_USER_ID || (s.pulledFor === owner && !s.syncing));
+  const pulled = useAppStore((s) => owner === LOCAL_USER_ID || owner === DEMO_DIVER_ID || (s.pulledFor === owner && !s.syncing));
   const known = ids !== null;
   useEffect(() => {
     if (!ready || known) return;

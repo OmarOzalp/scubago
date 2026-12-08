@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
+  ConfirmEmailError,
+  authLinkFromUrl,
   createAccount,
   credentialsProblem,
   emailProblem,
@@ -173,5 +175,30 @@ describe('password reset by link', () => {
   it('says so when the link no longer works', async () => {
     const { client } = fakeClient({ session: { data: { user: null, session: null }, error: { message: 'Invalid Refresh Token' } } });
     await expect(startRecovery(client, { accessToken: 'at', refreshToken: 'rt' })).rejects.toThrow(/expired or was already used/);
+  });
+});
+
+describe('authLinkFromUrl', () => {
+  const at = (fragment: string) => `https://scuba-go.com/auth#${fragment}`;
+  it('reads a confirmation link as a sign-in, and a reset link as a reset', () => {
+    expect(authLinkFromUrl(at('access_token=a&refresh_token=r&type=signup'))).toEqual({ kind: 'signup', accessToken: 'a', refreshToken: 'r' });
+    expect(authLinkFromUrl(at('access_token=a&refresh_token=r&type=magiclink'))).toEqual({ kind: 'signup', accessToken: 'a', refreshToken: 'r' });
+    expect(authLinkFromUrl(at('access_token=a&refresh_token=r&type=recovery'))).toEqual({ kind: 'recovery', accessToken: 'a', refreshToken: 'r' });
+  });
+  it('says a dead link is dead, and ignores anything else', () => {
+    expect(authLinkFromUrl(at('error=access_denied&error_code=otp_expired'))).toEqual({ error: expect.stringMatching(/expired/) });
+    expect(authLinkFromUrl(at('access_token=a&refresh_token=r&type=something_else'))).toBeNull();
+    expect(authLinkFromUrl(at('type=signup'))).toBeNull();
+    expect(authLinkFromUrl('https://scuba-go.com/auth')).toBeNull();
+    expect(authLinkFromUrl(null)).toBeNull();
+  });
+});
+
+describe('createAccount with email confirmation on', () => {
+  it('asks Supabase to send the link back to the address given, and signs nobody in half-way', async () => {
+    const signUps: unknown[] = [];
+    const client = { auth: { signUp: async (args: unknown) => { signUps.push(args); return { data: { user: { id: 'u' }, session: null }, error: null }; } } } as never;
+    await expect(createAccount(client, 'n@b.co', 'pw123456', 'https://scuba-go.com/auth')).rejects.toBeInstanceOf(ConfirmEmailError);
+    expect(signUps).toEqual([{ email: 'n@b.co', password: 'pw123456', options: { emailRedirectTo: 'https://scuba-go.com/auth' } }]);
   });
 });

@@ -42,7 +42,12 @@ rough cliffs and boulders):
   rocks at its foot.
 - **The vent.** A dull glow of hot rock in the crater floor (unlit, so it shows), and steam
   (`STEAM`): puffs rise from it one after another, swelling and thinning as the wind carries them
-  off east, on the island's water clock, so they still when the scene does.
+  off east, on the island's water clock, so they still when the scene does. The puffs are one
+  instanced mesh, each with an opacity of its own (`createSteamMaterial`). That is one draw call for
+  all 8 (4 in lite quality); it used to be one each.
+- **Still in the wind.** The cone, its shores and its plants never move. The cone rises far above any
+  band a wind could sway. It is drawn with the coasts' one material all the same, still (`STILL`,
+  `coast-material.ts`), so that the island needs no program of its own (docs/ambient-life.md).
 
 ## The water
 
@@ -51,6 +56,9 @@ blue: bright blue-teal shallows over the dark bottom, deepening fast to cobalt, 
 Its `clarity` makes the water clearer than the tropics': things are seen deeper (`visibility`),
 the seabed shows farther (`seabed`), and the surface is more transparent (`opacity`). The card
 behind the scene is a pale blue to match (`WATER.volcanic`).
+
+**Fusiliers.** Once a species swims at the island, clouds of silver-blue fusiliers mill over the
+drop along its walls, and scatter for an open-water animal swimming through (docs/ambient-life.md).
 
 **The current.** Faint lines of foam sweep past the island (`CURRENT`), bending round it as a stream
 bends round a stone (the streamlines of flow past a circle), dashes of foam drifting downstream

@@ -223,7 +223,7 @@ export function buildNapoleonWrasse() {
 
   // The small eye low in the cheek, under the hump: an orange iris round a black pupil.
   const eyeS = .108, eyeY = -.002;
-  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .02, color: IRIS, sink: .4 });
+  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .02, color: IRIS, sink: .4, glint: false });
   ctx.eyes({ s: eyeS - .0015, theta: angle(eyeS, eyeY), radius: .0095, color: PUPIL, sink: -.2 });
 
   for (const side of [1, -1]) {

@@ -6,6 +6,7 @@ import { OceanContext } from './ocean-context';
 import type { OceanUniforms } from './ocean-mesh';
 import { useGovernor } from './governor';
 import { useFrameRate } from './frame-pacer';
+import { drawQuick } from './island-focus';
 
 /**
  * The explorer's camera (src/app/explore.tsx): the island camera's angle, over the spot and at the
@@ -33,6 +34,8 @@ export function ExplorerCamera({ explorer }: { explorer: Explorer }) {
   const ocean = useContext(OceanContext);
   const width = useThree((state) => state.size.width);
   const invalidate = useThree((state) => state.invalidate);
+  const scene = useThree((state) => state.scene);
+  useEffect(() => () => drawQuick(scene, false), [scene]);
   // A phone whose JavaScript cannot keep up draws a steady 30 a second under a finger too (the quality governor's JS ladder): the paced frames only.
   // (only while the pacer draws 30 a second: a still scene, Reduce Motion, draws only on demand and must still follow the finger)
   const governor = useGovernor(), paced = useFrameRate() < 60;
@@ -55,7 +58,9 @@ export function ExplorerCamera({ explorer }: { explorer: Explorer }) {
     // How far in from the whole archipelago (1 = all the way out); with one island, always its full detail.
     if (ocean) calmWater(ocean, (explorer.frame.islands?.length ?? 1) > 1 ? 1 - smoothstep(CALM.from, CALM.to, view.zoom / zoomRange(explorer.frame).min) : 0);
     // Drawn at every refresh while a finger is down or the view eases or glides (ambient frames are 30 a second, frame-pacer.tsx).
-    if ((explorer.moving || explorer.touching) && everyRefresh()) invalidate();
+    const quick = (explorer.moving || explorer.touching) && everyRefresh();
+    drawQuick(scene, quick);
+    if (quick) invalidate();
   });
   return null;
 }

@@ -23,6 +23,7 @@ import { ListRow } from '@/components/ui/list';
 import { EmptyState, Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { WhenReady } from '@/components/when-ready';
+import { DemoGate } from '@/components/demo/leave-demo-first';
 import { Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useDiscardGuard, useHardwareBack } from '@/hooks/use-discard-guard';
 import { DISMISS_ON_DRAG, useKeyboard } from '@/hooks/use-keyboard';
@@ -95,7 +96,7 @@ function entrySnapshot(entry: {
 export default function LogSightingScreenRoute() {
   return (
     <WhenReady>
-      <LogSightingScreen />
+      <DemoGate purpose="log"><LogSightingScreen /></DemoGate>
     </WhenReady>
   );
 }

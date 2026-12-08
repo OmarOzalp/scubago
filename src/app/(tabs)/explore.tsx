@@ -4,7 +4,8 @@ import { Gesture, GestureDetector, GestureHandlerRootView, type GestureTouchEven
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { closeExplorer, rememberOrigin } from '@/components/home/explorer-origin';
+import { useDemoBannerHeight } from '@/components/demo/demo-banner';
+import { closeExplorer, rememberOrigin, takeCardEntry } from '@/components/home/explorer-origin';
 import { useMayKeep } from '@/components/home/explorer-keep';
 import { SanctuaryScene, type ExplorerScene } from '@/components/home/sanctuary-scene';
 import { ExplorerCamera } from '@/components/home/three/explorer-camera';
@@ -15,7 +16,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { Elevation, OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useHomePreferences } from '@/hooks/use-home-preferences';
 import { CATALOG_BY_ID } from '@/lib/catalog';
-import { createExplorer, EXPLORER, explorerViewKey, islandsByView, waterReach } from '@/lib/explorer-view';
+import { createExplorer, EXPLORER, explorerViewKey, islandsByView, shownWater, waterReach } from '@/lib/explorer-view';
 import { AREAS, foundIslands, HOME_ISLAND, ISLAND_PLACES, ISLANDS, isIsland, islandResidents } from '@/lib/archipelago';
 import { deriveHome } from '@/lib/home';
 import { perfReport } from '@/lib/perf-report';
@@ -103,7 +104,16 @@ export default function ExploreScreen() {
   // (each open is timed for the performance report, from here to its first frame and to all built: src/lib/perf-report.ts)
   const openedOn = useRef(places[opening]?.key ?? HOME_ISLAND);
   useEffect(() => { openedOn.current = places[opening]?.key ?? HOME_ISLAND; });
-  useFocusEffect(useCallback(() => { perfReport.begin('explorer', openedOn.current); explorer.reopen(asked.current); }, [explorer]));
+  // Opened from Home's card with the scene kept (drawn at once), it starts with the island where the card showed it (its middle on this screen:
+  // the window's, less the demo banner above it) and eases to its own view as the fade from Home ends. Built afresh, the kept picture of the
+  // opening view stands in for it first, and it opens there as before.
+  const kept = useRef(false), bannerTop = useRef(0), banner = useDemoBannerHeight();
+  useEffect(() => { bannerTop.current = banner ?? 0; if (!focused) kept.current = mounted; });
+  useFocusEffect(useCallback(() => {
+    perfReport.begin('explorer', openedOn.current);
+    const card = takeCardEntry();
+    explorer.reopen(asked.current, kept.current && card ? { x: card.x, y: card.y - bannerTop.current, zoom: card.zoom } : null);
+  }, [explorer]));
   // Where it was opened from (the route's `from`, as of this open): closing goes back there.
   useEffect(() => { rememberOrigin(params.from); }, [params.from]);
   const close = useCallback(() => closeExplorer(), []);
@@ -163,13 +173,16 @@ export default function ExploreScreen() {
   // The reef's small life shows only up close: say it is there to find.
   const hiding = places.reduce((sum, place) => sum + macroResidents(place.residents).length, 0);
   const small = hiding === 0 ? '' : hiding === 1 ? 'A small creature lives on the reef. Zoom in to find it.' : `${hiding} small creatures live on the reef. Zoom in to find them.`;
+  // What the screen shows of the water, for the animals' arrivals and departures (written over: an animal swimming off asks every step).
+  const [water] = useState(() => ({ x: 0, z: 0, halfX: 0, halfZ: 0 }));
   // The scene, made again only when something it shows changes (not each time the screen is drawn for another reason: it is not drawn at all while closed).
   const explorerScene = useMemo<ExplorerScene>(() => ({
     camera: <ExplorerCamera explorer={explorer} />, tapScale, reach, zoom: () => explorer.view.zoom, focus: (x, z, zoom) => explorer.focus(x, z, zoom),
+    shows: () => shownWater(explorer.frame, explorer.view, water), lookForLife: explorer.lookForLife,
     // What to build first is what the view is over or nears; the picture kept of the view it opens on stands in until the scene is drawn.
     near: () => { const { order, near } = islandsByView(explorer.frame, explorer.view); return { order: order.map((i) => places[i]?.key).filter(Boolean), near }; },
     pictureKey, opening: () => explorer.opening, watch: explorer.watch, busy: () => explorer.touching || explorer.moving,
-  }), [explorer, tapScale, reach, places, pictureKey]);
+  }), [explorer, tapScale, reach, places, pictureKey, water]);
   const scene = useMemo(() => (
     <SanctuaryScene habitat={habitat} level={home.level} residents={home.residents} islands={places} loading={loading} onInspect={inspect} explorer={explorerScene} />
   ), [habitat, home.level, home.residents, places, loading, explorerScene]);
@@ -226,15 +239,20 @@ export default function ExploreScreen() {
 }
 
 /**
- * The window's size. On the web a page opened at /explore is rendered ahead as HTML with a window of 0 x 0, and hydrating it keeps the
- * HTML's style when the first render on the page gives another size (React does not patch styles while hydrating): the explorer stayed 0 x 0,
- * a blank page with only its buttons, for good. So while hydrating it gives what the HTML had, and React renders again with the real size
- * straight after (a store whose server snapshot differs from the client's). On a phone, and on the web after a tap, it is the size at once.
+ * The window's size, less the demo banner's height when it is up (the screen is laid out under it: at the window's own height the bottom
+ * of the explorer, with its zoom buttons, was pushed off the screen by that much). On the web a page opened at /explore is rendered ahead as
+ * HTML with a window of 0 x 0, and hydrating it keeps the HTML's style when the first render on the page gives another size (React does not
+ * patch styles while hydrating): the explorer stayed 0 x 0, a blank page with only its buttons, for good. So while hydrating it gives what the
+ * HTML had, and React renders again with the real size straight after (a store whose server snapshot differs from the client's). A banner not
+ * measured yet (the page loaded straight into the demo) keeps it so a moment longer, so the scene is sized once, less the banner, rather than
+ * at the window's height and again a frame later (explore-hydration.test.js). On a phone, and on the web after a tap, it is the size at once.
+ * (Exported for that test.)
  */
-function useWindowSize() {
-  const window = useWindowDimensions();
+export function useWindowSize() {
+  const window = useWindowDimensions(), banner = useDemoBannerHeight();
   const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
-  return hydrated ? window : NO_SIZE;
+  const height = banner === null ? 0 : Math.max(0, window.height - banner);
+  return useMemo(() => (hydrated && banner !== null ? { width: window.width, height } : NO_SIZE), [hydrated, banner, window.width, height]);
 }
 const noSubscription = () => () => {};
 const NO_SIZE = { width: 0, height: 0 };

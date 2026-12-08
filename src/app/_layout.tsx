@@ -15,11 +15,15 @@ import { useEffect } from 'react';
 import { LogBox, Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { DemoFrame } from '@/components/demo/demo-banner';
 import { AppError, ScreenError } from '@/components/error-screen';
 import { HeaderBack } from '@/components/dive/header-back';
 import { startHome } from '@/components/home/home-start';
+import { SiteMeta } from '@/components/site-meta/site-meta';
 import { StorageProblem } from '@/components/storage-problem';
+import { WebFrame } from '@/components/ui/web-frame';
 import { Colors, TypeScale } from '@/constants/theme';
+import { useBreakpoint, useHydrated } from '@/hooks/use-layout';
 import { useSchemeName } from '@/hooks/use-theme';
 import { leave } from '@/lib/leave';
 import { perfMark } from '@/lib/perf-report';
@@ -65,6 +69,10 @@ export default function RootLayout() {
   const scheme = useSchemeName();
   const colors = Colors[scheme];
   const init = useAppStore((s) => s.init);
+  // On the web, a window wider than a phone's is laid out as a website (docs/design.md, "On the web").
+  const breakpoint = useBreakpoint();
+  const desktop = breakpoint !== 'compact';
+  const hydrated = useHydrated();
   // If a font can't load, the app carries on in the system faces rather than waiting forever.
   const [fontsLoaded, fontError] = useFonts(FONTS);
 
@@ -73,6 +81,11 @@ export default function RootLayout() {
   }, [init]);
   // A launch milestone for the performance report (the store marks its own, store.ts: the layout does not re-render for it).
   useEffect(() => { if (fontsLoaded || fontError) perfMark('fonts-ready'); }, [fontsLoaded, fontError]);
+
+  // The HTML shell keeps a wide window's pre-rendered (phone) page hidden until the app has laid it out for the width (+html.tsx).
+  useEffect(() => {
+    if (Platform.OS === 'web' && hydrated && typeof document !== 'undefined') document.documentElement.dataset.layout = breakpoint;
+  }, [hydrated, breakpoint]);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
@@ -91,10 +104,18 @@ export default function RootLayout() {
   // pre-rendered as static HTML) and the faces swap in as they arrive.
   if (!fontsLoaded && !fontError && Platform.OS !== 'web') return null;
 
+  // A modal route on a website: a dialog over the page it opened from (WebFrame draws the scrim and the card).
+  const dialog = desktop ? ({ presentation: 'transparentModal', headerShown: false, contentStyle: { backgroundColor: 'transparent' } } as const) : null;
+
   return (
     <ThemeProvider value={navTheme}>
+      {/* Each page's title and link-preview tags on the web, kept right as the diver moves (src/lib/site-meta.ts). */}
+      {Platform.OS === 'web' ? <SiteMeta /> : null}
       <AnimatedSplashOverlay />
+      {/* The demo log's banner over every screen while it is on (src/components/demo/). */}
+      <DemoFrame>
       <Stack
+        screenLayout={Platform.OS === 'web' ? (props) => <WebFrame {...props} /> : undefined}
         screenOptions={{
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
@@ -103,23 +124,25 @@ export default function RootLayout() {
           headerTitleStyle: { fontFamily: TypeScale.headline.fontFamily, fontSize: TypeScale.headline.fontSize, color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
           // On a phone the system's own back button is 44 pt. The web's is 30 pt, so there it is drawn at 44 (HeaderBack).
-          ...(Platform.OS === 'web'
+          ...(Platform.OS === 'web' && !desktop
             ? { headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <HeaderBack label="Back" onPress={() => leave('/')} /> : null) }
             : null),
           contentStyle: { backgroundColor: colors.background },
+          // A website has its top bar over every page instead (WebFrame), and each page its own back link.
+          ...(desktop ? { headerShown: false } : null),
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="log/new" options={{ presentation: 'modal', title: 'Log a dive' }} />
-        <Stack.Screen name="add-site" options={{ presentation: 'modal', title: 'Add a dive site' }} />
-        <Stack.Screen name="auth" options={{ presentation: 'modal', title: 'Back up and sync' }} />
+        <Stack.Screen name="log/new" options={{ presentation: 'modal', ...dialog, title: 'Log a dive' }} />
+        <Stack.Screen name="add-site" options={{ presentation: 'modal', ...dialog, title: 'Add a dive site' }} />
+        <Stack.Screen name="auth" options={{ presentation: 'modal', ...dialog, title: 'Back up and sync' }} />
         {/* You and its help page push like any page; each sets its own display title, so the bar shows only the back arrow. */}
         <Stack.Screen name="you" options={{ title: 'You', headerTitle: '' }} />
         <Stack.Screen name="help" options={{ title: 'How ScubaGo works', headerTitle: '' }} />
-        <Stack.Screen name="inspect" options={{ presentation: 'modal', title: 'A closer look' }} />
-        <Stack.Screen name="verify" options={{ presentation: 'modal', title: 'Buddy code' }} />
-        <Stack.Screen name="dive/edit" options={{ presentation: 'modal', title: 'Edit page' }} />
-        <Stack.Screen name="dive/sign" options={{ presentation: 'modal', title: 'Buddy signature' }} />
-        <Stack.Screen name="dive/count" options={{ presentation: 'modal', title: 'Dives before ScubaGo' }} />
+        <Stack.Screen name="inspect" options={{ presentation: 'modal', ...dialog, title: 'A closer look' }} />
+        <Stack.Screen name="verify" options={{ presentation: 'modal', ...dialog, title: 'Buddy code' }} />
+        <Stack.Screen name="dive/edit" options={{ presentation: 'modal', ...dialog, title: 'Edit page' }} />
+        <Stack.Screen name="dive/sign" options={{ presentation: 'modal', ...dialog, title: 'Buddy signature' }} />
+        <Stack.Screen name="dive/count" options={{ presentation: 'modal', ...dialog, title: 'Dives before ScubaGo' }} />
         {/* A page with a display title of its own shows only the back arrow (and its action icons) in the header: the
             same name twice, 19 px over 34 px, was the one thing every one of them said double. The page still sets its
             `title` (the window title and the screen's name for a screen reader); `headerTitle: ''` keeps it out of the bar. */}
@@ -136,6 +159,7 @@ export default function RootLayout() {
         {/* The design system's gallery: not linked from the app (docs/design.md). */}
         <Stack.Screen name="design" options={{ title: 'Design', headerTitle: '' }} />
       </Stack>
+      </DemoFrame>
       <StorageProblem />
     </ThemeProvider>
   );

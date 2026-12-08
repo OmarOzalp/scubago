@@ -1,7 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Object3D } from 'three';
 import type { Habitat } from '@/lib/home';
+import { ambientPopulation } from '@/lib/ambient-life';
 import { OCEAN } from '@/lib/ocean';
+import { AmbientFish } from './ambient-fish';
 import { islandScale } from './island-shape';
 import { ArchipelagoSea } from './archipelago-sea';
 import { KelpCoast } from './kelp-coast';
@@ -27,8 +29,9 @@ export const WATER: Record<Habitat, string> = { island: '#C5E3DF', lagoon: '#B9D
 /**
  * An island in the scene's ocean: where its middle lies (world units), whose shores it has, and
  * what lives there (its animals, drawn in the island's own frame and water; `small`, the reef's small life, which comes last).
+ * `life`: how many species are shown at it, which brings its ambient fish (ambient-life.ts; none when 0 or unset).
  */
-export type SceneIsland = { key: string; habitat: Habitat; x: number; z: number; content?: ReactNode; small?: ReactNode };
+export type SceneIsland = { key: string; habitat: Habitat; x: number; z: number; content?: ReactNode; small?: ReactNode; life?: number };
 
 /**
  * One island, in its own frame at its place in the ocean: its shores (the Kelp Forest's rocky coast
@@ -44,9 +47,11 @@ function IslandPlace({ island, ocean, level, growIn }: { island: SceneIsland; oc
     animate: growIn, duration: GROWTH_SECONDS[quality],
     submerge: (group: Object3D) => submerge(group, uniforms, quality === 'lite'),
   }), [growIn, quality, uniforms]);
-  // The kelp makes way for the animals swimming through it (kelp-movers.ts).
+  // The animals swimming round the island, for the kelp to make way for them and the fish to scatter (kelp-movers.ts): every island has them.
   const [movers] = useState(createKelpMovers);
   const kelp = island.habitat === 'kelp';
+  // Its ambient fish: none with nothing logged on it.
+  const fish = ambientPopulation(island.life ?? 0, quality === 'lite');
   // Built in steps (staging.tsx): the coast first, then what grows on and round the island, then the animals' swimming (and each animal in
   // its turn), then the reef's small life. Each is made when its step opens; the coast and what grows on and round it are shown together, whole,
   // when the last of their steps has (an island built before is simply there).
@@ -56,11 +61,15 @@ function IslandPlace({ island, ocean, level, growIn }: { island: SceneIsland; oc
     : shore === 'wreck' ? <WreckCoast level={level} /> : <ReefCoast level={level} ocean={ocean} place={[island.x, island.z]} />;
   const props = kelp ? <KelpForest level={level} /> : shore === 'mangrove' ? <SeagrassMeadow level={level} /> : reef ? <ReefCorals level={level} /> : null;
   return <group position={[island.x, 0, island.z]}>
-    <OceanContext.Provider value={uniforms}><GrowthContext.Provider value={growth}><KelpMoversContext.Provider value={kelp ? movers : null}>
+    <OceanContext.Provider value={uniforms}><GrowthContext.Provider value={growth}><KelpMoversContext.Provider value={movers}>
       <IslandContext.Provider value={island.key}><SeenContext.Provider value={seen}>
         {/* (the reef's, the mangroves', the volcano's and the kelp's coasts and the reef's corals are made in slices: sliced-geometry.ts) */}
         <Whole memory={memory}>
-          <Stage at={STAGE.coast} grow={shore === 'wreck'} staged={false}><group scale={islandScale(level)}>{coast}</group></Stage>
+          <Stage at={STAGE.coast} grow={shore === 'wreck'} staged={false}>
+            <group scale={islandScale(level)}>{coast}</group>
+            {/* (in the island's frame, not scaled with it, like the corals and the kelp) */}
+            {fish > 0 && <AmbientFish habitat={island.habitat} level={level} count={fish} movers={movers} />}
+          </Stage>
           {props && <Stage at={STAGE.props} grow={!reef} staged={false}>{props}</Stage>}
         </Whole>
         <Stage at={STAGE.swim}>{island.content}</Stage>

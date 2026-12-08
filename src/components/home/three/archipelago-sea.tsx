@@ -1,19 +1,23 @@
-import { useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, Mesh, MeshLambertMaterial } from 'three';
+import { useContext, useEffect, useMemo } from 'react';
+import { type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, type Material, Mesh } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Bank } from '@/lib/banks';
 import { OCEAN } from '@/lib/ocean';
 import { boulder, faces, hash, paintFaces } from './coast-geometry';
+import { createCoastMaterial, type CoastWind } from './coast-material';
+import { OceanContext } from './ocean-context';
 import { holdStill } from './static-matrix';
 
 /**
  * What breaks the surface of the archipelago's bank between the islands (banks.ts): small cays of
  * bare white sand out on its flanks, a few with a lone palm, and dark rocks standing seaward of
- * them. One mesh; it never moves.
+ * them. One mesh; only the wind moves it, in the palms' crowns (BANK_WIND).
  */
 const SAND = new Color('#EFE6C6'), SAND_WET = new Color('#D8CCA4'), TRUNK = new Color('#8B7558'), FROND = new Color('#5E8F45'), FROND_LIGHT = new Color('#79A653');
 const ROCKS = { wet: new Color('#2F3433'), rock: new Color('#4C5250'), light: new Color('#6B716D') };
 const WATER = OCEAN.surfaceLevel;
+/** The wind in the cays' palms (coast-material.ts): from above the tallest rock (and the shrubs), so only the palms' upper trunks and crowns move. */
+export const BANK_WIND: CoastWind = { from: .06, to: .3, amp: .02 };
 
 /** A cay: a low, flattened mound of sand just clear of the water on a wider apron of wet sand, a few low shrubs on it. */
 function cay(x: number, z: number, radius: number, seed: number) {
@@ -57,26 +61,33 @@ function palm(x: number, z: number, seed: number) {
   return parts;
 }
 
+/** The bank's cays, palms and rocks, in one geometry (in the ocean's frame). */
+export function bankGeometry(bank: Bank) {
+  const parts: BufferGeometry[] = [];
+  bank.cays.forEach((c, i) => {
+    parts.push(...cay(c.x, c.z, c.radius, i + 1));
+    if (c.palm) parts.push(...palm(c.x + c.radius * .2, c.z - c.radius * .1, i + 7));
+  });
+  bank.rocks.forEach((r, i) => {
+    parts.push(boulder(ROCKS, r.x, WATER - .02, r.z, r.size, r.size * .9, r.size * .8, hash(i, 5) * 3, i * 3.1));
+    parts.push(boulder(ROCKS, r.x + r.size * .9, WATER - .05, r.z + r.size * .4, r.size * .5, r.size * .45, r.size * .5, hash(i, 6) * 3, i * 5.7));
+  });
+  const geometry = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function ArchipelagoSea({ bank }: { bank: Bank }) {
+  const ocean = useContext(OceanContext);
   const mesh = useMemo(() => {
-    const parts: BufferGeometry[] = [];
-    bank.cays.forEach((c, i) => {
-      parts.push(...cay(c.x, c.z, c.radius, i + 1));
-      if (c.palm) parts.push(...palm(c.x + c.radius * .2, c.z - c.radius * .1, i + 7));
-    });
-    bank.rocks.forEach((r, i) => {
-      parts.push(boulder(ROCKS, r.x, WATER - .02, r.z, r.size, r.size * .9, r.size * .8, hash(i, 5) * 3, i * 3.1));
-      parts.push(boulder(ROCKS, r.x + r.size * .9, WATER - .05, r.z + r.size * .4, r.size * .5, r.size * .45, r.size * .5, hash(i, 6) * 3, i * 5.7));
-    });
-    const geometry = mergeGeometries(parts);
-    parts.forEach((part) => part.dispose());
-    geometry.computeVertexNormals();
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const geometry = bankGeometry(bank);
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, BANK_WIND, false));
     mesh.name = 'archipelago-sea';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [bank]);
-  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshLambertMaterial).dispose(); }, [mesh]);
+  }, [bank, ocean]);
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as Material).dispose(); }, [mesh]);
   return <primitive object={mesh} />;
 }

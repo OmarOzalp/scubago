@@ -9,7 +9,7 @@
  */
 import { Vector3 } from 'three';
 import { CUTTLEFISH_FINS, cuttlefishHalfWidth } from '../../../src/lib/marine-rigs';
-import { blendSkins, chainSkin, clamp, hex, MeshBuilder, mix, noise, smoothstep, TAU, type RGB, type Skin } from './kit';
+import { blendSkins, catchLight, chainSkin, clamp, hex, MeshBuilder, mix, noise, smoothstep, TAU, type RGB, type Skin } from './kit';
 import type { BoneSpec } from './export';
 
 const TAN = hex('#b0875a'), MOTTLE = hex('#6c4c2e'), WARM = hex('#c79a5e'), FLECK = hex('#ead7a6');
@@ -102,6 +102,7 @@ export function buildGiantCuttlefish() {
       mesh.tri(base, rows[2][s1], rows[2][s]);
     }
     mesh.end();
+    catchLight(mesh, center, out, r, .7, { Head: 1 }, { phi: .4, size: .16 });
   }
 
   // --- Arms: eight short, tapering arms closing to a cone; four bones, each moving a pair ---

@@ -11,6 +11,7 @@ import { Screen, ScreenTitle, Section } from '@/components/ui/screen';
 import { Segmented } from '@/components/ui/segmented';
 import { SearchField } from '@/components/ui/text-field';
 import { Space } from '@/constants/theme';
+import { useLayout } from '@/hooks/use-layout';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
 import { deriveDex } from '@/lib/dex';
 import { CATEGORY_LABEL, CATEGORY_ORDER, rarityRank } from '@/lib/rarity';
@@ -50,12 +51,14 @@ export default function FieldGuideScreen() {
   return view === 'animals' ? <AnimalsView view={view} onView={setView} /> : <OtherView view={view} onView={setView} />;
 }
 
-/** The big heading follows the view: species seen, sets complete, or badges earned. */
+/** The big heading follows the view: species seen, sets complete, or badges earned. On a website the views sit beside it. */
 function Heading({ view, onView, title }: { view: View_; onView: (v: View_) => void; title: string }) {
+  const { desktop } = useLayout();
+  const views = <Segmented accessibilityLabel="Show" value={view} onChange={onView} options={VIEWS} />;
   return (
     <>
-      <ScreenTitle title={title} />
-      <Segmented accessibilityLabel="Show" value={view} onChange={onView} options={VIEWS} />
+      <ScreenTitle title={title} actions={desktop ? <View style={styles.views}>{views}</View> : undefined} />
+      {desktop ? null : views}
     </>
   );
 }
@@ -68,7 +71,7 @@ function OtherView({ view, onView }: { view: View_; onView: (v: View_) => void }
       ? `${collections.filter((c) => c.completed).length} of ${collections.length} sets complete`
       : `${badges.filter((b) => b.earned).length} of ${badges.length} badges`;
   return (
-    <Screen kind="tab">
+    <Screen kind="tab" width="page">
       <Heading view={view} onView={onView} title={title} />
       {view === 'sets' ? <SetsTab /> : <BadgesTab />}
     </Screen>
@@ -81,6 +84,7 @@ function AnimalsView({ view, onView }: { view: View_; onView: (v: View_) => void
   const [inner, setInner] = useState(358);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
+  const { desktop } = useLayout();
 
   const dex = useMemo(() => deriveDex(mySightings, CATALOG_BY_ID), [mySightings]);
   const dexById = useMemo(() => new Map(dex.map((d) => [d.species.id, d])), [dex]);
@@ -123,12 +127,15 @@ function AnimalsView({ view, onView }: { view: View_; onView: (v: View_) => void
   };
 
   return (
-    <Screen kind="tab" keyboardDismissMode="on-drag">
+    <Screen kind="tab" width="page" keyboardDismissMode="on-drag">
       <Heading view={view} onView={onView} title={`${dex.length} of ${CATALOG.length} species`} />
 
-      <View style={styles.controls}>
-        <SearchField value={query} onChangeText={setQuery} placeholder="Search by name" accessibilityLabel="Search the field guide" />
-        <ChipRow accessibilityLabel="Filter animals">
+      {/* On a website, the search and the filters are one header row over the grid. */}
+      <View style={[styles.controls, desktop && styles.controlsRow]}>
+        <View style={desktop && styles.search}>
+          <SearchField value={query} onChangeText={setQuery} placeholder="Search by name" accessibilityLabel="Search the field guide" />
+        </View>
+        <ChipRow accessibilityLabel="Filter animals" wrap={desktop} style={desktop && styles.filters}>
           {/* One row: Seen, All, then the groups. A chip that is on turns off (to All) when it is tapped again. */}
           <Chip label="Seen" selected={filter === 'seen'} onPress={() => setFilter(filter === 'seen' ? 'all' : 'seen')} />
           <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
@@ -191,6 +198,20 @@ const styles = StyleSheet.create({
   // The search and the chips belong together: 12 apart, closer than the page's other blocks (the chips' 44 hit area takes 4 of it).
   controls: {
     gap: Space.s2,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.s4,
+  },
+  search: {
+    width: 300,
+  },
+  filters: {
+    flex: 1,
+  },
+  views: {
+    width: 360,
   },
   // Sections 32 apart; a group's title 12 above its cards.
   sections: {

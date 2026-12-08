@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { router } from 'expo-router';
+import { DemoOffer } from '@/components/demo/demo-offer';
 import { HomeEditor } from '@/components/home/home-editor';
+import { rememberCardEntry } from '@/components/home/explorer-origin';
+import { homeColumns } from '@/components/home/home-layout';
 import { useOceanAhead } from '@/components/home/ocean-ahead';
 import { useTip } from '@/components/home/use-tip';
 import { SanctuaryScene } from '@/components/home/sanctuary-scene';
@@ -9,15 +12,18 @@ import { WATER } from '@/components/home/three/sanctuary-environment';
 import { Icon } from '@/components/icon';
 import { Disclosure } from '@/components/journal/disclosure';
 import { ShareArchipelagoButton } from '@/components/share/share-buttons';
-import { CARD_GAP, SpeciesCard } from '@/components/species-card';
+import { CARD_GAP, cardWidthFor, SpeciesCard } from '@/components/species-card';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip, ChipRow } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
+import { List, ListRow } from '@/components/ui/list';
+import { isHovered } from '@/components/ui/press';
 import { ProgressBar } from '@/components/ui/progress';
 import { Screen, ScreenTitle, Section } from '@/components/ui/screen';
 import { OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
+import { useLayout } from '@/hooks/use-layout';
 import { useDiscoveryMoments } from '@/hooks/use-discovery-moments';
 import { useHomePreferences } from '@/hooks/use-home-preferences';
 import { useSceneActive } from '@/hooks/use-scene-active';
@@ -25,15 +31,29 @@ import { useTheme } from '@/hooks/use-theme';
 import { CATALOG_BY_ID } from '@/lib/catalog';
 import { milestoneName, nextMilestone } from '@/lib/dives';
 import { AREAS, foundAreas, foundIslands, HOME_ISLAND, ISLANDS, isIsland, islandOf, islandResidents, type IslandId } from '@/lib/archipelago';
+import { cardZoom } from '@/lib/explorer-view';
 import { deriveHome } from '@/lib/home';
 import { useAppStore, useMyDives, useMySightings, useMyUserId, useNextDiveNumber } from '@/lib/store';
 import { macroResidents } from '@/lib/macro-life';
 import { captureScene, HERO_SNAPSHOT } from '@/lib/scene-snapshot';
 import { noneSwim, type MarineModel } from '@/lib/swimming';
 
+/**
+ * Where the card (`node`, the view the island's canvas fills) is on the window as it is tapped, for the explorer to open with the island there
+ * (explorer-origin.ts): its middle and its camera's zoom at the level it shows. Read at once (a phone's new architecture and a browser both
+ * measure synchronously); null when it can't be (a test's renderer), and the explorer then opens as it always has.
+ */
+function cardOnScreen(node: unknown, level: number) {
+  const box = (node as { getBoundingClientRect?: () => { x: number; y: number; width: number; height: number } } | null)?.getBoundingClientRect?.();
+  if (!box || !(box.width > 0) || !(box.height > 0)) return null;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, zoom: cardZoom(box.width, box.height, level) };
+}
+
 /** The one-time tip over the island (use-tip.ts): stored once it has been shown, and taken down after this long. */
 const HOME_TIP_KEY = 'scubago.homeTipSeen.v1';
 const HOME_TIP_MS = 10000;
+/** What it says: both ways in, an animal's page and the island full screen (a tap on the water opens it). */
+const HOME_TIP = 'Tap an animal to meet it, or the water to dive in.';
 /** How many of the newest animals Home shows (the field guide has them all). */
 const NEWEST = 8;
 /** A newest animal's card: three and a bit across a phone, so the row says it scrolls. */
@@ -94,7 +114,13 @@ export default function HomeScreen() {
   // Only the diver's own discoveries swim here (the showcase build, for development, brings visitors).
   const inspect = (model: MarineModel) => { tip.dismiss(); router.push({ pathname: '/inspect', params: { model, preview: '1' } }); };
   // The island full screen, to zoom in on and look around (src/app/explore.tsx): the button, or a tap on the island.
-  const explore = () => { tip.dismiss(); router.push(island === HOME_ISLAND ? '/explore' : { pathname: '/explore', params: { island } }); };
+  // (where the card shows the island, so the explorer fades in with it just there, then eases to its own view: no jump down the screen)
+  const card = useRef<ViewInstance>(null);
+  const explore = () => {
+    tip.dismiss();
+    rememberCardEntry(cardOnScreen(card.current, moments.level));
+    router.push(island === HOME_ISLAND ? '/explore' : { pathname: '/explore', params: { island } });
+  };
   // A first run (no page, no animal yet): the hero holds the way in, and says the ocean is empty once.
   const first = !loading && pages === 0 && count === 0;
   // One short line under the island's name, only where the island needs explaining: nothing lives here yet, or what lives here can't be seen from here.
@@ -116,8 +142,17 @@ export default function HomeScreen() {
   const [drawn, setDrawn] = useState<string>(habitat);
   const titled = drawn === habitat ? island : islands.find((id) => ISLANDS[id] === drawn) ?? island;
   const title = titled === HOME_ISLAND ? saved.preferences.name : AREAS.find((a) => a.id === titled)!.name;
+  // A website lays Home out for the window: the island card beside a side column (homeColumns). The tree is the same at
+  // every width (only styles change), so a resize, or the page waking up as a website, never starts the island over.
+  const layout = useLayout();
+  const window = useWindowDimensions();
+  const desktop = layout.desktop;
+  const available = Math.min(window.width - 2 * layout.gutter, layout.maxWidth);
+  const columns = homeColumns(available, window.height);
+  const pageWidth = columns.beside ? columns.hero + Space.s8 + columns.side : available;
+  const sideCard = cardWidthFor(columns.beside ? columns.side : Math.min(columns.side, 640), columns.beside ? 3 : 4);
   return <View style={[styles.root, { backgroundColor: theme.background }]}>
-    <Screen kind="tab">
+    <Screen kind="tab" width="page" contentStyle={desktop && { maxWidth: pageWidth + 2 * layout.gutter }}>
       <ScreenTitle
         title={title}
         numberOfLines={2}
@@ -127,23 +162,30 @@ export default function HomeScreen() {
         </Pressable>}
         actions={<>
           {!loading && <ShareArchipelagoButton name={saved.preferences.name} sightings={mine} dives={dives} ownerId={owner} captureSnapshot={captureHeroSnapshot} />}
-          <IconButton icon="account" accessibilityLabel="You" onPress={() => router.push('/you')} />
+          {/* A website has the diver's own button in its top bar. */}
+          {!desktop && <IconButton icon="account" accessibilityLabel="You" onPress={() => router.push('/you')} />}
         </>}
       />
 
+      <View style={[styles.layout, desktop && columns.beside && styles.beside]}>
+
       {/* The island, as big as the page is wide: tap it (or an animal on it) to explore. */}
-      <View style={[styles.hero, { backgroundColor: WATER[habitat] }]}>
-        <View>
+      <View style={[styles.hero, { backgroundColor: WATER[habitat] }, desktop && [styles.heroCard, { width: columns.hero }, !columns.beside && styles.centred]]}>
+        <View ref={card}>
           <SanctuaryScene habitat={habitat} level={moments.level} residents={here} loading={loading} paused={editing || loading} onInspect={inspect} onOpen={swimming ? explore : undefined} warm={shores} onShown={setDrawn}
             moments={{ featured: moments.featured, waiting: moments.waiting, now: moments.now, onArrived: moments.onArrived, tag: moments.tag, banner: moments.banner, note: moments.note, busy: moments.busy }} />
           {/* A screen reader can't tap the picture of the island: the whole island is one button for it. */}
           {swimming && screenReader && <Pressable accessibilityRole="button" accessibilityLabel="Explore your islands" onPress={explore} style={StyleSheet.absoluteFill} />}
+          {/* The explorer is one tap away, as well as a tap on the island: on a website a labelled button, on a phone a small expand chip. It steps
+              aside while a level-up banner plays across the top of the island (its title reaches under the chip on a narrow phone). */}
+          {swimming && !screenReader && !moments.banner ? <ExploreButton onPress={explore} compact={!desktop} /> : null}
         </View>
         <View style={styles.heroFooter}>
           {/* How to look around, said once over the island's water, where the animals are (it takes no room of its own). */}
-          {tip.show && <View style={styles.tip} pointerEvents="none"><Text style={styles.tipText}>Tap an animal to meet it.</Text></View>}
+          {tip.show && <View style={styles.tip} pointerEvents="none"><Text style={styles.tipText}>{HOME_TIP}</Text></View>}
           {loading ? <Text style={styles.sceneHint}> </Text> : sceneNote ? <Text style={styles.sceneHint}>{sceneNote}</Text> : null}
           {first && <Button title="Log your first dive" variant="log" icon="plus" onPress={() => router.push('/log/new')} style={styles.firstDive} />}
+          {first && <DemoOffer />}
           {/* The archipelago so far: an island's pill shows it in the card; with only Home's, there is nothing to choose. */}
           {!loading && count > 0 && (islands.length > 1
             ? <IslandPills pills={pills} chosen={island} onChoose={setChosen} including={including} water={WATER[habitat]} />
@@ -155,6 +197,7 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <View style={[styles.side, desktop && columns.beside && { width: columns.side }]}>
       <View style={styles.progress}>
         {loading ? (
           <ThemedText type="subhead" themeColor="textSecondary">Loading your discoveries…</ThemedText>
@@ -184,20 +227,55 @@ export default function HomeScreen() {
 
       {/* Nothing here until the first animal: the island above has already said it is empty. */}
       {count > 0 && <Section title="New on your island" action={{ label: 'Field guide', accessibilityLabel: 'Your field guide', onPress: () => router.push('/field-guide') }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} testID="newest-animals" style={styles.residentsScroll} contentContainerStyle={styles.residents}>
-          {newest.map((entry) => <SpeciesCard key={entry.species.id} species={entry.species} width={RESIDENT_WIDTH} count={entry.count} onPress={() => router.push(`/species/${entry.species.id}`)} />)}
-        </ScrollView>
+        {desktop
+          // A website has the room: the newest animals as a grid, not a row to scroll sideways.
+          ? <View testID="newest-animals" style={styles.residentsGrid}>
+            {newest.slice(0, columns.beside ? 6 : 8).map((entry) => <SpeciesCard key={entry.species.id} species={entry.species} width={sideCard} count={entry.count} onPress={() => router.push(`/species/${entry.species.id}`)} />)}
+          </View>
+          : <ScrollView horizontal showsHorizontalScrollIndicator={false} testID="newest-animals" style={styles.residentsScroll} contentContainerStyle={styles.residents}>
+            {newest.map((entry) => <SpeciesCard key={entry.species.id} species={entry.species} width={RESIDENT_WIDTH} count={entry.count} onPress={() => router.push(`/species/${entry.species.id}`)} />)}
+          </ScrollView>}
         {milestoneLine && <ThemedText type="footnote" themeColor="textSecondary" style={styles.milestone}>{milestoneLine}</ThemedText>}
       </Section>}
+
+      {/* On a website, the ways on from Home that a phone reaches from its tab bar and the island's card. */}
+      {desktop && !loading && <Section title="Your ocean">
+        <List>
+          {swimming && <ListRow leading="explore" title="Explore your ocean" subtitle="Fly round your islands and meet your animals" onPress={explore} />}
+          <ListRow leading="island" title="Your islands" subtitle={`${islands.length} of ${Object.keys(ISLANDS).length} found`} onPress={() => router.push('/rewards/islands')} />
+          <ListRow leading="medal" title="Badges and sets" onPress={() => router.push({ pathname: '/field-guide', params: { view: 'badges' } })} />
+          <ListRow leading="info" title="How ScubaGo works" onPress={() => router.push('/help')} />
+        </List>
+      </Section>}
+      </View>
+      </View>
     </Screen>
     {editing && <HomeEditor key={owner} preferences={saved.preferences} saving={saved.saving} error={saved.error} onSave={saved.save} onClose={() => setEditing(false)} />}
   </View>;
 }
 
-/** Whether a screen reader is on (it can't tap the island's picture, so the island offers a button). */
+/**
+ * The island's way into the explorer, over the water at the top right: on a website a small labelled panel; on a phone (`compact`) a round
+ * expand chip a finger's size, so the way in is seen, not only found by tapping the water. A screen reader has the whole island as one button instead.
+ */
+function ExploreButton({ onPress, compact = false }: { onPress: () => void; compact?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="Explore your ocean" onPress={onPress} style={compact ? styles.exploreChipHit : styles.exploreHit}>
+    {(state) => <View style={[compact ? styles.exploreChip : styles.explore, isHovered(state) && styles.exploreHover]}>
+      <Icon name="expand" size={18} color={OnWater.ink} />
+      {!compact && <Text style={styles.exploreText}>Explore</Text>}
+    </View>}
+  </Pressable>;
+}
+
+/**
+ * Whether a screen reader is on (it can't tap the island's picture, so the island offers a button). A browser can't tell: react-native-web
+ * answers yes always, which drew the whole-island button over the card on every website (and never its Explore button); there it is no, and the
+ * Explore button, a labelled button like any other, is the way in for a screen reader too.
+ */
 function useScreenReader() {
   const [on, setOn] = useState(false);
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     let live = true;
     void Promise.resolve(AccessibilityInfo.isScreenReaderEnabled?.()).then((value) => { if (live) setOn(!!value); }, () => {});
     const subscription = AccessibilityInfo.addEventListener?.('screenReaderChanged', setOn);
@@ -236,6 +314,20 @@ function IslandPills({ pills, chosen, onChoose, including, water }: { pills: Pil
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  // The island and the side column: one under the other on a phone (and a narrow website), side by side on a wide one.
+  layout: { gap: Space.s4 },
+  beside: { flexDirection: 'row', alignItems: 'flex-start', gap: Space.s8 },
+  side: { gap: Space.s4, flexShrink: 1 },
+  heroCard: { marginHorizontal: 0, borderRadius: Radius.xl },
+  centred: { alignSelf: 'center' },
+  residentsGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: CARD_GAP, rowGap: Space.s4, paddingTop: Space.s2 },
+  exploreHit: { position: 'absolute', top: Space.s3, right: Space.s3, minHeight: Size.hit, justifyContent: 'center' },
+  explore: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, backgroundColor: OnWater.panel, paddingHorizontal: Space.s4, minHeight: Size.chip, borderRadius: Radius.pill },
+  exploreHover: { backgroundColor: OnWater.veil },
+  // (a phone's: the chip is the whole hit, 44 across)
+  exploreChipHit: { position: 'absolute', top: Space.s3, right: Space.s3 },
+  exploreChip: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.panel, alignItems: 'center', justifyContent: 'center' },
+  exploreText: { ...TypeScale.subheadStrong, color: OnWater.ink },
   flex: { flex: 1 },
   // The pencil belongs to the title: 44 to hit, drawn small and quiet beside it.
   pencil: { width: Size.hit, height: Size.hit, alignItems: 'center', justifyContent: 'center', marginVertical: -4 },

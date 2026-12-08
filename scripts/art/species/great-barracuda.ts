@@ -92,7 +92,7 @@ export function buildGreatBarracuda() {
     },
   });
   // Large eyes high on the head: a silver iris around a black pupil.
-  ctx.eyes({ s: .088, theta: 1.08, radius: .0115, color: EYE, sink: .35 });
+  ctx.eyes({ s: .088, theta: 1.08, radius: .0115, color: EYE, sink: .35, glint: false });
   ctx.eyes({ s: .0865, theta: 1.07, radius: .0062, color: PUPIL, sink: -.35 });
   // The long mouth: from the jaw's tip back under the eye, the lower jaw's edge just below it.
   const mouth = Array.from({ length: 9 }, (_, i) => {

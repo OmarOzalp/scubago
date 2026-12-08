@@ -124,8 +124,12 @@ export const GROUP_STYLES: Partial<Record<MarineModel, GroupStyle>> = {
 /** Followers' lanes: clear of the species' own (0 to 7) and one per group member (a clownfish's mate on the reef too). */
 export const followerLane = (leader: number, index: number) => 100 + leader * 8 + index;
 
-/** Extra group members drawn at most, on top of the animated species: fewer where the GPU is emulated. */
-export const GROUP_BUDGET = { full: 6, lite: 3 };
+/**
+ * Extra group members drawn at most, on top of the animated species: fewer where the GPU is emulated. (Four, not six, since every animal
+ * stays in sight through its deep passes: a Home of eight species with a pod, a school and a shoal had 16 pairs of bodies overlapping on
+ * the card at a time with six, 12 with four.)
+ */
+export const GROUP_BUDGET = { full: 4, lite: 3 };
 
 /**
  * Which groups get members first when the budget runs short: the dolphins' pods and the sea lions,

@@ -25,3 +25,36 @@ test('whoever waits for a mark is let go when it is made, once, and at once if i
   await other;
   expect(seen).toEqual(['first', 'second', 'picture']);
 });
+
+test('“all its animals present” is never before “first animal drawn”: a scene complete before its first animal is drawn waits for it', () => {
+  // (the report is a module of its own: the same one the marks write to)
+  const { perfReport, perfMark } = require('@/lib/perf-report'); // eslint-disable-line @typescript-eslint/no-require-imports
+  perfReport.reset();
+  perfMark('home-animals');
+  expect(perfReport.markAt('home-animals')).toBeUndefined();
+  marks.markOnce('scubago:first-animal');
+  const first = perfReport.markAt('home-first-animal');
+  expect(first).toBeDefined();
+  expect(perfReport.markAt('home-animals')).toBeGreaterThanOrEqual(first);
+});
+
+test('an island with no animals is all present once complete: it waits for no first animal, which would never come', () => {
+  const { perfReport, perfMark } = require('@/lib/perf-report'); // eslint-disable-line @typescript-eslint/no-require-imports
+  perfReport.reset();
+  // Complete before its residents are known to be none (the scene marks it; the swimming says there are none in the same commit, or after).
+  perfMark('home-animals');
+  expect(perfReport.markAt('home-animals')).toBeUndefined();
+  perfReport.alone('home-animals', true);
+  expect(perfReport.markAt('home-animals')).toBeDefined();
+  // And the other way round.
+  perfReport.reset();
+  perfReport.alone('home-animals', true);
+  perfMark('home-animals');
+  expect(perfReport.markAt('home-animals')).toBeDefined();
+  // An island that has animals after all waits for its first.
+  perfReport.reset();
+  perfReport.alone('home-animals', true);
+  perfReport.alone('home-animals', false);
+  perfMark('home-animals');
+  expect(perfReport.markAt('home-animals')).toBeUndefined();
+});

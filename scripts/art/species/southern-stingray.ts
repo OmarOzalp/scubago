@@ -14,7 +14,7 @@
  * small strokes with a lot of twist roll back over it as ripples.
  */
 import { Vector3 } from 'three';
-import { blendSkins, chainSkin, clamp, curve, fin, hex, MeshBuilder, mix, noise, smoothstep, TAU, type RGB, type Skin } from './kit';
+import { blendSkins, catchLight, chainSkin, clamp, curve, fin, hex, MeshBuilder, mix, noise, smoothstep, TAU, type RGB, type Skin } from './kit';
 import type { BoneSpec } from './export';
 
 // Back: muddy olive-brown, paler toward the margins, darker over the tail. Belly: clean white, grey rim.
@@ -208,6 +208,7 @@ export function buildSouthernStingray() {
     const skin = discSkin(x, z);
     eyeball(c, out, .0148, .62, (r) => mix(IRIS, IRIS_RIM, smoothstep(.45, 1, r)), skin);
     eyeball(c.clone().addScaledVector(out, .0058), out, .0086, .55, () => PUPIL, skin);
+    catchLight(mesh, c.clone().addScaledVector(out, .0058), out, .0086, .55, skin);
   }
 
   // Spiracles behind and a little outside the eyes: a dark oval pit in a raised rim.

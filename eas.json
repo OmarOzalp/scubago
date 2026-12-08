@@ -18,6 +18,13 @@
         "EXPO_PUBLIC_ISLAND_PERF": "1"
       }
     },
+    "preview-glwait": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_ISLAND_PERF": "1",
+        "EXPO_PUBLIC_GL_BACKPRESSURE": "1"
+      }
+    },
     "production": {
       "environment": "production",
       "autoIncrement": true

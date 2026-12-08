@@ -2,7 +2,8 @@ import { useId, type ReactNode, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { usePressScale } from '@/components/ui/press';
+import { isHovered, usePressScale } from '@/components/ui/press';
+import { useScreenGutter } from '@/components/ui/screen';
 import { Colors, OnFill, Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 
@@ -50,12 +51,13 @@ export function Chip({ label, selected, onPress, count, dot, accessibilityLabel,
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [styles.hit, scale(pressed)]}>
+      {(state) => (
       <View
         style={[
           styles.pill,
           selected
             ? { backgroundColor: theme.text, borderColor: theme.text }
-            : { backgroundColor: theme.backgroundElement, borderColor: theme.cardBorder },
+            : { backgroundColor: isHovered(state) ? theme.hover : theme.backgroundElement, borderColor: isHovered(state) ? theme.textTertiary : theme.cardBorder },
         ]}>
         {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
         <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.label, { color: ink }]}>
@@ -67,6 +69,7 @@ export function Chip({ label, selected, onPress, count, dot, accessibilityLabel,
           </Text>
         ) : null}
       </View>
+      )}
     </Pressable>
   );
 }
@@ -83,24 +86,35 @@ export type ChipRowProps = {
   style?: StyleProp<ViewStyle>;
   /** The row's scroll view (to bring a chip into view). */
   ref?: Ref<ScrollViewInstance>;
+  /** Wrap onto more lines instead of scrolling sideways (a website's filter row has the room): no bleed, no fade. */
+  wrap?: boolean;
 };
 
 /**
  * Chips in one row that scrolls sideways, reaching to the screen's edges with the 16 gutter inside it and a
  * soft fade at each end. Put it straight in a Screen (it bleeds over the gutter itself).
  */
-export function ChipRow({ children, accessibilityLabel, fade, centered = false, onLayout, style, ref }: ChipRowProps) {
+export function ChipRow({ children, accessibilityLabel, fade, centered = false, onLayout, style, ref, wrap = false }: ChipRowProps) {
   const theme = useTheme();
+  // The row bleeds over the screen's own gutter (16 on a phone, wider on a website).
+  const gutter = useScreenGutter();
   const edge = fade === false ? null : (fade ?? theme.background);
+  if (wrap) {
+    return (
+      <View accessibilityLabel={accessibilityLabel} style={[styles.wrapped, centered && styles.centered, style]} onLayout={onLayout}>
+        {children}
+      </View>
+    );
+  }
   return (
-    <View style={[styles.rowWrap, style]} onLayout={onLayout}>
+    <View style={[styles.rowWrap, gutter !== Space.s4 && { marginHorizontal: -gutter }, style]} onLayout={onLayout}>
       <ScrollView
         ref={ref}
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityLabel={accessibilityLabel}
         style={styles.rowScroll}
-        contentContainerStyle={[styles.row, centered && styles.centered]}>
+        contentContainerStyle={[styles.row, gutter !== Space.s4 && { paddingHorizontal: gutter }, centered && styles.centered]}>
         {children}
       </ScrollView>
       {edge ? (
@@ -159,6 +173,11 @@ const styles = StyleSheet.create({
   },
   rowWrap: {
     marginHorizontal: -Space.s4,
+  },
+  wrapped: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: Space.s2,
   },
   rowScroll: {
     flexGrow: 0,

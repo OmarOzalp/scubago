@@ -266,8 +266,15 @@ export function fin(mesh: MeshBuilder, spec: FinSpec) {
   mesh.end();
 }
 
-/** A small, slightly domed eye set halfway into the skin. */
-export function eye(mesh: MeshBuilder, center: Vector3, outward: Vector3, radius: number, color: RGB, skin: Skin, flatten = .55) {
+/** The catch-light's color: the sky, reflected in a wet eye. */
+const GLINT: RGB = [1, 1, 1];
+
+/**
+ * A small, slightly domed eye set halfway into the skin. With `glint` (the eye's outermost layer: an iris under a pupil, or a lid under
+ * an eye, passes false), a catch-light: a small, flat white fleck on the dome toward the sky and a little forward, where an illustrator
+ * paints the light in an eye. Painted rather than lit, so it is there in every view, at no cost; the model's forward is +z.
+ */
+export function eye(mesh: MeshBuilder, center: Vector3, outward: Vector3, radius: number, color: RGB, skin: Skin, flatten = .55, glint = true) {
   const n = outward.clone().normalize();
   const t1 = Math.abs(n.y) < .9 ? new Vector3(0, 1, 0).cross(n).normalize() : new Vector3(1, 0, 0).cross(n).normalize();
   const t2 = n.clone().cross(t1);
@@ -296,4 +303,30 @@ export function eye(mesh: MeshBuilder, center: Vector3, outward: Vector3, radius
     mesh.tri(bottom, rows[rings - 1][s1], rows[rings - 1][s]);
   }
   mesh.end();
+  if (glint) catchLight(mesh, center, n, radius, flatten, skin);
+}
+
+/**
+ * An eye's catch-light (see `eye`): a fleck of six triangles just proud of a dome (`center`, facing `n`, `radius` across and `flatten`
+ * of that high), up and a little forward of its middle: `phi` (radians from the dome's crown) says how far, `size` how big a share of the
+ * dome it is. For the species' own eyes too, on their pupils.
+ */
+export function catchLight(mesh: MeshBuilder, center: Vector3, n: Vector3, radius: number, flatten: number, skin: Skin, { phi = .62, size: share = .26 } = {}) {
+  // Toward the sky and a little forward, along the dome (an eye looking straight up or ahead takes the other way round it).
+  const toward = new Vector3(0, 1, .45).addScaledVector(n, -new Vector3(0, 1, .45).dot(n));
+  if (toward.lengthSq() < 1e-8) toward.set(1, 0, 0).addScaledVector(n, -n.x);
+  toward.normalize();
+  const at = center.clone().addScaledVector(n, Math.cos(phi) * radius * flatten * 1.04).addScaledVector(toward, Math.sin(phi) * radius * 1.02);
+  // Facing out of the dome there, and round on it.
+  const facing = n.clone().multiplyScalar(Math.cos(phi) / flatten).addScaledVector(toward, Math.sin(phi)).normalize();
+  const u = toward.clone().addScaledVector(facing, -toward.dot(facing)).normalize(), v = facing.clone().cross(u);
+  const size = radius * share;
+  mesh.begin();
+  const middle = mesh.vertex(at.clone().addScaledVector(facing, size * .12), GLINT, skin, facing);
+  const ring = Array.from({ length: 6 }, (_, k) => {
+    const a = TAU * k / 6;
+    return mesh.vertex(at.clone().addScaledVector(u, Math.cos(a) * size * 1.2).addScaledVector(v, Math.sin(a) * size), GLINT, skin, facing);
+  });
+  for (let k = 0; k < 6; k++) mesh.tri(middle, ring[k], ring[(k + 1) % 6]);
+  mesh.end({ closed: false, normals: false, outward: () => facing });
 }

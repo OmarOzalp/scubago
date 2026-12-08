@@ -219,7 +219,7 @@ export function buildKingAngelfish() {
   });
 
   // Eyes: a golden iris and a black pupil; a small mouth with pale lips at the tip of the snout.
-  ctx.eyes({ s: .1, theta: 1.3, radius: .031, color: EYE, sink: .4 });
+  ctx.eyes({ s: .1, theta: 1.3, radius: .031, color: EYE, sink: .4, glint: false });
   ctx.eyes({ s: .097, theta: 1.28, radius: .0125, color: PUPIL, sink: -.3 });
   for (const side of [1, -1]) {
     const line = Array.from({ length: 5 }, (_, i) => [.006 + .034 * i / 4, side * (1.72 + .16 * i / 4)] as const);

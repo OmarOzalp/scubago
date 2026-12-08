@@ -10,7 +10,7 @@
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, clamp, curve, fin, hex, mix, noise, smoothstep, TAU, type RGB } from './kit';
+import { blendSkins, catchLight, clamp, curve, fin, hex, mix, noise, smoothstep, TAU, type RGB } from './kit';
 import { sharkContext, type SharkDesign } from './shark';
 
 const TOP = hex('#2f4279'), VIOLET = hex('#43437f'), SHEEN = hex('#6d80b4'), BELLY = hex('#f3f5f6');
@@ -137,6 +137,8 @@ function roundEyes(ctx: ReturnType<typeof sharkContext>, o: { s: number; theta: 
       mesh.tri(back, rows[rings - 1][k1], rows[rings - 1][k]);
     }
     mesh.end();
+    // The catch-light, on the pupil.
+    catchLight(mesh, center, n, o.radius, .5, skin, { phi: .4, size: .2 });
   }
 }
 

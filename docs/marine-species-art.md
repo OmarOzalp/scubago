@@ -183,7 +183,19 @@ about 40% smaller, with no visible change (see `docs/island-performance.md`). Th
 tables here are as built; `assets/models/marine/species-manifest.json` has the shipped sizes. Verify exports:
 `npm run verify:marine` (rig bones, procedural deformation, loop continuity,
 bounds, budgets; for the reef animals also their jet, fin fold, den rest and breathing
-mouth) and `npm run verify:underwater`. The studio previews in
+mouth) and `npm run verify:underwater`.
+
+**Eyes.** Every eye has a catch-light: a small, flat white fleck of six triangles on the pupil's dome, toward
+the sky and a little forward (`catchLight` in `scripts/art/species/kit.ts`). The kit's `eye` adds it to the
+outermost layer (an iris under its pupil, or a lid, passes `glint: false`), and the species with eyes of their
+own (`eyeball` in `reef-sharks.ts`, the lemon shark's, the thresher's, the tarpon's and the stingray's, the
+cuttlefish's and the octopus's) add it to their pupils. It is painted, as an illustrator paints it, rather
+than a specular highlight: there in every view, at no runtime cost, 12 triangles an animal. The clownfish's
+eyes sit on the side of its head (`theta` 1.14) with the pupil lying in the iris rather than standing out of
+it: set higher and proud, the far eye showed over the top of the head in the close-up. The animals' light,
+sheen and rim in the scene are the shaders' (`docs/ocean.md`).
+
+The studio previews in
 `docs/art-previews/` for these species are real-time renders of the actual
 assets with the app's lighting; the sunfish is shown upright (in the island it
 swims tilted onto its side, as sunfish often do, so its disc reads from above).

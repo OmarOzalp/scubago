@@ -17,7 +17,7 @@ import { router } from 'expo-router';
 import { DiscoveryNote, LevelUpBanner, NewTag } from './discovery-overlays';
 import { IslandScene } from './island-scene';
 import { MacroLife } from './three/macro-life';
-import { MarineSwimmers, type Arrivals } from './three/marine-swimmers';
+import { animalsSeen, MarineSwimmers, type Arrivals } from './three/marine-swimmers';
 import { SanctuaryEnvironment, type SceneIsland } from './three/sanctuary-environment';
 import { TapAnywhere } from './three/tap-anywhere';
 import { useMarineModels } from './three/use-marine-models';
@@ -26,9 +26,10 @@ import { EXPLORER_REACH } from '@/lib/seabed-bake';
 import { habitatsOf } from '@/lib/seabed-depth';
 import type { MarineModels } from './three/marine-loader';
 import { useSceneActive, useSceneVisible } from '@/hooks/use-scene-active';
-import type { WaterReach } from '@/lib/explorer-view';
+import { explorerFrameZ, lifeNear, type LifeNear, type ShownWater, type WaterReach } from '@/lib/explorer-view';
+import type { MarineMotion } from '@/lib/marine-motion';
 import { HOME_SHORE, type Habitat } from '@/lib/home';
-import { shapeFor } from '@/lib/island-outline';
+import { shapeFor, shoreDistance, shorePolygons } from '@/lib/island-outline';
 import { useOceanPaused } from '@/lib/ocean-pause';
 import { captureFrame, captureScene, registerSceneCapture, releaseSnapshot } from '@/lib/scene-snapshot';
 import { rememberExplorerPicture, rememberHomePicture, rememberHomeScene } from './home-start';
@@ -36,9 +37,9 @@ import { IDLE_MS } from './ocean-ahead';
 import { useIdle } from './use-idle';
 import { FrameWatch, InstantPicture, useInstantPicture } from './instant-picture';
 import { MACRO_SPECIES, macroResidents, type MacroSpecies } from '@/lib/macro-life';
-import { clamp, oceanScale, variation } from '@/lib/steering';
+import { cardCamera, clamp, oceanScale } from '@/lib/steering';
 import {
-  ageLineup, hasSchool, lineupSwimmers, MAX_ANIMATED, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, TURNS,
+  ageLineup, comesNext, hasSchool, lineupSwimmers, MAX_ANIMATED, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, turnAfter,
   type Lineup, type MarineModel,
 } from '@/lib/swimming';
 import type { DexEntry } from '@/lib/types';
@@ -65,8 +66,15 @@ const SHOWCASE_SWIMMERS = (['whale-shark', 'great-white-shark', 'tiger-shark', '
 /** And the reef's small life, every one, in the explorer. */
 const SHOWCASE_MACRO = Object.keys(MACRO_SPECIES) as MacroSpecies[];
 
-/** A mostly overhead orthographic view gives the island an illustrated 2.5D appearance. */
-export const SCENE_CAMERA = { position: [0, 12, 6] as [number, number, number], zoom: 31, near: .1, far: 60 };
+/**
+ * A mostly overhead orthographic view gives the island an illustrated 2.5D appearance. The canvas is made with the card's own pose (cardCamera
+ * in steering.ts: from (0, 12, 6 + CARD_FOCUS_Z) looking at (0, -.15, CARD_FOCUS_Z)), the one SceneCamera's fit() keeps, so its first frame
+ * is the card's whichever runs first; the explorer's camera takes it from there.
+ */
+const CARD = cardCamera();
+export const SCENE_CAMERA = { position: [...CARD.position] as [number, number, number], zoom: 31, near: .1, far: 60 };
+/** The canvas's camera, as it is made, looks where the card's does. */
+export const lookAtCard = ({ camera }: { camera: { lookAt: (x: number, y: number, z: number) => void } }) => camera.lookAt(CARD.target[0], CARD.target[1], CARD.target[2]);
 
 /** The discovery moments the scene plays (see useDiscoveryMoments): arrivals and their "New" tag. */
 export type SceneMoments = Pick<Arrivals, 'waiting' | 'now' | 'onArrived'> & {
@@ -94,9 +102,6 @@ const EXPLORER_CAPTURE_TIMEOUT_MS = 10000;
 const EXPLORER_WARM_AFTER_MS = 1000;
 /** Where the tag sits over its animal (px): centered above it, kept inside the card. */
 const TAG = { above: 46, margin: 8, height: 24 };
-
-/** How long (s, of the scene on show) until island `index`'s next turn (`turns` taken so far): about TURNS.every, jittered, the first of each island at its own time. */
-const turnAfter = (index: number, turns: number) => TURNS.every * (turns === 0 ? .45 + .5 * variation(index + 11, 0) : 1 - TURNS.jitter + 2 * TURNS.jitter * variation(index + 3, turns));
 
 /**
  * Each island's lineup (see Lineup in swimming.ts): who is on it now, kept in step with the collection and the featured new species
@@ -168,6 +173,16 @@ export type ExplorerScene = {
   reach: WaterReach;
   /** Look closely at a point on the water (x, z): ease over and in to at least `zoom`. */
   focus: (x: number, z: number, zoom: number) => void;
+  /**
+   * What its camera shows of the water now (shownWater in explorer-view.ts: its middle and half its width and depth, world units), read
+   * as the animals need it: a newcomer swims in from out of it, or rises into view out of the deep where it lives when nowhere near is out of it.
+   */
+  shows?: () => ShownWater;
+  /**
+   * Tell it where life is near a spot (lifeNear in explorer-view.ts), for its + button and double taps over an island's dry land to zoom in
+   * toward its animals (the one on screen whose zoomed view holds the most of them), or the reef's edge, rather than the palms; returns the way to stop.
+   */
+  lookForLife?: (finder: LifeNear) => () => void;
   /** Where the camera is: the islands (their keys) nearest it first, and how many are in or near the view. What is built first, and when the camera nears another. */
   near?: () => { order: readonly string[]; near: number };
   /**
@@ -326,11 +341,11 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const onIsland = swimmers.filter((s) => !s.leaving).length;
   const school = lineups.some((lineup) => lineup.school);
   // The models of everyone in the scene, and of whoever comes on at each island's next turn (loaded ahead of it).
-  // (each island's: its swimming works out the newcomer's water ahead too)
+  // (each island's: its swimming works out the newcomer's water ahead too; comesNext works it out once for each lineup, not on every render)
   const comingNext = turns.map((lineup, i) => {
     if (preview) return null;
-    const turn = takeTurn(lineup, places[i].residents, i === 0 ? moments?.featured ?? NONE : NONE), next = turn.shown[turn.shown.length - 1];
-    return turn === lineup ? null : { model: next.model, speciesId: next.species.id };
+    const next = comesNext(lineup, places[i].residents, i === 0 ? moments?.featured ?? NONE : NONE);
+    return next && { model: next.model, speciesId: next.species.id };
   });
   const upNext = comingNext.flatMap((next) => (next ? [next.model] : []));
   const shownModels = (preview ? visitors : swimmers.filter((s) => !s.leaving)).map((s) => s.model);
@@ -461,7 +476,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     if (!opening()) return;
     const timer = setTimeout(() => {
       const { width, height } = size.current;
-      if (width < 1 || height < 1 || !opening()) return;
+      // (nor while the view still eases there: opened from Home's card, it starts where the card showed the island)
+      if (width < 1 || height < 1 || !opening() || latest.current.explorer?.busy?.()) return;
       pictured.current.add(viewKey);
       // (nobody waits for it, as Share does for Home's: the whole screen's size of the whole archipelago's water may take a slow GPU longer than that)
       void captureScene('explorer', { width: Math.round(width * 2), height: Math.round(height * 2), stillOnly: true }, EXPLORER_CAPTURE_TIMEOUT_MS).then(async (uri) => {
@@ -487,6 +503,24 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   if (moments?.tag && moments.tag.label !== label) setLabel(moments.tag.label);
   const [note, setNote] = useState('');
   if (moments?.note && moments.note !== note) setNote(moments.note);
+  // The explorer's + button and double taps over an island's dry land zoom in toward life (lifeNear): that island's animal on screen whose zoomed
+  // view holds the most of them, else the reef's edge, never so far that the island leaves the screen. Each island's swimming says where its
+  // animals are (MarineSwimmers' `swimming`, marked with the island); asked only when a zoom is.
+  const [swimming] = useState(() => new Map<string, MarineMotion>());
+  const lookForLife = explorer?.lookForLife;
+  const ashore = useRef({ places, level });
+  useEffect(() => { ashore.current = { places, level }; });
+  useEffect(() => {
+    if (!lookForLife) return;
+    return lookForLife((x, z, shown, factor) => {
+      const { places: here, level: at } = ashore.current;
+      const islands = here.map((place) => {
+        const land = shorePolygons(at, 24, shapeFor(place.habitat));
+        return { x: place.x, z: place.z, land: (wx: number, wz: number) => shoreDistance(land, wx - place.x, wz - place.z) };
+      });
+      return lifeNear(x, z, shown, islands, here.flatMap((place, i) => animalsSeen(swimming.get(place.key), place.x, place.z, i)), factor);
+    });
+  }, [lookForLife, swimming]);
   // Without the 3D scene there is nothing to swim in: an arrival is done at once.
   const now = moments?.now ?? null, onArrived = moments?.onArrived;
   useEffect(() => {
@@ -531,9 +565,12 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   // Each island's animals (and small life, in the explorer) live at its place in the ocean.
   const sceneIslands: SceneIsland[] = lineups.map(({ place, swimmers: here, schoolSpecies, school: schooling }, i) => ({
     key: place.key, habitat: place.habitat, x: place.x, z: place.z,
+    // (its ambient fish: how many species are shown at it, none with nothing logged there)
+    life: loading ? 0 : preview ? (i === 0 ? visitors.length : 0) : here.filter((s) => !s.leaving).length,
     content: <>
       {!loading && <MarineSwimmers models={models ?? NO_MODELS} active={active} unseen={picture.unseen} level={level} tapScale={explorer?.tapScale} shape={shapeFor(place.habitat)} upcoming={comingNext[i]}
         world={places.length > 1 ? { islands: places.map(({ x, z, habitat: shores }) => ({ x, z, habitat: shores })), index: i, reach: explorer?.reach } : undefined}
+        explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }} swimming={explorer ? { all: swimming, key: place.key } : undefined}
         residents={preview
           ? (i === 0 ? visitors.map((s) => ({ ...s, id: s.model, onPress: () => onInspect(s.model) })) : [])
           : here.map((s) => ({ ...s, id: s.species.id, onPress: () => router.push(`/species/${s.species.id}`) }))}
@@ -551,9 +588,10 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   return <View style={frame} onLayout={onLayout}>
     <SceneBoundary fallback={fallback}>
       <View style={styles.canvas} accessible accessibilityRole="image" accessibilityLabel={description}>
-      <Canvas orthographic flat {...(Platform.OS === 'web' ? { dpr: 1.25 } : {})} frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA}
+      {/* (on the web it draws at the screen's sharpness up to 2, the quality governor stepping it down to 1.25 if need be: scene-canvas.tsx webDpr) */}
+      <Canvas orthographic flat frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA}
         gl={{ antialias: Platform.OS === 'web' }}
-        onCreated={({ camera }) => camera.lookAt(0, -.15, 0)} style={styles.canvas}>
+        onCreated={lookAtCard} style={styles.canvas}>
         <StagingProvider stager={stager} hidden={!visible}><SceneMarksContext.Provider value={marks}>
         {/* The view pulls back as the island levels up and its ocean widens. */}
         {!explorer && <SceneCamera scale={oceanScale(level)} />}

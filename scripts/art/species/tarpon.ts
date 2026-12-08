@@ -12,7 +12,7 @@
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, clamp, curve, fin, hex, mix, noise, smoothstep, TAU, type RGB, type Skin } from './kit';
+import { blendSkins, catchLight, clamp, curve, fin, hex, mix, noise, smoothstep, TAU, type RGB, type Skin } from './kit';
 import { sharkContext, type SharkContext, type SharkDesign } from './shark';
 
 // Body: a dark blue-green back, a slate shoulder and a mirror-bright silver flank over a white belly.
@@ -205,6 +205,8 @@ function eyeball(ctx: SharkContext, s: number, theta: number, radius: number, si
     inner = to;
   });
   mesh.end({ closed: false, outward: () => n });
+  // The catch-light, on the pupil.
+  catchLight(mesh, center, n, R, H / R, ctx.skin(s), { phi: .3, size: .16 });
 }
 
 export function buildTarpon() {

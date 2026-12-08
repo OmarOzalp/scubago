@@ -12,8 +12,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { List, ListRow } from '@/components/ui/list';
 import { EmptyState } from '@/components/ui/notice';
+import { Columns } from '@/components/ui/grid';
 import { Screen, ScreenTitle, Section } from '@/components/ui/screen';
 import { Size, Space, TypeScale } from '@/constants/theme';
+import { useLayout } from '@/hooks/use-layout';
 import { useTheme } from '@/hooks/use-theme';
 import { regionPath } from '@/data/regions';
 import { canonicalSiteId, SITES } from '@/data/sites';
@@ -47,6 +49,7 @@ export function generateStaticParams(): { id: string }[] {
 export default function SiteDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const { desktop } = useLayout();
   const siteById = useSiteById();
   const sightings = useAppStore((s) => s.sightings);
   const userId = useAppStore((s) => s.user?.id);
@@ -118,145 +121,155 @@ export default function SiteDetailScreen() {
   const mineIds = new Set(mySightings.map((s) => s.id));
   const allMine = siteSightings.every((s) => mineIds.has(s.id));
 
+  const about = (
+    <>
+    {/* The page's head: the site's name, where it is, and what the diver has here. */}
+    <View style={styles.head}>
+      <ScreenTitle title={site.name} />
+      <View style={styles.place}>
+        <Icon name="pin" size={16} color={theme.textSecondary} style={styles.placeIcon} />
+        <ThemedText type="subhead" themeColor="textSecondary" style={styles.flex}>
+          {regionPath(site.regionId) ?? site.region}, {site.country}
+          {addedBy ? ` · added by ${addedBy}` : ''}
+        </ThemedText>
+      </View>
+      {keyFacts ? (
+        <ThemedText type="subheadStrong" accessibilityLabel={keyFacts}>
+          {keyFacts}
+        </ThemedText>
+      ) : null}
+    </View>
+
+    <ThemedText>{site.blurb}</ThemedText>
+
+    {/* What's known about the site, one row each. Only facts with a source are ever filled in (src/data/__tests__/integrity.test.ts). */}
+    {hasNotes ? (
+      <List>
+        {facts.map((fact) => (
+          <ListRow
+            key={fact.label}
+            leading={FACT_ICON[fact.label] ?? 'info'}
+            title={fact.label}
+            value={fact.value}
+            trailing="none"
+            accessibilityLabel={`${fact.label} ${fact.value}`}
+          />
+        ))}
+        {site.conditions ? (
+          <View style={[styles.conditions, facts.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]}>
+            <ThemedText type="footnoteStrong" themeColor="textSecondary">
+              Conditions
+            </ThemedText>
+            <ThemedText type="callout">{site.conditions}</ThemedText>
+          </View>
+        ) : null}
+      </List>
+    ) : null}
+
+    {/* Right under the facts, so it is there on the first screen and not after the lists. */}
+    <Button title="Log a dive here" variant="log" icon="plus" onPress={() => router.push({ pathname: '/log/new', params: { siteId: site.id } })} />
+    </>
+  );
+  const lists = (
+    <>
+    {divesHere.length > 0 ? (
+      <Section title="Your dives here">
+        <List>
+          {(allDives ? divesHere : divesHere.slice(0, DIVES_SHOWN)).map((dive) => (
+            <ListRow
+              key={dive.id}
+              leading="logbook"
+              title={`${formatDiveNumber(dive.number)} · ${formatDate(dive.divedOn)}`}
+              subtitle={diveFacts(dive, sightingsByDive.get(dive.id) ?? 0) || undefined}
+              accessibilityRole="link"
+              onPress={() => router.push(`/dive/${dive.id}`)}
+            />
+          ))}
+        </List>
+        {divesHere.length > DIVES_SHOWN && !allDives ? (
+          <Button title={`Show all ${divesHere.length} dives here`} variant="plain" size="md" onPress={() => setAllDives(true)} />
+        ) : null}
+      </Section>
+    ) : null}
+
+    {notable.length > 0 ? (
+      <Section title="What divers see here">
+        <View style={styles.grid} onLayout={onGridLayout(setInner)}>
+          {notable.map((species) => (
+            <SpeciesCard
+              key={species.id}
+              species={species}
+              width={cardWidth}
+              count={myCounts.get(species.id) ?? 0}
+              onPress={() => router.push(`/species/${species.id}`)}
+            />
+          ))}
+        </View>
+      </Section>
+    ) : null}
+
+    {/* What public records place here: kept apart from the page's own ScubaGo sightings, and the
+        main answer to "what's here?" for a site that has no hand-made species list. */}
+    <View>
+      <Disclosure label="Records from science databases" hint="Shows the marine life public records place near this site">
+        <SiteSightingsSection site={site} />
+      </Disclosure>
+    </View>
+
+    {/* Nothing logged here yet: no empty box, the button above is the next step. */}
+    {siteSightings.length > 0 ? (
+      <Section title="Recent sightings">
+        <View style={styles.rows}>
+          {siteSightings.slice(0, 30).map((s) => {
+            const species = speciesForSighting(s);
+            if (!species) return null;
+            return (
+              <SightingRow
+                key={s.id}
+                sighting={s}
+                species={species}
+                showUsername={!allMine}
+                quiet={allMine}
+                onPress={() => router.push(`/sighting/${s.id}`)}
+              />
+            );
+          })}
+        </View>
+      </Section>
+    ) : null}
+
+    {sources.length > 0 ? (
+      <Section title="Sources">
+        <ThemedText type="subhead" themeColor="textSecondary">
+          {sources.map((source, i) => (
+            <ThemedText key={source.source} type="subhead" themeColor="textSecondary">
+              {i > 0 ? ' · ' : ''}
+              {source.url ? (
+                <ExternalLink href={source.url} style={[styles.link, { color: theme.tint }]}>
+                  {source.source}
+                </ExternalLink>
+              ) : (
+                source.source
+              )}
+              {source.license ? ` (${source.license})` : ''}
+            </ThemedText>
+          ))}
+        </ThemedText>
+        <Pressable onPress={() => router.push('/credits')} accessibilityRole="link" accessibilityLabel="Data and credits" style={styles.creditsLink}>
+          <Text style={[TypeScale.subheadStrong, { color: theme.tint }]}>Data & credits</Text>
+        </Pressable>
+      </Section>
+    ) : null}
+    </>
+  );
+
   return (
     <>
       {/* The title stays for the browser tab; the header shows only the back arrow, as the page names itself below. */}
       <Stack.Screen options={{ title: site.name, headerTitle: '' }} />
-      <Screen>
-        {/* The page's head: the site's name, where it is, and what the diver has here. */}
-        <View style={styles.head}>
-          <ScreenTitle title={site.name} />
-          <View style={styles.place}>
-            <Icon name="pin" size={16} color={theme.textSecondary} style={styles.placeIcon} />
-            <ThemedText type="subhead" themeColor="textSecondary" style={styles.flex}>
-              {regionPath(site.regionId) ?? site.region}, {site.country}
-              {addedBy ? ` · added by ${addedBy}` : ''}
-            </ThemedText>
-          </View>
-          {keyFacts ? (
-            <ThemedText type="subheadStrong" accessibilityLabel={keyFacts}>
-              {keyFacts}
-            </ThemedText>
-          ) : null}
-        </View>
-
-        <ThemedText>{site.blurb}</ThemedText>
-
-        {/* What's known about the site, one row each. Only facts with a source are ever filled in (src/data/__tests__/integrity.test.ts). */}
-        {hasNotes ? (
-          <List>
-            {facts.map((fact) => (
-              <ListRow
-                key={fact.label}
-                leading={FACT_ICON[fact.label] ?? 'info'}
-                title={fact.label}
-                value={fact.value}
-                trailing="none"
-                accessibilityLabel={`${fact.label} ${fact.value}`}
-              />
-            ))}
-            {site.conditions ? (
-              <View style={[styles.conditions, facts.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]}>
-                <ThemedText type="footnoteStrong" themeColor="textSecondary">
-                  Conditions
-                </ThemedText>
-                <ThemedText type="callout">{site.conditions}</ThemedText>
-              </View>
-            ) : null}
-          </List>
-        ) : null}
-
-        {/* Right under the facts, so it is there on the first screen and not after the lists. */}
-        <Button title="Log a dive here" variant="log" icon="plus" onPress={() => router.push({ pathname: '/log/new', params: { siteId: site.id } })} />
-
-        {divesHere.length > 0 ? (
-          <Section title="Your dives here">
-            <List>
-              {(allDives ? divesHere : divesHere.slice(0, DIVES_SHOWN)).map((dive) => (
-                <ListRow
-                  key={dive.id}
-                  leading="logbook"
-                  title={`${formatDiveNumber(dive.number)} · ${formatDate(dive.divedOn)}`}
-                  subtitle={diveFacts(dive, sightingsByDive.get(dive.id) ?? 0) || undefined}
-                  accessibilityRole="link"
-                  onPress={() => router.push(`/dive/${dive.id}`)}
-                />
-              ))}
-            </List>
-            {divesHere.length > DIVES_SHOWN && !allDives ? (
-              <Button title={`Show all ${divesHere.length} dives here`} variant="plain" size="md" onPress={() => setAllDives(true)} />
-            ) : null}
-          </Section>
-        ) : null}
-
-        {notable.length > 0 ? (
-          <Section title="What divers see here">
-            <View style={styles.grid} onLayout={onGridLayout(setInner)}>
-              {notable.map((species) => (
-                <SpeciesCard
-                  key={species.id}
-                  species={species}
-                  width={cardWidth}
-                  count={myCounts.get(species.id) ?? 0}
-                  onPress={() => router.push(`/species/${species.id}`)}
-                />
-              ))}
-            </View>
-          </Section>
-        ) : null}
-
-        {/* What public records place here: kept apart from the page's own ScubaGo sightings, and the
-            main answer to "what's here?" for a site that has no hand-made species list. */}
-        <View>
-          <Disclosure label="Records from science databases" hint="Shows the marine life public records place near this site">
-            <SiteSightingsSection site={site} />
-          </Disclosure>
-        </View>
-
-        {/* Nothing logged here yet: no empty box, the button above is the next step. */}
-        {siteSightings.length > 0 ? (
-          <Section title="Recent sightings">
-            <View style={styles.rows}>
-              {siteSightings.slice(0, 30).map((s) => {
-                const species = speciesForSighting(s);
-                if (!species) return null;
-                return (
-                  <SightingRow
-                    key={s.id}
-                    sighting={s}
-                    species={species}
-                    showUsername={!allMine}
-                    quiet={allMine}
-                    onPress={() => router.push(`/sighting/${s.id}`)}
-                  />
-                );
-              })}
-            </View>
-          </Section>
-        ) : null}
-
-        {sources.length > 0 ? (
-          <Section title="Sources">
-            <ThemedText type="subhead" themeColor="textSecondary">
-              {sources.map((source, i) => (
-                <ThemedText key={source.source} type="subhead" themeColor="textSecondary">
-                  {i > 0 ? ' · ' : ''}
-                  {source.url ? (
-                    <ExternalLink href={source.url} style={[styles.link, { color: theme.tint }]}>
-                      {source.source}
-                    </ExternalLink>
-                  ) : (
-                    source.source
-                  )}
-                  {source.license ? ` (${source.license})` : ''}
-                </ThemedText>
-              ))}
-            </ThemedText>
-            <Pressable onPress={() => router.push('/credits')} accessibilityRole="link" accessibilityLabel="Data and credits" style={styles.creditsLink}>
-              <Text style={[TypeScale.subheadStrong, { color: theme.tint }]}>Data & credits</Text>
-            </Pressable>
-          </Section>
-        ) : null}
+      <Screen width={desktop ? 'page' : 'reading'}>
+        {/* On a website, two columns: the site and its facts on the left, what lives and was logged there on the right. */}
+        {desktop ? <Columns startShare={0.4} start={about} end={lists} /> : <>{about}{lists}</>}
       </Screen>
     </>
   );

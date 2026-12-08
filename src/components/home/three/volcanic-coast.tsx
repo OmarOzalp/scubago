@@ -1,10 +1,14 @@
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, type Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, Vector2 } from 'three';
+import {
+  BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3,
+} from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, shoreDistance } from '@/lib/island-outline';
 import { smoothstep } from '@/lib/steering';
 import { boulder, cliffs, delaunay, faces, hash, noise, paintFaces, triangles } from './coast-geometry';
+import { createCoastMaterial, STILL } from './coast-material';
 import { useHeldGeometry } from './geometry-cache';
 import { OceanContext } from './ocean-context';
 import { OCEAN_SHADER_CHUNKS } from './ocean-mesh';
@@ -263,21 +267,25 @@ export function* volcanicCoastJob(level: number): Job {
   return merged;
 }
 
-/** Everything solid of the Volcanic Pinnacle's island in one mesh (it never moves). */
+/**
+ * Everything solid of the Volcanic Pinnacle's island in one mesh. It never moves (the cone's slopes rise far above any band a wind could have),
+ * but it is drawn with the coasts' one material, still (coast-material.ts STILL), so that it needs no program of its own.
+ */
 export function VolcanicCoast({ level }: { level: number }) {
+  const ocean = useContext(OceanContext);
   // (made in slices, one stager step each, when the scene is staged: sliced-geometry.ts)
   const geometry = useSlicedGeometry(meshKey.volcanicCoast(level), STAGE.coast, () => volcanicCoastJob(level));
   const mesh = useMemo(() => {
     if (!geometry) return null;
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, STILL, false));
     mesh.name = 'volcanic-coast';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [geometry]);
+  }, [geometry, ocean]);
   // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
   useHeldGeometry(mesh?.geometry ?? null);
-  useEffect(() => () => (mesh?.material as MeshLambertMaterial | undefined)?.dispose(), [mesh]);
+  useEffect(() => () => (mesh?.material as Material | undefined)?.dispose(), [mesh]);
   if (!mesh) return null;
   return <Arriving>
     <primitive object={mesh} />
@@ -306,31 +314,57 @@ function Vent() {
 
 /** Puffs of steam: each rises from the vent, swelling and thinning as the wind carries it off, then starts again (half as many, coarser, in lite quality). */
 export const STEAM = { puffs: 8, period: 10, rise: .95, drift: [.7, -.25] as const, size: [.07, .34] as const, opacity: .55 };
+/**
+ * The steam's material: a pale, faintly lit Lambert whose every puff (an instance) has an opacity of its own (`aPuff`), so that all of them are
+ * one draw (createSteamMaterial is the warm-up's stand-in's too: warm-specimens.ts).
+ */
+export function createSteamMaterial() {
+  const material = new MeshLambertMaterial({ color: '#F4F2EE', transparent: true, depthWrite: false, emissive: '#5A5A5A' });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float aPuff;\nvarying float vPuff;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPuff = aPuff;');
+    shader.fragmentShader = `varying float vPuff;\n${shader.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= vPuff;');
+  };
+  material.customProgramCacheKey = () => 'volcano-steam';
+  return material;
+}
+
+/** The steam: one instanced mesh, each puff an instance placed and faded on the island's water clock (so it stills when the scene does). */
 function Steam() {
   const ocean = useContext(OceanContext);
-  const group = useRef<Group>(null);
   const lite = useSceneQuality() === 'lite';
-  const puffs = useMemo(() => Array.from({ length: lite ? STEAM.puffs / 2 : STEAM.puffs }, (_, i) => {
-    const mesh = new Mesh(new IcosahedronGeometry(1, lite ? 0 : 1), new MeshLambertMaterial({ color: '#F4F2EE', transparent: true, depthWrite: false, emissive: '#5A5A5A' }));
+  const view = useMemo(() => {
+    const count = lite ? STEAM.puffs / 2 : STEAM.puffs;
+    const geometry = new IcosahedronGeometry(1, lite ? 0 : 1);
+    const fade = new InstancedBufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
+    geometry.setAttribute('aPuff', fade);
+    const mesh = new InstancedMesh(geometry, createSteamMaterial(), count);
+    mesh.name = 'volcanic-steam';
     mesh.raycast = () => {};
     mesh.renderOrder = 2;
-    mesh.userData.seed = i * 1.618;
-    return mesh;
-  }), [lite]);
-  useEffect(() => () => puffs.forEach((p) => { p.geometry.dispose(); (p.material as MeshLambertMaterial).dispose(); }), [puffs]);
-  useFrame(() => {
-    // The island's water clock, so the steam stills when the scene does.
-    const time = ocean?.uOceanTime.value ?? 0, base = TOP + .03 + CONE.height - CONE.crater;
-    puffs.forEach((puff, i) => {
-      const p = (time / STEAM.period + i / puffs.length) % 1, seed = puff.userData.seed as number;
-      const wobble = Math.sin(time * .7 + seed * 3) * .03 * p;
-      puff.position.set(CONE.x + STEAM.drift[0] * p * p + wobble, base + STEAM.rise * (1 - (1 - p) ** 1.6), CONE.z + STEAM.drift[1] * p * p + wobble * .5);
-      const s = STEAM.size[0] + (STEAM.size[1] - STEAM.size[0]) * p;
-      puff.scale.set(s * (1 + .2 * Math.sin(seed)), s * .75, s);
-      (puff.material as MeshLambertMaterial).opacity = STEAM.opacity * smoothstep(0, .12, p) * (1 - p) ** 1.3;
-    });
-  });
-  return <group ref={group}>{puffs.map((puff, i) => <primitive key={i} object={puff} />)}</group>;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    // The plume's reach about the vent, for culling (rather than bounds worked out from the moving puffs every frame).
+    const base = TOP + .03 + CONE.height - CONE.crater;
+    mesh.boundingSphere = new Sphere(new Vector3(CONE.x + STEAM.drift[0] / 2, base + STEAM.rise / 2, CONE.z + STEAM.drift[1] / 2), Math.hypot(STEAM.drift[0], STEAM.drift[1], STEAM.rise) / 2 + STEAM.size[1] + .1);
+    const matrix = new Matrix4(), at = new Vector3(), turn = new Quaternion(), size = new Vector3();
+    const update = (time: number) => {
+      for (let i = 0; i < count; i++) {
+        const p = (time / STEAM.period + i / count) % 1, seed = i * 1.618;
+        const wobble = Math.sin(time * .7 + seed * 3) * .03 * p;
+        at.set(CONE.x + STEAM.drift[0] * p * p + wobble, base + STEAM.rise * (1 - (1 - p) ** 1.6), CONE.z + STEAM.drift[1] * p * p + wobble * .5);
+        const s = STEAM.size[0] + (STEAM.size[1] - STEAM.size[0]) * p;
+        mesh.setMatrixAt(i, matrix.compose(at, turn, size.set(s * (1 + .2 * Math.sin(seed)), s * .75, s)));
+        fade.setX(i, STEAM.opacity * smoothstep(0, .12, p) * (1 - p) ** 1.3);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      fade.needsUpdate = true;
+    };
+    update(ocean?.uOceanTime.value ?? 0);
+    return { mesh, update };
+  }, [lite, ocean]);
+  useEffect(() => () => { view.mesh.geometry.dispose(); (view.mesh.material as Material).dispose(); view.mesh.dispose(); }, [view]);
+  // The island's water clock, so the steam stills when the scene does.
+  useFrame(() => view.update(ocean?.uOceanTime.value ?? 0));
+  return <primitive object={view.mesh} />;
 }
 
 /**

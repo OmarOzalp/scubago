@@ -1,6 +1,10 @@
-import { Color, DoubleSide, MeshPhongMaterial } from 'three';
+import { Color, DoubleSide, MeshPhongMaterial, Vector4 } from 'three';
+import { shadeAnimal } from './animal-shading';
 import { OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
-import { underwaterTintGLSL, underwaterVertexGLSL } from './underwater-material';
+import { glsl, HAZE_SHARE, LITE_VEIL, underwaterCausticsGLSL, underwaterRimGLSL, underwaterTintGLSL, underwaterUnveilGLSL, underwaterVertexGLSL } from './underwater-material';
+
+/** The tuna's look (animal-shading.ts): no sheen of the look's own, the Phong glint below is theirs; a rim like every animal's. */
+const TUNA_LOOK = [1, 0, 1, .55] as const;
 
 /**
  * The tuna school's material: one opaque, vertex-colored material for every fish in the instanced
@@ -10,13 +14,17 @@ import { underwaterTintGLSL, underwaterVertexGLSL } from './underwater-material'
  * A faint specular glint slides over the backs and flanks as the fish turn, for a metallic sheen.
  *
  * The fish share the island's water with the other animals (the same depth tint, refraction, lite
- * surface tint and top and bottom haze; see underwater-material.ts). They never dive, so unlike the
- * other animals they need no fade and can stay opaque: one draw call for the whole school.
+ * surface tint, unveil and share of the top and bottom haze, and at full quality the caustics on their backs;
+ * see underwater-material.ts) and their light (wrapped, counter-shaded, a rim, all keyed by the water's key
+ * light: animal-shading.ts), whose glint flashes along a flank as a fish banks into a turn. They never
+ * dive, so unlike the other animals they need no fade and can stay opaque: one draw call for the whole school.
  */
 export function createSchoolMaterial(ocean: OceanUniforms, lite = false) {
-  const material = new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, specular: new Color('#141b22'), shininess: 30 });
+  const material = new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, specular: new Color('#3c4c5c'), shininess: 40 });
+  const look = { value: new Vector4(...TUNA_LOOK) };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, ocean);
+    shadeAnimal(shader, look, true, true);
     shader.vertexShader = `attribute vec4 swim;\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
 varying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.waves}\n${shader.vertexShader}`
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -31,12 +39,16 @@ varying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.wav
           vec4 oceanWorld = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
         #else
           vec4 oceanWorld = modelMatrix * vec4(transformed, 1.0);
-        #endif${underwaterVertexGLSL(lite)}`);
-    shader.fragmentShader = `uniform vec4 uOceanUnderwater;\nuniform vec3 uOceanCard;\nuniform vec2 uOceanOpacity;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.color}\n${shader.fragmentShader}`
-      .replace('#include <opaque_fragment>', `${underwaterTintGLSL(lite)}
-        outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze);
-        #include <opaque_fragment>`);
+        #endif${underwaterVertexGLSL(lite)}${lite ? '' : `
+        vOceanXZ = oceanWorld.xz;`}`);
+    if (!lite) shader.vertexShader = `varying vec2 vOceanXZ;\n${shader.vertexShader}`;
+    shader.fragmentShader = `uniform vec4 uOceanUnderwater;\nuniform vec3 uOceanCard;\nuniform vec2 uOceanOpacity;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.color}\n${lite ? '' : `uniform float uOceanTime;\nuniform vec3 uOceanDeepDisplay;\nvarying vec2 vOceanXZ;\n${OCEAN_SHADER_CHUNKS.caustics}\n`}${shader.fragmentShader}`
+      .replace('#include <opaque_fragment>', `${lite ? '' : underwaterCausticsGLSL}${underwaterTintGLSL(lite, glsl(LITE_VEIL))}${underwaterRimGLSL}
+        outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * ${glsl(HAZE_SHARE)});
+        #include <opaque_fragment>`)
+      // (the school swims over open water: the surface over it is the open water's)
+      .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>${lite ? '' : underwaterUnveilGLSL('1.0', 'uOceanOpacity.y', 'uOceanDeepDisplay')}`);
   };
-  material.customProgramCacheKey = () => (lite ? 'marine-school-v1-lite' : 'marine-school-v1');
+  material.customProgramCacheKey = () => (lite ? 'marine-school-v3-lite' : 'marine-school-v3');
   return material;
 }

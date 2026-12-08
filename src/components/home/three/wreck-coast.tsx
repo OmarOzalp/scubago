@@ -1,11 +1,12 @@
 import { useContext, useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshLambertMaterial, TorusGeometry } from 'three';
+import { type BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Material, Mesh, MeshLambertMaterial, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, shoreDistance } from '@/lib/island-outline';
 import { OCEAN, seabedProfile, shelfStretch } from '@/lib/ocean';
 import { smoothstep } from '@/lib/steering';
 import { alongWreck, WRECK, wreckLength } from '@/lib/wreck';
 import { boulder, cliffs, delaunay, faces, hash, noise, paintFaces, triangles, type RockColors } from './coast-geometry';
+import { createCoastMaterial, type CoastWind } from './coast-material';
 import { builtOnce, keepBuilt, useHeldGeometry } from './geometry-cache';
 import { meshKey } from './mesh-keys';
 import { OceanContext } from './ocean-context';
@@ -36,6 +37,15 @@ const FOOT = -.3, TOP = -.09, WATER = -.18;
 const LIGHT = { x: -.55, z: -.27, height: .5 }, HUT = { x: -.18, z: -.23 };
 /** The Shipwreck's own island: a crescent cay curving round the bight where the wreck lies (island-outline.ts). */
 const SHAPE = 'wreck';
+/**
+ * The wind in the cay's palms, sea grape and grass (coast-material.ts). What is built stands still: everything below the band's foot (the
+ * beach, the hull and her bow up on the sand), and inside its calm circles the lighthouse, the keeper's hut, the steamer's funnel and her
+ * foremast with its yard (the parts of her that rise into the band).
+ */
+export const WRECK_WIND: CoastWind = {
+  from: TOP + .08, to: .3, amp: .02,
+  calm: [[LIGHT.x, LIGHT.z, .14], [HUT.x, HUT.z, .14], [-.3, 1.3, .16], [.42, 1, .36]],
+};
 
 const OUTLINE = (() => {
   const points = outlinePoints(10, SHAPE), polygon = new Float32Array(points.length * 2);
@@ -300,6 +310,7 @@ function SunkenWreck({ geometry }: { geometry: BufferGeometry }) {
 
 /** A little cay of sand out on the shallows (an islet, from level 5), with tufts of grass and driftwood. */
 function IsletCay({ position, scale, seed }: { position: [number, number]; scale: number; seed: number }) {
+  const ocean = useContext(OceanContext);
   const mesh = useMemo(() => {
     const [ix, iz] = position, parts: BufferGeometry[] = [cliffs(BEACH, FOOT, TOP + .005, scale, ix, iz, seed, undefined, SHAPE)];
     for (let k = 0; k < 6; k++) {
@@ -311,13 +322,13 @@ function IsletCay({ position, scale, seed }: { position: [number, number]; scale
     const geometry = mergeGeometries(parts);
     parts.forEach((part) => part.dispose());
     geometry.computeVertexNormals();
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }));
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, WRECK_WIND, true));
     mesh.name = 'wreck-islet';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [position, scale, seed]);
-  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshLambertMaterial).dispose(); }, [mesh]);
+  }, [position, scale, seed, ocean]);
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as Material).dispose(); }, [mesh]);
   return <primitive object={mesh} />;
 }
 
@@ -360,6 +371,7 @@ export function wreckCoastGeometries(lite: boolean) {
 /** Everything of the Shipwreck in the island group's frame: the cay, and the wreck above and under the water. */
 export function WreckCoast({ level }: { level: number }) {
   const lite = useSceneQuality() === 'lite';
+  const ocean = useContext(OceanContext);
   const { cay, sunken } = useMemo(() => {
     // (the same for every level, and for every mount of it: geometry-cache.ts; the wreck under the water is kept as it is made, along the way)
     const geometry = builtOnce(meshKey.wreckCoast(lite), () => {
@@ -367,15 +379,15 @@ export function WreckCoast({ level }: { level: number }) {
       keepBuilt(meshKey.wreckSunken, made.sunken);
       return made.coast;
     });
-    const cay = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }));
+    const cay = new Mesh(geometry, createCoastMaterial(ocean, WRECK_WIND, true));
     cay.name = 'wreck-coast';
     cay.raycast = () => {};
     holdStill(cay);
     return { cay, sunken: builtOnce(meshKey.wreckSunken, wreckSunkenGeometry) };
-  }, [lite]);
+  }, [lite, ocean]);
   // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
   useHeldGeometry(cay.geometry);
-  useEffect(() => () => (cay.material as MeshLambertMaterial).dispose(), [cay]);
+  useEffect(() => () => (cay.material as Material).dispose(), [cay]);
   const [first, second] = islets(6, SHAPE);
   return <>
     <primitive object={cay} />

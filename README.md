@@ -54,13 +54,22 @@ Then run `supabase/checks/audit.sql`, `supabase/checks/rls-isolation.sql`,
 `supabase/checks/privacy-check.sql` and `supabase/checks/dive-log-check.sql` in the SQL editor (see
 [docs/ios-distribution.md](docs/ios-distribution.md#6-supabase-after-a-reset)).
 
-Auth is email + password with auto-confirm, which needs email confirmation turned off:
-in the Supabase dashboard, go to **Authentication → Providers → Email** and turn off
-**"Confirm email"**. This is deliberate: Supabase's free tier can't customize hosted
-email templates, and the default templates don't carry a token for an OTP-code flow,
-so sign-in avoids the email round-trip entirely. The one email ScubaGo sends, a password
-reset, uses the default template's link: add `exp://**` and `scubago://**` under
-**Authentication → URL Configuration → Redirect URLs** so it opens the app.
+Auth is email + password. Every link Supabase emails (a new account's confirmation, a password
+reset) comes back to the app's own address: on the web the page's own origin plus `/auth`
+(so https://scuba-go.com and each Vercel preview get their own links), in a build `scubago://auth`.
+Supabase only sends people to addresses it allows. In the dashboard:
+
+- **Authentication → URL Configuration → Site URL**: `https://scuba-go.com` (the fallback for
+  any email that names no address).
+- **Authentication → URL Configuration → Redirect URLs**: `https://scuba-go.com/**`,
+  `https://www.scuba-go.com/**` (if that name serves the site), the Vercel previews
+  (`https://*-<your-vercel-team-slug>.vercel.app/**`), and `scubago://**` and `exp://**` for the apps.
+- **Authentication → Providers → Email → "Confirm email"**: either way works. Off, "Create account"
+  signs the diver straight in. On, the app says "Check your email", can send the link again, and the
+  link signs them in wherever it is opened. For a public site, turn it on only with a custom SMTP
+  sender (**Authentication → Emails → SMTP Settings**): Supabase's built-in sender delivers only to
+  members of your Supabase team, a few emails an hour, so strangers would never get their link (or
+  their password reset).
 
 Do this in the dashboard, not with `npx supabase config push` — `supabase/config.toml`
 is the unmodified local-dev CLI default (`site_url = "http://127.0.0.1:3000"`, a

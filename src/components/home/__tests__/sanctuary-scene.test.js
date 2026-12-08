@@ -2,8 +2,9 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import React, { act } from 'react';
 import { create } from 'react-test-renderer';
 import { router } from 'expo-router';
-import { SanctuaryScene } from '../sanctuary-scene';
+import { lookAtCard, SanctuaryScene, SCENE_CAMERA } from '../sanctuary-scene';
 import { useMarineModels } from '../three/use-marine-models';
+import { QUICK_EMERGE_SECONDS } from '../three/marine-swimmers';
 import { registerSeabedBake } from '@/lib/seabed-bake';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,6 +31,7 @@ let mockKept = null;
 jest.mock('../home-start', () => ({ ...jest.requireActual('../home-start'), useHomeScene: () => mockKept, rememberHomeScene: jest.fn(), rememberHomePicture: jest.fn() }));
 jest.mock('../three/tuna-school-mesh', () => ({ TunaSchoolMesh: ({ onPress }) => <school onPress={onPress} /> }));
 jest.mock('../three/marine-splashes', () => ({ MarineSplashes: () => null }));
+jest.mock('../three/marine-shadows', () => ({ MarineShadows: () => null }));
 jest.mock('../three/reef-rocks', () => ({ ReefRocks: ({ morays, octopuses }) => <rocks morays={morays} octopuses={octopuses} /> }));
 jest.mock('../three/reef-anemone', () => ({ ReefAnemones: ({ count }) => <anemones data-count={count} /> }));
 // tap-target loads three.js, which jest can't; the Home card's catch-all tap only needs its slop.
@@ -226,7 +228,7 @@ test('on the Home card, a tap anywhere no animal takes opens the island full scr
   expect(root.root.findAll((node) => node.type === 'mesh' && typeof node.props.onClick === 'function')).toHaveLength(0);
 });
 
-test('each animal joins as soon as its own model is loaded, emerging from the deep where it is; the scene never waits for the slowest (no picture: a level the bundled one is not of)', async () => {
+test('each animal joins as soon as its own model is loaded, fading into view where it is; the scene never waits for the slowest (no picture: a level the bundled one is not of)', async () => {
   const residents = [logged('great-white-shark', 'shark'), logged('reef-manta', 'ray')];
   useMarineModels.mockReturnValue({ models: null, failed: false, retry: jest.fn() });
   await act(async () => { root = create(<SanctuaryScene {...props} level={2} residents={residents} />); });
@@ -240,11 +242,11 @@ test('each animal joins as soon as its own model is loaded, emerging from the de
   await act(async () => root.update(<SanctuaryScene {...props} level={2} residents={residents} />));
   const swimmers = root.root.findAllByType('swimmer');
   expect(swimmers.map((s) => s.props.model).sort()).toEqual(['great-white-shark', 'reef-manta']);
-  // The scene was on show: each comes into view at its place on the island, rising out of the deep blue (never popping in,
+  // The scene was on show: each comes into view at its place on the island, a quick fade up out of the blue (never popping in,
   // nor taking the long way in from beyond the view, as a newcomer at the end of another's turn does).
   for (const swimmer of swimmers) {
     expect(swimmer.props.motion.arrival(swimmer.props.lane)?.stage ?? 'arrived').toBe('arrived');
-    expect(swimmer.props.emerge).toBe(true);
+    expect(swimmer.props.emerge).toBe(QUICK_EMERGE_SECONDS);
   }
 });
 
@@ -379,4 +381,125 @@ test('what Home’s own island shows is kept for the next launch (its level and 
   rememberHomeScene.mockClear();
   await act(async () => root.update(<SanctuaryScene {...props} habitat="kelp" residents={[logged('clown-triggerfish', 'fish')]} />));
   expect(rememberHomeScene).not.toHaveBeenCalled();
+});
+test('an island with more species than places swaps its first after a minute or more on show, then about every 42 s; the leaver swims off as the newcomer comes', async () => {
+  const { turnAfter, TURNS } = jest.requireActual('@/lib/swimming');
+  const residents = [['whale-shark', 'shark'], ['reef-manta', 'ray'], ['green-turtle', 'turtle'], ['great-barracuda', 'fish'], ['sailfish', 'fish'],
+    ['mola-mola', 'fish'], ['garibaldi', 'fish'], ['lionfish', 'fish'], ['king-angelfish', 'fish']].map(([id, category]) => logged(id, category));
+  useMarineModels.mockReturnValue({ models: Object.fromEntries(residents.map((r) => [r.species.id, {}])), failed: false, retry: jest.fn() });
+  jest.useFakeTimers();
+  try {
+    await act(async () => { root = create(<SanctuaryScene {...props} level={2} residents={residents} />); });
+    const models = () => new Set(root.root.findAllByType('swimmer').map((s) => s.props.model));
+    const opening = models();
+    expect(opening.size).toBe(8);
+    const waiting = residents.find((r) => !opening.has(r.species.id)).species.id;
+    // A minute on show and more: still the opening cast (Home's first turn came 22.9 s in before).
+    const first = turnAfter(0, 0);
+    expect(first).toBeGreaterThan(60);
+    await act(async () => { jest.advanceTimersByTime(Math.floor(first - 1) * 1000); });
+    expect(models()).toEqual(opening);
+    // Then one swims off (still drawn while it goes) and the one waiting comes on.
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(models().has(waiting)).toBe(true);
+    expect(models().size).toBe(9);
+    // The leaver is gone once its time to swim off is up; the next turn comes about 42 s after the first.
+    await act(async () => { jest.advanceTimersByTime(TURNS.leave * 1000); });
+    expect(models().size).toBe(8);
+    const second = models();
+    await act(async () => { jest.advanceTimersByTime(Math.floor(turnAfter(0, 1) - 1 - TURNS.leave) * 1000); });
+    expect(models()).toEqual(second);
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(models().size).toBe(9);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+test('a reef animal whose turn ends leaves its rock in place while it is away, for the next of its kind', async () => {
+  const { turnAfter, TURNS } = jest.requireActual('@/lib/swimming');
+  // An octopus and eight heroes: at the first turn no hero has been on the island long enough to go, so the octopus makes way.
+  const residents = [['day-octopus', 'cephalopod'], ['whale-shark', 'shark'], ['reef-manta', 'ray'], ['green-turtle', 'turtle'], ['tiger-shark', 'shark'],
+    ['sailfish', 'fish'], ['humpback-whale', 'mammal'], ['hawksbill-turtle', 'turtle'], ['great-white-shark', 'shark']].map(([id, category]) => logged(id, category));
+  useMarineModels.mockReturnValue({ models: Object.fromEntries(residents.map((r) => [r.species.id, {}])), failed: false, retry: jest.fn() });
+  jest.useFakeTimers();
+  try {
+    await act(async () => { root = create(<SanctuaryScene {...props} level={2} residents={residents} />); });
+    const swimming = () => root.root.findAllByType('swimmer').map((s) => s.props.model);
+    expect(swimming()).toContain('day-octopus');
+    expect(swimming()).not.toContain('great-white-shark');
+    expect(root.root.findByType('rocks').props).toEqual({ morays: 0, octopuses: 1 });
+    // Its turn ends: it fades out where it is as the great white comes on...
+    await act(async () => { jest.advanceTimersByTime((Math.ceil(turnAfter(0, 0)) + 1) * 1000); });
+    expect(swimming()).toContain('great-white-shark');
+    // ...and once its time to swim off is up, it has gone: its rock stays, for the next octopus.
+    await act(async () => { jest.advanceTimersByTime(TURNS.leave * 1000); });
+    expect(swimming()).not.toContain('day-octopus');
+    expect(root.root.findByType('rocks').props).toEqual({ morays: 0, octopuses: 1 });
+  } finally {
+    jest.useRealTimers();
+  }
+});
+test('the canvas is made with the card’s own pose, the one its camera keeps (motion-core’s cardCamera): no first frame of another', () => {
+  const { cardCamera, CARD_FOCUS_Z } = jest.requireActual('@/lib/steering');
+  expect(SCENE_CAMERA.position).toEqual([...cardCamera().position]);
+  expect(SCENE_CAMERA.position[2]).toBe(6 + CARD_FOCUS_Z);
+  const lookAt = jest.fn();
+  lookAtCard({ camera: { lookAt } });
+  expect(lookAt).toHaveBeenCalledWith(...cardCamera().target);
+});
+test('in the explorer each island’s animals keep to its own frame (explorerFrameZ), centred on the island as its camera is, and a newcomer swims in from out of what the screen shows', async () => {
+  const { explorerFrameZ } = jest.requireActual('@/lib/explorer-view');
+  const { worldFor } = jest.requireActual('@/lib/steering');
+  useMarineModels.mockReturnValue({ models: { 'great-white-shark': {}, 'reef-manta': {} }, failed: false, retry: jest.fn() });
+  const motionOf = (model) => root.root.findAllByType('swimmer').find((s) => s.props.model === model).props.motion;
+  // Home's card: the level's own frame, centred where its camera shows the swimming.
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} />); });
+  expect(motionOf('great-white-shark').ocean.world.z).toBeCloseTo(worldFor(1).z, 9);
+  expect(motionOf('great-white-shark').ocean.world.cz).toBeGreaterThan(0);
+  await act(async () => root.unmount());
+  // The explorer, looking at a small patch of water by the island (world units).
+  const shows = jest.fn(() => ({ x: 0, z: 0, halfX: 2.5, halfZ: 2.5 }));
+  const explorer = exploring({ pictureKey: undefined, shows });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} explorer={explorer} />); });
+  const motion = motionOf('great-white-shark');
+  expect(motion.ocean.world).toEqual({ x: worldFor(1).x, z: explorerFrameZ(1), cz: 0 });
+  // Another species logged: it swims in from out of what the screen shows, judged where it is (at its height the patch reaches a little nearer).
+  shows.mockClear();
+  await act(async () => root.update(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark'), logged('reef-manta', 'ray')]} explorer={explorer} />));
+  expect(shows).toHaveBeenCalled();
+  const lane = root.root.findAllByType('swimmer').find((s) => s.props.model === 'reef-manta').props.lane;
+  expect(motion.arrival(lane).stage).toBe('entering');
+  const start = motion.get(lane);
+  expect(Math.abs(start.x) > 2.5 || Math.abs(start.z) > 2.5).toBe(true);
+});
+test('the explorer’s zoom toward life finds the island’s animals: over its dry land, one on screen or the reef’s edge; over the water, nothing', async () => {
+  useMarineModels.mockReturnValue({ models: { 'great-white-shark': {} }, failed: false, retry: jest.fn() });
+  let finder = null;
+  const stop = jest.fn();
+  const explorer = exploring({ pictureKey: undefined, lookForLife: (f) => { finder = f; return stop; } });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('great-white-shark', 'shark')]} explorer={explorer} />); });
+  expect(finder).not.toBeNull();
+  // (a view wide enough that the zoom may head anywhere on it: EXPLORER.lifeReach of its shorter half, zoomed by 1.6, is 12 units)
+  const wide = { x: 0, z: 0, halfX: 24, halfZ: 30 }, away = { x: 30, z: 30, halfX: 20, halfZ: 20 };
+  // Over the water: nothing. Over the land with the shark on screen: the shark, where it is seen; with nothing on screen: the reef's edge.
+  expect(finder(9, 0, wide, 1.6)).toBeNull();
+  const { motion, lane } = root.root.findByType('swimmer').props, shark = motion.get(lane), dive = motion.dive;
+  try {
+    // Drawn (whatever the dive its seed has it in now): the shark.
+    motion.dive = (l) => ({ ...dive.call(motion, l), opacity: 1 });
+    const found = finder(0, 0, wide, 1.6);
+    expect(found.x).toBeCloseTo(shark.x, 9);
+    expect(Math.abs(found.z - shark.z)).toBeLessThan(1);
+    // Deep in a dive, not drawn: nothing on screen to head for, so the reef's edge.
+    motion.dive = (l) => ({ ...dive.call(motion, l), opacity: 0 });
+    expect(Math.hypot(finder(0, 0, wide, 1.6).x, finder(0, 0, wide, 1.6).z)).toBeGreaterThan(2);
+  } finally {
+    motion.dive = dive;
+  }
+  // (a view of the water far off, the shark not on it)
+  const edge = finder(0, 0, away, 1.6);
+  expect(Math.hypot(edge.x, edge.z)).toBeGreaterThan(2);
+  await act(async () => root.unmount());
+  root = null;
+  expect(stop).toHaveBeenCalled();
 });

@@ -277,7 +277,7 @@ export function buildGoliathGrouper() {
 
   // The small eye high on the head, a yellow-brown iris round a black pupil.
   const eyeS = .105, eyeY = .05;
-  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .0155, color: IRIS, sink: .4 });
+  ctx.eyes({ s: eyeS, theta: angle(eyeS, eyeY), radius: .0155, color: IRIS, sink: .4, glint: false });
   ctx.eyes({ s: eyeS - .001, theta: angle(eyeS, eyeY), radius: .0075, color: PUPIL, sink: -.2 });
 
   for (const side of [1, -1]) {

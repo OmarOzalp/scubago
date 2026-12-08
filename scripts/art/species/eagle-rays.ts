@@ -186,8 +186,8 @@ export function buildEagleRay(d: EagleRayDesign) {
   for (const side of [1, -1]) {
     const c = new Vector3(side * d.eye.x, d.eye.y, d.eye.z), n = new Vector3(side, .45, .1).normalize();
     const lid = d.lid ?? mix(C.top, C.belly, .25);
-    eye(mesh, c.clone().addScaledVector(n, -.0006), n, d.eye.r * 1.22, lid, { Head: 1 }, .45);
-    eye(mesh, c, n, d.eye.r, d.iris ?? mix(C.eye, C.spine, .35), { Head: 1 }, .62);
+    eye(mesh, c.clone().addScaledVector(n, -.0006), n, d.eye.r * 1.22, lid, { Head: 1 }, .45, false);
+    eye(mesh, c, n, d.eye.r, d.iris ?? mix(C.eye, C.spine, .35), { Head: 1 }, .62, false);
     eye(mesh, c.clone().addScaledVector(n, d.eye.r * .12), n, d.eye.r * .55, C.eye, { Head: 1 }, .62);
   }
 

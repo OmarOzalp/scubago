@@ -5,7 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import ExploreScreen from '@/app/(tabs)/explore';
 import { forgetKeeping, relieveMemory } from '../explorer-keep';
-import { EXPLORER, zoomRange } from '@/lib/explorer-view';
+import { cardEntryView, EXPLORER, islandView, zoomRange } from '@/lib/explorer-view';
+import { rememberCardEntry } from '../explorer-origin';
 
 // How many tap gestures the screen makes (none: the explorer tells a double tap from a quick pinch itself).
 let mockTapGestures = 0;
@@ -89,7 +90,7 @@ test('it tells the scene which islands to build first and which kept picture of 
   const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
   await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
   // The islands in the ocean, the level, the island it opens on and the shape of the screen.
-  expect(scene().pictureKey).toBe('1|coral-reef,kelp-forest|1|coral-reef|0.46');
+  expect(scene().pictureKey).toBe('2|coral-reef,kelp-forest|1|coral-reef|0.46');
   // The island it opens on is built first, its neighbours in view with it, then the rest (the Kelp Forest lies 25 units away: out of view on a phone).
   const { order, near } = scene().near();
   expect(order).toEqual(['coral-reef', 'kelp-forest']);
@@ -101,6 +102,56 @@ test('it tells the scene which islands to build first and which kept picture of 
   expect(scene().opening()).toBe(false);
   // The scene can hear the view move (to let the picture go).
   expect(scene().watch).toBe(explorer.watch);
+});
+
+test('under the demo banner the explorer is the window less the banner, so its buttons at the bottom stay on screen; without it, the window', async () => {
+  const { useWindowDimensions } = require('react-native');
+  const { DemoBannerHeight } = require('@/components/demo/demo-banner');
+  const Probe = () => { probe.window = useWindowDimensions(); return null; };
+  const probe = {};
+  const rootStyle = () => styleOf(root.root.findByType('root'));
+  await act(async () => { root = create(<DemoBannerHeight.Provider value={84}><Probe /><ExploreScreen /></DemoBannerHeight.Provider>); });
+  expect(probe.window.height).toBeGreaterThan(84);
+  expect(rootStyle().height).toBe(probe.window.height - 84);
+  expect(rootStyle().width).toBe(probe.window.width);
+  // The zoom buttons are laid out from the bottom of that.
+  const controls = root.root.findAll((node) => node.type === 'View' && node.findAll((n) => n.props.accessibilityLabel === 'Zoom in').length > 0 && styleOf(node).position === 'absolute');
+  expect(styleOf(controls[controls.length - 1]).bottom).toBe(0);
+  await act(async () => root.unmount());
+  await act(async () => { root = create(<><Probe /><ExploreScreen /></>); });
+  expect(rootStyle().height).toBe(probe.window.height);
+});
+
+test('opened again from Home’s card with its scene kept, it starts with the island where the card showed it, then eases to its own view; built afresh, it opens there at once', async () => {
+  await act(async () => { root = create(<ExploreScreen />); });
+  const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
+  const explorer = root.root.findByType('scene').props.explorer.camera.props.explorer, frame = explorer.frame;
+  const card = { x: 195, y: 253, zoom: 30.5 }, rest = islandView(frame, 0, 0);
+  const reopen = async () => {
+    mockFocused = false; await act(async () => root.update(<ExploreScreen />));
+    rememberCardEntry(card);
+    mockFocused = true; await act(async () => root.update(<ExploreScreen />));
+  };
+  // Closed (the scene kept, still mounted) and opened again from the card: where the card had the island, and on to its own view.
+  await reopen();
+  expect(explorer.view).toEqual(cardEntryView(frame, 0, 0, card));
+  expect(explorer.opening).toBe(true);
+  await act(async () => { for (let i = 0; i < 150; i++) explorer.step(1 / 60); });
+  expect(explorer.view.z).toBeCloseTo(rest.z, 2);
+  expect(explorer.view.zoom).toBeCloseTo(rest.zoom, 2);
+  // Opened from elsewhere (no card): straight there; the card's place is taken once.
+  mockFocused = false; await act(async () => root.update(<ExploreScreen />));
+  mockFocused = true; await act(async () => root.update(<ExploreScreen />));
+  expect(explorer.view).toEqual(rest);
+  // A phone short of memory lets the closed scene go: built afresh (its kept picture standing in), it opens on its own view at once.
+  relieveMemory();
+  mockFocused = false; await act(async () => root.update(<ExploreScreen />));
+  await act(async () => { jest.advanceTimersByTime(2000); });
+  expect(root.root.findAllByType('scene')).toHaveLength(0);
+  rememberCardEntry(card);
+  mockFocused = true; await act(async () => root.update(<ExploreScreen />));
+  expect(explorer.view).toEqual(rest);
 });
 
 test('no tap gesture on the screen: one would count two quick pinches as a double tap and zoom in', async () => {

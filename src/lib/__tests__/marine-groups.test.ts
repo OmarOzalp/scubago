@@ -3,7 +3,7 @@ import { flatSeabed } from '../../test-support/flat-seabed';
 import { shoreDistance, shorePolygons } from '../island-outline';
 import { GROUP_BUDGET, GROUP_SIZES, GROUP_STYLES, groupSizes } from '../marine-groups';
 import { createMarineMotion, followerLane, MOVEMENT, type MarineMember } from '../marine-motion';
-import { frame, worldFor } from '../steering';
+import { frame } from '../steering';
 import type { MarineModel } from '../swimming';
 
 const species = (id: string, model: MarineModel) => ({ id, model });
@@ -59,9 +59,10 @@ test('a group is one species with a leader and followers, each drawn with a lane
   // Groups ask for no more members than their style has places for; a lone species ignores `group`.
   expect(createMarineMotion([{ model: 'reef-fish', lane: 0, group: 12 }], 1).swimmers).toHaveLength(1 + GROUP_STYLES['reef-fish']!.places.length);
   expect(createMarineMotion([{ model: 'whale-shark', lane: 0, group: 3 }], 1).swimmers).toHaveLength(1);
-  // Followers dive with their group, a little after their leader.
+  // Followers dive with their group, a little after their leader (1.4 s, since steady-cast: a pod sounding out never has three of its
+  // members go out of sight within two seconds; it was .8).
   const t = 30, dive = (lane: number, at: number) => motion.dive(lane, at).depth;
-  for (let at = 0; at < 200; at += .5) expect(dive(followerLane(0, 1), at + t)).toBeCloseTo(dive(0, at + t - .8), 6);
+  for (let at = 0; at < 200; at += .5) expect(dive(followerLane(0, 1), at + t)).toBeCloseTo(dive(0, at + t - 1.4), 6);
 });
 
 test('a pod swims as one: followers keep close to their leader, turn with it, never jump and never swim through each other', () => {
@@ -103,14 +104,15 @@ test('a pod swims as one: followers keep close to their leader, turn with it, ne
 
 test('followers keep their own clearance from the island and islets, and stay in view, at every level', () => {
   for (const level of [1, 4, 6]) {
-    const [main, ...islets] = shorePolygons(level), world = worldFor(level);
+    const [main, ...islets] = shorePolygons(level);
     run([{ model: 'bottlenose-dolphin', lane: 0, group: 3 }, { model: 'scalloped-hammerhead', lane: 1, group: 2 }, { model: 'reef-fish', lane: 2, group: 4 }, { model: 'whale-shark', lane: 3 }], level, 150, (motion) => {
       for (const { lane, model, index } of motion.swimmers) {
         if (!index) continue;
         const seen = motion.inspect(lane)!, m = MOVEMENT[model];
         expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(m.islandClearance - .45);
         if (islets.length) expect(shoreDistance(islets, seen.x, seen.z)).toBeGreaterThan(m.halfWidth * .5);
-        expect(frame(seen.x, seen.z, world).edge).toBeLessThan(1.12);
+        // (in the frame the animals keep to, which follows where the card's camera shows the swimming)
+        expect(frame(seen.x, seen.z, motion.ocean.world).edge).toBeLessThan(1.12);
       }
     });
   }

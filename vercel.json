@@ -10,9 +10,15 @@
     { "source": "/species/:id", "destination": "/species/[id]" },
     { "source": "/site/:id", "destination": "/site/[id]" },
     { "source": "/sighting/:id", "destination": "/sighting/[id]" },
-    { "source": "/dive/:id((?!edit$|sign$|count$)[^/]+)", "destination": "/dive/[id]" },
+    { "source": "/dive/edit", "destination": "/dive/edit" },
+    { "source": "/dive/sign", "destination": "/dive/sign" },
+    { "source": "/dive/count", "destination": "/dive/count" },
+    { "source": "/dive/:id", "destination": "/dive/[id]" },
     { "source": "/rewards/collections/:id", "destination": "/rewards/collections/[id]" },
-    { "source": "/rewards/:badge((?!collections$|passport$|islands$)[^/]+)", "destination": "/rewards/[badge]" }
+    { "source": "/rewards/collections", "destination": "/rewards/collections" },
+    { "source": "/rewards/passport", "destination": "/rewards/passport" },
+    { "source": "/rewards/islands", "destination": "/rewards/islands" },
+    { "source": "/rewards/:badge", "destination": "/rewards/[badge]" }
   ],
   "headers": [
     {

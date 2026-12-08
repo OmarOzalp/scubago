@@ -28,7 +28,9 @@ describe.each(IDS)('%s', (id) => {
     expect(stanceOf(id, id).kind).toBe('bottom');
     const move = MOVEMENT[id];
     expect(move.pause).toBeDefined();
-    expect(move.pause!.hold).toBeGreaterThanOrEqual(move.pause!.every * .6);
+    // (half its time or more lying still; and each rest ends, and it dashes off and swims on a while, before the next: the pause rule)
+    expect(move.pause!.hold).toBeGreaterThanOrEqual(move.pause!.every * .5);
+    expect(move.pause!.hold + move.pause!.dash + 2).toBeLessThan(move.pause!.every);
     expect(move.cruise).toBeLessThanOrEqual(.25);
     // Low, broad bodies: they hang barely below their middle.
     expect(hullOf(id).keel).toBeLessThan(.25);

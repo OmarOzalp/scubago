@@ -51,6 +51,7 @@ export function Contents({
   pending,
   onPick,
   onClose,
+  inline = false,
 }: {
   leaves: readonly Leaf[];
   /** The leaf the book is open at. */
@@ -60,6 +61,8 @@ export function Contents({
   pending: (dive: Dive) => boolean;
   onPick: (key: string) => void;
   onClose: () => void;
+  /** On a website's spread: the left-hand page of the book, beside the open page, rather than a sheet over it. */
+  inline?: boolean;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -71,6 +74,45 @@ export function Contents({
   // Open at the page the book is open at, with a few rows above it (from the top while it is among the first).
   const start = current > ROWS_ABOVE * 2 ? current - ROWS_ABOVE : 0;
 
+  const list = (
+    <FlatList
+      data={rows}
+      keyExtractor={(l) => l.key}
+      getItemLayout={(_, i) => ({ length: rowHeight, offset: rowHeight * i, index: i })}
+      initialScrollIndex={start > 0 ? start : undefined}
+      initialNumToRender={14}
+      // Rows drawn ahead: about five screens either way (a fast fling on the web can outrun a narrow window).
+      windowSize={11}
+      contentContainerStyle={[styles.list, inline ? styles.inlineList : { paddingBottom: insets.bottom + Space.s6 }]}
+      renderItem={({ item, index }) => (
+        <ContentsRow
+          leaf={item}
+          height={rowHeight}
+          current={index === current}
+          position={rows.length === 1 ? 'only' : index === 0 ? 'first' : index === rows.length - 1 ? 'last' : 'middle'}
+          siteName={item.kind === 'page' ? siteName(item.dive.siteId) : ''}
+          species={item.kind === 'page' ? (speciesByDive.get(item.dive.id) ?? []) : []}
+          pending={item.kind === 'page' && pending(item.dive)}
+          label={leafAnnouncement(item, siteName)}
+          onPress={() => onPick(item.key)}
+        />
+      )}
+    />
+  );
+
+  if (inline) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.header, styles.inlineHeader]}>
+          <ThemedText type="title" accessibilityRole="header" style={styles.flex}>
+            Contents
+          </ThemedText>
+        </View>
+        {list}
+      </View>
+    );
+  }
+
   return (
     // A sheet over the book (on iPhone, swiped down to close, like any sheet).
     <Modal visible animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={onClose}>
@@ -81,29 +123,7 @@ export function Contents({
           </ThemedText>
           <IconButton icon="close" accessibilityLabel="Close" onPress={onClose} />
         </View>
-        <FlatList
-          data={rows}
-          keyExtractor={(l) => l.key}
-          getItemLayout={(_, i) => ({ length: rowHeight, offset: rowHeight * i, index: i })}
-          initialScrollIndex={start > 0 ? start : undefined}
-          initialNumToRender={14}
-          // Rows drawn ahead: about five screens either way (a fast fling on the web can outrun a narrow window).
-          windowSize={11}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + Space.s6 }]}
-          renderItem={({ item, index }) => (
-            <ContentsRow
-              leaf={item}
-              height={rowHeight}
-              current={index === current}
-              position={rows.length === 1 ? 'only' : index === 0 ? 'first' : index === rows.length - 1 ? 'last' : 'middle'}
-              siteName={item.kind === 'page' ? siteName(item.dive.siteId) : ''}
-              species={item.kind === 'page' ? (speciesByDive.get(item.dive.id) ?? []) : []}
-              pending={item.kind === 'page' && pending(item.dive)}
-              label={leafAnnouncement(item, siteName)}
-              onPress={() => onPick(item.key)}
-            />
-          )}
-        />
+        {list}
       </View>
     </Modal>
   );
@@ -222,6 +242,8 @@ const styles = StyleSheet.create({
     paddingBottom: Space.s3,
   },
   list: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Space.s4 },
+  inlineHeader: { paddingTop: Space.s4 },
+  inlineList: { paddingBottom: Space.s4 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

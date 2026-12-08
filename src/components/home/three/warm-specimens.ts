@@ -1,7 +1,9 @@
 import {
-  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, InstancedMesh, Mesh, MeshLambertMaterial, Scene, Skeleton, SkinnedMesh, Uint16BufferAttribute,
+  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, Scene, Skeleton, SkinnedMesh, Uint16BufferAttribute,
   type Light, type Material, type Object3D,
 } from 'three';
+import { ambientSpecimen } from './ambient-fish';
+import { createCoastMaterial, STILL } from './coast-material';
 import { createKelpMaterial } from './kelp-forest';
 import { animalMaterial } from './marine-colors';
 import { createLiteOceanMaterial, createOceanUniforms, createSeabedMaterial, createWaterMaterial, type OceanUniforms } from './ocean-mesh';
@@ -10,6 +12,7 @@ import { createSchoolMaterial } from './school-material';
 import { createSeagrassMaterial } from './seagrass-meadow';
 import { FLOOR_BIAS, prepareUnderwater } from './underwater-material';
 import { createTunaGeometry } from './tuna-geometry';
+import { createSteamMaterial } from './volcanic-coast';
 import type { WarmKind } from './warm-kinds';
 
 export type SpecimenContext = {
@@ -37,13 +40,15 @@ const bare = () => { const geometry = new BufferGeometry(); geometry.setAttribut
 const mesh = (material: Material, geometry = triangle(3)) => new Mesh(geometry, material);
 const lambert = (flat: boolean, side: typeof FrontSide | typeof DoubleSide) => new MeshLambertMaterial({ vertexColors: true, flatShading: flat, side });
 const reefLook = (seabed: number) => ({ bias: FLOOR_BIAS, seabed });
+/** A coast's solid, one- or two-sided, in the wind (coast-material.ts): every coast's wind is the same program, so a still one stands in for them all. */
+const coast = (ocean: OceanUniforms, twoSided: boolean) => mesh(createCoastMaterial(ocean, STILL, twoSided));
 
 /** What a kind draws with: the stand-ins' roots, and whatever must stay alive for as long as the programs are wanted. */
 const SPECIMENS: Record<WarmKind, (context: SpecimenContext) => Object3D[]> = {
   ocean: ({ ocean, lite, waters }) => (lite
     ? [mesh(createLiteOceanMaterial(ocean), bare())]
     : [mesh(createSeabedMaterial(ocean, waters), bare()), mesh(createWaterMaterial(ocean, waters), bare())]),
-  coast: () => [mesh(lambert(true, FrontSide)), mesh(lambert(true, DoubleSide))],
+  coast: ({ ocean }) => [coast(ocean, false), coast(ocean, true)],
   animals: ({ ocean, lite }) => {
     // A skinned mesh with the colors of a parsed model (marine-loader.ts): red, green, blue and alpha, two-sided.
     const body = new SkinnedMesh(triangle(4, true), animalMaterial({ color: new Color('#ffffff'), side: DoubleSide, transparent: false, opacity: 1, alphaTest: 0, depthWrite: true, depthTest: true }));
@@ -65,14 +70,26 @@ const SPECIMENS: Record<WarmKind, (context: SpecimenContext) => Object3D[]> = {
     });
     return made;
   },
+  anemone: ({ ocean, lite }) => {
+    // The anemones: smooth, one-sided, their own program for the sway (and the sway's two attributes).
+    const material = lambert(false, FrontSide), geometry = triangle(3);
+    geometry.setAttribute('aSway', new Float32BufferAttribute([0, 0, 1], 1));
+    geometry.setAttribute('aPhase', new Float32BufferAttribute([0, 0, 0], 1));
+    const part = mesh(material, geometry);
+    prepareUnderwater(part, ocean, lite, { ...reefLook(.1), sway: true });
+    material.dispose();
+    return [part];
+  },
   kelp: ({ ocean, lite }) => [mesh(createKelpMaterial(ocean, lite))],
   seagrass: ({ ocean, lite }) => [mesh(createSeagrassMaterial(ocean, lite))],
-  steam: () => [mesh(new MeshLambertMaterial({ color: '#F4F2EE', transparent: true, depthWrite: false, emissive: '#5A5A5A' }))],
+  // (an instanced mesh, as the volcano's: each puff an instance with its own opacity)
+  steam: () => { const puff = triangle(0); puff.setAttribute('aPuff', new InstancedBufferAttribute(new Float32Array(1), 1)); return [new InstancedMesh(puff, createSteamMaterial(), 1)]; },
   school: ({ ocean, lite }) => [new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 1)],
+  ambient: ({ ocean, lite }) => [ambientSpecimen(ocean, lite)],
   islet: ({ ocean, lite }) => {
-    // An islet's own materials, made to look under water as it rises: the same copies of the coast's.
+    // An islet's own materials, made to look under water as it rises: the same copies of the coast's (swaying in the wind as they do).
     const root = new Group();
-    root.add(mesh(lambert(true, FrontSide)), mesh(lambert(true, DoubleSide)));
+    root.add(coast(ocean, false), coast(ocean, true));
     submerge(root, ocean, lite);
     return [root];
   },

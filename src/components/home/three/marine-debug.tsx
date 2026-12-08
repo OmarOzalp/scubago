@@ -9,7 +9,7 @@ import { SWIM_LEVEL } from '@/lib/ocean-depth';
 const Y = -.9, TAU = Math.PI * 2;
 const COLORS = {
   outline: [1, 1, 1], desired: [1, .85, .2], animals: [1, .3, .3], island: [.3, 1, .6], lead: [.3, .9, 1], stalk: [1, .6, .1], charge: [1, .1, .1],
-  group: [.75, .55, 1], slot: [.55, .45, .95], leap: [1, .35, .85], land: [1, 1, 1], world: [1, 1, 1], view: [.45, .75, 1],
+  group: [.75, .55, 1], slot: [.55, .45, .95], leap: [1, .35, .85], land: [1, 1, 1], world: [1, 1, 1], view: [.45, .75, 1], clear: [.4, 1, .75],
 };
 /** The school's center marker, by mood. */
 const MOODS = { calm: [.6, .8, 1], alert: [1, .85, .2], panic: [1, .2, .2], recover: [.9, .5, 1] };
@@ -17,8 +17,8 @@ const MOODS = { calm: [.6, .8, 1], alert: [1, .85, .2], panic: [1, .2, .2], reco
 const PER_ANIMAL = 24 + 3 + 1 + 1 + 2;
 /** Per group: its center's cross and a 24-segment ring; per leap: a 16-segment arc and the landing's cross. */
 const PER_GROUP = 2 + 24, PER_LEAP = 16 + 2;
-/** The ocean area (64 segments) and the camera's view (4), the school's lead, center and 24-segment tap oval. */
-const FIXED = 64 + 4 + 3 + 24;
+/** The ocean area (64 segments), the clear view's oval (64) and its haze band (2), the camera's view (4), the school's lead, center and 24-segment tap oval. */
+const FIXED = 64 + 64 + 2 + 4 + 3 + 24;
 
 /** A line on top of everything, so the overlay is never hidden by the water or the island. */
 function overlay<T extends Line | LineSegments>(line: T) {
@@ -34,8 +34,9 @@ const strip = (points: number[][], color: string, opacity: number) => overlay(ne
 /**
  * Tuning overlay for the swimming simulation (see marine-swimmers.tsx for switching it on).
  * Fixed: each species' island clearance (cyan) and, for leapers, the nearest a leap may come
- * (magenta). Live: the ocean area at the current level, easing as the island grows (white), and
- * the camera's view on the water (light blue), which widens with it. Per animal: its footprint
+ * (magenta). Live: the ocean area at the current level, easing as the island grows (white), the
+ * clear view the animals keep to and the band up and down the view a lane gives way to, short of the
+ * haze (mint), and the camera's view on the water (light blue), which widens with it. Per animal: its footprint
  * (white), desired heading (yellow), animal avoidance (red) and island avoidance (green); a
  * follower's place in its group and a line to it (violet), and each group's center and the ring
  * its members swim within (lilac). A leap: its arc through the air from where it leaves the water
@@ -85,10 +86,16 @@ export function MarineDebug({ motion }: { motion: MarineMotion }) {
     const cross = (x: number, z: number, size: number, c: number[], y = Y) => { put(x - size, z, c, y); put(x + size, z, c, y); put(x, z - size, c, y); put(x, z + size, c, y); };
 
     // The ocean area at the current level (it eases to a new level's), where the camera shows it.
-    const world = motion.ocean.world;
+    // (about its middle along z, where the card's camera shows the swimming, as the clear view's oval and its band are)
+    const world = motion.ocean.world, cz = (world.cz ?? 0) - .42, clear = motion.clearView;
     for (let k = 0; k < 64; k++) for (const j of [k, k + 1]) {
       const c = Math.cos(TAU * j / 64), s = Math.sin(TAU * j / 64);
-      put(world.x * Math.sign(c) * Math.abs(c) ** (1 / 3), world.z * Math.sign(s) * Math.abs(s) ** (1 / 3) - .42, COLORS.world);
+      put(world.x * Math.sign(c) * Math.abs(c) ** (1 / 3), world.z * Math.sign(s) * Math.abs(s) ** (1 / 3) + cz, COLORS.world);
+    }
+    for (let k = 0; k < 64; k++) for (const j of [k, k + 1]) put(clear.x * Math.cos(TAU * j / 64), clear.z * Math.sin(TAU * j / 64) + clear.cz - .42, COLORS.clear);
+    for (const side of [-1, 1]) {
+      const z = Number.isFinite(clear.band) ? clear.cz - .42 + side * clear.band : 0, x = Number.isFinite(clear.band) ? world.x : 0;
+      put(-x, z, COLORS.clear); put(x, z, COLORS.clear);
     }
     // The camera's view on the water: its corners carried along the view direction down to the overlay's height.
     if (camera instanceof OrthographicCamera) {

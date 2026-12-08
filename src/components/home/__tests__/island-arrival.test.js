@@ -37,6 +37,7 @@ jest.mock('../three/mangrove-coast', () => ({ MangroveCoast: () => <mangrove /> 
 jest.mock('../three/seagrass-meadow', () => ({ SeagrassMeadow: () => <seagrass /> }));
 jest.mock('../three/wreck-coast', () => ({ WreckCoast: () => <wreck /> }));
 jest.mock('../three/archipelago-sea', () => ({ ArchipelagoSea: () => <sea /> }));
+jest.mock('../three/ambient-fish', () => ({ AmbientFish: () => <fish /> }));
 
 let root, stager, scaled;
 beforeEach(() => {

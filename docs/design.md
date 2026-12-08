@@ -51,7 +51,7 @@ typed, named for screen readers, 44 to hit, and drawn for light and dark.
 
 | Primitive | Props (the main ones) | Use |
 | --- | --- | --- |
-| `Screen` | `kind` `'tab' \| 'pushed' \| 'modal'`, `scroll`, `contentStyle`, `scrollRef`, ScrollView props | Every screen. Page colour, safe areas, 16 gutter, 16 between blocks, room for the tab bar. |
+| `Screen` | `kind` `'tab' \| 'pushed' \| 'modal'`, `scroll`, `width` `'reading' \| 'page'` (web only), `contentStyle`, `scrollRef`, ScrollView props | Every screen. Page colour, safe areas, 16 gutter, 16 between blocks, room for the tab bar. On the web at medium and wide, see "On the web". |
 | `ScreenTitle` | `title`, `subtitle?`, `actions?` (IconButtons), `accessory?` (beside the title) | A screen's `display` title; actions centre on its first line. A pushed page prints it 8 under the bar. |
 | `Section` | `title`, `action?` `{ label, onPress, accessibilityLabel? }`, `accessory?`, `flush?` | A headline over content, 12 above it, 32 from what came before (`flush` drops the extra 16). |
 | `Card` | `padded`, `level` `'card' \| 'raised'`, `onPress?`, a11y props, `style` | The one card. With `onPress` it is one button and scales to 0.98. |
@@ -59,7 +59,7 @@ typed, named for screen readers, 44 to hit, and drawn for light and dark.
 | `IconTile` | `icon`, `tone` `'lagoon' \| 'coral' \| 'sun' \| 'neutral'`, `size` | The 40 tile at the start of a row (soft fill, icon in tint). |
 | `Button` | `title`, `onPress`, `variant` `'primary' \| 'log' \| 'secondary' \| 'plain' \| 'destructive' \| 'destructivePlain'`, `size` `'lg' \| 'md'`, `icon?`, `loading?`, `disabled?` | The one button family. `log` only for logging a dive. Stretches in a column, sizes to its label in a row. |
 | `IconButton` | `icon`, `onPress`, `accessibilityLabel` (required), `on` `'page' \| 'bar'`, `disabled?` | 40 round, 44 to hit. `page`: white with a card shadow; `bar`: plain, on a bar or a card. |
-| `Chip`, `ChipRow` | Chip: `label`, `selected`, `onPress`, `count?`, `dot?`, `scheme?`, `role?` (`radio` / `checkbox` for a field's choices). Row: `accessibilityLabel`, `fade?`, `centered?`, `ref` | The one chip (pill 36; selected is filled with the ink colour). A ChipRow scrolls sideways to the screen's edges with a soft fade. |
+| `Chip`, `ChipRow` | Chip: `label`, `selected`, `onPress`, `count?`, `dot?`, `scheme?`, `role?` (`radio` / `checkbox` for a field's choices). Row: `accessibilityLabel`, `fade?`, `centered?`, `wrap?` (wraps instead of scrolling: a website's filter row), `ref` | The one chip (pill 36; selected is filled with the ink colour). A ChipRow scrolls sideways to the screen's edges with a soft fade. |
 | `Segmented` | `options`, `value`, `onChange`, `accessibilityLabel`, `kind` `'tabs' \| 'choice'` | Sunken track, white thumb. |
 | `TextField` | `label`, `helper?`, `error?`, `invalid?` (danger edge, message shown elsewhere), `labelHidden?`, `labelAccessory?`, `inputStyle?` (the typed text's look: a code, big and centred), TextInput props | Label above, 52 high, tint ring while focused, error announced. |
 | `SearchField` | `value`, `onChangeText`, `placeholder`, `onSubmit?`, `onCancel?`, `onPress?` (a button that opens the search) | Sunken, no border, magnifier, a clear button once something is typed. |
@@ -71,6 +71,10 @@ typed, named for screen readers, 44 to hit, and drawn for light and dark.
 | `SpeciesCard` (`src/components/species-card.tsx`) | `species`, `width`, `count`, `isNew?`, `nameLines?` (2, or 3 in a narrow card), `onPress?` (none: a read-only block), `selected?` + `role?` (a card that picks: lagoon ring and a tick), `note?` (a coloured line under the name) | A square art tile (seen: soft rarity tint, full art; still to find: a white surface with a hairline and the pencil outline, never a grey fill, which reads as loading), the rarity dot, a "New" tag on the corner, and the name in two lines (`nameLines={3}` in a narrow card) that never break inside a word. Grids use `useCardGrid` and `CARD_GAP`. |
 
 The Log flow's own pieces (`src/components/dive/`): `BottomBar` (the pinned action strip: a white surface with a hairline, like the tab bar), `FactRow` (icon, label, value: the rows of a card of facts), `ChoiceChips` (a field's choices as chips), and `FieldLabel` (`form-field.tsx`: the small label over a group of controls). `FormField` is `TextField` under its older name.
+
+| `Grid` (`ui/grid.tsx`) | `columns` `{ compact, medium?, wide? }`, `gap?`, `rowGap?` | Equal columns per breakpoint (Sets' cards: 1, 2, 3 across). |
+| `Columns` (`ui/grid.tsx`) | `start`, `end`, `startShare?` (0.42) | A detail page's two columns on a website (a species, a site). |
+| `TopBar`, `SiteFooter`, `WebFrame` | (none: the root stack's `screenLayout` draws them) | The website's chrome; see "On the web". |
 
 Helpers: `useSurface()` (the card surface as a style, for a surface that isn't a Card, such as the map's
 frame), `usePressScale()` (press feedback for a custom pressable), `continuous` (iOS squircle corners).
@@ -111,6 +115,81 @@ tile; a diver's own species keeps its group's drawing.
 
 ## Navigation
 
-Five tabs drawn by the app on every platform: Home, Sites, the raised coral **Log** button, Logbook and
+Five tabs drawn by the app on a phone (and in a browser window as narrow as one; a website has the top bar instead, see "On the web"): Home, Sites, the raised coral **Log** button, Logbook and
 Field guide (`TabBar`). The Logbook keeps its book of paper sheets on a desk
 (`src/components/logbook/`); it is drawn, like the stamps, and is not a list screen.
+
+## On the web
+
+ScubaGo is also a website (scuba-go.com, the Expo web build). A browser window as narrow as a phone gets the
+phone app exactly as it is; a wider one gets the same screens laid out as a website. Native builds are always
+the phone app, whatever the device.
+
+### Breakpoints (`src/hooks/use-layout.ts`, tokens in `theme.ts`)
+
+| Breakpoint | Window | What changes |
+| --- | --- | --- |
+| `compact` | under 744 (`Breakpoints.medium`), and every native build | Nothing: the tab bar, one 720 column with the 16 gutter, sheets that fill the screen. |
+| `medium` | 744 to 1179 | The top bar, no tab bar, pages up to 1200 wide with a 24 gutter, dialogs, the footer. |
+| `wide` | 1180 and up (`Breakpoints.wide`) | As medium, with a 32 gutter and room for side columns (Home's side column, Sites' list and pane). |
+
+- `useBreakpoint()`: `'compact' | 'medium' | 'wide'`, following the window. `useLayout()`: `{ breakpoint, desktop
+  (medium or wide), wide, gutter, maxWidth }`. `useResponsive({ compact, medium?, wide? })` picks a value (medium
+  falls back to compact, wide to medium). `PageLayout`, `ReadingWidth` (720), `TopBarHeight` (64) and `DialogWidth`
+  (600, the Log flow and 3D viewer 880) are the tokens.
+- The web's pages are pre-rendered for a phone, so React hydrates as `compact` and the real breakpoint follows at
+  once; the HTML shell (`+html.tsx`) keeps a wide window's page hidden until `<html data-layout>` is set, so the
+  phone layout never flashes on a laptop.
+- A screen keeps its place in the React tree at every width (only styles and what is around it change), so a
+  resize across a breakpoint, or the page waking up as a website, never starts it over (Home's island stays).
+
+### The frame (`src/components/ui/web-frame.tsx`)
+
+The root stack's `screenLayout` wraps every route on the web (`WebFrame`). At medium and wide:
+
+- **Top bar** (`TopBar`): white surface, hairline, sticky (it sits above the page's own scroll view). The mark
+  and wordmark (the wordmark at wide only), the four sections as real links (`<a href>`: a middle or Cmd click
+  opens a new tab; a plain click goes back to the section rather than stacking a second copy), the current one
+  in tint with a 3 bar under it, then the coral **Log a dive** button and the diver's button (their initial on
+  lagoon once signed in). A page belongs to a section by its address (`sectionOf`): a species to the Field
+  guide, a site to Sites, a dive to the Logbook. The explorer has no bar: it is the whole window.
+- **Pushed pages**: no stack header. `Screen kind="pushed"` starts its column with "‹ Back" (or, opened from a
+  link, the section it belongs to) and whatever the page put in `headerRight` on a phone.
+- **Dialogs**: the modal routes (`DIALOG_ROUTES`: log a dive, sign in, add a site, buddy code, dive edit, sign
+  and count, the 3D viewer) are `transparentModal` and drawn as a centred card (`Radius.xl`, raised) over a
+  `Scrim`, with the route's title, its `headerLeft`/`headerRight` and a close button in the card's own header.
+  Esc, the close button and a click on the scrim close it (a form with work in it still asks first). A dialog
+  fits what it holds up to the window's height less 48 each side; the Log flow and 3D viewer take that height.
+- **Page titles**: every route names itself in the browser tab (`documentTitle`: "Whale Shark · ScubaGo"),
+  from its stack `title`, through `expo-router/head`, so the pre-rendered HTML carries it too.
+- **Footer** (`SiteFooter`): at the end of a page that scrolls: a hairline, "ScubaGo · year", How ScubaGo
+  works and Data & credits.
+
+### Page widths and layouts
+
+`Screen width="reading"` (the default) keeps a page 720 wide on a website, for pages that are read: You, help,
+credits, a badge, a set, a dive's page, a sighting. `width="page"` lets it grow to 1200 for a page laid out for
+the width:
+
+- **Home**: the island as a large card sized to the window's height (`homeColumns`), beside a side column (the
+  progress line, "New on your island" as a grid, "Your ocean" links: explorer, islands, badges, help). An
+  Explore button over the water opens the explorer. Under 1000 or so the column goes under the island.
+- **Field guide**: the title with Animals / Sets / Badges beside it, then one header row of search and the
+  filter chips (wrapping), then grids of five to eight across. Sets are two or three cards across; badges four
+  or six.
+- **Sites**: the list (440 wide, 360 at medium) and its search on the left, the chosen site's details on the
+  right (its animals as cards, what was logged there, Log a dive here, Site details); the "map is in the apps"
+  note stays.
+- **Logbook**: a spread where two pages fit (960 and up): the contents on the left-hand page, the open page on
+  the right; narrower, pages turn one at a time with Contents, as on a phone.
+- **Species and site pages**: two `Columns`: the plate, the photo and the 3D link (a site: its facts and Log a
+  dive here) on the left; the diver's record, where it is seen and the public records on the right.
+
+### Desktop interaction
+
+Every primitive answers the mouse (react-native-web's `hovered`, read with `isHovered(state)` from
+`ui/press.ts`; a phone never sees it): a `Card` with `onPress` and a `SpeciesCard` lift 2 and deepen their
+shadow (at night, their hairline brightens); a `ListRow`, `Chip` and `IconButton` tint to `hover`; a filled
+`Button` deepens a shade and a plain one gets a soft fill; a `SectionLink` and the footer's links underline.
+Tappable things get the pointer cursor (react-native-web). The keyboard's focus shows a 2 ring in `tint`
+(`+html.tsx`; text fields draw their own). No page scrolls sideways at any width from 320 to 1920.

@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { IconTile, ListRow, type RowPosition } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { MaxContentWidth, Radius, Space, TabBarOverhang, TypeScale } from '@/constants/theme';
+import { useLayout } from '@/hooks/use-layout';
 import { useTheme } from '@/hooks/use-theme';
 import { hasImportedSites } from '@/lib/site-clusters';
 import { OSM_ATTRIBUTION } from '@/lib/site-import';
@@ -94,6 +95,8 @@ export const SiteList = memo(function SiteList({
   stamps?: ReadonlyMap<string, PassportStamp>;
 }) {
   const theme = useTheme();
+  // On a website the list is a pane of the page: the page's column has the gutter, and there is no tab bar to clear.
+  const { desktop } = useLayout();
   const listRef = useRef<FlatList<DiveSite>>(null);
   const visible = useMemo(
     () => (highlightedSiteIds === null ? sites : sites.filter((s) => highlightedSiteIds.has(s.id))),
@@ -168,7 +171,7 @@ export const SiteList = memo(function SiteList({
       maxToRenderPerBatch={12}
       windowSize={7}
       style={[styles.list, { backgroundColor: theme.background }]}
-      contentContainerStyle={[styles.content, { paddingTop: topInset + Space.s1 }]}
+      contentContainerStyle={[styles.content, { paddingTop: topInset + Space.s1 }, desktop && styles.pane]}
       ListHeaderComponent={
         <View style={styles.header}>
           {note ? (
@@ -256,6 +259,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.s4,
     // Room for the raised "Log dive" button under the last row.
     paddingBottom: TabBarOverhang + Space.s8,
+  },
+  pane: {
+    paddingHorizontal: Space.s1,
+    paddingBottom: Space.s4,
   },
   header: {
     gap: Space.s3,

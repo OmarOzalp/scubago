@@ -25,7 +25,9 @@ beforeEach(() => { mockBuilt.length = 0; global.IS_REACT_ACT_ENVIRONMENT = true;
 
 test('each shore brings what it draws with, and every scene has an ocean, animals and coasts', () => {
   expect(kindsFor([])).toEqual(['ocean', 'animals', 'coast']);
-  expect(kindsFor(['island'])).toEqual(['ocean', 'animals', 'coast', 'islet', 'reef']);
+  // (an island brings its ambient fish: every island with something logged on it has them; the reef, its anemones' swaying program)
+  expect(kindsFor(['island'])).toEqual(['ocean', 'animals', 'coast', 'islet', 'ambient', 'reef', 'anemone']);
+  expect(kindsFor(['kelp'])).not.toContain('anemone');
   expect(kindsFor(['kelp'])).toContain('kelp');
   expect(kindsFor(['volcanic'])).toContain('steam');
   expect(kindsFor(['mangrove'])).toContain('seagrass');

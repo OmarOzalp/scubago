@@ -20,10 +20,12 @@ import { mix } from '@/components/ui/color';
 import { EmptyState } from '@/components/ui/notice';
 import { IconTile, List, ListRow } from '@/components/ui/list';
 import { MoreMenu } from '@/components/ui/more-menu';
+import { Columns } from '@/components/ui/grid';
 import { Screen, Section } from '@/components/ui/screen';
 import { Tag } from '@/components/ui/tag';
 import { Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { canonicalSiteId } from '@/data/sites';
+import { useLayout } from '@/hooks/use-layout';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
@@ -54,6 +56,7 @@ export default function SpeciesDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const scheme = useSchemeName();
+  const { desktop } = useLayout();
   const sites = useAllSites();
   // Any site a sighting names: the list on offer has only the listed ones, not a hidden or retired one logged at before.
   const siteById = useSiteById();
@@ -153,8 +156,164 @@ export default function SpeciesDetailScreen() {
   };
   const logIt = () => router.push({ pathname: '/log/new', params: { speciesId: species.id } });
 
+  const heroBlock = (
+    <>
+          {/* The hero: its plate (painted once the diver has seen one, a pencil sketch until then), its name, and its tier. */}
+          <Card padded={false} style={styles.hero}>
+            <View
+              onLayout={(e) => setPlateWidth(Math.floor(e.nativeEvent.layout.width))}
+              accessible
+              accessibilityLabel={seen ? CATEGORY_LABEL[species.category] : `${CATEGORY_LABEL[species.category]}, not seen yet`}
+              style={[styles.mat, { backgroundColor: mat }]}>
+              <View style={styles.matTop}>
+                <Tag label={CATEGORY_LABEL[species.category]} style={{ backgroundColor: theme.backgroundElement }} />
+              </View>
+              <View style={[styles.art, { width: artWidth, height: artHeight }]}>
+                {has3d ? (
+                  // Tapping the drawing opens the animal in 3D, as the button below does.
+                  <Pressable onPress={open3d} accessibilityRole="button" accessibilityLabel={`See ${species.commonName.toLowerCase()} in 3D`} style={styles.artTap}>
+                    <SpeciesArt species={species} width={artWidth} found={seen} paper={mat} />
+                  </Pressable>
+                ) : (
+                  <SpeciesArt species={species} width={artWidth} found={seen} paper={mat} />
+                )}
+              </View>
+              {!seen ? <Tag label="Not seen yet" dashed style={styles.notSeen} /> : null}
+            </View>
+
+            <View style={styles.names}>
+              <ThemedText type="display" accessibilityRole="header" style={styles.center}>
+                {species.commonName}
+              </ThemedText>
+              <ThemedText type="scientific" themeColor="textSecondary" style={styles.center}>
+                {species.scientificName}
+              </ThemedText>
+              {/* The tag and the row that opens where it comes from, side by side. All of it is still here, with the link to Data & credits. */}
+              <View style={styles.tags}>
+                <Disclosure
+                  align="center"
+                  label="How rare?"
+                  hint="Shows where the rarity comes from"
+                  lead={
+                    // In a box of its own: the tag pins itself to the top of whatever row it is in.
+                    <View>
+                      <RarityChip rarity={species.rarity} />
+                    </View>
+                  }>
+                  <View style={styles.raritySource}>
+                    <RaritySource entry={rarityEntry} onOpenCredits={() => router.push('/credits')} />
+                  </View>
+                </Disclosure>
+              </View>
+            </View>
+          </Card>
+    </>
+  );
+  const storyBlock = (
+    <>
+          <ThemedText>{species.blurb}</ThemedText>
+
+          {/* What the page is for comes first: the diver's own record and the way to add to it, or for an animal
+              not seen yet the button to log it. The photo and the 3D view come after, so they never push it down. */}
+          {seen ? (
+            <>
+              {mine.length === 1 ? (
+                // One sighting: the line is the way to its page.
+                <List>
+                  <ListRow
+                    title="In your log"
+                    subtitle={inYourLog}
+                    subtitleLines={2}
+                    accessibilityRole="link"
+                    accessibilityLabel={`In your log. ${inYourLog}. Open the sighting`}
+                    onPress={() => router.push(`/sighting/${mine[0].id}`)}
+                  />
+                </List>
+              ) : (
+                <>
+                  <ThemedText type="bodyStrong" accessibilityLabel={`In your log. ${inYourLog}`}>
+                    {inYourLog}
+                  </ThemedText>
+                  {/* Each of the diver's sightings opens its own page, to edit or delete just that one. */}
+                  <View style={styles.mine}>
+                    {newestFirst.map((s) => (
+                      <SightingRow
+                        key={s.id}
+                        sighting={s}
+                        species={species}
+                        site={siteById(s.siteId)}
+                        pending={!!user && !s.synced}
+                        quiet
+                        onPress={() => router.push(`/sighting/${s.id}`)}
+                      />
+                    ))}
+                  </View>
+                </>
+              )}
+              <Button title="Log another sighting" variant="log" icon="plus" onPress={logIt} />
+              <ShareDiscoveryButton species={species} sightings={sightings} sites={sightingSites} ownerId={myUserId} observedNote={observedNote} />
+            </>
+          ) : (
+            <Button title="I saw one! Log it" variant="log" icon="plus" onPress={logIt} />
+          )}
+    </>
+  );
+  const photoBlock = (
+    <>
+          {species.photoUrl ? (
+            <View style={styles.photoBlock}>
+              <Card padded={false} style={styles.print}>
+                <PhotoPrint species={species} uri={species.photoUrl} />
+              </Card>
+              {species.photoAttribution && species.photoSource ? (
+                // The credit opens the photo's page, where its licence is stated (as CC BY asks).
+                <Pressable
+                  onPress={() => void openExternalUrl(species.photoSource!)}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Photo ${species.photoAttribution}`}
+                  accessibilityHint="Opens the photo on iNaturalist"
+                  style={styles.creditLink}>
+                  <ThemedText type="footnote" themeColor="textSecondary">
+                    Photo: {shortPhotoCredit(species.photoAttribution)} · iNaturalist ›
+                  </ThemedText>
+                </Pressable>
+              ) : species.photoAttribution ? (
+                <ThemedText type="footnote" themeColor="textSecondary" style={styles.credit}>
+                  Photo: {shortPhotoCredit(species.photoAttribution)} · iNaturalist
+                </ThemedText>
+              ) : null}
+            </View>
+          ) : null}
+
+          {has3d ? <Button title={`See ${species.commonName.toLowerCase()} in 3D`} variant="secondary" icon="eye" onPress={open3d} /> : null}
+    </>
+  );
+  const whereBlock = (
+    <>
+          {/* Only where it says something new: for an animal the diver has seen, one site is the sighting row above. */}
+          {seenAt.length >= (seen ? 2 : 1) ? (
+            <Section title="Where it’s been seen">
+              <List>
+                {seenAt.map(({ site, count, last }) => (
+                  <SiteRow key={site.id} site={site} count={count} last={last} />
+                ))}
+              </List>
+            </Section>
+          ) : null}
+
+          {/* Public records saved on this phone: kept apart from the diver's own sightings above, and read from the cache only. */}
+          <SpeciesRecordsSection species={species} sites={sites} />
+
+          {error ? (
+            <ThemedText type="subhead" themeColor="danger" accessibilityLiveRegion="polite" style={styles.center}>
+              {error}
+            </ThemedText>
+          ) : null}
+    </>
+  );
+
   return (
-    <Screen>
+    <Screen width={desktop ? 'page' : 'reading'}>
       {/* The title stays for the browser tab; the header shows only the back arrow, as the page names itself below. */}
       <Stack.Screen
         options={{
@@ -174,148 +333,17 @@ export default function SpeciesDetailScreen() {
         }}
       />
 
-      {/* The hero: its plate (painted once the diver has seen one, a pencil sketch until then), its name, and its tier. */}
-      <Card padded={false} style={styles.hero}>
-        <View
-          onLayout={(e) => setPlateWidth(Math.floor(e.nativeEvent.layout.width))}
-          accessible
-          accessibilityLabel={seen ? CATEGORY_LABEL[species.category] : `${CATEGORY_LABEL[species.category]}, not seen yet`}
-          style={[styles.mat, { backgroundColor: mat }]}>
-          <View style={styles.matTop}>
-            <Tag label={CATEGORY_LABEL[species.category]} style={{ backgroundColor: theme.backgroundElement }} />
-          </View>
-          <View style={[styles.art, { width: artWidth, height: artHeight }]}>
-            {has3d ? (
-              // Tapping the drawing opens the animal in 3D, as the button below does.
-              <Pressable onPress={open3d} accessibilityRole="button" accessibilityLabel={`See ${species.commonName.toLowerCase()} in 3D`} style={styles.artTap}>
-                <SpeciesArt species={species} width={artWidth} found={seen} paper={mat} />
-              </Pressable>
-            ) : (
-              <SpeciesArt species={species} width={artWidth} found={seen} paper={mat} />
-            )}
-          </View>
-          {!seen ? <Tag label="Not seen yet" dashed style={styles.notSeen} /> : null}
-        </View>
-
-        <View style={styles.names}>
-          <ThemedText type="display" accessibilityRole="header" style={styles.center}>
-            {species.commonName}
-          </ThemedText>
-          <ThemedText type="scientific" themeColor="textSecondary" style={styles.center}>
-            {species.scientificName}
-          </ThemedText>
-          {/* The tag and the row that opens where it comes from, side by side. All of it is still here, with the link to Data & credits. */}
-          <View style={styles.tags}>
-            <Disclosure
-              align="center"
-              label="How rare?"
-              hint="Shows where the rarity comes from"
-              lead={
-                // In a box of its own: the tag pins itself to the top of whatever row it is in.
-                <View>
-                  <RarityChip rarity={species.rarity} />
-                </View>
-              }>
-              <View style={styles.raritySource}>
-                <RaritySource entry={rarityEntry} onOpenCredits={() => router.push('/credits')} />
-              </View>
-            </Disclosure>
-          </View>
-        </View>
-      </Card>
-
-      <ThemedText>{species.blurb}</ThemedText>
-
-      {/* What the page is for comes first: the diver's own record and the way to add to it, or for an animal
-          not seen yet the button to log it. The photo and the 3D view come after, so they never push it down. */}
-      {seen ? (
-        <>
-          {mine.length === 1 ? (
-            // One sighting: the line is the way to its page.
-            <List>
-              <ListRow
-                title="In your log"
-                subtitle={inYourLog}
-                subtitleLines={2}
-                accessibilityRole="link"
-                accessibilityLabel={`In your log. ${inYourLog}. Open the sighting`}
-                onPress={() => router.push(`/sighting/${mine[0].id}`)}
-              />
-            </List>
-          ) : (
-            <>
-              <ThemedText type="bodyStrong" accessibilityLabel={`In your log. ${inYourLog}`}>
-                {inYourLog}
-              </ThemedText>
-              {/* Each of the diver's sightings opens its own page, to edit or delete just that one. */}
-              <View style={styles.mine}>
-                {newestFirst.map((s) => (
-                  <SightingRow
-                    key={s.id}
-                    sighting={s}
-                    species={species}
-                    site={siteById(s.siteId)}
-                    pending={!!user && !s.synced}
-                    quiet
-                    onPress={() => router.push(`/sighting/${s.id}`)}
-                  />
-                ))}
-              </View>
-            </>
-          )}
-          <Button title="Log another sighting" variant="log" icon="plus" onPress={logIt} />
-          <ShareDiscoveryButton species={species} sightings={sightings} sites={sightingSites} ownerId={myUserId} observedNote={observedNote} />
-        </>
+      {/* On a website, two columns: the plate and the photo on the left, the diver's record and where it lives on the right. */}
+      {desktop ? (
+        <Columns start={<>{heroBlock}{photoBlock}</>} end={<>{storyBlock}{whereBlock}</>} />
       ) : (
-        <Button title="I saw one! Log it" variant="log" icon="plus" onPress={logIt} />
+        <>
+          {heroBlock}
+          {storyBlock}
+          {photoBlock}
+          {whereBlock}
+        </>
       )}
-
-      {species.photoUrl ? (
-        <View style={styles.photoBlock}>
-          <Card padded={false} style={styles.print}>
-            <PhotoPrint species={species} uri={species.photoUrl} />
-          </Card>
-          {species.photoAttribution && species.photoSource ? (
-            // The credit opens the photo's page, where its licence is stated (as CC BY asks).
-            <Pressable
-              onPress={() => void openExternalUrl(species.photoSource!)}
-              accessibilityRole="link"
-              accessibilityLabel={`Photo ${species.photoAttribution}`}
-              accessibilityHint="Opens the photo on iNaturalist"
-              style={styles.creditLink}>
-              <ThemedText type="footnote" themeColor="textSecondary">
-                Photo: {shortPhotoCredit(species.photoAttribution)} · iNaturalist ›
-              </ThemedText>
-            </Pressable>
-          ) : species.photoAttribution ? (
-            <ThemedText type="footnote" themeColor="textSecondary" style={styles.credit}>
-              Photo: {shortPhotoCredit(species.photoAttribution)} · iNaturalist
-            </ThemedText>
-          ) : null}
-        </View>
-      ) : null}
-
-      {has3d ? <Button title={`See ${species.commonName.toLowerCase()} in 3D`} variant="secondary" icon="eye" onPress={open3d} /> : null}
-
-      {/* Only where it says something new: for an animal the diver has seen, one site is the sighting row above. */}
-      {seenAt.length >= (seen ? 2 : 1) ? (
-        <Section title="Where it’s been seen">
-          <List>
-            {seenAt.map(({ site, count, last }) => (
-              <SiteRow key={site.id} site={site} count={count} last={last} />
-            ))}
-          </List>
-        </Section>
-      ) : null}
-
-      {/* Public records saved on this phone: kept apart from the diver's own sightings above, and read from the cache only. */}
-      <SpeciesRecordsSection species={species} sites={sites} />
-
-      {error ? (
-        <ThemedText type="subhead" themeColor="danger" accessibilityLiveRegion="polite" style={styles.center}>
-          {error}
-        </ThemedText>
-      ) : null}
     </Screen>
   );
 }

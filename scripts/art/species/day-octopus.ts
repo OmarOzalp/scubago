@@ -10,7 +10,7 @@
  */
 import { Vector3 } from 'three';
 import { OCTOPUS_ARMS, octopusArmBone, OCTOPUS_SEGMENTS } from '../../../src/lib/marine-rigs';
-import { blendSkins, chainSkin, clamp, hex, MeshBuilder, mix, noise, path, smoothstep, TAU, type RGB, type Skin } from './kit';
+import { blendSkins, catchLight, chainSkin, clamp, hex, MeshBuilder, mix, noise, path, smoothstep, TAU, type RGB, type Skin } from './kit';
 import type { BoneSpec } from './export';
 
 const BASE = hex('#8b4a33'), BLOTCH = hex('#5c2c1f'), PATCH = hex('#b2704c'), SPOT = hex('#dfb393');
@@ -109,6 +109,7 @@ export function buildDayOctopus() {
       mesh.tri(base, rows[2][s1], rows[2][s]);
     }
     mesh.end();
+    catchLight(mesh, center, out, r, .75, { Root: 1 }, { phi: .35, size: .16 });
   }
 
   // --- Arms: tapering, slightly flattened tubes running out over the floor ---

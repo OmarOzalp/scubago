@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { usePressScale } from '@/components/ui/press';
+import { isHovered, usePressScale } from '@/components/ui/press';
 import { Elevation, Size } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 
@@ -38,13 +38,13 @@ export function IconButton({ icon, onPress, accessibilityLabel, accessibilityHin
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.hit, { opacity: disabled ? 0.4 : 1 }, scale(pressed && !disabled), style]}>
-      {({ pressed }) => (
+      {(state) => (
         <View
           style={[
             styles.circle,
             onPage
-              ? { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement, boxShadow: Elevation[scheme].card, ...(dark ? { borderWidth: 1, borderColor: theme.cardBorder } : null) }
-              : { backgroundColor: pressed ? theme.backgroundSelected : 'transparent' },
+              ? { backgroundColor: state.pressed ? theme.backgroundSelected : isHovered(state) && !disabled ? theme.hover : theme.backgroundElement, boxShadow: Elevation[scheme].card, ...(dark ? { borderWidth: 1, borderColor: theme.cardBorder } : null) }
+              : { backgroundColor: state.pressed ? theme.backgroundSelected : isHovered(state) && !disabled ? theme.hover : 'transparent' },
           ]}>
           <Icon name={icon} size={Size.icon} color={color ?? theme.text} weight={icon === 'more' ? 'bold' : 'regular'} />
         </View>
