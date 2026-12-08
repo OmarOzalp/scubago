@@ -211,6 +211,23 @@ test('the opening cast varies its body shapes before following the collection or
     .toBe(CAST.thirdShape);
 });
 
+test('the casting director favours vivid backs: they come on before plainer animals of the same role and shape, wherever they are in the collection', () => {
+  // Seven plain fish characters, then three vivid ones last.
+  const plain = ['mola-mola', 'great-barracuda', 'king-angelfish', 'napoleon-wrasse', 'goliath-grouper', 'lionfish', 'batfish'];
+  const vivid = ['garibaldi', 'leafy-seadragon', 'clownfish'];
+  for (const id of [...plain, ...vivid]) {
+    expect(castRole(marineModelFor(entry(id, 'fish').species)!, id)).toBe('character');
+    expect(BODY_SHAPES[marineModelFor(entry(id, 'fish').species)!]).toBe('fish');
+    expect(isVivid(marineModelFor(entry(id, 'fish').species)!)).toBe(vivid.includes(id));
+  }
+  const residents = [...plain, ...vivid].map((id) => entry(id, 'fish'));
+  const opening = ids(startLineup(residents).shown);
+  for (const id of vivid) expect(opening).toContain(id);
+  // Otherwise equal, a vivid back scores CAST.vivid more.
+  const stage = sizeUp([{ species: entry('king-angelfish', 'fish').species, model: 'king-angelfish', lane: 0 }]);
+  expect(castScore(entry('garibaldi', 'fish'), 'garibaldi', stage, 2) - castScore(entry('lionfish', 'fish'), 'lionfish', stage, 2)).toBe(CAST.vivid);
+});
+
 test('the composition holds wherever the collection allows it', () => {
   const weak: string[] = [];
   let judged = 0;
