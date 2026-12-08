@@ -107,6 +107,9 @@ to the back left) rather than the island's sun, which is only 19° off the camer
 every back has one bright edge and one dark edge (the rim squared, its dark side .55), and
 the sheen slides along it rather than sitting as a dot in its middle; the back's own 12%
 darkening is dropped there. The close-up's program (`marine-animal-v1`) is untouched.
+The key light in view space is a uniform (`uOceanKey`), worked out on the CPU once a frame
+by the ocean's first layer (the seabed, or the lite backdrop, drawn before any animal:
+`animalKeyInView`), not at every pixel of every animal.
 
 **Vivid animals.** Three things make the animals pop out of the darker sea:
 
@@ -114,8 +117,9 @@ darkening is dropped there. The close-up's program (`marine-animal-v1`) is untou
   water's colour. An animal's shader lays on beforehand 60% of what that layer will take
   away (`underwater.unveil`, after its colour conversion: `(c - v S) / (1 - v)`), with the
   surface's colour and opacity over that animal worked out on the CPU before each draw
-  (`surfaceOver`: the depth map read as the shaders read it), so a shark over the
-  drop-off and an octopus in the lagoon each take back exactly their own patch of veil.
+  (`surfaceOver`: the depth map read as the shaders read it, clearing at the waterline as
+  the surface does, with nothing made), so a shark over the drop-off and an octopus in the
+  lagoon each take back exactly their own patch of veil.
   It waits on the depth below the surface (`smoothstep(0, .03, depth)`), so a leaping
   dolphin, a breathing whale's back or a fin above the surface (the surface layer is depth
   tested and does not cover them) keeps its true colour with no halo; less of it in the
@@ -123,16 +127,24 @@ darkening is dropped there. The close-up's program (`marine-animal-v1`) is untou
   animal instead of 85% (props keep 85%). The tuna school takes back the open water's.
 - *A grade per model* (`GRADE` in `animal-shading.ts`, beside `SHEEN`): saturation,
   contrast about the model's own back (the up-facing surface by area, as the camera sees
-  it) and brightness. Paler grey sharks, the humpback and the orca take 1.25 contrast and
-  1.12 brightness; slate-backed sharks and the whale shark 1.1 and 1.5; the manta and the
-  sperm whale 1.25 and 1.15; the colourful fish and turtles 1.15 to 1.25 saturation. A
-  grade only, never a recolour, so the field guide's markings stay true. A reef animal's
-  colour states (reef-life.ts) go on top of it and keep their own average shade.
+  it), brightness, and how much of the water's own colour it takes with depth (its share
+  of the tint: 1 all of it). Paler grey sharks, the humpback and the orca take 1.25
+  contrast and 1.12 brightness; slate-backed sharks 1.1 and 1.5; the whale shark, whose
+  back is as dark as the deep water, 1.1 and 2.7; the manta and the sperm whale 1.25 and
+  1.15; the colourful fish and turtles 1.15 to 1.25 saturation and .7 of the water's tint,
+  so their colour keeps its hue deeper down. A grade only, never a recolour, so the field
+  guide's markings stay true. A reef animal's colour states (reef-life.ts) go on top of it
+  and keep their own average shade. (Less of the tint does not part a dark back from the
+  water: at an animal's depth the tint is a paler blue than the deep water seen from
+  above, so it only darkens it toward the water's shade. Light does.)
 - *A share of the haze* (60%) and the key light's rim, above.
 
 **The crest.** The Coral Reef's crest is a living mottle: two browns of reef rock with
 lime, ochre, rose and violet patches broad enough to keep their colour at the card's size
-(`reefCrest.coral`; rose and violet from one noise).
+(`reefCrest.coral`; rose and violet from one noise). Standing proud of the bottom just
+under the surface, the coral takes a quarter of the water's colour the sand at its depth
+takes (`reefCrest.clear`). The lite map bakes the same mottle (the same noise and stops,
+averaged over each texel at 3 by 3 points), not a colour picked at random per texel.
 
 **Shadows.** Animals over the lagoon and the shelf cast a soft oval of shade on the
 sand where the sun throws it (`marine-shadow.ts`, `marine-shadows.tsx`): darkest and
@@ -161,7 +173,12 @@ one launch to the next (`home-start.ts`) carry the look they were taken with
 changes the scene's colours or framing opens straight on the new look. Raise
 `SCENE_LOOK` whenever the scene's still changes. The bundled starter picture
 (`assets/images/starter-island.jpg`, `scripts/make-starter-picture.mjs`) is made again from
-the merged build once the framing settles.
+the merged build once the framing settles. Until it is, a first launch on the first level
+(and every launch whose kept picture was dropped) opens on the old pastel starter picture
+and cross-fades into the darker sea: making it again from the merged wave-1 build is a step
+before shipping, not optional. The darker sea also makes the top and bottom haze read as a
+pale band, and the zoomed explorer's crest shows broad flat facets of its colours: both
+are for the owner to judge on phone captures.
 
 ## Islands in one ocean
 
