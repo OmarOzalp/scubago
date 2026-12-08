@@ -16,8 +16,8 @@ import { projectPoint } from './project-point';
 export type IslandFocus = { readonly focused: boolean };
 /**
  * The island what is drawn belongs to is in focus (always, where nothing says otherwise: Home's one island, the close-up, the tests). Each
- * island's MarineSwimmers provides it; nothing reads it yet. It is there for a level of detail by focus (the plan's steady-cast item, which
- * keeps the deep passes of the island in focus only), read in frame callbacks: it changes without a render.
+ * island's MarineSwimmers provides it. AnimatedMarine and MarineShadows read it in frame callbacks (it changes without a render): an island
+ * off the explorer's focus fades its animals' deep passes, and their shadows, out rather than drawing them all.
  */
 export const IslandFocusContext = createContext<IslandFocus>({ focused: true });
 

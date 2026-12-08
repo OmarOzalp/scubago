@@ -5,14 +5,15 @@ import { SWIM_LEVEL } from '@/lib/ocean-depth';
 import { apparentShift, frame, viewBounds, worldFor } from '@/lib/steering';
 import type { MarineModel } from '@/lib/swimming';
 
-// The explorer's options (createMarineMotion's `frameZ`, `view`): its animals keep to an oval fitted to its own, taller frame (it has no
-// haze to keep out of), and newcomers arrive judged against its own camera. Home passes none of them.
+// The explorer's options (createMarineMotion's `frameZ`, `view`): its animals keep to an oval fitted to the frame it passes (it has no
+// haze to keep out of), and newcomers arrive judged against its own camera. Home passes none of them. These tests pass the tallest frame,
+// worldFor(6).z, the hardest case for the ovals (the explorer itself passes explorerFrameZ, the level's frame held clear of its neighbours).
 
 const school = (models: MarineModel[]): MarineMember[] => models.map((model, lane) => ({ model, lane, speciesId: model }));
 const BIG: MarineModel[] = ['whale-shark', 'tiger-shark', 'reef-manta', 'green-turtle', 'great-white-shark', 'bottlenose-dolphin'];
 const REEFY: MarineModel[] = ['grey-reef-shark', 'hawksbill-turtle', 'napoleon-wrasse', 'blacktip-reef-shark', 'spotted-eagle-ray', 'bumphead-parrotfish', 'great-barracuda', 'lionfish'];
 
-describe('in the explorer\'s taller frame', () => {
+describe('in a tall explorer frame', () => {
   it.each([['the big animals', BIG], ['the reef\'s', REEFY]] as const)('%s swing round in ovals, not along its straight top and bottom edges', (_name, models) => {
     const frameZ = worldFor(6).z, motion = createMarineMotion(school([...models]), 1, { seed: .37, shape: 'reef', frameZ });
     const w = { x: worldFor(1).x, z: frameZ };
