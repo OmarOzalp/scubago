@@ -29,6 +29,10 @@ const smooth = (value: number) => {
  * eighth of the cycle apart, and no two of them go down together.
  */
 export function laneOffset(lane: number) {
+  if (lane >= 0 && lane < OFFSETS.length && Number.isInteger(lane)) return OFFSETS[lane];
+  return reversed(lane);
+}
+function reversed(lane: number) {
   let n = Math.floor(Math.abs(lane)), offset = 0, bit = .5;
   while (n > 0) {
     if (n & 1) offset += bit;
@@ -36,6 +40,8 @@ export function laneOffset(lane: number) {
   }
   return offset;
 }
+/** (the first lanes' offsets, looked up: a dive is sampled many times a step) */
+const OFFSETS = Float64Array.from({ length: 256 }, (_, lane) => reversed(lane));
 
 /**
  * The shift of an animal's dive clock (seconds, subtracted from the time it dives on) that starts a
