@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import { act, createElement } from 'react';
+import { create, type ReactTestRenderer } from 'react-test-renderer';
+import { AMBIENT, AMBIENT_PALETTES, ambientFishAt, ambientPopulation, ambientShoal, ambientView, startleAt, STARTLE, type Mover } from '../ambient-life';
+import { coralHeads } from '../reef-coast';
+import { OCEAN } from '../ocean';
+import type { Habitat } from '../home';
+import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environment';
+
+// SanctuaryEnvironment's pieces that load three.js (which Jest can't), as island-arrival.test.js has them; the fish as a host element that says how many.
+jest.mock('@react-three/fiber', () => ({ useFrame: () => {}, useThree: (select: (s: object) => unknown) => select({ invalidate: () => {}, size: { width: 390, height: 844 } }) }));
+jest.mock('@/components/home/three/water-surface', () => ({ useOcean: () => ({ uniforms: {}, field: { bank: null }, meshes: [] }), WaterSurface: () => null }));
+jest.mock('@/components/home/three/ocean-mesh', () => ({ islandOceanUniforms: () => ({}) }));
+jest.mock('@/components/home/three/island-shape', () => ({ islandScale: () => 1 }));
+jest.mock('@/components/home/three/kelp-movers', () => ({ createKelpMovers: () => ({ value: [] }), KelpMoversContext: jest.requireActual<typeof import('react')>('react').createContext(null) }));
+jest.mock('@/components/home/three/islet-material', () => ({ submerge: () => () => undefined }));
+jest.mock('@/components/home/three/reef-coast', () => ({ ReefCoast: () => null, ReefCorals: () => null }));
+jest.mock('@/components/home/three/kelp-coast', () => ({ KelpCoast: () => null }));
+jest.mock('@/components/home/three/kelp-forest', () => ({ KelpForest: () => null }));
+jest.mock('@/components/home/three/volcanic-coast', () => ({ VolcanicCoast: () => null }));
+jest.mock('@/components/home/three/mangrove-coast', () => ({ MangroveCoast: () => null }));
+jest.mock('@/components/home/three/seagrass-meadow', () => ({ SeagrassMeadow: () => null }));
+jest.mock('@/components/home/three/wreck-coast', () => ({ WreckCoast: () => null }));
+jest.mock('@/components/home/three/archipelago-sea', () => ({ ArchipelagoSea: () => null }));
+jest.mock('@/components/home/three/ambient-fish', () => ({ AmbientFish: (props: { habitat: string; count: number }) => jest.requireActual<typeof import('react')>('react').createElement('fish', { 'data-habitat': props.habitat, 'data-count': props.count }) }));
+
+const SHORES: Habitat[] = ['island', 'wreck', 'kelp', 'volcanic', 'mangrove'];
+
+test('an island with nothing logged on it has no fish; otherwise 40, and 12 more for each species shown there, up to 150 (75 in lite quality)', () => {
+  expect(ambientPopulation(0, false)).toBe(0);
+  expect(ambientPopulation(0, true)).toBe(0);
+  expect(ambientPopulation(1, false)).toBe(52);
+  expect(ambientPopulation(8, false)).toBe(136);
+  expect(ambientPopulation(9, false)).toBe(148);
+  expect(ambientPopulation(12, false)).toBe(150);
+  expect(ambientPopulation(8, true)).toBe(75);
+  for (const habitat of SHORES) expect(ambientShoal(habitat, 1, 0).fish).toEqual([]);
+});
+
+test("Home's card shows the first 30 of them at about 31 points a unit, .14 units long; zoomed in from 60 points a unit the rest come in, smaller", () => {
+  expect(ambientView(31, 136)).toEqual({ shown: 30, near: 0 });
+  expect(ambientView(60, 136)).toEqual({ shown: 30, near: 0 });
+  expect(ambientView(100, 136)).toEqual({ shown: 136, near: 1 });
+  expect(ambientView(80, 136).shown).toBeGreaterThan(60);
+  expect(ambientView(31, 20).shown).toBe(20);
+  let last = 0;
+  for (let zoom = 20; zoom <= 160; zoom += 5) { const { shown } = ambientView(zoom, 150); expect(shown).toBeGreaterThanOrEqual(last); last = shown; }
+  expect(AMBIENT.home.size).toBe(.14);
+  for (const habitat of SHORES) {
+    for (const f of ambientShoal(habitat, 3, 150).fish) { expect(f.size).toBeGreaterThanOrEqual(.07); expect(f.size).toBeLessThanOrEqual(.09); }
+  }
+});
+
+test("Home's fish gather in 3 to 5 tight clouds over the reef's biggest coral heads, each fish within .3 units (about 9 points on the card) of its cloud's middle", () => {
+  for (let level = 1; level <= 6; level++) {
+    const shoal = ambientShoal('island', level, ambientPopulation(8, false)), home = shoal.fish.slice(0, AMBIENT.home.fish);
+    const clouds = new Set(home.map((f) => f.cloud));
+    expect(clouds.size).toBeGreaterThanOrEqual(3);
+    expect(clouds.size).toBeLessThanOrEqual(5);
+    // Each round one of the lagoon's biggest heads.
+    const big = [...coralHeads(level)].filter((h) => !h.crest).sort((a, b) => b.radius - a.radius).slice(0, 10);
+    for (const c of clouds) expect(big.some((h) => h.x === shoal.clouds[c].x && h.z === shoal.clouds[c].z)).toBe(true);
+    const at = { x: 0, y: 0, z: 0, hx: 0, hz: 0 };
+    for (const f of home) {
+      const c = shoal.clouds[f.cloud];
+      for (let t = 0; t < 120; t += .37) { ambientFishAt(f, c, t, at); expect(Math.hypot(at.x - c.x, at.z - c.z)).toBeLessThan(.3); }
+    }
+    // Clouds apart, so they never run together.
+    for (const a of shoal.clouds) for (const b of shoal.clouds) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(AMBIENT.apart);
+  }
+});
+
+test('on every shore and level the fish swim under the surface and above the bottom, in their shore\'s colours, the same fish every time', () => {
+  for (const habitat of SHORES) {
+    for (const level of [1, 3, 6]) {
+      const shoal = ambientShoal(habitat, level, 150), at = { x: 0, y: 0, z: 0, hx: 0, hz: 0 };
+      expect(shoal.clouds.length).toBeGreaterThanOrEqual(AMBIENT.home.clouds);
+      expect(shoal.clouds.length).toBeLessThanOrEqual(AMBIENT.clouds);
+      expect(ambientShoal(habitat, level, 150)).toEqual(shoal);
+      for (const f of shoal.fish) {
+        expect(AMBIENT_PALETTES[shoal.shape]).toContain(f.color);
+        for (const t of [0, 7.3, 19.1]) { ambientFishAt(f, shoal.clouds[f.cloud], t, at); expect(at.y).toBeLessThan(OCEAN.surfaceLevel - .02); }
+      }
+    }
+  }
+});
+
+test('a fish inside an animal swimming by is pushed out of its way (at least .1 units) and down; one beyond twice its reach does not move', () => {
+  // A shark along +x at the origin, a little under the surface: girth .25, half its length .6.
+  const shark: Mover[] = [{ x: 0, y: -.4, z: 0, w: .25 }, { x: 1, y: 0, z: .6, w: 0 }];
+  const movers = [...shark, ...Array.from({ length: 22 }, (_, i) => ({ x: 0, y: -100 * (1 - i % 2), z: 0, w: 0 }))];
+  const reach = .25 + STARTLE.margin;
+  const out = { x: 0, y: 0, z: 0 };
+  for (const [x, y, z] of [[0, -.4, .05], [.4, -.35, .15], [-.5, -.45, -.2], [.2, -.4, .3]]) {
+    startleAt(x, y, z, movers, out);
+    expect(Math.hypot(out.x, out.y, out.z)).toBeGreaterThanOrEqual(.1);
+    expect(out.y).toBeLessThan(0);
+    // Away from its body: the push on z has the side's sign.
+    expect(Math.sign(out.z)).toBe(Math.sign(z));
+  }
+  for (const [x, y, z] of [[0, -.4, 2 * reach + .01], [.6 + 2 * reach + .01, -.4, 0], [0, -.4 + 2 * reach + .01, 0], [3, -.4, 3]]) {
+    startleAt(x, y, z, movers, out);
+    expect([out.x, out.y, out.z]).toEqual([0, 0, 0]);
+  }
+  // Empty slots push nothing.
+  startleAt(0, -.4, 0, movers.slice(2), out);
+  expect([out.x, out.y, out.z]).toEqual([0, 0, 0]);
+});
+
+let root: ReactTestRenderer | null = null;
+beforeEach(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
+afterEach(async () => { if (root) await act(async () => root!.unmount()); root = null; });
+
+test('in the scene an island with nothing logged on it mounts no fish; one with species shown has its own', async () => {
+  const islands = [
+    { key: 'coral-reef', habitat: 'island' as const, x: 0, z: 0, life: 8 },
+    { key: 'kelp-forest', habitat: 'kelp' as const, x: -1.6, z: -24.8, life: 0 },
+    { key: 'shipwreck', habitat: 'wreck' as const, x: -.2, z: 24.8 },
+  ];
+  await act(async () => { root = create(createElement(SanctuaryEnvironment, { habitat: 'island', level: 1, active: true, islands })); });
+  const fish = root!.root.findAll((node) => node.type === ('fish' as never));
+  expect(fish.map((f) => [f.props['data-habitat'], f.props['data-count']])).toEqual([['island', 136]]);
+});

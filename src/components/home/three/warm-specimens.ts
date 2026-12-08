@@ -2,6 +2,7 @@ import {
   Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, Scene, Skeleton, SkinnedMesh, Uint16BufferAttribute,
   type Light, type Material, type Object3D,
 } from 'three';
+import { ambientSpecimen } from './ambient-fish';
 import { createCoastMaterial, STILL } from './coast-material';
 import { createKelpMaterial } from './kelp-forest';
 import { animalMaterial } from './marine-colors';
@@ -74,6 +75,7 @@ const SPECIMENS: Record<WarmKind, (context: SpecimenContext) => Object3D[]> = {
   // (an instanced mesh, as the volcano's: each puff an instance with its own opacity)
   steam: () => { const puff = triangle(0); puff.setAttribute('aPuff', new InstancedBufferAttribute(new Float32Array(1), 1)); return [new InstancedMesh(puff, createSteamMaterial(), 1)]; },
   school: ({ ocean, lite }) => [new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 1)],
+  ambient: ({ ocean, lite }) => [ambientSpecimen(ocean, lite)],
   islet: ({ ocean, lite }) => {
     // An islet's own materials, made to look under water as it rises: the same copies of the coast's (swaying in the wind as they do).
     const root = new Group();

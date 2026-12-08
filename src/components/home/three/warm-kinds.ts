@@ -20,17 +20,20 @@ export type WarmKind =
   /** The tuna school. */
   | 'school'
   /** An islet rising out of the water at a level-up (islet-material.ts). */
-  | 'islet';
+  | 'islet'
+  /** The ambient fish round every island with something logged on it (ambient-fish.tsx). */
+  | 'ambient';
 
 /**
  * Which kinds the shores of these islands (and the tuna school) bring. Every scene has an ocean and animals; the rest depends on the island: the
  * reef's corals, rocks and small life, the wreck's sunken hull, the kelp forest, the mangroves' seagrass, the volcano's steam, and the coasts' own
- * solids and rising islets.
+ * solids, rising islets and ambient fish.
  */
 export function kindsFor(habitats: readonly Habitat[], school = false): WarmKind[] {
   const kinds = new Set<WarmKind>(['ocean', 'animals', 'coast']);
   for (const habitat of habitats) {
     kinds.add('islet');
+    kinds.add('ambient');
     if (habitat === 'kelp') kinds.add('kelp');
     else if (habitat === 'volcanic') kinds.add('steam');
     else if (habitat === 'mangrove') kinds.add('seagrass');

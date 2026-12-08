@@ -32,6 +32,7 @@ import { MANGROVE_WIND } from '../src/components/home/three/mangrove-coast.tsx';
 import { KELP_WIND } from '../src/components/home/three/kelp-coast.tsx';
 import { BANK_WIND } from '../src/components/home/three/archipelago-sea.tsx';
 import { createSteamMaterial } from '../src/components/home/three/volcanic-coast.tsx';
+import { createAmbientMaterial, createFishGeometry } from '../src/components/home/three/ambient-fish.tsx';
 import { kindsFor } from '../src/components/home/three/warm-kinds.ts';
 import { drawWarmed, warmNext, warmUp, warmedKinds } from '../src/components/home/three/warm-up.tsx';
 import { ISLAND_PLACES, ISLANDS } from '../src/lib/archipelago.ts';
@@ -127,6 +128,8 @@ async function realScene(lite) {
   // the volcano's steam: one instanced mesh
   root.add(new InstancedMesh(triangle(false), createSteamMaterial(), 8));
   root.add(new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 20));
+  // the ambient fish: one instanced geometry of them
+  root.add(new Mesh(createFishGeometry(), createAmbientMaterial(ocean, lite)));
   const islet = new Group(); islet.add(box(createCoastMaterial(ocean, REEF_WIND, true)), box(createCoastMaterial(ocean, KELP_WIND, false)));
   submerge(islet, ocean, lite);
   root.add(islet);
