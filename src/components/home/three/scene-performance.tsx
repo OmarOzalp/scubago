@@ -32,10 +32,21 @@ export function ScenePerformance({ ready, active }: { ready: boolean; active: bo
 export const CanvasDprContext = createContext<number | null>(null);
 
 /**
+ * How long (ms) a canvas's frame waited at its start for the GL thread (a phone with back-pressure on: scene-canvas.native.tsx), keyed by its
+ * renderer: written there, read and cleared (-1: not measured) by FrameReport with the rest of the frame.
+ */
+const waits = new WeakMap<object, { ms: number }>();
+export function glWaitOf(gl: object) {
+  let wait = waits.get(gl);
+  if (!wait) { wait = { ms: -1 }; waits.set(gl, wait); }
+  return wait;
+}
+
+/**
  * Feeds the performance report (src/lib/perf-report.ts) with every frame this canvas draws: ms since its last frame, the JS time from the
- * first frame callback until three.js has issued its draw calls, and the renderer's counts; and the canvas's quality governor (governor.tsx)
- * with the same interval. Two clock reads and a few numbers written a frame: it is always on. A canvas asleep draws nothing and feeds nothing; the
- * first frame after a pause is a stall, which the report counts apart.
+ * first frame callback until three.js has issued its draw calls, the renderer's counts and, on a frame that measured it, its GL-thread wait;
+ * and the canvas's quality governor (governor.tsx) with the same. Two clock reads and a few numbers written a frame: it is always on. A canvas
+ * asleep draws nothing and feeds nothing; the first frame after a pause is a stall, which the report counts apart.
  */
 export function FrameReport({ name }: { name: string }) {
   const gl = useThree((state) => state.gl);
@@ -54,10 +65,12 @@ export function FrameReport({ name }: { name: string }) {
     if (!value.start) return;
     const now = performance.now(), js = now - value.start;
     value.start = 0;
+    const wait = glWaitOf(gl), glWait = wait.ms;
+    wait.ms = -1;
     if (value.last) {
       const interval = now - value.last;
-      perfReport.frame(name, interval, js, gl.info.render.calls, gl.info.render.triangles);
-      governor?.frame(interval, fps, js);
+      perfReport.frame(name, interval, js, gl.info.render.calls, gl.info.render.triangles, glWait);
+      governor?.frame(interval, fps, js, Math.max(0, glWait));
     }
     value.last = now;
   }), [gl, name, governor, fps]);

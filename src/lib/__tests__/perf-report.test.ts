@@ -103,4 +103,29 @@ describe('perf report', () => {
     const titles = reportSections(report, env(false)).map((s) => s.title);
     expect(titles[0]).toBe('Build');
   });
+
+  it('times the GL-thread wait of the frames that measured it (a phone with back-pressure), over the last window of them', () => {
+    const report = createPerfReport(() => 0);
+    report.info('explorer', { fps: 30, quality: 'full', dpr: 2, level: 0, levelName: 'full' });
+    // One frame in three waited; the others did not measure it (-1, as FrameReport hands them on).
+    for (let i = 0; i < 90; i++) report.frame('explorer', 33.3, 6, 40, 1000, i % 3 === 0 ? 10 + (i % 9) : -1);
+    const s = report.summary('explorer')!;
+    expect(s.frames).toBe(90);
+    expect(s.glWait).toEqual({ samples: 30, p50: expect.any(Number), p95: expect.any(Number) });
+    expect(s.glWait!.p50).toBeGreaterThanOrEqual(10);
+    expect(s.glWait!.p95).toBe(16);
+    // A stall's wait is not load either.
+    report.frame('explorer', STALL_MS + 1, 3, 40, 1000, 200);
+    expect(report.summary('explorer')!.glWait!.samples).toBe(30);
+    const text = formatReport(report, { ...env(false), platform: 'android' });
+    expect(text).toMatch(/GL-thread wait: p50 1\d\.\d · p95 16\.0 ms · 30 frames sampled/);
+  });
+
+  it('shows the GL-thread wait as n/a on the web, and says why on a phone that did not sample it', () => {
+    const report = createPerfReport(() => 0);
+    report.frame('home', 33, 5, 10, 100);
+    expect(report.summary('home')!.glWait).toBeNull();
+    expect(formatReport(report, { ...env(false), platform: 'web' })).toContain('GL-thread wait: n/a on the web');
+    expect(formatReport(report, env(false))).toContain('GL-thread wait: n/a (not sampled: EXPO_PUBLIC_GL_BACKPRESSURE off, or the simulator)');
+  });
 });

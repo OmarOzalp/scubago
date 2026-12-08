@@ -15,7 +15,8 @@
       "distribution": "internal",
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_ISLAND_PERF": "1"
+        "EXPO_PUBLIC_ISLAND_PERF": "1",
+        "EXPO_PUBLIC_GL_BACKPRESSURE": "1"
       }
     },
     "production": {

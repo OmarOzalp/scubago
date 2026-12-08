@@ -44,10 +44,14 @@ export const STALL_MS = 250;
 export type FrameSummary = {
   frames: number; seconds: number; fps: number; slow: number; stalls: number;
   p50: number; p95: number; max: number; jsMean: number; jsP95: number; draws: number; triangles: number;
+  /** The GL-thread wait of the frames that measured it (scene-canvas.native.tsx), the last FRAME_WINDOW of them; null where none did (the web). */
+  glWait: { samples: number; p50: number; p95: number } | null;
 };
 
 type SceneFrames = {
   interval: Float32Array; js: Float32Array; count: number; next: number;
+  /** The GL-thread waits measured (only some frames measure one), in a ring of their own. */
+  wait: Float32Array; waits: number; nextWait: number;
   /** Over the whole session, not just the window. */
   total: number; totalSlow: number; totalStalls: number; maxInterval: number;
   draws: number; triangles: number; info: SceneInfo | null;
@@ -78,7 +82,10 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
   const scene = (name: string) => {
     let s = scenes.get(name);
     if (!s) {
-      s = { interval: new Float32Array(FRAME_WINDOW), js: new Float32Array(FRAME_WINDOW), count: 0, next: 0, total: 0, totalSlow: 0, totalStalls: 0, maxInterval: 0, draws: 0, triangles: 0, info: null };
+      s = {
+        interval: new Float32Array(FRAME_WINDOW), js: new Float32Array(FRAME_WINDOW), count: 0, next: 0, wait: new Float32Array(FRAME_WINDOW), waits: 0, nextWait: 0,
+        total: 0, totalSlow: 0, totalStalls: 0, maxInterval: 0, draws: 0, triangles: 0, info: null,
+      };
       scenes.set(name, s);
     }
     return s;
@@ -116,12 +123,16 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
     /** Whether an episode of `kind` is waiting for `step`. */
     waiting: (kind: EpisodeKind, step: EpisodeStep) => { const e = open.get(kind); return !!e && e.steps[step] === undefined; },
     episodes: () => episodes.slice(),
-    /** One drawn frame of `name`: ms since its previous frame and JS ms spent on it, and the renderer's counts. */
-    frame(name: string, intervalMs: number, jsMs: number, draws: number, triangles: number) {
+    /**
+     * One drawn frame of `name`: ms since its previous frame and JS ms spent on it, the renderer's counts, and the ms it waited at its start for
+     * the GL thread (negative: not measured this frame).
+     */
+    frame(name: string, intervalMs: number, jsMs: number, draws: number, triangles: number, glWaitMs = -1) {
       if (!(intervalMs > 0)) return;
       const s = scene(name);
       s.total++;
       if (intervalMs > STALL_MS) { s.totalStalls++; return; }
+      if (glWaitMs >= 0) { s.wait[s.nextWait] = glWaitMs; s.nextWait = (s.nextWait + 1) % FRAME_WINDOW; s.waits = Math.min(FRAME_WINDOW, s.waits + 1); }
       s.interval[s.next] = intervalMs; s.js[s.next] = jsMs;
       s.next = (s.next + 1) % FRAME_WINDOW; s.count = Math.min(FRAME_WINDOW, s.count + 1);
       const fps = s.info?.fps ?? 60;
@@ -135,12 +146,13 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
     summary(name: string): FrameSummary | null {
       const s = scenes.get(name);
       if (!s || s.count === 0) return null;
-      const intervals = Array.from(s.interval.subarray(0, s.count)), js = Array.from(s.js.subarray(0, s.count));
+      const intervals = Array.from(s.interval.subarray(0, s.count)), js = Array.from(s.js.subarray(0, s.count)), waits = Array.from(s.wait.subarray(0, s.waits));
       const seconds = intervals.reduce((a, b) => a + b, 0) / 1000, fps = s.info?.fps ?? 60;
       return {
         frames: s.count, seconds, fps: s.count / Math.max(seconds, 1e-3), slow: intervals.filter((v) => v > 1500 / fps).length, stalls: s.totalStalls,
         p50: quantile(intervals, .5), p95: quantile(intervals, .95), max: Math.max(...intervals),
         jsMean: js.reduce((a, b) => a + b, 0) / js.length, jsP95: quantile(js, .95), draws: s.draws, triangles: s.triangles,
+        glWait: waits.length ? { samples: waits.length, p50: quantile(waits, .5), p95: quantile(waits, .95) } : null,
       };
     },
     sessionFrames: (name: string) => { const s = scenes.get(name); return s ? { total: s.total, slow: s.totalSlow, stalls: s.totalStalls, max: s.maxInterval } : null; },
@@ -200,6 +212,9 @@ export function reportSections(report: PerfReport, env: ReportEnv): { title: str
       rows.push(['Last frames', `${sum.frames} in ${one(sum.seconds)} s · ${one(sum.fps)} fps · ${sum.slow} slow`]);
       rows.push(['Frame time', `p50 ${one(sum.p50)} · p95 ${one(sum.p95)} · max ${one(sum.max)} ms`]);
       rows.push(['JS per frame', `mean ${one(sum.jsMean)} · p95 ${one(sum.jsP95)} ms`]);
+      // (the GL thread working through what the JavaScript queued, not the GPU's own work: what a phone's frame waited for at its start)
+      rows.push(['GL-thread wait', sum.glWait ? `p50 ${one(sum.glWait.p50)} · p95 ${one(sum.glWait.p95)} ms · ${sum.glWait.samples} frames sampled`
+        : env.platform === 'web' ? 'n/a on the web' : 'n/a (not sampled: EXPO_PUBLIC_GL_BACKPRESSURE off, or the simulator)']);
       rows.push(['Drawn', `${sum.draws} draw calls · ${sum.triangles} triangles`]);
     }
     if (session) rows.push(['Session', `${session.total} frames · ${session.slow} slow · ${session.stalls} stalls over ${STALL_MS} ms`]);

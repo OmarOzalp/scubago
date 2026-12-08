@@ -4,8 +4,8 @@ import { isDevice } from 'expo-device';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import { AMBIENT_FPS, FramePacer, FrameRateContext } from './frame-pacer';
 import { ProgramKeeper } from './program-keeper';
-import { CanvasDprContext } from './scene-performance';
-import { GovernorContext, useCanvasGovernor } from './governor';
+import { CanvasDprContext, glWaitOf } from './scene-performance';
+import { GovernorContext, useCanvasGovernor, useGovernor } from './governor';
 import { sceneQuality, SceneQualityContext } from './scene-quality';
 
 /**
@@ -52,6 +52,35 @@ function SimulatorFrames({ active }: { active: boolean }) {
   return null;
 }
 
+/** A phone's frames that wait for the GL thread (GlBackpressure): one in this many, or every one while the GPU is judged behind. */
+export const GL_WAIT_EVERY = 3;
+
+/**
+ * Back-pressure on a phone's GL thread (EXPO_PUBLIC_GL_BACKPRESSURE=1: the EAS preview profile; production leaves it off until a device
+ * report says it helps). Expo GL runs what three.js issues on a GL thread of its own, after the JavaScript has moved on, so a phone whose GL
+ * thread cannot keep up looks on time to the JavaScript's clock while frames queue up behind it: the quality governor would never see it.
+ * At the start of one frame in GL_WAIT_EVERY (first of all its callbacks but the build step), this waits for the GL thread to work through
+ * what is queued (expo-gl's flushEXP: a no-op batch the JavaScript blocks on, EXWebGLMethodsDraw.cpp) and hands the wait to the frame's
+ * report and governor (scene-performance.tsx `glWaitOf`). It is the GL thread's command processing, not the GPU finishing its work (the
+ * driver may still queue that), so the report calls it "GL-thread wait". Sampled, the JavaScript and the GL thread still overlap on two
+ * frames of three, and no more than GL_WAIT_EVERY frames are ever queued; while the governor's last window was the GPU's it waits every frame,
+ * so the frames it judges next are timed as the phone really draws them.
+ */
+function GlBackpressure() {
+  const governor = useGovernor();
+  const since = useRef(0);
+  useFrame(({ gl }) => {
+    const context = gl.getContext() as { flushEXP?: () => void };
+    if (!context.flushEXP) return;
+    if (++since.current < GL_WAIT_EVERY && governor?.judged() !== 'gpu') return;
+    since.current = 0;
+    const before = performance.now();
+    context.flushEXP();
+    glWaitOf(gl).ms = performance.now() - before;
+  }, -1001);
+  return null;
+}
+
 /**
  * Expo GL owns its drawing buffer, so native resolution is controlled by layout. On a phone the scene draws `fps` times a second
  * while its frameloop is 'always', 30 unless asked for more (it is ambient, and moves by the time between frames, so animals swim
@@ -63,6 +92,8 @@ export function SceneCanvas({ style, children, frameloop = 'always', fps = AMBIE
   const { governor, level } = useCanvasGovernor();
   const scale = Math.min(1, (isDevice ? level.dpr : 1) / PixelRatio.get());
   const paced = isDevice && frameloop === 'always' && fps < 60;
+  // (read here rather than once: the tests switch it)
+  const backpressure = isDevice && process.env.EXPO_PUBLIC_GL_BACKPRESSURE === '1';
   return <View style={[styles.container, style]} onLayout={({ nativeEvent: { layout } }) => {
     setSize((previous) => previous.width === layout.width && previous.height === layout.height
       ? previous : { width: layout.width, height: layout.height });
@@ -77,7 +108,10 @@ export function SceneCanvas({ style, children, frameloop = 'always', fps = AMBIE
       transform: [{ scale: 1 / scale }],
     }}>
       <FrameRateContext.Provider value={paced ? fps : 60}>
-        <SceneQualityContext.Provider value={sceneQuality(!isDevice)}><CanvasDprContext.Provider value={scale * PixelRatio.get()}><GovernorContext.Provider value={isDevice ? governor : null}>{children}</GovernorContext.Provider></CanvasDprContext.Provider></SceneQualityContext.Provider>
+        <SceneQualityContext.Provider value={sceneQuality(!isDevice)}><CanvasDprContext.Provider value={scale * PixelRatio.get()}><GovernorContext.Provider value={isDevice ? governor : null}>
+          {children}
+          {backpressure && <GlBackpressure />}
+        </GovernorContext.Provider></CanvasDprContext.Provider></SceneQualityContext.Provider>
       </FrameRateContext.Provider>
       {!isDevice && <SimulatorFrames active={frameloop === 'always'} />}
       {paced && <FramePacer fps={fps} />}
