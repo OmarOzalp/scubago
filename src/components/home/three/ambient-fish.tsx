@@ -9,6 +9,7 @@ import { createMovers, MOVERS, type Movers } from './kelp-movers';
 import { OceanContext } from './ocean-context';
 import { createOceanUniforms, OCEAN_SHADER_CHUNKS, surfaceOver, type OceanUniforms } from './ocean-mesh';
 import { useSceneQuality } from './scene-quality';
+import { costOff } from './cost-switches';
 import { holdStill } from './static-matrix';
 import { glsl, HAZE_SHARE, LITE_VEIL, underwaterTintGLSL, underwaterUnveilGLSL, underwaterVertexGLSL } from './underwater-material';
 
@@ -154,6 +155,8 @@ export function AmbientFish({ habitat, level, count, movers }: { habitat: Habita
     mesh.raycast = () => {};
     // Left out of the picture kept for the next launch, as the animals are (scene-snapshot.ts).
     mesh.userData.hideInPicture = true;
+    // (left out by a measuring switch: cost-switches.ts)
+    mesh.visible = !costOff('fish');
     holdStill(mesh);
     // Before each draw: how many at this zoom (points a unit), and (full quality, when the depth under the water is new) the surface over each cloud.
     let veiled: unknown = undefined;
@@ -163,6 +166,8 @@ export function AmbientFish({ habitat, level, count, movers }: { habitat: Habita
       ambientView(zoom, n, seen);
       const v = uniforms.uAmbientView.value;
       v.x = seen.shown; v.z = seen.near;
+      // (the fish are in rank order, and one ranked out at this zoom draws nothing: only those that draw are sent, Home's few of them)
+      geometry.instanceCount = Math.min(n, Math.ceil(seen.shown));
       if (lite || veiled === water.uOceanDepthMap.value) return;
       veiled = water.uOceanDepthMap.value;
       const m = mesh.matrixWorld.elements;

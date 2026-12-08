@@ -261,11 +261,14 @@ const mesh = root.root.findByType('primitive').props.object, geometry = mesh.geo
 const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>\\n#include <project_vertex>', fragmentShader: '#include <color_fragment>\\n#include <opaque_fragment>\\n#include <colorspace_fragment>' };
 mesh.material.onBeforeCompile(shader);
 const shown = (zoom) => { const camera = new OrthographicCamera(); camera.zoom = zoom; mesh.onBeforeRender(null, null, camera); return shader.uniforms.uAmbientView.value.x; };
+// (and how many are sent to be drawn at that zoom: only those that show)
+const sent = (zoom) => { shown(zoom); return geometry.instanceCount; };
 const index = geometry.index.count / 3;
 console.log('RESULT ' + JSON.stringify({
   instances: geometry.instanceCount, triangles: index, picture: mesh.userData.hideInPicture, order: mesh.renderOrder, tap: mesh.raycast() === undefined,
   bounds: !!geometry.boundingSphere && geometry.boundingSphere.radius > 1, clock: shader.uniforms.uOceanTime === ocean.uOceanTime, time: /uOceanTime/.test(shader.vertexShader),
   home: shown(31), close: shown(120), key: mesh.material.customProgramCacheKey(), transparent: mesh.material.transparent,
+  sent: [sent(31), sent(120), sent(31)],
 }));
 `;
   const run = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), ['--eval', probe], { cwd: process.cwd(), encoding: 'utf8', timeout: 120000 });
@@ -273,5 +276,6 @@ console.log('RESULT ' + JSON.stringify({
   if (!line) throw new Error(`the fish could not be built:\n${run.stderr}`);
   expect(JSON.parse(line.slice(7))).toEqual({
     instances: 136, triangles: 10, picture: true, order: 1, tap: true, bounds: true, clock: true, time: true, home: 30, close: 136, key: 'ambient-fish-v1', transparent: false,
+    sent: [30, 136, 30],
   });
 }, 130000);

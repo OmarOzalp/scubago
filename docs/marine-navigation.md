@@ -1096,11 +1096,16 @@ triangles (27–29 and 84–88k, against 29 and 92k at that frame), every one of
 quality governor off, three runs alternating with wave 1's merge and the branch before the review's fixes; built before the
 cast's spacing was settled, which draws the same) Home's frames take a
 mean of 65.4–70.8 ms against 55.8–57.9 (wave 1) and 65.8–67.9 (before the fixes), a median of 66.6–66.9 ms against 50.4–54.9 and
-66.6–66.7: the software renderer skins every vertex on the processor, so each body costs it far more than a phone's GPU, but the
-cost is real, and nothing the review's fixes do takes it back on the full tier. What does: a pass covered by another body on
-screen rests its rig and clip (the processor's share), and on the lite tier, which emulated and weak GPUs and the quality
-governor's lower rungs use, it is not drawn while covered. Fading every pass out again would take the cost back with the cast;
-that trade is the owner's to make. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
+66.6–66.7. Taken apart part by part (island-performance.md, "Cost of the full cast"), the cost was not the bodies' skinning,
+shading or transparency but their triangles: the software renderer sets up and rasterizes each one at every sample, and a body on
+the card has over ten to a pixel. On the web each animal on the card is now drawn with 40% of its triangles (three/card-lod.ts; the
+explorer and the close-up keep them all), and a phone's browser draws the card at wave 1's 1.25 pixels a point: Home's frame is back
+to wave 1's with every animal drawn (three rounds alternating with wave 1's merge, the same load in each: a mean of 52.8 ms against
+56.3 and a median of 50.0 against 53.7, at or below wave 1's in every round; on a phone's browser 52.8 against 57.9), so on the web no
+trade between the cast and the frame is left to make. The phone app draws every animal with all its triangles; what the full cast
+costs a phone's GPU is for a /perf run on a device (island-performance.md, "Cost of the full cast", "Open"). A pass covered by
+another body on screen still rests its rig and clip (the processor's share), and on the lite tier, which emulated and weak GPUs
+and the quality governor's lower rungs use, it is not drawn while covered. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
 median of 165.5–165.6 ms against 166.0–167.2, two runs each) with as many triangles (294k against 294k). The breaths' rings share
 the leaps' two instanced draws, drawn only while one is on the water. Each body now asks the motion for its dive once a frame (it
 asked twice), and the dive it gets is made for that call, not copied again.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { useFrame, useThree } from '@react-three/fiber';
 import { SceneCanvas as Canvas } from './three/scene-canvas';
+import { CARD_TOUCH_WEB_DPR } from './three/card-dpr';
 import { useSceneQuality } from './three/scene-quality';
 import { SceneBoundary, SceneUnavailable } from './scene-boundary';
 import { SceneCamera } from './three/scene-camera';
@@ -350,7 +351,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const upNext = comingNext.flatMap((next) => (next ? [next.model] : []));
   const shownModels = (preview ? visitors : swimmers.filter((s) => !s.leaving)).map((s) => s.model);
   const requested = loading ? [] : [...shownModels, ...upNext];
-  const loaded = useMarineModels(requested), { failed, retry } = loaded;
+  // (Home's card, and any scene but the explorer, draws its animals with lighter triangles: their models come with them, card-lod.ts)
+  const loaded = useMarineModels(requested, !explorer), { failed, retry } = loaded;
   // (the turns, above, need to know which are loaded)
   if (loaded.models !== models) setModels(loaded.models);
   // The ocean is built once its seabed, built ahead of time, is loaded (at launch, for the island Home shows), or at once when there is none to wait for.
@@ -588,8 +590,9 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   return <View style={frame} onLayout={onLayout}>
     <SceneBoundary fallback={fallback}>
       <View style={styles.canvas} accessible accessibilityRole="image" accessibilityLabel={description}>
-      {/* (on the web it draws at the screen's sharpness up to 2, the quality governor stepping it down to 1.25 if need be: scene-canvas.tsx webDpr) */}
-      <Canvas orthographic flat frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA}
+      {/* (on the web it draws at the screen's sharpness up to 2, the quality governor stepping it down to 1.25 if need be; on a touch screen the card no
+          sharper than 1.25, scaled down with the governor, and the explorer than 1.5: scene-canvas.tsx webDpr) */}
+      <Canvas orthographic flat frameloop={asleep ? 'never' : active && !loading ? 'always' : 'demand'} camera={SCENE_CAMERA} touchDpr={explorer ? undefined : CARD_TOUCH_WEB_DPR}
         gl={{ antialias: Platform.OS === 'web' }}
         onCreated={lookAtCard} style={styles.canvas}>
         <StagingProvider stager={stager} hidden={!visible}><SceneMarksContext.Provider value={marks}>

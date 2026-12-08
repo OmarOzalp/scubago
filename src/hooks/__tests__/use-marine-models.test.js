@@ -3,12 +3,12 @@ import { create } from 'react-test-renderer';
 import { useMarineModels } from '@/components/home/three/use-marine-models';
 import { getLoadedMarineModels, loadMarineModel } from '@/components/home/three/marine-loader';
 
-// The loader's cache, as the real one keeps it: a model is there once its load has finished.
-let mockLoaded = {};
+// The loader's cache, as the real one keeps it: a model is there once its load has finished (for Home's card, once it is light too).
+let mockLoaded = {}, mockLight = new Set();
 jest.mock('@/components/home/three/marine-loader', () => ({
   loadMarineModel: jest.fn(),
-  getLoadedMarineModels: jest.fn((requested) => {
-    const ready = requested.filter((model) => mockLoaded[model]);
+  getLoadedMarineModels: jest.fn((requested, card) => {
+    const ready = requested.filter((model) => mockLoaded[model] && (!card || mockLight.has(model)));
     if (requested.length > 0 && ready.length === 0) return null;
     return Object.fromEntries(ready.map((model) => [model, mockLoaded[model]]));
   }),
@@ -25,12 +25,12 @@ function pending() {
 }
 let current;
 let root;
-function Harness({ requested = ['shark'] }) {
-  const result = useMarineModels(requested);
+function Harness({ requested = ['shark'], card = false }) {
+  const result = useMarineModels(requested, card);
   useEffect(() => { current = result; });
   return null;
 }
-beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; mockLoaded = {}; });
+beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; mockLoaded = {}; mockLight = new Set(); });
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   root = null;
@@ -112,4 +112,23 @@ test('a lineup’s models are all asked for at once, the biggest first', async (
   await act(async () => { root = create(<Harness requested={['clownfish', 'green-turtle', 'whale-shark', 'manta', 'giant-moray', 'shark']} />); });
   // (in the one effect, before any has loaded; one loaded already is not asked for again)
   expect(loadMarineModel.mock.calls.map(([model]) => model)).toEqual(['whale-shark', 'shark', 'giant-moray', 'green-turtle', 'clownfish']);
+});
+
+test('Home’s card has a model once its lighter triangles are worked out as well, and asks for it so; another scene has it as soon as it is parsed', async () => {
+  const load = pending();
+  loadMarineModel.mockImplementation(() => load.promise);
+  // Parsed already (the explorer loaded it), not yet made light for the card: the card waits for it, and asks for it light.
+  mockLoaded = { shark: { name: 'shark' } };
+  await act(async () => { root = create(<Harness requested={['shark']} card />); });
+  expect(current.models).toBeNull();
+  expect(loadMarineModel.mock.calls).toEqual([['shark', true]]);
+  await act(async () => { mockLight.add('shark'); load.resolve(mockLoaded.shark); });
+  expect(current.models).toEqual({ shark: mockLoaded.shark });
+  await act(async () => root.unmount());
+  // The explorer or the close-up: there at once, as it is, and nothing asked for.
+  loadMarineModel.mockClear();
+  mockLoaded.manta = { name: 'manta' };
+  await act(async () => { root = create(<Harness requested={['manta']} />); });
+  expect(current.models).toEqual({ manta: mockLoaded.manta });
+  expect(loadMarineModel).not.toHaveBeenCalled();
 });

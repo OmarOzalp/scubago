@@ -1,5 +1,6 @@
 import { DoubleSide, FrontSide, MeshLambertMaterial, Vector3, Vector4, type Material, type WebGLProgramParametersWithUniforms } from 'three';
 import type { OceanUniforms } from './ocean-mesh';
+import { costOff } from './cost-switches';
 
 /**
  * The wind on the islands (docs/ambient-life.md, "Wind"): what grows on a coast sways and flutters in gusts that roll across the island,
@@ -117,7 +118,8 @@ export function coastSway<M extends Material>(material: M, ocean: Pick<OceanUnif
   const inject = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = `uniform float uCoastTime;\nuniform vec4 uCoastBand;\nuniform vec4 uCoastRise;\nuniform vec4 uCoastCalm[${COAST_CALM}];\nuniform vec3 uCoastOffset;\n${shader.vertexShader}`
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${COAST_SWAY_GLSL}`);
+      // (still, under a measuring switch: cost-switches.ts)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${costOff('wind') ? '' : COAST_SWAY_GLSL}`);
   };
   swayOf.set(material, inject);
   material.onBeforeCompile = inject;
