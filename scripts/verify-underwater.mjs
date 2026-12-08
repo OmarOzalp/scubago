@@ -7,9 +7,9 @@ import { readFileSync } from 'node:fs';
 import { Box3, CircleGeometry, Color, DoubleSide, Group, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { buildDepthField, createOceanUniforms, oceanDepthAt, setOceanDepthMap, surfaceOver } from '../src/components/home/three/ocean-mesh.ts';
+import { buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, oceanDepthAt, setOceanDepthMap, surfaceOver } from '../src/components/home/three/ocean-mesh.ts';
 import { DEPTH } from '../src/lib/seabed-depth.ts';
-import { animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
+import { ANIMAL_KEY, animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
 import { animalMaterial } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/three/school-hit-area.ts';
@@ -88,6 +88,9 @@ for (const name of MODELS) {
     // The water's key light (animal-shading.ts): the rim and the sheen keyed off the camera's axis, the back's own darkening dropped.
     assert(shader.fragmentShader.includes('#define ANIMAL_WATER') && shader.fragmentShader.includes('float animalSunward = dot( normal, animalKey )')
       && shader.fragmentShader.includes('vec3 animalHalf = normalize( animalKey + geometryViewDir )') && !shader.fragmentShader.includes('reflectedLight.directDiffuse *= 1.0 - .12'), `${name}: not keyed by the water's key light`);
+    // (the key light in view space, worked out once a frame on the CPU: the ocean's shared uniform, not a matrix product at every pixel)
+    assert(shader.fragmentShader.includes('uniform vec3 uOceanKey;') && shader.fragmentShader.includes('#define ANIMAL_KEY uOceanKey') && !shader.fragmentShader.includes('viewMatrix * vec4( -0.50'), `${name}: the key light is worked out per pixel`);
+    assert.equal(shader.uniforms.uOceanKey, ocean.uOceanKey, `${name}: not the ocean's key light`);
     // The unveil (underwaterUnveilGLSL): after the output's color conversion, and only under the surface (none for a leap, a breath or a fin).
     const unveil = shader.fragmentShader.indexOf('float oceanUnveil = ');
     assert(unveil > shader.fragmentShader.indexOf('#include <colorspace_fragment>') && shader.fragmentShader.indexOf('#include <colorspace_fragment>') > 0, `${name}: the unveil must come after the color conversion`);
@@ -235,6 +238,27 @@ for (const name of MODELS) {
   console.log(`the surface over an animal: lagoon ${lagoon.toArray().map((v) => v.toFixed(2))}, open water ${open.toArray().map((v) => v.toFixed(2))}`);
 }
 
+// The animals' key light in view space (uOceanKey), worked out on the CPU: the scene camera's from the start, then, once a frame, that of
+// whatever camera draws the ocean's first layer (the seabed, or the lite backdrop: drawn before any animal), as the shaders worked it out per pixel.
+{
+  const keyFor = (camera) => { const v = new Vector4(...ANIMAL_KEY, 0).applyMatrix4(camera.matrixWorldInverse); return new Vector3(v.x, v.y, v.z).normalize(); };
+  const near = (a, b, tolerance, what) => assert(a.distanceTo(b) < tolerance, `${what}: key light ${a.toArray().map((v) => v.toFixed(4))}, expected ${b.toArray().map((v) => v.toFixed(4))}`);
+  const look = (x, y, z, tx, ty, tz) => { const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 60); camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.updateMatrixWorld(); return camera; };
+  const waters = createOceanUniforms('island'), field = buildDepthField(1);
+  setOceanDepthMap(waters, field);
+  near(waters.uOceanKey.value, keyFor(look(0, 12, 6, 0, -.15, 0)), 1e-9, 'the scene camera\'s');
+  for (const layer of [createSeabedMesh(waters, field), createLiteOceanMesh(waters, field)]) {
+    // The explorer's camera, moved over another island (it only ever moves): the same key light; a camera turned another way: its own.
+    for (const camera of [look(7.5, 12, 4, 7.5, -.15, -2), look(0, 9, 11, 1, 0, -1)]) {
+      layer.onBeforeRender(null, null, camera, layer.geometry, layer.material, null);
+      near(waters.uOceanKey.value, keyFor(camera), 1e-9, layer.name);
+    }
+    layer.geometry.dispose();
+  }
+  buildLiteOceanMap(field).dispose();
+  console.log(`the key light in view space: worked out once a frame, ${waters.uOceanKey.value.toArray().map((v) => v.toFixed(3))} for the last camera`);
+}
+
 // The reef's rocks share the program and are tinted like the seabed's props, with none of the animals' light.
 {
   const rock = new Mesh(new CircleGeometry(1, 8));
@@ -292,6 +316,7 @@ for (const lite of [false, true]) {
   assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * .60)'), 'the tuna must take .6 of the haze');
   // Keyed by the water's key light: the rim, and the Phong glint that flashes along a flank as a fish banks.
   assert(shader.fragmentShader.includes('float animalSunward = dot( normal, animalKey )') && shader.fragmentShader.includes('BRDF_BlinnPhong( ANIMAL_KEY,'), 'the tuna\'s glint is not the key light\'s');
+  assert.equal(shader.uniforms.uOceanKey, ocean.uOceanKey, 'the tuna\'s key light is not the ocean\'s');
   // A glint bright and sharp enough to flash as a fish banks, over a back blue enough to read against the deep water.
   assert.equal(material.shininess, 40);
   assert.equal(material.specular.getHexString(), '3c4c5c');

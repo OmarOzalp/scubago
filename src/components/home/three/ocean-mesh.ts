@@ -1,12 +1,13 @@
 import {
-  BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, RGBAFormat, ShaderMaterial,
-  Uint16BufferAttribute, UnsignedByteType, Vector2, Vector3, Vector4,
+  BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, LinearFilter, Matrix4, Mesh, RGBAFormat, ShaderMaterial,
+  Uint16BufferAttribute, UnsignedByteType, Vector2, Vector3, Vector4, type Camera,
 } from 'three';
 import type { Habitat } from '@/lib/home';
 import { OCEAN, SLOPE_STRIDE, waterAbsorption, waveTerms, type OceanConfig } from '@/lib/ocean';
 import type { OceanIsland } from '@/lib/seabed';
 import { DEPTH, depthTexels, OCEAN_REGIONS, waterVertices } from '@/lib/seabed-depth';
 import { hash, type WaterExtent } from '@/lib/seabed-lattice';
+import { animalKeyInView } from './animal-shading';
 import { holdStill } from './static-matrix';
 
 /**
@@ -36,6 +37,14 @@ const linear = (hex: string) => new Color(hex);
 /** A color as a GLSL constant (linear). */
 const glslColor = (hex: string) => { const c = linear(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 
+/**
+ * The camera looks down and away at `SLANT` (the scene camera's offset from what it looks at: 12.15 up and 6 toward the viewer): a point
+ * is that much farther the lower and the farther from the viewer it is.
+ */
+const SLANT = { y: 12.15, z: 6 };
+/** The scene camera's view matrix, as far as directions go (it only ever moves, never turns): looking down at SLANT. */
+const SCENE_VIEW = new Matrix4().lookAt(new Vector3(0, SLANT.y, SLANT.z), new Vector3(), new Vector3(0, 1, 0)).invert();
+
 /** `card` is the page color the view blends into at its edges (defaults to the sky tone). */
 export function createOceanUniforms(habitat: Habitat = 'island', card?: string, config: OceanConfig = OCEAN) {
   const waves = waveTerms(config);
@@ -63,6 +72,9 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     uOceanSpecular: { value: new Vector3(config.specular.strength, shininess, config.specular.softness) },
     uOceanSpecularDir: { value: glintAxis },
     uOceanSunDir: { value: sun },
+    // The animals' key light in view space (animal-shading.ts): the scene camera's to begin with, then whichever camera draws the ocean's
+    // first layer, worked out once a frame (followCamera) rather than at every pixel of every animal.
+    uOceanKey: { value: animalKeyInView(SCENE_VIEW, new Vector3()) },
     uOceanFoamParams: { value: new Vector2(config.foam.strength, config.foam.depth) },
     uOceanSeabed: { value: new Vector3(config.seabedVisibility, config.seabedFacetShading, config.seabedPatches) },
     uOceanUnderwater: { value: new Vector4(u.clearDepth, u.visibility, u.tintStrength, u.desaturation) },
@@ -695,6 +707,16 @@ export function createWaterMesh(uniforms: OceanUniforms, field: DepthField, conf
 }
 
 /**
+ * The ocean's first layer (the seabed, or the lite tier's backdrop: opaque, drawn before every animal) keeps the animals' key light in
+ * the view of whatever camera draws it (uOceanKey: animalKeyInView), once a frame.
+ */
+function followCamera(mesh: Mesh, uniforms: OceanUniforms) {
+  const key = uniforms.uOceanKey.value;
+  mesh.onBeforeRender = (_renderer, _scene, camera: Camera) => { animalKeyInView(camera.matrixWorldInverse, key); };
+  return mesh;
+}
+
+/**
  * Lite tier: the same wave lattice drawn once as an opaque backdrop, colored from
  * the baked map (see buildLiteOceanMap). Replaces the seabed and surface meshes.
  */
@@ -706,14 +728,9 @@ export function createLiteOceanMesh(uniforms: OceanUniforms, field: DepthField, 
   mesh.frustumCulled = false;
   mesh.raycast = () => {};
   holdStill(mesh);
-  return mesh;
+  return followCamera(mesh, uniforms);
 }
 
-/**
- * The camera looks down and away at `SLANT` (the scene camera's offset from what it looks at: 12.15 up and 6 toward the viewer): a point
- * is that much farther the lower and the farther from the viewer it is.
- */
-const SLANT = { y: 12.15, z: 6 };
 /**
  * The seabed's triangles from the terrain on, the farthest from the camera first (the coarse floor before it, which the terrain lies
  * over, as it is). The seabed is drawn without depth testing, so what is nearer must be drawn later: a wall as steep as the Coral
@@ -756,5 +773,5 @@ export function createSeabedMesh(uniforms: OceanUniforms, field: DepthField, rea
   mesh.frustumCulled = false;
   mesh.raycast = () => {};
   holdStill(mesh);
-  return mesh;
+  return followCamera(mesh, uniforms);
 }

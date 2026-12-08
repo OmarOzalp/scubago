@@ -1,4 +1,4 @@
-import { ShaderChunk, Vector4 } from 'three';
+import { ShaderChunk, Vector4, type Matrix4, type Vector3 } from 'three';
 import type { MarineModel } from '@/lib/swimming';
 
 /**
@@ -101,14 +101,19 @@ export const gradeOf = (look: AnimalLook | undefined): AnimalGrade => (look && g
  * camera's axis, where the island's sun is almost behind the camera (18.6° off it, so its rim and sheen fell flat in the middle of every back).
  */
 export const ANIMAL_KEY = [-.5, .6, -.62] as const;
+/**
+ * The key light in view space, for a camera's view matrix (its matrixWorldInverse), into `out`: what the water's shaders take it as
+ * (uOceanKey, one of the ocean's uniforms: ocean-mesh.ts works it out once a frame, not every pixel). Makes nothing.
+ */
+export const animalKeyInView = (view: Matrix4, out: Vector3) => out.set(ANIMAL_KEY[0], ANIMAL_KEY[1], ANIMAL_KEY[2]).transformDirection(view);
 
 /** How far past a body's shoulder the sun reaches (in the cosine of its angle: 0 is plain Lambert's edge), and where it is full. */
 const WRAP = .1, STEP = .75;
 
 /** Declarations the animals' fragment shader needs (once, at its top). */
 export const ANIMAL_PARS = 'uniform vec4 animalLook;\n';
-/** In the water only: the define the water's chunks are written for, and the key light in view space (ANIMAL_KEY). */
-const WATER_PARS = `#define ANIMAL_WATER\n#define ANIMAL_KEY normalize( ( viewMatrix * vec4( ${ANIMAL_KEY.map((v) => v.toFixed(2)).join(', ')}, 0.0 ) ).xyz )\n`;
+/** In the water only: the define the water's chunks are written for, and the key light in view space (ANIMAL_KEY, as uOceanKey: animalKeyInView). */
+const WATER_PARS = '#define ANIMAL_WATER\nuniform vec3 uOceanKey;\n#define ANIMAL_KEY uOceanKey\n';
 
 /**
  * The renderer's direct light with its terminator wrapped (Lambert's and Phong's chunks share the line), weighted by the look's
@@ -158,6 +163,10 @@ export const animalRimGLSL = (color: string, keep = '1.0') => /* glsl */ `
 	// so the body stands out from the blue behind it as a rounded form lit from one side (in the water only: shadeAnimal's water).
 	float animalRim = 1.0 - saturate( dot( normal, geometryViewDir ) );
 	animalRim *= animalRim * animalLook.w * (${keep});
+	#ifndef ANIMAL_WATER
+		// (out of the water there is no key light of the water's: the rim is lit from above)
+		vec3 animalKey = animalUp;
+	#endif
 	float animalSunward = dot( normal, animalKey );
 	outgoingLight = mix( outgoingLight, ${color}, animalRim * smoothstep( -.15, .55, animalSunward ) );
 	outgoingLight *= 1.0 - .55 * animalRim * smoothstep( .05, -.6, animalSunward );`;
@@ -166,7 +175,8 @@ export const animalRimGLSL = (color: string, keep = '1.0') => /* glsl */ `
  * Give a Lambert (or, for the tuna school, Phong) shader the animals' light: wrapped diffuse, counter-shading and the sheen. `look` is
  * the uniform holding its AnimalLook. The rim is the water's (animalRimGLSL, placed by the caller after its tint): the close-up, out of
  * the water and seen from the side across broad surfaces, has none (there it only greyed a turtle's shell or a manta's back). `water`:
- * an animal in the water, keyed by ANIMAL_KEY (the close-up's program, marine-animal-v1, is left exactly as it was).
+ * an animal in the water, keyed by ANIMAL_KEY (the close-up's program, marine-animal-v1, is left exactly as it was), whose shader's uniforms
+ * hold the ocean's (createOceanUniforms: uOceanKey).
  */
 export function shadeAnimal(shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }, look: { value: Vector4 }, phong = false, water = false) {
   const chunk = phong ? 'lights_phong_pars_fragment' : 'lights_lambert_pars_fragment';
