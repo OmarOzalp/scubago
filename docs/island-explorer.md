@@ -140,18 +140,25 @@ All runs used the harness on SwiftShader at 390×844, with the web canvas pinned
 the governor off, against the wave-3 merge (`f01a040`). Other agents were building on the
 machine, so each run's load is given.
 
-**Explorer `/perf`**, two alternating rounds:
+**Explorer `/perf`**, three alternating rounds:
 
-| Arm | Frame p50 (ms) | fps | JS per frame, mean | Draw calls |
-| --- | ---: | ---: | ---: | ---: |
-| W3 merge, at rest | 151.9 / 170.2 | 6.3 / 5.9 | 6.0 / 8.1 | 60–62 |
-| This branch, at rest | 150.3 / 184.3 | 6.3 / 5.6 | 5.2 / 8.6 | 59–60 |
-| This branch, following the reef manta | 96.2 / 93.2 | 10.1 / 10.0 | 3.9 / 4.4 | 20–21 |
+| Arm | Frame p50 (ms) | fps | JS per frame, mean | Draw calls | Stalls over 250 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| W3 merge, at rest | 151.9 / 170.2 / 144.3 | 6.3 / 5.9 / 6.8 | 6.0 / 8.1 / 4.8 | 60–62 | 7 / 25 / 5 |
+| This branch, at rest | 150.3 / 184.3 / 134.0 | 6.3 / 5.6 / 7.1 | 5.2 / 8.6 / 4.1 | 59–60 | 12 / 26 / 5 |
+| This branch, following the reef manta | 96.2 / 93.2 / 84.4 | 10.1 / 10.0 / 11.6 | 3.9 / 4.4 / 2.8 | 20–21 | 5 / 12 / 3 |
 
-- Loads were 1.9 / 3.3 for the merge, 2.6 / 5.9 for the branch at rest, and 2.8 / 7.3 for the
-  follow.
-- At rest the branch matches the merge in the quieter round. The second round's gap follows its
-  load.
+- Loads were 1.9 / 3.3 / 1.6 for the merge, 2.6 / 5.9 / 2.4 for the branch at rest, and
+  2.8 / 7.3 / 2.2 for the follow.
+- At rest the branch matches the merge: the p50 means are 156.2 and 155.5 ms. Rounds 1 and 3
+  are at or below the merge; round 2's gap follows its load. No program is added: both hold 20.
+
+**Home `/perf`**, three alternating rounds (loads 4.5–2.0):
+- The merge and the branch both run at a p50 of 50.0 ms in every round.
+- fps is 19.1–19.9 for both (means 19.53 and 19.57), and JavaScript takes 1.7–2.2 against
+  1.5–1.9 ms a frame.
+- Stalls are 1/1/1 for the merge and 1/1/0 for the branch.
+- Both have 28–29 draw calls, 63–65k triangles and 19 programs.
 - Following, the JavaScript costs no more per frame than at rest. It costs less, because the
   zoomed-in view has fewer animals and islands to draw.
 - SwiftShader is GPU-bound at rest and following alike. The follow asks for every frame, and the
