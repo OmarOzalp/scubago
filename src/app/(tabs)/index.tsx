@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { DemoOffer } from '@/components/demo/demo-offer';
 import { HomeEditor } from '@/components/home/home-editor';
+import { rememberCardEntry } from '@/components/home/explorer-origin';
 import { homeColumns } from '@/components/home/home-layout';
 import { useOceanAhead } from '@/components/home/ocean-ahead';
 import { useTip } from '@/components/home/use-tip';
@@ -30,11 +31,23 @@ import { useTheme } from '@/hooks/use-theme';
 import { CATALOG_BY_ID } from '@/lib/catalog';
 import { milestoneName, nextMilestone } from '@/lib/dives';
 import { AREAS, foundAreas, foundIslands, HOME_ISLAND, ISLANDS, isIsland, islandOf, islandResidents, type IslandId } from '@/lib/archipelago';
+import { cardZoom } from '@/lib/explorer-view';
 import { deriveHome } from '@/lib/home';
 import { useAppStore, useMyDives, useMySightings, useMyUserId, useNextDiveNumber } from '@/lib/store';
 import { macroResidents } from '@/lib/macro-life';
 import { captureScene, HERO_SNAPSHOT } from '@/lib/scene-snapshot';
 import { noneSwim, type MarineModel } from '@/lib/swimming';
+
+/**
+ * Where the card (`node`, the view the island's canvas fills) is on the window as it is tapped, for the explorer to open with the island there
+ * (explorer-origin.ts): its middle and its camera's zoom at the level it shows. Read at once (a phone's new architecture and a browser both
+ * measure synchronously); null when it can't be (a test's renderer), and the explorer then opens as it always has.
+ */
+function cardOnScreen(node: unknown, level: number) {
+  const box = (node as { getBoundingClientRect?: () => { x: number; y: number; width: number; height: number } } | null)?.getBoundingClientRect?.();
+  if (!box || !(box.width > 0) || !(box.height > 0)) return null;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, zoom: cardZoom(box.width, box.height, level) };
+}
 
 /** The one-time tip over the island (use-tip.ts): stored once it has been shown, and taken down after this long. */
 const HOME_TIP_KEY = 'scubago.homeTipSeen.v1';
@@ -101,7 +114,13 @@ export default function HomeScreen() {
   // Only the diver's own discoveries swim here (the showcase build, for development, brings visitors).
   const inspect = (model: MarineModel) => { tip.dismiss(); router.push({ pathname: '/inspect', params: { model, preview: '1' } }); };
   // The island full screen, to zoom in on and look around (src/app/explore.tsx): the button, or a tap on the island.
-  const explore = () => { tip.dismiss(); router.push(island === HOME_ISLAND ? '/explore' : { pathname: '/explore', params: { island } }); };
+  // (where the card shows the island, so the explorer fades in with it just there, then eases to its own view: no jump down the screen)
+  const card = useRef<ViewInstance>(null);
+  const explore = () => {
+    tip.dismiss();
+    rememberCardEntry(cardOnScreen(card.current, moments.level));
+    router.push(island === HOME_ISLAND ? '/explore' : { pathname: '/explore', params: { island } });
+  };
   // A first run (no page, no animal yet): the hero holds the way in, and says the ocean is empty once.
   const first = !loading && pages === 0 && count === 0;
   // One short line under the island's name, only where the island needs explaining: nothing lives here yet, or what lives here can't be seen from here.
@@ -152,7 +171,7 @@ export default function HomeScreen() {
 
       {/* The island, as big as the page is wide: tap it (or an animal on it) to explore. */}
       <View style={[styles.hero, { backgroundColor: WATER[habitat] }, desktop && [styles.heroCard, { width: columns.hero }, !columns.beside && styles.centred]]}>
-        <View>
+        <View ref={card}>
           <SanctuaryScene habitat={habitat} level={moments.level} residents={here} loading={loading} paused={editing || loading} onInspect={inspect} onOpen={swimming ? explore : undefined} warm={shores} onShown={setDrawn}
             moments={{ featured: moments.featured, waiting: moments.waiting, now: moments.now, onArrived: moments.onArrived, tag: moments.tag, banner: moments.banner, note: moments.note, busy: moments.busy }} />
           {/* A screen reader can't tap the picture of the island: the whole island is one button for it. */}

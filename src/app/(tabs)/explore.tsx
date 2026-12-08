@@ -5,7 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useDemoBannerHeight } from '@/components/demo/demo-banner';
-import { closeExplorer, rememberOrigin } from '@/components/home/explorer-origin';
+import { closeExplorer, rememberOrigin, takeCardEntry } from '@/components/home/explorer-origin';
 import { useMayKeep } from '@/components/home/explorer-keep';
 import { SanctuaryScene, type ExplorerScene } from '@/components/home/sanctuary-scene';
 import { ExplorerCamera } from '@/components/home/three/explorer-camera';
@@ -104,7 +104,16 @@ export default function ExploreScreen() {
   // (each open is timed for the performance report, from here to its first frame and to all built: src/lib/perf-report.ts)
   const openedOn = useRef(places[opening]?.key ?? HOME_ISLAND);
   useEffect(() => { openedOn.current = places[opening]?.key ?? HOME_ISLAND; });
-  useFocusEffect(useCallback(() => { perfReport.begin('explorer', openedOn.current); explorer.reopen(asked.current); }, [explorer]));
+  // Opened from Home's card with the scene kept (drawn at once), it starts with the island where the card showed it (its middle on this screen:
+  // the window's, less the demo banner above it) and eases to its own view as the fade from Home ends. Built afresh, the kept picture of the
+  // opening view stands in for it first, and it opens there as before.
+  const kept = useRef(false), bannerTop = useRef(0), banner = useDemoBannerHeight();
+  useEffect(() => { bannerTop.current = banner ?? 0; if (!focused) kept.current = mounted; });
+  useFocusEffect(useCallback(() => {
+    perfReport.begin('explorer', openedOn.current);
+    const card = takeCardEntry();
+    explorer.reopen(asked.current, kept.current && card ? { x: card.x, y: card.y - bannerTop.current, zoom: card.zoom } : null);
+  }, [explorer]));
   // Where it was opened from (the route's `from`, as of this open): closing goes back there.
   useEffect(() => { rememberOrigin(params.from); }, [params.from]);
   const close = useCallback(() => closeExplorer(), []);

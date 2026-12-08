@@ -1,4 +1,4 @@
-import { CARD_FOCUS_Z, oceanScale, VIEW_ZOOM, WORLD, worldFor } from './steering';
+import { CARD_FOCUS_Z, oceanScale, VIEW_SPAN, VIEW_ZOOM, WORLD, worldFor } from './steering';
 
 /**
  * The island explorer's camera (src/app/explore.tsx): the island camera's angle (cardCamera in
@@ -81,6 +81,11 @@ export const EXPLORER = {
   stretch: 1.25,
   /** How quickly an eased move (a button, a double tap) settles, and a fling's glide slows (1/s). */
   ease: 6, friction: 4.5,
+  /**
+   * Opened from Home's card, how long (s) the explorer holds the island where the card showed it (cardEntryView) before easing to its own
+   * view of it: the tab's fade from Home (300 ms), so the island stays put as one picture gives way to the other.
+   */
+  enterHold: .3,
   /** A finger lifting slower than this (points per second) just stops; faster ones glide on, up to the top speed. */
   flick: 250, topSpeed: 2500,
   /** The release speed is measured over the finger's last this many milliseconds, and only if it was still moving then. */
@@ -330,6 +335,25 @@ export const overview = (frame: ExplorerFrame): ExplorerView => {
 };
 
 /**
+ * Where Home's card showed the island the explorer is opened on: the card's middle (points from the top left of the explorer's screen, as
+ * Home's card was on the window when it was tapped: explorer-origin.ts) and the card camera's zoom (cardZoom). The card's camera looks CARD_FOCUS_Z
+ * toward the viewer of the island's middle, as the explorer's opening view does.
+ */
+export type CardEntry = { x: number; y: number; zoom: number };
+
+/** The zoom (points per unit) of Home's card `width` x `height` points at a level: its camera fits VIEW_SPAN x the level's scale across its shorter side (scene-camera.tsx fit). */
+export const cardZoom = (width: number, height: number, level: number) => Math.max(1, Math.min(width, height)) / (VIEW_SPAN * oceanScale(level));
+
+/**
+ * The view that shows the island in the middle at (x, z) on the explorer's screen just as Home's card showed it (`card`): at the card's zoom,
+ * the island's middle where the card's was (so the explorer fades in from Home with the island staying put; it then eases to islandView).
+ */
+export function cardEntryView(frame: ExplorerFrame, x: number, z: number, card: CardEntry): ExplorerView {
+  const k = EXPLORER.depthStretch;
+  return { x: x - (card.x - Math.max(1, frame.width) / 2) / card.zoom, z: z + CARD_FOCUS_Z - (card.y - Math.max(1, frame.height) / 2) * k / card.zoom, zoom: card.zoom };
+}
+
+/**
  * One island (its middle, x and z) as the explorer would open on it alone: its whole swimming area on screen, looked at where Home's card
  * looks at it (CARD_FOCUS_Z toward the viewer, steering.ts), so the island is where it was on the card as the explorer fades in from it, at
  * the same height above the middle of the picture (the animals swim a little below the beach and are seen shifted toward the viewer: this
@@ -436,8 +460,9 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     return island ? islandView(frame, island[0], island[1]) : overview(frame);
   };
   let view = opening(), goal: ExplorerView | null = null;
-  // Whether the view is still where it opened (nothing has moved it yet).
-  let untouched = true;
+  // Whether the view is still where it opened (nothing has moved it yet), and how long (s) it is still held where Home's card showed the island
+  // before easing to where it opens (reopen's `card`).
+  let untouched = true, holding = 0;
   let vx = 0, vz = 0, reported = view.zoom;
   // The fingers down now, whether this touch has had two at once, and where its middle was lately (for the release speed).
   let fingers: Finger[] = [], pinched = false, trail: { t: number; x: number; y: number }[] = [];
@@ -475,7 +500,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     listeners.forEach((listener) => listener(view.zoom));
   };
   const moved = () => { place(); watchers.forEach((watcher) => watcher()); };
-  const stop = () => { goal = null; vx = 0; vz = 0; };
+  const stop = () => { goal = null; vx = 0; vz = 0; holding = 0; };
   // Follow the fingers' moves since the view was last read, all at once.
   const settle = () => {
     if (!pending) return;
@@ -491,7 +516,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   const head = (next: ExplorerView) => {
     settle();
     untouched = false;
-    vx = 0; vz = 0;
+    vx = 0; vz = 0; holding = 0;
     if (still) { view = next; goal = null; report(true); } else goal = next;
     moved();
   };
@@ -548,7 +573,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     /** Hold the view still (reduced motion): moves jump to their goal and nothing glides. */
     holdStill(value: boolean) {
       still = value;
-      if (still && goal) head(goal);
+      if (still && goal) { const opened = untouched; head(goal); untouched = opened; }
       if (still) { vx = 0; vz = 0; }
     },
     /**
@@ -621,12 +646,21 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     /**
      * Open again on an island (its index in the frame's, or the whole ocean without one), wherever the view has been taken since: as when the
      * explorer is opened for the first time, straight there, nothing moving and no finger down (a kept explorer is opened again like this).
+     * From Home's card (`card`, where it showed that island), it starts with the island just where the card had it and, once the fade from Home
+     * is over (EXPLORER.enterHold), eases there; it is still "opening" all the while. Held still (reduced motion), or not measured yet, straight there.
      */
-    reopen(island?: number) {
+    reopen(island?: number, card?: CardEntry | null) {
       opensAt = island !== undefined && islandsOf(frame)[island] ? island : undefined;
       untouched = true;
-      goal = null; vx = 0; vz = 0; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
+      goal = null; vx = 0; vz = 0; holding = 0; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
       view = opening(); asked = view.zoom;
+      const at = opensAt === undefined ? undefined : islandsOf(frame)[opensAt];
+      if (card && at && sized && !still && card.zoom > 0) {
+        goal = view;
+        view = cardEntryView(frame, at[0], at[1], card);
+        holding = EXPLORER.enterHold;
+        asked = view.zoom;
+      }
       report(true);
       moved();
     },
@@ -638,6 +672,8 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     step(dt: number) {
       settle();
       const t = Math.max(0, Math.min(dt, .1));
+      // (opened from Home's card: held where the card showed the island while the fade from Home plays)
+      if (holding > 0) { holding -= t; if (holding > 0) return view; }
       if (goal) {
         const k = 1 - Math.exp(-EXPLORER.ease * t);
         const zoom = Math.exp(Math.log(view.zoom) + (Math.log(goal.zoom) - Math.log(view.zoom)) * k);

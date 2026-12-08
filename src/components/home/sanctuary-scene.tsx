@@ -476,7 +476,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     if (!opening()) return;
     const timer = setTimeout(() => {
       const { width, height } = size.current;
-      if (width < 1 || height < 1 || !opening()) return;
+      // (nor while the view still eases there: opened from Home's card, it starts where the card showed the island)
+      if (width < 1 || height < 1 || !opening() || latest.current.explorer?.busy?.()) return;
       pictured.current.add(viewKey);
       // (nobody waits for it, as Share does for Home's: the whole screen's size of the whole archipelago's water may take a slow GPU longer than that)
       void captureScene('explorer', { width: Math.round(width * 2), height: Math.round(height * 2), stillOnly: true }, EXPLORER_CAPTURE_TIMEOUT_MS).then(async (uri) => {
