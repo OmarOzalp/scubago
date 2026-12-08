@@ -46,6 +46,13 @@ export function glWaitOf(gl: object) {
 /** Where a governor is on its two ladders, for the report: "GPU 1/4 dpr 1.75 · JS 0/3 as designed". */
 const rungsOf = (governor: Governor) =>
   `GPU ${governor.level()}/${GOVERNOR_LEVELS.length - 1} ${governor.current().name} · JS ${governor.jsLevel()}/${JS_LEVELS.length - 1} ${governor.jsCurrent().name}`;
+/**
+ * What the report says of a canvas's governor, read when it changes and kept as state: the React Compiler keeps a value worked out from the
+ * governor while rendering for as long as the governor is the same object, so a read there stays at the first rungs.
+ */
+const governorState = (governor: Governor | null) => governor
+  ? { levelName: governor.describe(), level: governor.level() + 10 * governor.jsLevel(), rungs: rungsOf(governor) }
+  : { levelName: 'off', level: 0, rungs: undefined };
 
 /**
  * Feeds the performance report (src/lib/perf-report.ts) with every frame this canvas draws: ms since its last frame, the JS time from the
@@ -57,10 +64,9 @@ const rungsOf = (governor: Governor) =>
 export function FrameReport({ name }: { name: string }) {
   const gl = useThree((state) => state.gl);
   const governor = useGovernor();
-  const [levelName, setLevelName] = useState(() => governor?.describe() ?? 'off');
-  const level = (governor?.level() ?? 0) + 10 * (governor?.jsLevel() ?? 0);
+  const [{ levelName, level, rungs }, setGoverned] = useState(() => governorState(governor));
   useEffect(() => governor?.subscribe(() => {
-    setLevelName(governor.describe());
+    setGoverned(governorState(governor));
     perfReport.count(`${name}: quality governor to ${governor.describe()}`);
     const change = governor.changes().at(-1);
     if (change) {
@@ -71,7 +77,6 @@ export function FrameReport({ name }: { name: string }) {
   useEffect(() => perfReport.renderer(name, gl.info), [gl, name]);
   const fps = useFrameRate(), quality = useSceneQuality(), canvasDpr = useContext(CanvasDprContext);
   const dpr = Math.round((canvasDpr ?? gl.getPixelRatio()) * 100) / 100;
-  const rungs = governor ? rungsOf(governor) : undefined;
   useEffect(() => { perfReport.info(name, { fps, quality, dpr, level, levelName, rungs }); }, [name, fps, quality, dpr, level, levelName, rungs]);
   const timing = useRef({ start: 0, last: 0 });
   useFrame(() => { timing.current.start = performance.now(); }, -1000);

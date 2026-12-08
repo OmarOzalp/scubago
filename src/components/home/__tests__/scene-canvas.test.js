@@ -227,6 +227,9 @@ test('with back-pressure on, the governor steps the resolution within two window
   expect(change.ladder).toBe('gpu');
   expect(change.glMs).toBeGreaterThan(change.jsMs);
   expect(fake.most()).toBeLessThanOrEqual(3);
+  // The report follows it: the rungs it is on, and the change with what decided it.
+  expect(perfReport.sceneInfo('phone').rungs).toBe(`GPU ${governor().level()}/4 ${governor().current().name} · JS 0/3 as designed`);
+  expect(perfReport.notes('phone').at(-1).text).toMatch(/^governor GPU full to .+ \(\d+% late · JS [\d.]+ · GL wait [\d.]+ ms\)$/);
   // The canvas draws at the new resolution (its pixels a point: 2 as designed).
   expect(root.root.findByType('canvas').props.style.width * PixelRatio.get()).toBeCloseTo(360 * governor().current().dpr);
 });
