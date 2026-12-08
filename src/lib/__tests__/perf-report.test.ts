@@ -118,7 +118,7 @@ describe('perf report', () => {
     report.frame('explorer', STALL_MS + 1, 3, 40, 1000, 200);
     expect(report.summary('explorer')!.glWait!.samples).toBe(30);
     const text = formatReport(report, { ...env(false), platform: 'android' });
-    expect(text).toMatch(/GL-thread wait: p50 1\d\.\d · p95 16\.0 ms · 30 frames sampled/);
+    expect(text).toMatch(/GL-thread wait: p50 1\d\.\d · p95 16\.0 ms · 30 frames sampled, each not overlapping the GL thread/);
   });
 
   it('shows the GL-thread wait as n/a on the web, and says why on a phone that did not sample it', () => {
@@ -126,7 +126,7 @@ describe('perf report', () => {
     report.frame('home', 33, 5, 10, 100);
     expect(report.summary('home')!.glWait).toBeNull();
     expect(formatReport(report, { ...env(false), platform: 'web' })).toContain('GL-thread wait: n/a on the web');
-    expect(formatReport(report, env(false))).toContain('GL-thread wait: n/a (not sampled: EXPO_PUBLIC_GL_BACKPRESSURE off, or the simulator)');
+    expect(formatReport(report, env(false))).toContain('GL-thread wait: n/a (not sampled: back-pressure is off but in the preview-glwait build, and never in the simulator)');
   });
 
   it('shows what the renderer holds, the animals drawn, the governor’s rungs and its changes with their times', () => {

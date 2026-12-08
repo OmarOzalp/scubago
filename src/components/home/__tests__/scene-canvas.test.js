@@ -23,8 +23,9 @@ const mockFiber = {
     const slot = useRef({ priority });
     slot.current.callback = callback;
     useEffect(() => {
-      mockSlots.push(slot.current);
-      return () => { mockSlots.splice(mockSlots.indexOf(slot.current), 1); };
+      const mine = slot.current;
+      mockSlots.push(mine);
+      return () => { mockSlots.splice(mockSlots.indexOf(mine), 1); };
     }, []);
   },
 };
@@ -174,16 +175,20 @@ function slowGl(cost) {
 }
 
 /**
- * The phone draws paced frames for `seconds`: each frame runs the canvas's frame callbacks in their order (the latest of each component),
- * three.js submits it, the after effects report it; the next starts when the pacer asks for it (plus the lead it asks early by).
+ * The phone draws paced frames for `seconds`: each frame runs the canvas's frame callbacks in their order (the latest of each component), its
+ * JavaScript takes `jsMs`, three.js submits it, the after effects report it; the next starts when the pacer asks for it (plus the lead it asks
+ * early by). Returns how many frames it drew.
  */
-async function drawFor(fake, seconds) {
+async function drawFor(fake, seconds, jsMs = 0) {
   const end = performance.now() + seconds * 1000;
+  let frames = 0;
   await act(async () => {
     while (performance.now() < end) {
       mockInvalidate.mockClear();
+      frames++;
       // (in priority order, and in the order they were mounted within one)
       for (const slot of [...mockSlots].sort((a, b) => a.priority - b.priority)) slot.callback({ gl: fake.gl, scene: {}, camera: {} }, 1 / 30);
+      jest.advanceTimersByTime(jsMs);
       fake.submit();
       for (const after of mockAfter) after();
       let waited = 0;
@@ -191,6 +196,7 @@ async function drawFor(fake, seconds) {
       jest.advanceTimersByTime(LEAD_MS);
     }
   });
+  return frames;
 }
 
 const backpressured = async (cost) => {
@@ -232,6 +238,21 @@ test('with back-pressure on, the governor steps the resolution within two window
   expect(perfReport.notes('phone').at(-1).text).toMatch(/^governor GPU full to .+ \(\d+% late · JS [\d.]+ · GL wait [\d.]+ ms\)$/);
   // The canvas draws at the new resolution (its pixels a point: 2 as designed).
   expect(root.root.findByType('canvas').props.style.width * PixelRatio.get()).toBeCloseTo(360 * governor().current().dpr);
+});
+
+test('with back-pressure on, a phone whose GL thread keeps up draws as many frames as without it: a wait comes out of its frame’s slack', async () => {
+  // JS 15 ms and GL 25 ms a frame at 30 fps: the GL thread keeps up when it overlaps the JavaScript; a frame that waits does not overlap it.
+  const plain = await backpressured(25);
+  const without = await drawFor(plain.fake, 3, 15);
+  await act(async () => root.unmount());
+  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
+  const { fake, governor } = await backpressured(25);
+  const frames = await drawFor(fake, 3, 15);
+  expect(fake.flushes()).toBeGreaterThan(20);
+  expect(frames).toBeGreaterThanOrEqual(without - 1);
+  // Nothing late for its wait: the governor stays as designed, and the JavaScript time it is told is the JavaScript's own.
+  expect([governor().describe(), governor().judged()]).toEqual(['full', 'ok']);
+  expect(perfReport.summary('phone').jsMean).toBeCloseTo(15, 0);
 });
 
 test('with back-pressure off (production) a phone never waits for the GL thread: frames queue as before and the JavaScript clock looks on time', async () => {

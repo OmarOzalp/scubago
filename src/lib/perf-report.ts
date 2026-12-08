@@ -269,9 +269,10 @@ export function reportSections(report: PerfReport, env: ReportEnv): { title: str
       rows.push(['Last frames', `${sum.frames} in ${one(sum.seconds)} s · ${one(sum.fps)} fps · ${sum.slow} slow`]);
       rows.push(['Frame time', `p50 ${one(sum.p50)} · p95 ${one(sum.p95)} · max ${one(sum.max)} ms`]);
       rows.push(['JS per frame', `mean ${one(sum.jsMean)} · p95 ${one(sum.jsP95)} ms`]);
-      // (the GL thread working through what the JavaScript queued, not the GPU's own work: what a phone's frame waited for at its start)
-      rows.push(['GL-thread wait', sum.glWait ? `p50 ${one(sum.glWait.p50)} · p95 ${one(sum.glWait.p95)} ms · ${sum.glWait.samples} frames sampled`
-        : env.platform === 'web' ? 'n/a on the web' : 'n/a (not sampled: EXPO_PUBLIC_GL_BACKPRESSURE off, or the simulator)']);
+      // (the GL thread working through what the JavaScript queued, not the GPU's own work: what a phone's frame waited for at its start. A
+      // frame that waits does not overlap the GL thread, which costs: the plain preview build, without it, is the one to read fps from)
+      rows.push(['GL-thread wait', sum.glWait ? `p50 ${one(sum.glWait.p50)} · p95 ${one(sum.glWait.p95)} ms · ${sum.glWait.samples} frames sampled, each not overlapping the GL thread`
+        : env.platform === 'web' ? 'n/a on the web' : 'n/a (not sampled: back-pressure is off but in the preview-glwait build, and never in the simulator)']);
       rows.push(['Drawn', `${sum.draws} draw calls · ${sum.triangles} triangles`]);
     }
     for (const [label, value] of report.gauges(name)) rows.push([label, String(value)]);

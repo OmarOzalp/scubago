@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import { AMBIENT_FPS, FramePacer, FrameRateContext } from './frame-pacer';
 import { ProgramKeeper } from './program-keeper';
 import { CanvasDprContext, glWaitOf } from './scene-performance';
-import { GovernorContext, useCanvasGovernor, useGovernor } from './governor';
+import { GovernorContext, useCanvasGovernor } from './governor';
 import { sceneQuality, SceneQualityContext } from './scene-quality';
 
 /**
@@ -52,32 +52,32 @@ function SimulatorFrames({ active }: { active: boolean }) {
   return null;
 }
 
-/** A phone's frames that wait for the GL thread (GlBackpressure): one in this many, or every one while the GPU is judged behind. */
+/** A phone's frames that wait for the GL thread (GlBackpressure): one in this many. */
 export const GL_WAIT_EVERY = 3;
 
 /**
- * Back-pressure on a phone's GL thread (EXPO_PUBLIC_GL_BACKPRESSURE=1: the EAS preview profile; production leaves it off until a device
- * report says it helps). Expo GL runs what three.js issues on a GL thread of its own, after the JavaScript has moved on, so a phone whose GL
+ * Back-pressure on a phone's GL thread (EXPO_PUBLIC_GL_BACKPRESSURE=1: the EAS `preview-glwait` profile only, beside a plain `preview` build
+ * for the same phone; production leaves it off until a device report says it helps). Expo GL runs what three.js issues on a GL thread of its
+ * own, after the JavaScript has moved on (a frame's commands go to it at endFrameEXP, as the frame's JavaScript ends), so a phone whose GL
  * thread cannot keep up looks on time to the JavaScript's clock while frames queue up behind it: the quality governor would never see it.
- * At the start of one frame in GL_WAIT_EVERY (first of all its callbacks but the build step), this waits for the GL thread to work through
- * what is queued (expo-gl's flushEXP: a no-op batch the JavaScript blocks on, EXWebGLMethodsDraw.cpp) and hands the wait to the frame's
- * report and governor (scene-performance.tsx `glWaitOf`). It is the GL thread's command processing, not the GPU finishing its work (the
- * driver may still queue that), so the report calls it "GL-thread wait". Sampled, the JavaScript and the GL thread still overlap on two
- * frames of three, and no more than GL_WAIT_EVERY frames are ever queued; while the governor's last window was the GPU's it waits every frame,
- * so the frames it judges next are timed as the phone really draws them.
+ * On one frame in GL_WAIT_EVERY this waits for the GL thread to work through what is queued (expo-gl's flushEXP: a no-op batch the
+ * JavaScript blocks on, EXGLNativeContext.cpp) and hands the wait to the frame's report and governor (scene-performance.tsx `glWaitOf`), which
+ * judge the GL thread by it and do not count it against the frame. It is the GL thread's command processing, not the GPU finishing its work
+ * (the driver may still queue that), so the report calls it "GL-thread wait". It costs: on that frame the JavaScript waits out the last
+ * frame's GL work instead of overlapping it. It waits just after the frame pacer has timed the next frame (priority -999, after -1000), so
+ * the wait comes out of the frame's slack, and the next frame is late only when this one's JavaScript and wait together outrun the frame
+ * time. No more than GL_WAIT_EVERY frames are ever queued.
  */
 function GlBackpressure() {
-  const governor = useGovernor();
   const since = useRef(0);
   useFrame(({ gl }) => {
     const context = gl.getContext() as { flushEXP?: () => void };
-    if (!context.flushEXP) return;
-    if (++since.current < GL_WAIT_EVERY && governor?.judged() !== 'gpu') return;
+    if (!context.flushEXP || ++since.current < GL_WAIT_EVERY) return;
     since.current = 0;
     const before = performance.now();
     context.flushEXP();
     glWaitOf(gl).ms = performance.now() - before;
-  }, -1001);
+  }, -999);
   return null;
 }
 

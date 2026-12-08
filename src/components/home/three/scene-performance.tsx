@@ -56,7 +56,8 @@ const governorState = (governor: Governor | null) => governor
 
 /**
  * Feeds the performance report (src/lib/perf-report.ts) with every frame this canvas draws: ms since its last frame, the JS time from the
- * first frame callback until three.js has issued its draw calls, the renderer's counts and, on a frame that measured it, its GL-thread wait;
+ * first frame callback until three.js has issued its draw calls (less any GL-thread wait), the renderer's counts and, on a frame that measured
+ * it, its GL-thread wait;
  * and the canvas's quality governor (governor.tsx) with the same. Two clock reads and a few numbers written a frame: it is always on. A canvas
  * asleep draws nothing and feeds nothing; the first frame after a pause is a stall, which the report counts apart. What the renderer holds
  * (programs, geometries, textures) is read every SAMPLE_EVERY frames (perf-report.ts), and each change of the governor's is noted with its time.
@@ -84,14 +85,15 @@ export function FrameReport({ name }: { name: string }) {
   useEffect(() => addAfterEffect(() => {
     const value = timing.current;
     if (!value.start) return;
-    const now = performance.now(), js = now - value.start;
-    value.start = 0;
     const wait = glWaitOf(gl), glWait = wait.ms;
     wait.ms = -1;
+    // (the JavaScript's own time: a frame that waited for the GL thread did so inside it, just after its start)
+    const now = performance.now(), js = now - value.start - Math.max(0, glWait);
+    value.start = 0;
     if (value.last) {
       const interval = now - value.last;
       perfReport.frame(name, interval, js, gl.info.render.calls, gl.info.render.triangles, glWait);
-      governor?.frame(interval, fps, js, Math.max(0, glWait));
+      governor?.frame(interval, fps, js, glWait);
     }
     value.last = now;
   }), [gl, name, governor, fps]);
