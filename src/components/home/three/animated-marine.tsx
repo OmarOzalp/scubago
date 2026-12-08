@@ -119,8 +119,11 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   const seen = useRef(true);
   // (emerging: how far through, 0 to 1, as the scene's time goes on; decided as it mounts)
   const emerging = useRef({ on: emerge !== false, time: 0, seconds: typeof emerge === 'number' ? emerge : EMERGE_SECONDS });
-  // How far its deep passes hide it (0 to 1): on an island off the explorer's focus, as a dive did, easing as the focus moves.
+  // How far its deep passes hide it (0 to 1): on an island off the explorer's focus, as a dive did, easing as the focus moves; and on the
+  // lite tier while another animal is drawn over it.
   const hiding = useRef(focus.focused ? 0 : 1);
+  // Its dive's height last frame (how fast it sinks or rises, for its rig).
+  const diveY = useRef(NaN);
 
   useEffect(() => {
     if (swimRig) return;
@@ -156,12 +159,20 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       where.set(pose.x, pose.y + dive.y, pose.z);
       if (group.current.parent) where.applyMatrix4(group.current.parent.matrixWorld);
       seen.current = onScreen(camera, where, SIZE[model]);
-      // Out of sight nothing draws it, so its skeleton's matrices (a bone each) are left alone until the frame it is shown again.
-      freezeMatrices(instance, !seen.current);
-      if (swimRig && dt > 0 && seen.current) {
-        const sink = ((motion ? motion.dive(lane, clock - dt) : sampleDive(clock - dt, lane, population)).y - dive.y) / dt;
-        swimRig.update(dt, swimDrive(swimming, SIZE[model], sink));
-      }
+      // A deep pass keeps it drawn, darker and bluer below the others (its fade is 0); on an island off the explorer's focus it fades out
+      // going down instead and is not drawn at the bottom, as a dive was (that island's animals are small at the edge of the view, and
+      // drawing them all through their passes costs the explorer its frame). Home's one island is always in focus. On the lite tier the same
+      // while another animal is drawn over it on screen (the motion's `covered`): it is mostly hidden by that one, and not drawing it spares an
+      // emulated or weak GPU a skinned body.
+      const covered = !!swimming?.covered, hidden = !focus.focused || (lite && covered);
+      const hide = hiding.current += ((hidden ? 1 : 0) - hiding.current) * Math.min(1, dt / HIDE_SECONDS);
+      const fade = dive.fade > 0 || hide <= 0 ? dive.fade : hide * Math.min(1, dive.depth / PASS.depth);
+      const drawn = dive.visible && fade < .995 && seen.current;
+      // Not drawn, its skeleton's matrices (a bone each) are left alone until the frame it is shown again; covered, its strokes rest.
+      freezeMatrices(instance, !drawn);
+      const sink = dt > 0 && Number.isFinite(diveY.current) ? (diveY.current - dive.y) / dt : 0;
+      diveY.current = dive.y;
+      if (swimRig && dt > 0 && drawn && !covered) swimRig.update(dt, swimDrive(swimming, SIZE[model], sink));
       const y = pose.y + dive.y, v = vertical.current;
       // The shared motion pitches the body along its path (a leap included); on its own, from its rise and fall.
       if (swimming) v.pitch = swimming.pitch;
@@ -170,12 +181,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
         v.pitch += (nose - v.pitch) * (1 - Math.exp(-dt * 1.6));
       }
       v.y = y;
-      // A deep pass keeps it drawn, darker and bluer below the others (its fade is 0); on an island off the explorer's focus it fades out
-      // going down instead and is not drawn at the bottom, as a dive was (that island's animals are small at the edge of the view, and
-      // drawing them all through their passes costs the explorer its frame). Home's one island is always in focus.
-      const hide = hiding.current += ((focus.focused ? 0 : 1) - hiding.current) * Math.min(1, dt / HIDE_SECONDS);
-      const fade = dive.fade > 0 || hide <= 0 ? dive.fade : hide * Math.min(1, dive.depth / PASS.depth);
-      group.current.visible = dive.visible && fade < .995 && seen.current;
+      group.current.visible = drawn;
       if (group.current.visible) { markOnce(marks.animal); perfReport.step(marks === EXPLORER_MARKS ? 'explorer' : 'switch', 'animal'); }
       group.current.position.set(pose.x, y, pose.z);
       // Emerging, it rises out of the deep blue head first, as from a dive (and its own dive takes over once deeper than that).
@@ -192,7 +198,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       // Yaw, then pitch about the animal's own lateral axis (positive = nose down), then roll into the turn.
       group.current.rotation.set(v.pitch, pose.heading, pose.bank, 'YXZ');
     }
-    if (!swimRig && (inspect || seen.current)) mixer.update(dt * (inspect ? 1 : (swimming?.effort ?? 1)));
+    if (!swimRig && (inspect || (group.current.visible && !swimming?.covered))) mixer.update(dt * (inspect ? 1 : (swimming?.effort ?? 1)));
   });
 
   const pose = motion?.get(lane) ?? sampleSwimPath(0, lane);

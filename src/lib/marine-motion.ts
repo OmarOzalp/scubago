@@ -53,6 +53,11 @@ export type MarinePose = {
   thrust?: number; intent?: number;
   /** A sailfish's sail, 0 (folded flat for a dash) to 1 (raised in a display); its rig's cruising setting unless set. */
   sail?: number;
+  /**
+   * Passing deep under another group's animal that is drawn over it on screen (their footprints overlap): mostly hidden by it, so the
+   * renderer may spare its swimming strokes for now, and on the lite tier not draw it (animated-marine.tsx).
+   */
+  covered?: boolean;
 };
 
 /**
@@ -1561,16 +1566,21 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * them (the pass's `reach` keeps it from sinking down through one, and caps the hold too).
    */
   function holdUnder(a: Animal) {
-    let hold = Math.max(0, a.hold - REACH.fall * STEP);
+    let hold = Math.max(0, a.hold - REACH.fall * STEP), covered = false;
     if (a.sunk > .05) {
       const at = a.y - a.sunk, under = a.z + a.shift;
       for (const o of everyone) {
         if (o === a || o.group === a.group || o.y - o.sunk <= at || o.present < .1) continue;
         const qx = o.x - a.x, qz = o.z + o.shift - under, near = Math.max(a.base.halfLength, a.base.halfWidth) + Math.max(o.base.halfLength, o.base.halfWidth) + FOLLOWER_CLEAR;
-        if (qx * qx + qz * qz > near * near || footprintGap(a.base, a.heading, o.base, o.heading, qx, qz) > FOLLOWER_CLEAR) continue;
+        if (qx * qx + qz * qz > near * near) continue;
+        const gap = footprintGap(a.base, a.heading, o.base, o.heading, qx, qz);
+        if (gap > FOLLOWER_CLEAR) continue;
         hold = Math.max(hold, Math.min(a.sunk + REACH.fall * STEP, a.y - (o.y - o.sunk) + UNDER_CLEAR));
+        // (drawn over it: one that is up in the water, not passing deep itself)
+        if (gap < 0 && o.present >= .5) covered = true;
       }
     }
+    a.pose.covered = covered;
     // (never deeper than its reach: what is drawn of it stays where its swimming keeps it first)
     a.hold = Math.min(hold, a.reach);
   }
@@ -2936,9 +2946,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const a = byLane.get(lane);
       // Its depth and fade as the dive has them, its height as far down as the bottom lets it sink (and keeps half its margin clear: what is drawn
       // is not where the last step put it).
-      if (a) { const dive = diveOf(a, at); return dive === OFFSTAGE_DIVE || dive === ENTERING_DIVE ? dive : { ...dive, y: SWIM_LEVEL - Math.min(sink(a, at), Math.max(0, a.room - a.margin / 2)) }; }
-      // (a reef animal's fading in and out is its whole depth: it never passes deep)
-      if (reef?.get(lane)) { const dive = reef.dive(lane); return { ...dive, fade: dive.depth, sound: false }; }
+      // (diveOf's dive is made for this call: its height is set on it, nothing new is made, as it is asked for every animal every frame)
+      if (a) { const dive = diveOf(a, at); if (dive !== OFFSTAGE_DIVE && dive !== ENTERING_DIVE) dive.y = SWIM_LEVEL - Math.min(sink(a, at), Math.max(0, a.room - a.margin / 2)); return dive; }
+      // (a reef animal's fading in and out is its whole depth: it never passes deep. reef.dive's is made for this call too)
+      if (reef?.get(lane)) { const dive = reef.dive(lane) as Dive; dive.fade = dive.depth; dive.sound = false; return dive; }
       return sampleDive(at, lane, population);
     },
     /** The reef's animals and their rocks (null when there are none). */
