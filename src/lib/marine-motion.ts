@@ -720,7 +720,7 @@ const UNDER_CLEAR = .35;
  * (With every animal in sight through its deep passes, the cast on the card is about twice what the dives left in sight:
  * docs/marine-navigation.md, "The cast on the card".)
  */
-const SPACING = { faster: .25, slower: .35, full: 1.5, ease: .5 };
+const SPACING = { faster: .25, slower: .4, full: 1.5, ease: .5 };
 /**
  * Crossing another group's animal on screen (`part`): from `near` units apart (their footprints, as drawn) the higher of the two rises up to
  * `up` and the lower sinks up to `down`, so that one is drawn passing over the other, never through it at its depth.
@@ -2188,7 +2188,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // The cast spread round the island (SPACING): each leader going the same way round as others eases its pace toward the middle of the
     // free water between the one ahead of it and the one behind it, nose to tail (a group's tail is its last follower's). On Home's card:
     // the explorer's islands, seen whole and from farther off, keep their own pace (spread, their big bodies swam its frame's edges more).
-    for (let i = 0; i < animals.length; i++) {
+    // Each keeps the pace it has while a leap is under way: the leap's room was judged with everyone going on as they were.
+    let leaping = false;
+    for (const o of everyone) if (o.leap && o.leap.stage !== 'settle') { leaping = true; break; }
+    for (let i = 0; i < animals.length && !leaping; i++) {
       const a = animals[i], self = snapshot[i];
       let want = 0;
       if (card && spreads(a) && self.presence >= .5) {
