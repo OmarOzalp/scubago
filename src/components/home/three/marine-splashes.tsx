@@ -4,20 +4,21 @@ import {
   BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial,
   OctahedronGeometry, ShaderMaterial,
 } from 'three';
-import type { MarineMotion } from '@/lib/marine-motion';
+import { SPLASH_LIFE, type MarineMotion } from '@/lib/marine-motion';
 import { OCEAN, waveTerms } from '@/lib/ocean';
 import { OceanContext } from './ocean-context';
 
 /**
- * Splashes where a leaping dolphin breaks the surface (the motion records them; see breach.ts).
+ * Splashes where a leaping dolphin breaks the surface (the motion records them; see breach.ts), and
+ * the ring each air-breather's breath leaves as it comes up (smaller, by its size: marine-motion.ts).
  * Each is a ring of foam spreading on the water and thinning away, and in full quality a few
- * droplets thrown up and out; all are gone in about a second. Pooled: one ring mesh and one
- * droplet mesh for every splash at once, nothing allocated per frame, and not drawn at all while
- * the water is calm.
+ * droplets thrown up and out; all are gone in about a second. Pooled (the motion's pool of 12):
+ * one ring mesh and one droplet mesh for every splash at once, nothing allocated per frame, and not
+ * drawn at all while the water is calm.
  */
 export const SPLASH = {
-  /** How long a splash lasts (s). */
-  life: 1.1,
+  /** How long a splash lasts (s): as long as the motion keeps it. */
+  life: SPLASH_LIFE,
   /** How far its ring spreads at full strength (units), and how wide the ring starts (fraction of that). */
   radius: .62, width: .4,
   /** Droplets per splash (full quality), how high they are thrown (units/s up at full strength) and gravity (units/s²). */

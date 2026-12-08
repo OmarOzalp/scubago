@@ -8,12 +8,13 @@ import { attachSwimRig, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
 import { disposeSkeletons } from './skeleton-dispose';
 import { EXPLORER_MARKS, markOnce, SceneMarksContext } from './scene-marks';
+import { IslandFocusContext } from './island-focus';
 import { perfReport } from '@/lib/perf-report';
 import { freezeMatrices } from './static-matrix';
 import { onScreen } from './view-cull';
 import { MOVEMENT, type MarineMotion } from '@/lib/marine-motion';
 import { SWIM_RIGS, type SwimDrive, type SwimRigModel } from '@/lib/marine-rigs';
-import { sampleDive } from '@/lib/ocean-depth';
+import { PASS, sampleDive } from '@/lib/ocean-depth';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { advanceSwimTime, sampleSwimPath, type MarineModel } from '@/lib/swimming';
@@ -56,6 +57,8 @@ const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
 
 /** How long an animal takes to emerge from the deep where it is (s), when it comes on show late (its model just loaded). */
 const EMERGE_SECONDS = 1.6;
+/** How long (s) an animal's deep passes take to start or stop hiding it as its island leaves or takes the explorer's focus. */
+const HIDE_SECONDS = 1;
 
 /**
  * Measure ahead, on a clone of its own that is then let go, what an animal of this model measures as it mounts: where along its body
@@ -78,7 +81,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   emerge?: boolean | number;
 }) {
   // The island's water (absent in the close-up), so the animal tints and refracts with the same waves.
-  const ocean = useContext(OceanContext), marks = useContext(SceneMarksContext);
+  const ocean = useContext(OceanContext), marks = useContext(SceneMarksContext), focus = useContext(IslandFocusContext);
   const lite = useSceneQuality() === 'lite';
   // SkeletonUtils.clone gives each swimmer its own skeleton so several can share one parsed rig.
   const { instance, underwater } = useMemo(() => {
@@ -116,6 +119,8 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   const seen = useRef(true);
   // (emerging: how far through, 0 to 1, as the scene's time goes on; decided as it mounts)
   const emerging = useRef({ on: emerge !== false, time: 0, seconds: typeof emerge === 'number' ? emerge : EMERGE_SECONDS });
+  // How far its deep passes hide it (0 to 1): on an island off the explorer's focus, as a dive did, easing as the focus moves.
+  const hiding = useRef(focus.focused ? 0 : 1);
 
   useEffect(() => {
     if (swimRig) return;
@@ -165,7 +170,12 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
         v.pitch += (nose - v.pitch) * (1 - Math.exp(-dt * 1.6));
       }
       v.y = y;
-      group.current.visible = dive.visible && seen.current;
+      // A deep pass keeps it drawn, darker and bluer below the others (its fade is 0); on an island off the explorer's focus it fades out
+      // going down instead and is not drawn at the bottom, as a dive was (that island's animals are small at the edge of the view, and
+      // drawing them all through their passes costs the explorer its frame). Home's one island is always in focus.
+      const hide = hiding.current += ((focus.focused ? 0 : 1) - hiding.current) * Math.min(1, dt / HIDE_SECONDS);
+      const fade = dive.fade > 0 || hide <= 0 ? dive.fade : hide * Math.min(1, dive.depth / PASS.depth);
+      group.current.visible = dive.visible && fade < .995 && seen.current;
       if (group.current.visible) { markOnce(marks.animal); perfReport.step(marks === EXPLORER_MARKS ? 'explorer' : 'switch', 'animal'); }
       group.current.position.set(pose.x, y, pose.z);
       // Emerging, it rises out of the deep blue head first, as from a dive (and its own dive takes over once deeper than that).
@@ -173,7 +183,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       if (rise.on) rise.time += dt;
       const deep = rise.on ? 1 - Math.min(1, rise.time / rise.seconds) : 0;
       if (rise.on && deep <= 0) rise.on = false;
-      underwater?.setDepth(Math.max(dive.depth, deep), deep > dive.depth || dive.surfacing);
+      underwater?.setDepth(Math.max(fade, deep), deep > fade || dive.surfacing);
       // Reef animals: a color state, and how much of it is out of sight in its den.
       if (swimming?.tone && swimming.hide) {
         underwater?.setTone(swimming.tone[0], swimming.tone[1], swimming.tone[2]);
