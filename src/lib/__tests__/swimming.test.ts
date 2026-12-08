@@ -228,10 +228,11 @@ test('the casting director favours vivid backs: they come on before plainer anim
   expect(castScore(entry('garibaldi', 'fish'), 'garibaldi', stage, 2) - castScore(entry('lionfish', 'fish'), 'lionfish', stage, 2)).toBe(CAST.vivid);
 });
 
-test('the composition holds wherever the collection allows it', () => {
+test('the composition holds wherever the collection allows it, over a long visit too (three turns for each species)', () => {
   const weak: string[] = [];
   let judged = 0;
-  for (let seed = 100; seed < 160; seed++) {
+  // (seeds 15, 347 and 369 once lost their heroes for stretches of a long visit: a hero made way for a non-hero)
+  for (const seed of [...Array.from({ length: 60 }, (_, k) => 100 + k), 15, 347, 369]) {
     const residents = eligibleOf(seeded(seed, 9 + Math.floor(variation(seed, 1) * 40)));
     if (residents.length <= MAX_ANIMATED) continue;
     const swimmers = residents.map((r) => ({ species: r.species, model: marineModelFor(r.species)!, lane: 0 }));
@@ -241,7 +242,7 @@ test('the composition holds wherever the collection allows it', () => {
     const models = new Set(plain.map((s) => s.model)).size + (swimmers.some((s) => roleIn(s) === 'generic') ? 1 : 0);
     if (placeable < 7 || models < 8 || swimmers.filter((s) => roleIn(s) === 'hero').length < 4) continue;
     judged++;
-    const { steps } = visit(residents, 30, seed % 5);
+    const { steps } = visit(residents, Math.max(30, 3 * residents.length), seed % 5);
     const good = steps.filter(({ after }) => new Set(after.shown.map((s) => s.model)).size >= 6
       && after.shown.filter((s) => roleIn(s) === 'generic').length <= 1 && after.shown.filter((s) => roleIn(s) === 'hero').length >= 2);
     if (good.length < .9 * steps.length) weak.push(`seed ${seed}: ${good.length} of ${steps.length} turns`);

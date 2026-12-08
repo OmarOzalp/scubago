@@ -340,10 +340,10 @@ function best(lineup: Lineup, entries: DexEntry[], stage: Stage, turn: number, s
 
 /**
  * Who may leave at turn `turn`, in the order they would (empty: nobody may). Never one of `keep` (a new discovery being shown). A hero
- * only once on the island `heroStay` × `every` seconds, and only while another hero is waiting (`heroWaiting`) or more than `heroesMost`
- * are on (after one was due), unless nobody else could make way. First the most over-represented: a second of a model, then a
- * generic, then a third of the reef's own, then a third of a body shape (a third shark); then anyone. In each, the longest on the
- * island first, and of those that came together (the cast a visit opened with) the plainest: a generic, then a character, then a
+ * only once on the island `heroStay` × `every` seconds, and only while another hero may come on now (`heroWaiting`) or more than
+ * `heroesMost` are on (after one was due), unless nobody else could make way. First the most over-represented: a second of a model,
+ * then a generic, then a third of the reef's own, then a third of a body shape (a third shark); then anyone. In each, the longest on
+ * the island first, and of those that came together (the cast a visit opened with) the plainest: a generic, then a character, then a
  * hero, a vivid back last.
  */
 function leavers(lineup: Lineup, turn: number, keep: readonly string[], heroWaiting: boolean): Swimmer[] {
@@ -439,9 +439,9 @@ export function syncLineup(lineup: Lineup, residents: DexEntry[], limit = MAX_AN
 
 /**
  * One turn of the casting director (docs/island-cast.md): one leaves and one comes on, in a free lane. Who may leave, and in what
- * order: see leavers (never one of `keep`, a new discovery being shown; a hero only after its stay, and while another waits). Who
- * comes on: the best for the island among those waiting (castScore), with the first who may leave for whom one may by the rules
- * (CAST); unless some must come now for every species to keep its deadline (on within `spare` + 3 turns of a visit's start, back
+ * order: see leavers (never one of `keep`, a new discovery being shown; a hero only after its stay, and while another hero may come
+ * on). Who comes on: the best for the island among those waiting (castScore; for a hero, the best of the heroes), with the first who
+ * may leave for whom one may by the rules (CAST); unless some must come now for every species to keep its deadline (on within `spare` + 3 turns of a visit's start, back
  * within 2 × `spare` + 3 of leaving, `spare` the species beyond `limit`): then the best of those due. Unchanged (the same object)
  * when there is nobody to bring on (everyone fits) or nobody may leave.
  */
@@ -452,8 +452,11 @@ export function takeTurn(lineup: Lineup, residents: DexEntry[], keep: readonly s
   const entries = callable(lineup, waiting, turn, spare);
   const order = leavers(lineup, turn, keep, entries.some((r) => entryRole(r) === 'hero'));
   // The first who may leave for whom someone may come on by the rules (CAST); with no such pair, the pair that breaks the fewest.
+  // (a hero makes way only for another hero, when one may come on: see leavers)
+  const heroes = entries.filter((r) => entryRole(r) === 'hero');
   const pairFor = (out: Swimmer, soft: boolean) => {
-    const up = best(lineup, entries, sizeUp(lineup.shown.filter((s) => s !== out), out), turn, soft, Math.min(CAST.rest, spare));
+    const pool = roleOf(out) === 'hero' && heroes.length ? heroes : entries;
+    const up = best(lineup, pool, sizeUp(lineup.shown.filter((s) => s !== out), out), turn, soft, Math.min(CAST.rest, spare));
     return up && { out, up: up.entry, score: up.score };
   };
   type Pair = NonNullable<ReturnType<typeof pairFor>>;
