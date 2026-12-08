@@ -28,8 +28,9 @@ export const CARD_LOD = {
   normal: .5, color: 1,
 } as const;
 
+// (a browser with no WebAssembly, e.g. Safari in Lockdown Mode, or one whose page may not compile it: every animal is drawn in full)
 let ready = false;
-MeshoptSimplifier.ready.then(() => { ready = true; }, () => {});
+if (MeshoptSimplifier.supported) MeshoptSimplifier.ready.then(() => { ready = true; }, () => {});
 
 /** Each parsed model's lighter index, by its geometry (null: none, e.g. a mesh with no index). */
 const lighter = new WeakMap<BufferGeometry, Uint16Array | Uint32Array | null>();

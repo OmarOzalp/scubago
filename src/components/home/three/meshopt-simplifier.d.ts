@@ -1,6 +1,7 @@
 /** The part of meshoptimizer's simplifier (shipped with three.js, untyped there) that card-lod.ts uses. */
 declare module 'three/examples/jsm/libs/meshopt_simplifier.module.js' {
   type Flag = 'LockBorder' | 'Sparse' | 'ErrorAbsolute' | 'Prune' | 'Regularize' | 'Permissive';
+  /** (`supported` false, and nothing else, where the browser has no WebAssembly) */
   export const MeshoptSimplifier: {
     supported: boolean;
     ready: Promise<void>;
