@@ -7,7 +7,7 @@ import { costKey, costOff } from './cost-switches';
 import { lightenForCard } from './card-lod';
 import type { OceanUniforms } from './ocean-mesh';
 import { FLOOR_BIAS, prepareUnderwater, underwaterRimGLSL, underwaterUnveilGLSL, type ReefLook } from './underwater-material';
-import { attachSwimRig, swimDrive } from './swim-rig-driver';
+import { attachSwimRig, memberLook, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
 import { disposeSkeletons } from './skeleton-dispose';
 import { EXPLORER_MARKS, markOnce, SceneMarksContext, type SceneMarks } from './scene-marks';
@@ -15,8 +15,8 @@ import { IslandFocusContext } from './island-focus';
 import { perfReport } from '@/lib/perf-report';
 import { freezeMatrices } from './static-matrix';
 import { onScreen } from './view-cull';
-import { MOVEMENT, type MarineMotion } from '@/lib/marine-motion';
-import { SWIM_RIGS, type SwimDrive, type SwimRigModel } from '@/lib/marine-rigs';
+import { MOVEMENT, type MarineMotion, type MarinePose } from '@/lib/marine-motion';
+import { showreel, SHOWREEL_SECONDS, SWIM_RIGS, type ShowreelBeat, type SwimDrive, type SwimRigModel } from '@/lib/marine-rigs';
 import { PASS, sampleDive } from '@/lib/ocean-depth';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -57,6 +57,16 @@ const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
   clownfish: { effort: .3 }, 'great-barracuda': { effort: .3 }, sailfish: { effort: .5, sail: 1 }, 'golden-jellyfish': { effort: .6 },
   garibaldi: { effort: .3 }, 'leafy-seadragon': { effort: .3 }, 'king-angelfish': { effort: .3 },
 };
+/**
+ * The reef's own animals go through their close-up states in turn over the showreel (seconds from its start, each held until the next):
+ * the octopus walks, settles, jets and glides; the cuttlefish hovers, swims and jets; the moray rests in its den and swims out.
+ */
+export const REEF_REEL: Partial<Record<MarineModel, readonly (readonly [number, Partial<SwimDrive>])[]>> = {
+  'day-octopus': [[0, { effort: .8, ground: 1 }], [10, { effort: .25, rest: 1, ground: 1 }], [17, { effort: 1.5, jet: 1, ground: 0 }], [18.2, { effort: .6, ground: 0 }], [21, { effort: .8, ground: 1 }]],
+  'giant-cuttlefish': [[0, { effort: .25 }], [11, { effort: 1 }], [17, { effort: 1.5, jet: 1 }], [18, { effort: .25 }]],
+  'giant-moray': [[0, { effort: .25, rest: 1 }], [12, { effort: .9 }], [20, { effort: .25, rest: 1 }]],
+};
+
 
 /** The measuring switches (cost-switches.ts) an animal's parts are built with: none, unless the web app was opened with `?cost=`. */
 const SWITCHED = (['animals', 'opaque', 'rim', 'unveil', 'grade', 'refraction', 'wave', 'skin'] as const).some(costOff);
@@ -144,13 +154,23 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   useEffect(() => () => underwater?.dispose(), [underwater]);
   // The clone's own skeletons (and their bone textures on the GPU) go with it.
   useEffect(() => () => disposeSkeletons(instance), [instance]);
+  // A follower in a group is a little smaller than its leader, and every animal strokes at a tempo of its own (memberLook).
+  const member = useMemo(() => {
+    const swimmer = motion?.swimmers.find((one) => one.lane === lane);
+    return memberLook(lane, swimmer?.leader ?? lane, swimmer?.index ?? 0);
+  }, [motion, lane]);
   // Species models swim procedurally so tail beats and wing strokes follow speed and turns;
   // family representatives play their artist-authored clip.
   const swimRig = useMemo(() => {
     const species = rigModel(model);
-    const rig = species ? attachSwimRig(instance, species, lane * 2.3) : null;
+    const rig = species ? attachSwimRig(instance, species, lane * 2.3, member.tempo) : null;
     return rig?.complete ? rig : null;
-  }, [instance, model, lane]);
+  }, [instance, model, lane, member.tempo]);
+  // What drives its rig, written afresh each frame (never a new object a frame); in the close-up, the showreel's beat and the pose it makes.
+  const drive = useRef<SwimDrive>({ effort: 1, turn: 0, curvature: 0, climb: 0 });
+  const reel = useRef<{ beat: ShowreelBeat; pose: Pick<MarinePose, 'pace' | 'turn' | 'speed' | 'climb' | 'thrust' | 'intent'> }>({
+    beat: showreel(0), pose: { pace: 1, turn: 0, speed: 0, climb: 0, thrust: 0, intent: 0 },
+  });
   const mixer = useMemo(() => new AnimationMixer(instance), [instance]);
   // Slender animals get an invisible tap target over their body that moves (and leaps) with them. It depends on whether there is
   // a handler at all, never on which closure it is (the scene hands a new one down at every render), and on the body of the model
@@ -192,10 +212,25 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
     const swimming = motion?.get(lane);
     if (!group.current) return;
     if (inspect) {
-      const yaw = -1.05 + Math.sin(next * .16) * .22;
-      swimRig?.update(dt, { effort: 1, turn: .22 * .16 * Math.cos(next * .16), curvature: 0, climb: 0, ...CLOSE_UP[model] });
+      // The close-up plays the showreel (marine-rigs.ts): turns with their bend, a burst and a coast, a glance, a climb; held on its first
+      // beat while still (reduced motion). The reef's own animals go through their states; the hoverers hover, but for the burst.
+      const { beat, pose: reelPose } = reel.current, m = MOVEMENT[model], close = CLOSE_UP[model], states = REEF_REEL[model];
+      showreel(next, beat);
+      const hover = close?.effort;
+      reelPose.pace = hover === undefined ? beat.pace : hover + Math.max(0, beat.pace - 1);
+      reelPose.turn = beat.turn; reelPose.intent = beat.intent; reelPose.thrust = beat.thrust; reelPose.climb = beat.climb;
+      reelPose.speed = reelPose.pace * m.cruise;
+      const d = swimDrive(reelPose, SIZE[model], 0, m, drive.current);
+      if (states) {
+        let state = states[0][1];
+        for (const [from, value] of states) if (next % SHOWREEL_SECONDS >= from) state = value;
+        d.effort = state.effort ?? 1; d.rest = state.rest; d.jet = state.jet; d.ground = state.ground; d.thrust = 0;
+      } else if (close?.sail !== undefined) d.sail = beat.thrust > .3 ? 0 : close.sail;
+      if (model === 'golden-jellyfish') d.effort = close?.effort ?? .6;
+      swimRig?.update(dt, d);
       group.current.position.set(0, .2, 0);
-      group.current.rotation.set(.04, yaw, -.04);
+      group.current.rotation.set(.04 - .15 * beat.climb, -1.05 + beat.yaw, -.04 - Math.max(-.15, Math.min(.15, .8 * m.bank * beat.turn)));
+      if (!swimRig) mixer.update(dt * Math.max(.4, Math.min(2.2, reelPose.pace * (1 + .6 * Math.max(0, beat.thrust)))));
     } else {
       const pose = swimming ?? sampleSwimPath(next, lane);
       // Dive on the school's clock, which is what the others follow when making room for this animal (a
@@ -219,7 +254,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       freezeMatrices(instance, !drawn);
       const sink = dt > 0 && Number.isFinite(diveY.current) ? (diveY.current - dive.y) / dt : 0;
       diveY.current = dive.y;
-      if (swimRig && dt > 0 && drawn && !covered) swimRig.update(dt, swimDrive(swimming, SIZE[model], sink));
+      if (swimRig && dt > 0 && drawn && !covered) swimRig.update(dt, swimDrive(swimming, SIZE[model], sink, MOVEMENT[model], drive.current), next);
       const y = pose.y + dive.y, v = vertical.current;
       // The shared motion pitches the body along its path (a leap included); on its own, from its rise and fall.
       if (swimming) v.pitch = swimming.pitch;
@@ -245,12 +280,15 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       // Yaw, then pitch about the animal's own lateral axis (positive = nose down), then roll into the turn.
       group.current.rotation.set(v.pitch, pose.heading, pose.bank, 'YXZ');
     }
-    if (!swimRig && (inspect || (group.current.visible && !swimming?.covered))) mixer.update(dt * (inspect ? 1 : (swimming?.effort ?? 1)));
+    // A family model's clip plays at its pace, quicker on a kick (from GAIT, its relaxed cruising gait).
+    if (!swimRig && !inspect && group.current.visible && !swimming?.covered) {
+      mixer.update(dt * Math.max(.4, Math.min(2.2, (swimming?.pace ?? 1) * (1 + .6 * Math.max(0, swimming?.thrust ?? 0)))));
+    }
   });
 
   const pose = motion?.get(lane) ?? sampleSwimPath(0, lane);
   const dive = motion ? motion.dive(lane, 0) : sampleDive(0, lane, population);
-  return <group ref={group} position={inspect ? [0, .2, 0] : [pose.x, pose.y + dive.y, pose.z]} rotation={[0, inspect ? -1.05 : pose.heading, 0]} scale={inspect ? 4.5 : SIZE[model]} onClick={(event) => { if (onPress && event.delta <= TAP_SLOP && group.current?.visible && (motion ? motion.dive(lane) : sampleDive(elapsed.current, lane, population)).opacity > .2) { event.stopPropagation(); onPress(); } }}>
+  return <group ref={group} position={inspect ? [0, .2, 0] : [pose.x, pose.y + dive.y, pose.z]} rotation={[0, inspect ? -1.05 : pose.heading, 0]} scale={inspect ? 4.5 : SIZE[model] * member.size} onClick={(event) => { if (onPress && event.delta <= TAP_SLOP && group.current?.visible && (motion ? motion.dive(lane) : sampleDive(elapsed.current, lane, population)).opacity > .2) { event.stopPropagation(); onPress(); } }}>
     <primitive object={instance} dispose={null} />
     {target && <mesh visible={false} position={[target.x, target.y, target.z]} rotation={[-Math.PI / 2, 0, 0]} scale={[target.halfWidth, target.halfLength, 1]}>
       <circleGeometry args={[1, 16]} />
