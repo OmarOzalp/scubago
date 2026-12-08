@@ -2,7 +2,8 @@
  * Switches for measuring what a scene's frame costs (docs/island-performance.md, "Cost of the full cast"): open the web app with
  * `?cost=animals,shadows` (a comma-separated list of the names below) and each named contributor is left out for that visit, so a /perf run
  * with and without it shows its share. Read once, as this module loads; each switch is applied where its part is made (when a mesh or a
- * material is built), never looked up in a frame. A native build, and any address without `cost`, has none of them on.
+ * material is built), never looked up in a frame. Only in a development build or one made with EXPO_PUBLIC_COST_SWITCHES=1 (a measuring build:
+ * restart Metro with --clear, or set it for the export); a release build, a native build and any address without `cost` have none of them on.
  *
  * - `animals`: the open-water animals are not drawn (their swimming goes on).
  * - `shadows`: their shadows on the sand are not drawn.
@@ -16,6 +17,8 @@
 export type CostSwitch = 'animals' | 'shadows' | 'opaque' | 'rim' | 'unveil' | 'grade' | 'refraction' | 'wave' | 'skin' | 'fish' | 'wind' | 'anemones' | 'splashes';
 
 function read(): ReadonlySet<string> {
+  // (inlined at build time: a release build reads no address at all)
+  if (process.env.EXPO_PUBLIC_COST_SWITCHES !== '1' && !(typeof __DEV__ !== 'undefined' && __DEV__)) return new Set();
   try {
     const search = typeof window !== 'undefined' && typeof window.location?.search === 'string' ? window.location.search : '';
     const named = search ? new URLSearchParams(search).get('cost') : null;
