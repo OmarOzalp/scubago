@@ -1528,7 +1528,8 @@ fixed 1.25 was: the harness builds set `EXPO_PUBLIC_WEB_DPR=1.25`, so A/B runs d
 Measured on the web export (SwiftShader, the demo log, a 390 x 844 phone at 2x, the governor on, nothing pinned): Home's drawing buffer is
 780 x 724 for a 390 x 362 card at once (2 a point); SwiftShader cannot keep up, so the governor took two rungs at once at 13.3 s (to 1.75 without
 caustics) and the last at 17.4 s, and by 18 s the buffer was 487 x 452 (1.25), as on the slowest phone. The explorer opened at 2 (780 x 1526 for
-390 x 763) and was still at 2 after 46 s: it took 22 s to build under that load, and the governor judges nothing while a scene builds.
+390 x 763) and was still at 2 after 46 s (it took 22 s to build under that load, and the governor judges nothing while a scene builds); by
+96 s it was 487 x 953 (1.25), the governor having taken the same steps.
 
 ## The explorer lands on life (December 2026)
 
