@@ -433,7 +433,10 @@ went down. The dive itself is `src/lib/ocean-depth.ts`; deciding, judging and br
   island, frame and clear-view checks, its lanes and the reef's view of it all see where it is drawn. How far it may sink
   (`reach`, `viewReach`, looked at every 3 steps while a dive is due) keeps what is drawn of it no nearer the shore than its island
   clearance, no nearer the shallows it keeps off than its swimming does, over water no shallower than half a unit (the reef's
-  crest, drawn where it is) and inside its clear view; outside the clear view it does not sink at all. Where there is less room the
+  crest, drawn where it is) and inside its clear view; outside the clear view it does not sink at all. In the explorer, whose frame
+  has no haze at its edges, it also sinks no farther into the frame's outer tenth than its swimming takes it (`REACH.edge`): with
+  every body in sight through its passes, the explorer's big bodies would otherwise sit on the frame's bottom edge 14% of the time
+  (now 12.5%, the reef's 11.4%; outer tenth 37.6% and 29.5%). Where there is less room the
   whole pass is shallower, and it rises back no quicker than half a unit a second. It never sinks down into another animal drawn
   under it on screen, and one passing under another it overlaps keeps 0.3 below it until past (`holdUnder`): a pass goes under
   the others or over them, never through. `swim-depth.test.ts` checks the drawn place of every pass on every island at every level.
