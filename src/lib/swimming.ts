@@ -441,9 +441,9 @@ export function syncLineup(lineup: Lineup, residents: DexEntry[], limit = MAX_AN
  * One turn of the casting director (docs/island-cast.md): one leaves and one comes on, in a free lane. Who may leave, and in what
  * order: see leavers (never one of `keep`, a new discovery being shown; a hero only after its stay, and while another hero may come
  * on). Who comes on: the best for the island among those waiting (castScore; for a hero, the best of the heroes), with the first who
- * may leave for whom one may by the rules (CAST); unless some must come now for every species to keep its deadline (on within `spare` + 3 turns of a visit's start, back
- * within 2 × `spare` + 3 of leaving, `spare` the species beyond `limit`): then the best of those due. Unchanged (the same object)
- * when there is nobody to bring on (everyone fits) or nobody may leave.
+ * may leave for whom one may by the rules (CAST); unless some must come now for every species to keep its deadline (on within
+ * `spare` + 3 turns of a visit's start, back within 2 × `spare` + 3 of leaving, `spare` the species beyond `limit`): then the best of
+ * those due. Unchanged (the same object) when there is nobody to bring on (everyone fits) or nobody may leave.
  */
 export function takeTurn(lineup: Lineup, residents: DexEntry[], keep: readonly string[] = [], limit = MAX_ANIMATED): Lineup {
   const eligible = swimming(residents), waiting = waitingIn(lineup, eligible);
@@ -482,7 +482,8 @@ const NEXT = new WeakMap<Lineup, { residents: DexEntry[]; keep: readonly string[
  */
 export function comesNext(lineup: Lineup, residents: DexEntry[], keep: readonly string[] = []): Swimmer | null {
   const known = NEXT.get(lineup);
-  if (known && known.residents === residents && known.keep.length === keep.length && known.keep.every((id, i) => id === keep[i])) return known.next;
+  const same = known && known.residents === residents && known.keep.length === keep.length && known.keep.every((id, i) => id === keep[i]);
+  if (same) return known.next;
   const turn = takeTurn(lineup, residents, keep), next = turn === lineup ? null : turn.shown[turn.shown.length - 1];
   NEXT.set(lineup, { residents, keep, next });
   return next;
