@@ -166,6 +166,8 @@ export function AmbientFish({ habitat, level, count, movers }: { habitat: Habita
       ambientView(zoom, n, seen);
       const v = uniforms.uAmbientView.value;
       v.x = seen.shown; v.z = seen.near;
+      // (the fish are in rank order, and one ranked out at this zoom draws nothing: only those that draw are sent, Home's few of them)
+      geometry.instanceCount = Math.min(n, Math.ceil(seen.shown));
       if (lite || veiled === water.uOceanDepthMap.value) return;
       veiled = water.uOceanDepthMap.value;
       const m = mesh.matrixWorld.elements;
