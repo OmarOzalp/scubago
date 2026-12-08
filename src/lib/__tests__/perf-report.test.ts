@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { createPerfReport, formatReport, FRAME_WINDOW, KEPT_EPISODES, reportSections, STALL_MS, type ReportEnv } from '../perf-report';
+import { createPerfReport, formatReport, FRAME_WINDOW, KEPT_EPISODES, KEPT_NOTES, reportSections, STALL_MS, type ReportEnv } from '../perf-report';
 
 const env = (dev: boolean): ReportEnv => ({ dev, environment: 'Expo Go', platform: 'ios', device: 'iPhone 15 Pro', os: '18.1', app: '1.0.0' });
 
@@ -127,5 +127,35 @@ describe('perf report', () => {
     expect(report.summary('home')!.glWait).toBeNull();
     expect(formatReport(report, { ...env(false), platform: 'web' })).toContain('GL-thread wait: n/a on the web');
     expect(formatReport(report, env(false))).toContain('GL-thread wait: n/a (not sampled: EXPO_PUBLIC_GL_BACKPRESSURE off, or the simulator)');
+  });
+
+  it('shows what the renderer holds, the animals drawn, the governor’s rungs and its changes with their times', () => {
+    let t = 0;
+    const report = createPerfReport(() => t);
+    report.info('explorer', { fps: 30, quality: 'full', dpr: 1.75, level: 1, levelName: 'dpr 1.75', rungs: 'GPU 1/4 dpr 1.75 · JS 0/3 as designed' });
+    report.frame('explorer', 33, 5, 71, 295000);
+    const info = { memory: { geometries: 120, textures: 9 }, programs: [{}, {}, {}, {}] };
+    report.renderer('explorer', info);
+    // Each island adds its own animals drawn; one gone adds nothing.
+    let a = 3, b = 2;
+    report.gauge('explorer', 'Animals drawn (last frame)', () => a);
+    const gone = report.gauge('explorer', 'Animals drawn (last frame)', () => b);
+    t = 12345.6; report.note('explorer', 'governor GPU full to dpr 1.75 (45% late · JS 6.1 · GL wait 22.0 ms)');
+    let text = formatReport(report, env(false));
+    expect(text).toContain('Governor rungs: GPU 1/4 dpr 1.75 · JS 0/3 as designed');
+    expect(text).toContain('Renderer holds: 4 programs · 120 geometries · 9 textures');
+    expect(text).toContain('Animals drawn (last frame): 5');
+    expect(text).toContain('At 12346 ms: governor GPU full to dpr 1.75 (45% late · JS 6.1 · GL wait 22.0 ms)');
+    // Read when the report is: what the renderer and the islands hold now.
+    info.memory.geometries = 130; a = 4; gone();
+    text = formatReport(report, env(false));
+    expect(text).toContain('Renderer holds: 4 programs · 130 geometries · 9 textures');
+    expect(text).toContain('Animals drawn (last frame): 4');
+    // The latest notes only.
+    for (let i = 0; i < KEPT_NOTES + 5; i++) report.note('explorer', `note ${i}`, 20000 + i);
+    const notes = reportSections(report, env(false)).find((section) => section.title === 'Scene: explorer')!.rows.filter(([label]) => label.startsWith('At '));
+    expect(notes).toHaveLength(KEPT_NOTES);
+    expect(notes.at(-1)).toEqual(['At 20014 ms', 'note 14']);
+    expect(text).not.toMatch(/undefined|NaN/);
   });
 });

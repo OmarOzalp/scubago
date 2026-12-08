@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { addAfterEffect, useFrame, useThree } from '@react-three/fiber';
 import { islandFrameStats, slowFrameMs } from '@/lib/frame-stats';
 import { perfReport } from '@/lib/perf-report';
+import { GOVERNOR_LEVELS, JS_LEVELS, type Governor } from '@/lib/quality-governor';
 import { useGovernor } from './governor';
 import { useFrameRate } from './frame-pacer';
 import { useSceneQuality } from './scene-quality';
@@ -42,21 +43,36 @@ export function glWaitOf(gl: object) {
   return wait;
 }
 
+/** Where a governor is on its two ladders, for the report: "GPU 1/4 dpr 1.75 · JS 0/3 as designed". */
+const rungsOf = (governor: Governor) =>
+  `GPU ${governor.level()}/${GOVERNOR_LEVELS.length - 1} ${governor.current().name} · JS ${governor.jsLevel()}/${JS_LEVELS.length - 1} ${governor.jsCurrent().name}`;
+
 /**
  * Feeds the performance report (src/lib/perf-report.ts) with every frame this canvas draws: ms since its last frame, the JS time from the
  * first frame callback until three.js has issued its draw calls, the renderer's counts and, on a frame that measured it, its GL-thread wait;
  * and the canvas's quality governor (governor.tsx) with the same. Two clock reads and a few numbers written a frame: it is always on. A canvas
- * asleep draws nothing and feeds nothing; the first frame after a pause is a stall, which the report counts apart.
+ * asleep draws nothing and feeds nothing; the first frame after a pause is a stall, which the report counts apart. What the renderer holds
+ * (programs, geometries, textures) is read only when the report is, and each change of the governor's is noted with its time.
  */
 export function FrameReport({ name }: { name: string }) {
   const gl = useThree((state) => state.gl);
   const governor = useGovernor();
   const [levelName, setLevelName] = useState(() => governor?.describe() ?? 'off');
   const level = (governor?.level() ?? 0) + 10 * (governor?.jsLevel() ?? 0);
-  useEffect(() => governor?.subscribe(() => { setLevelName(governor.describe()); perfReport.count(`${name}: quality governor to ${governor.describe()}`); }), [governor, name]);
+  useEffect(() => governor?.subscribe(() => {
+    setLevelName(governor.describe());
+    perfReport.count(`${name}: quality governor to ${governor.describe()}`);
+    const change = governor.changes().at(-1);
+    if (change) {
+      const names = change.ladder === 'gpu' ? GOVERNOR_LEVELS : JS_LEVELS;
+      perfReport.note(name, `governor ${change.ladder === 'gpu' ? 'GPU' : 'JS'} ${names[change.from].name} to ${names[change.to].name} (${Math.round(change.missShare * 100)}% late · JS ${change.jsMs.toFixed(1)} · GL wait ${change.glMs.toFixed(1)} ms)`);
+    }
+  }), [governor, name]);
+  useEffect(() => { perfReport.renderer(name, gl.info); }, [gl, name]);
   const fps = useFrameRate(), quality = useSceneQuality(), canvasDpr = useContext(CanvasDprContext);
   const dpr = Math.round((canvasDpr ?? gl.getPixelRatio()) * 100) / 100;
-  useEffect(() => { perfReport.info(name, { fps, quality, dpr, level, levelName }); }, [name, fps, quality, dpr, level, levelName]);
+  const rungs = governor ? rungsOf(governor) : undefined;
+  useEffect(() => { perfReport.info(name, { fps, quality, dpr, level, levelName, rungs }); }, [name, fps, quality, dpr, level, levelName, rungs]);
   const timing = useRef({ start: 0, last: 0 });
   useFrame(() => { timing.current.start = performance.now(); }, -1000);
   // (after effects are global to every canvas: only the one whose frame this was has its start set)

@@ -232,6 +232,10 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   // on screen (the explorer looking at another island), its animals rest where they are.
   const camera = useThree((state) => state.camera), scene = useThree((state) => state.scene);
   const origin = useRef<Group>(null), middle = useMemo(() => ({ x: 0, y: 0, z: 0 }), []);
+  // The report's "animals drawn": how many of this island's were drawn in the last frame (each animal's group is shown only while it is on
+  // screen and not deep in a dive, animated-marine.tsx), counted only when the report is read.
+  const drawn = useRef<Group>(null);
+  useEffect(() => perfReport.gauge(reportAs, 'Animals drawn (last frame)', () => drawn.current?.children.reduce((n, child) => n + (child.visible ? 1 : 0), 0) ?? 0), [reportAs]);
   const inView = useRef(true);
   // The swimming steps at the rate the picture is drawn: 30 a second while the canvas is paced at 30 and nothing moves the view, 60 under a
   // finger, while the view eases and on a canvas drawn at every refresh. The quality governor's JavaScript ladder (quality-governor.ts) may
@@ -296,6 +300,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     <group ref={origin} />
     {/* What moves is left out of the picture kept for the next launch (scene-snapshot.ts, stillOnly): it would be elsewhere by the time the live scene takes over. */}
     <group userData={MOVING}>
+    <group ref={drawn}>
     {motion.swimmers.map((swimmer) => {
       const resident = byLane.get(swimmer.leader);
       return resident && models[swimmer.model] && <AnimatedMarine key={`${resident.id}:${swimmer.index}`}
@@ -303,6 +308,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
         active={active} population={residents.length} motion={motion} onPress={resident.onPress} tapScale={taps}
         emerge={emerging.has(swimmer.leader) ? QUICK_EMERGE_SECONDS : false} />;
     })}
+    </group>
     {/* Their soft shadows on the sand of the shallows (full quality). */}
     {!lite && <MarineShadows motion={motion} count={motion.swimmers.length} inView={inView} />}
     <MarineSplashes motion={motion} lite={lite} />

@@ -1,8 +1,9 @@
 /**
  * The performance report (src/app/perf.tsx): what the phone itself measured this session, as plain numbers the owner can copy and send.
- * Pure: it keeps marks, episodes (an explorer open, an island switch, each timed from its start), rolling frame statistics for each scene and
- * a few counters, and formats them as one compact text block. It costs nothing when nobody reads it: a mark is a number put in a map, a frame
- * is a number written into a ring buffer, and nothing is worked out until the report is asked for.
+ * Pure: it keeps marks, episodes (an explorer open, an island switch, each timed from its start), rolling frame statistics for each scene (the
+ * GL-thread wait among them, where a phone measures it), what each scene's renderer holds and the quality governor's changes, and a few
+ * counters, and formats them as one compact text block. It costs nothing when nobody reads it: a mark is a number put in a map, a frame is a
+ * number written into a ring buffer, and nothing is worked out (nor any count read) until the report is asked for.
  *
  * Times are ms on the clock the report is given (performance.now(): on a phone, since the app's process started; on the web, since the page).
  */
@@ -34,8 +35,15 @@ export type Episode = { kind: EpisodeKind; label: string; start: number; steps: 
 /** The episodes kept of each kind (the latest). */
 export const KEPT_EPISODES = 4;
 
-/** What a scene's frames are measured against: its target rate, quality tier, resolution and the governor's level. */
-export type SceneInfo = { fps: number; quality: string; dpr: number; level: number; levelName: string };
+/**
+ * What a scene's frames are measured against: its target rate, quality tier, resolution and the governor's level (`rungs`: where it is on each
+ * of its two ladders, quality-governor.ts).
+ */
+export type SceneInfo = { fps: number; quality: string; dpr: number; level: number; levelName: string; rungs?: string };
+/** The renderer's own counts, read when the report is (three.js's `renderer.info`: what it holds on the GPU). */
+export type RendererCounts = { memory: { geometries: number; textures: number }; programs?: readonly unknown[] | null };
+/** A scene's notes kept (the latest): what the quality governor changed, and when. */
+export const KEPT_NOTES = 10;
 /** Frames kept for the rolling statistics: about 8 s at 30 a second. */
 export const FRAME_WINDOW = 240;
 /** A frame interval longer than this (ms) is a stall (a build step, a program compile, the app in the background), counted apart. */
@@ -55,6 +63,10 @@ type SceneFrames = {
   /** Over the whole session, not just the window. */
   total: number; totalSlow: number; totalStalls: number; maxInterval: number;
   draws: number; triangles: number; info: SceneInfo | null;
+  renderer: RendererCounts | null;
+  /** Numbers worked out only when the report is read (the animals drawn in the last frame), from what each island adds. */
+  gauges: Map<string, Set<() => number>>;
+  notes: { at: number; text: string }[];
 };
 
 export type ReportEnv = {
@@ -84,7 +96,7 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
     if (!s) {
       s = {
         interval: new Float32Array(FRAME_WINDOW), js: new Float32Array(FRAME_WINDOW), count: 0, next: 0, wait: new Float32Array(FRAME_WINDOW), waits: 0, nextWait: 0,
-        total: 0, totalSlow: 0, totalStalls: 0, maxInterval: 0, draws: 0, triangles: 0, info: null,
+        total: 0, totalSlow: 0, totalStalls: 0, maxInterval: 0, draws: 0, triangles: 0, info: null, renderer: null, gauges: new Map(), notes: [],
       };
       scenes.set(name, s);
     }
@@ -142,6 +154,31 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
     },
     info(name: string, info: SceneInfo) { scene(name).info = info; },
     sceneInfo: (name: string) => scenes.get(name)?.info ?? null,
+    /** The renderer whose counts (programs, geometries, textures) the scene's section shows, read when the report is. */
+    renderer(name: string, counts: RendererCounts) { scene(name).renderer = counts; },
+    rendererCounts(name: string) {
+      const r = scenes.get(name)?.renderer;
+      return r ? { programs: r.programs?.length ?? null, geometries: r.memory.geometries, textures: r.memory.textures } : null;
+    },
+    /** A number read when the report is, summed over everything that adds one under the same label (each island its animals): returns its removal. */
+    gauge(name: string, label: string, read: () => number) {
+      const gauges = scene(name).gauges;
+      let set = gauges.get(label);
+      if (!set) gauges.set(label, set = new Set());
+      set.add(read);
+      return () => { set.delete(read); };
+    },
+    gauges(name: string): [string, number][] {
+      const s = scenes.get(name);
+      return s ? [...s.gauges].filter(([, set]) => set.size > 0).map(([label, set]) => [label, [...set].reduce((sum, read) => sum + read(), 0)]) : [];
+    },
+    /** Something that happened to a scene (a change of the quality governor's), kept with its time: the latest KEPT_NOTES. */
+    note(name: string, text: string, at = now()) {
+      const notes = scene(name).notes;
+      notes.push({ at, text });
+      if (notes.length > KEPT_NOTES) notes.shift();
+    },
+    notes: (name: string) => scenes.get(name)?.notes.slice() ?? [],
     /** The rolling statistics of `name` over its last FRAME_WINDOW frames (null before any). */
     summary(name: string): FrameSummary | null {
       const s = scenes.get(name);
@@ -205,9 +242,10 @@ export function reportSections(report: PerfReport, env: ReportEnv): { title: str
     }) });
   }
   for (const name of report.sceneNames()) {
-    const sum = report.summary(name), session = report.sessionFrames(name), info = report.sceneInfo(name);
+    const sum = report.summary(name), session = report.sessionFrames(name), info = report.sceneInfo(name), counts = report.rendererCounts(name);
     const rows: [string, string][] = [];
     if (info) rows.push(['Target', `${info.fps} fps · ${info.quality} · DPR ${info.dpr} · governor ${info.levelName}`]);
+    if (info?.rungs) rows.push(['Governor rungs', info.rungs]);
     if (sum) {
       rows.push(['Last frames', `${sum.frames} in ${one(sum.seconds)} s · ${one(sum.fps)} fps · ${sum.slow} slow`]);
       rows.push(['Frame time', `p50 ${one(sum.p50)} · p95 ${one(sum.p95)} · max ${one(sum.max)} ms`]);
@@ -217,7 +255,10 @@ export function reportSections(report: PerfReport, env: ReportEnv): { title: str
         : env.platform === 'web' ? 'n/a on the web' : 'n/a (not sampled: EXPO_PUBLIC_GL_BACKPRESSURE off, or the simulator)']);
       rows.push(['Drawn', `${sum.draws} draw calls · ${sum.triangles} triangles`]);
     }
+    for (const [label, value] of report.gauges(name)) rows.push([label, String(value)]);
+    if (counts) rows.push(['Renderer holds', `${counts.programs ?? '?'} programs · ${counts.geometries} geometries · ${counts.textures} textures`]);
     if (session) rows.push(['Session', `${session.total} frames · ${session.slow} slow · ${session.stalls} stalls over ${STALL_MS} ms`]);
+    for (const note of report.notes(name)) rows.push([`At ${ms(note.at)} ms`, note.text]);
     sections.push({ title: `Scene: ${name}`, rows });
   }
   const counters = [...report.counters()].sort(([a], [b]) => a.localeCompare(b));
