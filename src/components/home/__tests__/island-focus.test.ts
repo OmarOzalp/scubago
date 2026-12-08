@@ -1,7 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
-import { createMarineMotion, type MarineMember } from '@/lib/marine-motion';
+import { createMarineMotion, type MarineMember, type MarineMotion } from '@/lib/marine-motion';
+import { JS_LEVELS, LEAP_CADENCE, swimCadence, type JsLevel } from '@/lib/quality-governor';
 import type { MarineModel } from '@/lib/swimming';
-import { createFocusBoard, createSteadySteps, FOCUS_MARGIN, screenShare } from '../three/island-focus';
+import { flatSeabed } from '@/test-support/flat-seabed';
+import { createFocusBoard, createSteadySteps, FOCUS_MARGIN, leaping, screenShare } from '../three/island-focus';
 
 describe('island focus', () => {
   it('the one island of a canvas is always in focus', () => {
@@ -57,50 +59,117 @@ describe('island focus', () => {
 });
 
 describe('steady steps: a change of cadence never moves what is drawn', () => {
-  // Cruisers (no leaps or breaths at the surface, whose own jumps differ by cadence) and the tuna school.
-  const MODELS: MarineModel[] = ['shark', 'manta', 'reef-fish', 'green-turtle'];
-  const members: MarineMember[] = MODELS.map((model, lane) => ({ model, lane, group: 1 }));
-  const rateFor = (cadence: number) => (cadence === 60 ? 60 : 30);
   type Point = { x: number; y: number; z: number };
-  /** Drawn positions per animal and tuna, a frame at a time, from a little before `at`; the cadence changes to `to` at `at` if `switching`. */
-  const run = (from: number, to: number, at: number, switching: boolean) => {
-    const motion = createMarineMotion(members, 3, { shape: 'reef', seed: 3, school: true, cadence: from });
-    const steps = createSteadySteps(motion), track = new Map<string, Point[]>(), rates: number[] = [];
-    let t = 0, cadence = from, rate = rateFor(from);
-    const put = (key: string, x: number, y: number, z: number) => { let list = track.get(key); if (!list) track.set(key, list = []); list.push({ x, y, z }); };
-    while (t < at + .5) {
-      if (t >= at && rate === rateFor(from) && cadence === from) { rate = rateFor(to); if (switching) cadence = to; }
+  /**
+   * A change of cadence as an island's rule makes it (quality-governor.ts `swimCadence`) at a moment `at`: before and after it, whether a finger
+   * is down (the canvas then draws at every refresh, 60 frames a second, and otherwise 30) and whether the island is in focus, on a JS level.
+   */
+  type Change = { from: number; to: number; what: string; level: JsLevel; quick: [boolean, boolean]; focused: [boolean, boolean] };
+  const CHANGES: Change[] = [
+    { from: 30, to: 60, what: 'a finger landing', level: JS_LEVELS[0], quick: [false, true], focused: [true, true] },
+    { from: 60, to: 30, what: 'a finger lifting', level: JS_LEVELS[0], quick: [true, false], focused: [true, true] },
+    { from: 30, to: 20, what: 'an island leaving focus', level: JS_LEVELS[1], quick: [false, false], focused: [true, false] },
+    { from: 20, to: 30, what: 'an island coming into focus', level: JS_LEVELS[1], quick: [false, false], focused: [false, true] },
+    { from: 60, to: 20, what: 'an island leaving focus under a finger', level: JS_LEVELS[1], quick: [true, true], focused: [true, false] },
+    { from: 20, to: 60, what: 'an island coming into focus under a finger', level: JS_LEVELS[1], quick: [true, true], focused: [false, true] },
+  ];
+  /** How long (s) before `at` the control at the new cadence has had it: its own change is over before the one measured begins. */
+  const LEAD = .6;
+  type Run = { track: Map<string, Point[]>; rates: number[]; busy: boolean[]; cadences: number[]; leaps: boolean[] };
+  /**
+   * Drawn positions per animal and tuna, a frame at a time, from a little before `at` until `until`. `switch`: the cadence is the island's rule
+   * (with its leaps); the controls step at a steady cadence, whatever leaps: `from`, the one before `at` throughout, and `to`, the one after it
+   * from LEAD before `at`. All three draw at the same frame rate, frame for frame.
+   */
+  const run = (make: (cadence: number) => MarineMotion, change: Change, at: number, until: number, as: 'switch' | 'from' | 'to'): Run => {
+    const motion = make(change.from), steps = createSteadySteps(motion);
+    const result: Run = { track: new Map(), rates: [], busy: [], cadences: [], leaps: [] };
+    const put = (key: string, x: number, y: number, z: number) => { let list = result.track.get(key); if (!list) result.track.set(key, list = []); list.push({ x, y, z }); };
+    for (let t = 0; t < until;) {
+      const after = t >= at ? 1 : 0, rate = change.quick[after] ? 60 : 30, leap = leaping(motion);
+      const cadence = as === 'switch' ? swimCadence(change.level, 30, change.quick[after], change.focused[after], leap)
+        : as === 'to' && t >= at - LEAD ? change.to : change.from;
       steps.step(1 / rate, true, cadence);
       t += 1 / rate;
       if (t < at - .15) continue;
-      rates.push(rate);
-      for (const s of motion.swimmers) { const p = motion.get(s.lane)!; put(`${s.model}`, p.x, p.y, p.z); }
-      for (let i = 0; i < motion.school!.size; i++) put(`tuna${i}`, motion.school!.pose.x[i], motion.school!.pose.y[i], motion.school!.pose.z[i]);
+      result.rates.push(rate); result.busy.push(!steps.settled()); result.cadences.push(steps.cadence()); result.leaps.push(leap);
+      for (const s of motion.swimmers) { const p = motion.get(s.lane)!; put(`${s.model}:${s.lane}`, p.x, p.y, p.z); }
+      if (motion.school) for (let i = 0; i < motion.school.size; i++) put(`tuna${i}`, motion.school.pose.x[i], motion.school.pose.y[i], motion.school.pose.z[i]);
     }
-    expect(steps.cadence()).toBe(switching ? to : from);
-    return { track, rates };
+    // (its mirror of the motion's step is never lost: otherwise every change would be made at once, with a jump)
+    expect(steps.mirrored()).toBe(true);
+    return result;
   };
-  /** How much more a drawn position's frame-to-frame change changes than without the switch (the frame before scaled to this frame's interval). */
-  const excess = (from: number, to: number, at: number) => {
-    const A = run(from, to, at, true), B = run(from, to, at, false);
-    const second = (p: Point[], i: number, rates: number[]) => {
-      const s = rates[i - 1] / rates[i];
-      return Math.hypot(p[i].x - p[i - 1].x - (p[i - 1].x - p[i - 2].x) * s, p[i].y - p[i - 1].y - (p[i - 1].y - p[i - 2].y) * s, p[i].z - p[i - 1].z - (p[i - 1].z - p[i - 2].z) * s);
-    };
-    let worst = 0;
-    for (const [key, a] of A.track) {
-      const b = B.track.get(key)!;
-      for (let i = 2; i < Math.min(a.length, b.length); i++) worst = Math.max(worst, second(a, i, A.rates) - second(b, i, B.rates));
+  /** A drawn position's change of frame-to-frame change (the change before scaled to this frame's interval). */
+  const second = (p: Point[], i: number, rates: number[]) => {
+    const s = rates[i - 1] / rates[i];
+    return Math.hypot(p[i].x - p[i - 1].x - (p[i - 1].x - p[i - 2].x) * s, p[i].y - p[i - 1].y - (p[i - 1].y - p[i - 2].y) * s, p[i].z - p[i - 1].z - (p[i - 1].z - p[i - 2].z) * s);
+  };
+  /**
+   * Over the frames of each change of cadence the switching run makes (from the frame it is asked until two frames after the new cadence has
+   * settled: what the change itself can move), how much more a drawn position's second difference is than the larger of the two controls' (the
+   * old cadence's own and the new one's); the worst of all, and how many frames were judged. Outside those frames the two cadences' own
+   * swimming drifts apart, which is not the change's doing.
+   */
+  const excess = (make: (cadence: number) => MarineMotion, change: Change, at: number, until: number) => {
+    const A = run(make, change, at, until, 'switch'), from = run(make, change, at, until, 'from'), to = run(make, change, at, until, 'to');
+    let worst = 0, judged = 0;
+    for (let i = 3; i < A.rates.length; i++) {
+      if (!(A.busy[i] || A.busy[i - 1] || A.busy[i - 2] || A.busy[i - 3])) continue;
+      judged++;
+      for (const [key, a] of A.track) {
+        const control = Math.max(second(from.track.get(key)!, i, from.rates), second(to.track.get(key)!, i, to.rates));
+        worst = Math.max(worst, second(a, i, A.rates) - control);
+      }
     }
-    return worst;
+    return { worst, judged, A };
   };
 
-  it.each([[30, 60], [60, 30], [30, 20], [20, 30], [60, 20], [20, 60]])('from %i to %i steps a second, a finger landing or an island leaving focus: under .01 units', (from, to) => {
-    for (const at of [4.1, 6.37]) expect(excess(from, to, at)).toBeLessThan(.01);
+  it.each(CHANGES)('$what ($from to $to steps a second) never moves a drawn pose more than .01 units', (change) => {
+    // (the rule makes exactly this change)
+    expect(swimCadence(change.level, 30, change.quick[0], change.focused[0])).toBe(change.from);
+    expect(swimCadence(change.level, 30, change.quick[1], change.focused[1])).toBe(change.to);
+    // Cruisers, a dolphin that comes up to breathe, and the tuna school, round the reef.
+    const MODELS: MarineModel[] = ['shark', 'manta', 'reef-fish', 'green-turtle', 'bottlenose-dolphin'];
+    const members: MarineMember[] = MODELS.map((model, lane) => ({ model, lane, group: 1 }));
+    const reef = (cadence: number) => createMarineMotion(members, 3, { shape: 'reef', seed: 3, school: true, cadence });
+    for (const at of [4.1, 6.37]) {
+      const { worst, judged, A } = excess(reef, change, at, at + .6);
+      expect(judged).toBeGreaterThan(2);
+      expect(worst).toBeLessThan(.01);
+      expect(A.cadences.at(-1)).toBe(change.to);
+    }
+  });
+
+  // A dolphin's leap (every breath with room for one a leap, over a flat deep seabed, as breach.test.ts has it): its run-up begins at about
+  // 0.9 s, it leaves the water at about 2.5 s, plunges back in about 1.05 s later and swims back down to its depth over 2.8 s.
+  const leaper = (cadence: number) => createMarineMotion([{ model: 'bottlenose-dolphin', lane: 7, group: 1 }], 3, { seed: 7, leap: 1, seabed: flatSeabed(3), cadence });
+
+  it.each(CHANGES)('$what in the run-up, the flight or the plunge of a leap never moves a drawn pose more than .01 units', (change) => {
+    let leapt = false;
+    for (const at of [2.2, 2.9, 3.7]) {
+      const { worst, A } = excess(leaper, change, at, at + 3.5);
+      leapt ||= A.leaps.some(Boolean);
+      expect(worst).toBeLessThan(.01);
+      expect(A.cadences.at(-1)).toBe(change.to);
+    }
+    expect(leapt).toBe(true);
+  });
+
+  it('an island off focus steps 30 times a second through a leap of one of its animals, and 20 again once it is over', () => {
+    const [leaving] = CHANGES.filter((change) => change.to === 20 && !change.quick[1]);
+    for (const at of [2.2, 2.9]) {
+      const { A } = excess(leaper, leaving, at, at + 3.5);
+      // From .2 s after the leap leaves the water (a change waits for a step, then takes two) until it is over: 30.
+      const held = A.leaps.map((leap, i) => leap && A.leaps.slice(Math.max(0, i - 6), i).every(Boolean));
+      expect(held.some(Boolean)).toBe(true);
+      held.forEach((leap, i) => { if (leap) expect(A.cadences[i]).toBe(LEAP_CADENCE); });
+      expect(A.cadences.at(-1)).toBe(20);
+    }
   });
 
   it('a still scene steps nothing, whatever the cadence asked', () => {
-    const motion = createMarineMotion(members, 3, { shape: 'reef', seed: 3, school: true });
+    const motion = createMarineMotion([{ model: 'shark', lane: 0, group: 1 }], 3, { shape: 'reef', seed: 3, school: true });
     const steps = createSteadySteps(motion);
     steps.step(1 / 30, false, 30);
     expect(motion.clock()).toBe(0);
