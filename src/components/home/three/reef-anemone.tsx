@@ -1,5 +1,4 @@
 import { useContext, useEffect, useMemo } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshLambertMaterial, Vector3 } from 'three';
 import type { IslandShape } from '@/lib/island-outline';
 import { REEF_ANEMONE, reefRocks, type ReefRock } from '@/lib/reef-life';
@@ -10,8 +9,6 @@ import { holdStill } from './static-matrix';
 
 /** A magnificent sea anemone: a purple column under a dense crown of finger-like tentacles, sand-colored with green-gold tips. */
 const COLUMN = new Color('#b0307e'), DISC = new Color('#c98a6a'), TENTACLE = new Color('#efc47e'), TIP = new Color('#a8dc48');
-/** How far a tentacle tip sways (units) in the swell. */
-const SWAY = .022;
 const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /**
@@ -75,7 +72,9 @@ function anemone(rock: ReefRock, seed: number, rings: readonly number[]) {
 /**
  * The anemones clownfish live in (reef-life.ts), drawn only while they are on the island, as one
  * mesh. They sit on the seabed at this level, set back in depth like the animals on the bottom, and
- * their tentacles sway gently in the swell (moved on the CPU: a few hundred vertices).
+ * their tentacles sway gently in the swell, in the vertex shader on the island's water clock (each
+ * vertex's `aSway` and `aPhase`; underwater-material.ts ANEMONE_SWAY): nothing is uploaded after the
+ * mesh is made, and it stills when the water does.
  */
 export function ReefAnemones({ level, count, shape = 'reef' }: { level: number; count: number; shape?: IslandShape }) {
   const ocean = useContext(OceanContext);
@@ -88,37 +87,20 @@ export function ReefAnemones({ level, count, shape = 'reef' }: { level: number; 
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(parts.flatMap((p) => p.positions), 3));
     geometry.setAttribute('color', new Float32BufferAttribute(parts.flatMap((p) => p.colors), 3));
+    geometry.setAttribute('aSway', new Float32BufferAttribute(parts.flatMap((p) => p.sway), 1));
+    geometry.setAttribute('aPhase', new Float32BufferAttribute(parts.flatMap((p) => p.phase), 1));
     geometry.setIndex(parts.flatMap((p, i) => p.index.map((v) => v + offset[i])));
     geometry.computeVertexNormals();
     const material = new MeshLambertMaterial({ vertexColors: true });
     const mesh = new Mesh(geometry, material);
     mesh.raycast = () => {};
     holdStill(mesh);
-    // Vivid on the sand: it takes on much less of the water's color than the rocks do.
-    const look = prepareUnderwater(mesh, ocean ?? undefined, lite, { bias: FLOOR_BIAS, seabed: .1 });
+    // Vivid on the sand: it takes on much less of the water's color than the rocks do. Its tentacles sway in the shader (`sway`).
+    const look = prepareUnderwater(mesh, ocean ?? undefined, lite, { bias: FLOOR_BIAS, seabed: .1, sway: true });
     geometry.dispose();
     material.dispose();
-    // prepareUnderwater gave the mesh its own geometry: that copy is the one to move.
-    const attribute = mesh.geometry.attributes.position, live = attribute.array as Float32Array;
-    const rest = Float32Array.from(live), sway = Float32Array.from(parts.flatMap((p) => p.sway)), phase = Float32Array.from(parts.flatMap((p) => p.phase));
-    return {
-      mesh,
-      /** A slow swell sets the whole crown leaning one way and back, each tentacle waving a little on its own. */
-      update(t: number) {
-        const swell = Math.sin(t * .45);
-        for (let i = 0; i < sway.length; i++) {
-          const w = sway[i];
-          if (w === 0) continue;
-          const ph = phase[i];
-          live[i * 3] = rest[i * 3] + w * SWAY * (.8 * swell + .6 * Math.sin(t * 1.3 + ph));
-          live[i * 3 + 2] = rest[i * 3 + 2] + w * SWAY * (.4 * swell + .6 * Math.cos(t * 1.1 + ph * 1.7));
-        }
-        attribute.needsUpdate = true;
-      },
-      dispose() { look.dispose(); },
-    };
+    return { mesh, dispose() { look.dispose(); } };
   }, [level, count, ocean, lite, shape]);
   useEffect(() => () => view.dispose(), [view]);
-  useFrame(({ clock }) => view.update(clock.elapsedTime));
   return <primitive object={view.mesh} />;
 }

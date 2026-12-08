@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, createElement } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 import { AMBIENT, AMBIENT_PALETTES, ambientFishAt, ambientPopulation, ambientShoal, ambientView, startleAt, STARTLE, type Mover } from '../ambient-life';
@@ -121,3 +124,30 @@ test('in the scene an island with nothing logged on it mounts no fish; one with 
   const fish = root!.root.findAll((node) => node.type === ('fish' as never));
   expect(fish.map((f) => [f.props['data-habitat'], f.props['data-count']])).toEqual([['island', 136]]);
 });
+
+test('the anemones sway in the shader: nothing is uploaded after the mesh is made, and the sway is in their program alone', () => {
+  const source = readFileSync(join(process.cwd(), 'src/components/home/three/reef-anemone.tsx'), 'utf8');
+  expect(source).not.toMatch(/useFrame|needsUpdate/);
+  // Built and rendered for real (three.js under tsx, in a child process), the mesh's positions are never touched again.
+  const probe = `
+import { act, createElement } from 'react';
+import { create } from 'react-test-renderer';
+import { ReefAnemones } from '@/components/home/three/reef-anemone';
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root;
+act(() => { root = create(createElement(ReefAnemones, { level: 1, count: 2 })); });
+const mesh = root.root.findByType('primitive').props.object, position = mesh.geometry.attributes.position;
+let uploads = 0;
+const version = position.version;
+act(() => { root.update(createElement(ReefAnemones, { level: 1, count: 2 })); });
+uploads = position.version - version;
+const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>\\n#include <project_vertex>', fragmentShader: '#include <color_fragment>\\n#include <opaque_fragment>\\n#include <colorspace_fragment>' };
+mesh.material.onBeforeCompile(shader);
+console.log('RESULT ' + JSON.stringify({ uploads, version, sway: !!mesh.geometry.attributes.aSway && !!mesh.geometry.attributes.aPhase, key: mesh.material.customProgramCacheKey(), chunk: /ANEMONE_SWAY/.test(shader.vertexShader) }));
+`;
+  const run = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), ['--eval', probe], { cwd: process.cwd(), encoding: 'utf8', timeout: 120000 });
+  const line = run.stdout.split('\n').find((l) => l.startsWith('RESULT '));
+  if (!line) throw new Error(`the anemones could not be built:\n${run.stderr}`);
+  const found = JSON.parse(line.slice(7));
+  expect(found).toEqual({ uploads: 0, version: 0, sway: true, key: 'marine-ocean-water-v6-anemone', chunk: true });
+}, 130000);

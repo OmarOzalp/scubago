@@ -124,6 +124,10 @@ async function realScene(lite) {
     prepareUnderwater(part, ocean, lite, { bias: FLOOR_BIAS, seabed });
     root.add(part);
   });
+  // the clownfish's anemones: their tentacles sway in a program of their own
+  const anemone = box(new MeshLambertMaterial({ vertexColors: true }));
+  prepareUnderwater(anemone, ocean, lite, { bias: FLOOR_BIAS, seabed: .1, sway: true });
+  root.add(anemone);
   root.add(box(createKelpMaterial(ocean, lite)), box(createSeagrassMaterial(ocean, lite)));
   // the volcano's steam: one instanced mesh
   root.add(new InstancedMesh(triangle(false), createSteamMaterial(), 8));
@@ -148,6 +152,19 @@ for (const lite of [false, true]) {
   assert.equal(keys.filter((k) => k.endsWith(`,${COAST_KEY}`)).length, 2, `${quality}: exactly two coast programs`);
   assert.equal(keys.filter((k) => k.startsWith('lambert,') && k.endsWith(',onBeforeCompile')).length, 0, `${quality}: no plain Lambert program`);
   assert.equal(keys.filter((k) => k.endsWith(',volcano-steam')).length, 1, `${quality}: one steam program`);
+  // The anemones' sway is theirs alone: an animal's (or a coral head's, a rock's, the wreck's) program has not a line of it.
+  const sources = new Map();
+  (await realScene(lite)).traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) if (!sources.has(m)) sources.set(m, o); });
+  let swaying = 0, others = 0;
+  for (const material of sources.keys()) {
+    const key = material.customProgramCacheKey();
+    if (!key.startsWith('marine-ocean-water')) continue;
+    const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>\n#include <colorspace_fragment>' };
+    material.onBeforeCompile(shader);
+    const has = /ANEMONE_SWAY|aSway/.test(shader.vertexShader);
+    if (key.endsWith('-anemone')) { assert(has, `${quality}: the anemones sway`); swaying++; } else { assert(!has, `${quality}: ${key} has no anemone sway`); others++; }
+  }
+  assert(swaying === 1 && others > 3, `${quality}: one swaying anemone program (${swaying}) among the animals' and reef's (${others})`);
 
   // With one, it finds them all.
   const renderer = makeRenderer(), scene = makeScene();

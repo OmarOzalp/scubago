@@ -70,6 +70,16 @@ const SPECIMENS: Record<WarmKind, (context: SpecimenContext) => Object3D[]> = {
     });
     return made;
   },
+  anemone: ({ ocean, lite }) => {
+    // The anemones: smooth, one-sided, their own program for the sway (and the sway's two attributes).
+    const material = lambert(false, FrontSide), geometry = triangle(3);
+    geometry.setAttribute('aSway', new Float32BufferAttribute([0, 0, 1], 1));
+    geometry.setAttribute('aPhase', new Float32BufferAttribute([0, 0, 0], 1));
+    const part = mesh(material, geometry);
+    prepareUnderwater(part, ocean, lite, { ...reefLook(.1), sway: true });
+    material.dispose();
+    return [part];
+  },
   kelp: ({ ocean, lite }) => [mesh(createKelpMaterial(ocean, lite))],
   seagrass: ({ ocean, lite }) => [mesh(createSeagrassMaterial(ocean, lite))],
   // (an instanced mesh, as the volcano's: each puff an instance with its own opacity)

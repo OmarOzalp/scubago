@@ -22,7 +22,9 @@ export type WarmKind =
   /** An islet rising out of the water at a level-up (islet-material.ts). */
   | 'islet'
   /** The ambient fish round every island with something logged on it (ambient-fish.tsx). */
-  | 'ambient';
+  | 'ambient'
+  /** The clownfish's anemones, their tentacles swaying in the shader (reef-anemone.tsx: underwater-material.ts ANEMONE_SWAY). */
+  | 'anemone';
 
 /**
  * Which kinds the shores of these islands (and the tuna school) bring. Every scene has an ocean and animals; the rest depends on the island: the
@@ -37,7 +39,7 @@ export function kindsFor(habitats: readonly Habitat[], school = false): WarmKind
     if (habitat === 'kelp') kinds.add('kelp');
     else if (habitat === 'volcanic') kinds.add('steam');
     else if (habitat === 'mangrove') kinds.add('seagrass');
-    else kinds.add('reef');
+    else { kinds.add('reef'); kinds.add('anemone'); }
   }
   if (school) kinds.add('school');
   return [...kinds];
