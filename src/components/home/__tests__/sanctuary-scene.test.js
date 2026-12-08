@@ -447,7 +447,7 @@ test('the canvas is made with the card’s own pose, the one its camera keeps (m
   lookAtCard({ camera: { lookAt } });
   expect(lookAt).toHaveBeenCalledWith(...cardCamera().target);
 });
-test('in the explorer each island’s animals keep to its taller frame, centred on the island as its camera is, and a newcomer swims in from out of what the screen shows', async () => {
+test('in the explorer each island’s animals keep to its own frame (explorerFrameZ), centred on the island as its camera is, and a newcomer swims in from out of what the screen shows', async () => {
   const { explorerFrameZ } = jest.requireActual('@/lib/explorer-view');
   const { worldFor } = jest.requireActual('@/lib/steering');
   useMarineModels.mockReturnValue({ models: { 'great-white-shark': {}, 'reef-manta': {} }, failed: false, retry: jest.fn() });

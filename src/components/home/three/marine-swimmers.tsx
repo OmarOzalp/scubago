@@ -102,7 +102,7 @@ export function animalsSeen(motion: MarineMotion | undefined, placeX: number, pl
 }
 
 /**
- * The simulation's options in the explorer (createMarineMotion's `frameZ`, `focus` and `view`): its own taller frame, centred on the island
+ * The simulation's options in the explorer (createMarineMotion's `frameZ`, `focus` and `view`): its own frame (no haze), centred on the island
  * as its camera is (no card focus), and what its camera shows, at a body's height, in the island's own frame. Home's card passes none.
  */
 function explorerOptions(explorer: { frameZ: number; shows?: () => ShownWater; x: number; z: number } | undefined) {
@@ -122,7 +122,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   /** Where the explorer keeps every island's swimming, by island (`key`), to find its animals when it zooms toward life (sanctuary-scene.tsx). */
   swimming?: { all: Map<string, MarineMotion>; key: string };
   /**
-   * The explorer's (full screen, a camera of its own with no haze; Home's card leaves it out): the taller frame its animals keep to
+   * The explorer's (full screen, a camera of its own with no haze; Home's card leaves it out): the frame its animals keep to
    * (`frameZ`, explorerFrameZ in explorer-view.ts), what its camera shows of the water now (`shows`, world units: arrivals and departures
    * are judged against it), and where this island's middle is in the ocean (`x`, `z`). Read when a simulation starts, as `world` is.
    */

@@ -86,15 +86,23 @@ export const EXPLORER = {
 };
 
 /**
- * How far up and down from its island's middle the explorer's animals may swim (units: the frame's half-height, createMarineMotion's
- * `frameZ`). The explorer has no haze, so its frame is taller than the card's (whose top and bottom fade into the haze): 1.3 times the
- * level's, but never taller than the last level's, which keeps every island's water its own. The islands lie 12.4 units apart up and
- * down the archipelago (ISLAND_PLACES), and two last-level frames reach 11.35 of that, so neighbours' frames never meet and the bank's
- * cays stay outside every frame (archipelago.test.ts, banks.test.ts, explorer-frame.test.ts). At every level that is the last level's
- * height: the first level's frame gains a fifth, the last's nothing.
+ * What keeps each island's water its own in the explorer (explorerFrameZ): an animal is held to at most `hold` times its frame from its
+ * island's middle (FRAME_HOLD in marine-motion.ts, the last resort past its clear view), the islands lie `apart` units from their neighbours
+ * up and down the archipelago (ISLAND_PLACES), and `sea` units of open sea are left between two neighbours' farthest water.
+ */
+export const EXPLORER_WATERS = { hold: 1.13, apart: 12.4, sea: 1 };
+
+/**
+ * How far up and down from its island's middle the explorer's animals keep to (units: createMarineMotion's `frameZ`, the frame's
+ * half-height; its width is the level's): the level's own frame, which their clear view then fills edge to edge (the explorer has no haze to
+ * squeeze it), but never so tall that two neighbours' animals could share water. Held out to 1.13 of it at most, two neighbours' animals
+ * leave a unit of open sea between them up to (12.4 - 1) / 2.26 = 5.04 (EXPLORER_WATERS): the first two levels' own frames (4.73, 4.87),
+ * and from the third the frame stops growing up and down there. A level's own frame from the fourth on would bring the held water onto
+ * the bank's shallow saddle between two islands, where big bodies clipped the bottom (verify-swim's explorer mode; explorer-frame.test.ts).
  */
 export function explorerFrameZ(level: number) {
-  return Math.min(1.3 * worldFor(level).z, worldFor(6).z);
+  const { hold, apart, sea } = EXPLORER_WATERS;
+  return Math.min(worldFor(level).z, (apart - sea) / (2 * hold));
 }
 
 /**

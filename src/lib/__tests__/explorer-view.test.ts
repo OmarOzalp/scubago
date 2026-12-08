@@ -682,13 +682,11 @@ test('the + button and a double tap over dry land zoom in toward the life the sc
   expect(explorer.view.x).toBeCloseTo(overview(PHONE).x, 6);
 });
 
-test('the explorer\'s animals keep to the last level\'s frame height at every level: taller than the level\'s own, never taller than the last level\'s', () => {
+test('the explorer\'s animals keep to the level\'s own frame height, as far as that keeps neighbours\' waters apart (explorer-frame.test.ts)', () => {
   for (let level = 1; level <= 6; level++) {
-    expect(explorerFrameZ(level)).toBeLessThanOrEqual(WORLD.z * oceanScale(6) + 1e-12);
-    expect(explorerFrameZ(level)).toBeGreaterThanOrEqual(WORLD.z * oceanScale(level));
-    expect(explorerFrameZ(level)).toBeLessThanOrEqual(1.3 * WORLD.z * oceanScale(level));
+    expect(explorerFrameZ(level)).toBeLessThanOrEqual(WORLD.z * oceanScale(level) + 1e-12);
+    expect(explorerFrameZ(level)).toBeGreaterThan(WORLD.z * oceanScale(1) - 1e-12);
   }
-  // The first level's a fifth taller than its own; the last's its own.
-  expect(explorerFrameZ(1) / (WORLD.z * oceanScale(1))).toBeCloseTo(1.2, 2);
-  expect(explorerFrameZ(6)).toBe(WORLD.z * oceanScale(6));
+  expect(explorerFrameZ(1)).toBe(WORLD.z * oceanScale(1));
+  expect(explorerFrameZ(6)).toBeLessThan(WORLD.z * oceanScale(6));
 });
