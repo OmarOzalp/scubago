@@ -196,9 +196,10 @@ export function onIslandFor(since: number, turn: number) {
 /**
  * The casting director's weights (castScore): a model not on the island yet, against a second of one there (or a second generic);
  * a hero while fewer than `heroes` are on; a vivid back; and each turn waited since last on the island. And its rules, kept unless
- * a species is due (takeTurn): one generic at a time, at most `heroesMost` heroes (so heroes take turns too) and `reefBound` of the
- * reef's own animals (they have places of their own, reef-life.ts); never one drawn just like the animal swimming off, nor a generic
- * for a generic (swaps no one would notice); and none back within `rest` turns of leaving.
+ * a species is due (takeTurn): never two of one species model (two identical octopuses), one generic at a time, at most `heroesMost`
+ * heroes (so heroes take turns too) and `reefBound` of the reef's own animals (they have places of their own, reef-life.ts); never one
+ * drawn just like the animal swimming off, nor a generic for a generic (swaps no one would notice); and none back within `rest` turns
+ * of leaving.
  */
 export const CAST = { fresh: 3, repeat: 4, hero: 2, heroes: 2, heroesMost: 4, vivid: 2, waited: .8, reefBound: 2, rest: 3 };
 
@@ -251,7 +252,8 @@ export type Stage = ReturnType<typeof sizeUp>;
 /**
  * How much the island (`stage`) wants `entry` (drawn with `model`) to come on, the species having waited `waited` turns (CAST): a
  * model not there yet, not a second of one there nor a second generic, a hero while few are on, a vivid back, and fairness. -Infinity
- * against the rules (CAST: a second generic, one hero too many, a third of the reef's own, a swap no one would notice, back too soon),
+ * against the rules (CAST: a second of a species model, a second generic, one hero too many, a third of the reef's own, a swap no one
+ * would notice, back too soon),
  * with `rest` the turns one must be away before it comes back (`soft`: each rule broken only weighs it down heavily, for when one
  * must come).
  */
@@ -262,7 +264,8 @@ export function castScore(entry: DexEntry, model: MarineModel, stage: Stage, wai
   if (role === 'hero' && stage.heroes < CAST.heroes) score += CAST.hero;
   if (isVivid(model)) score += CAST.vivid;
   const unnoticed = stage.gone !== null && (model === stage.gone.model || (role === 'generic' && stage.gone.role === 'generic'));
-  const broken = Number(role === 'generic' && stage.generics > 0) + Number(role === 'hero' && stage.heroes >= CAST.heroesMost)
+  // (a second of a family model is a second generic, already counted)
+  const broken = Number(twin && role !== 'generic') + Number(role === 'generic' && stage.generics > 0) + Number(role === 'hero' && stage.heroes >= CAST.heroesMost)
     + Number(reefBound(model) && stage.reef >= CAST.reefBound) + Number(unnoticed) + Number(waited < rest);
   if (broken > 0 && !soft) return -Infinity;
   return score + CAST.waited * waited - 100 * broken;

@@ -171,8 +171,16 @@ test("the demo Home: a varied opening cast, and over 30 turns at least 6 models,
   const good = steps.filter(({ after }) => new Set(after.shown.map((s) => s.model)).size >= 6
     && after.shown.filter((s) => roleIn(s) === 'generic').length <= 1 && after.shown.filter((s) => roleIn(s) === 'hero').length >= 2);
   expect(good.length / steps.length).toBeGreaterThanOrEqual(.9);
-  // Never two of the octopus model, nor a row of generic fish.
-  for (const { after } of steps) expect(after.shown.filter((s) => s.model === 'day-octopus').length).toBeLessThanOrEqual(1);
+  // Never two of the octopus model (the demo Home logs three octopuses drawn with it), nor any other model of a species' own, nor a
+  // row of generic fish: over a long visit too (a second of a model only ever comes when a species is due, and here none needs to).
+  const long = visit(residents, 200);
+  expect(long.steps).toHaveLength(200);
+  for (const { after } of long.steps) {
+    expect(after.shown.filter((s) => s.model === 'day-octopus').length).toBeLessThanOrEqual(1);
+    const own = after.shown.filter((s) => roleIn(s) !== 'generic').map((s) => s.model);
+    expect(new Set(own).size).toBe(own.length);
+    expect(after.shown.filter((s) => roleIn(s) === 'generic').length).toBeLessThanOrEqual(1);
+  }
   // Every one of the 23 on within E - 8 + 3 turns, under 14 minutes.
   const seen = new Set(ids(opening.shown));
   const allOn = steps.find(({ came }) => { seen.add(came.species.id); return seen.size === E; })!;
