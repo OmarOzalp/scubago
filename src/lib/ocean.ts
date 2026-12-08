@@ -135,8 +135,12 @@ export const OCEAN = {
    */
   reefCrest: {
     rise: 1.32, top: 1.48, edge: 1.8, foot: 2.75, wall: [1.96, 2.16] as readonly [number, number], isletWall: [1.84, 1.96] as readonly [number, number], drop: .6, height: -.212,
-    // A living crest: two browns of the reef rock, then lime, ochre, rose and violet (in the order the seabed's mottle lays them).
-    coral: ['#9A7A55', '#7D6A5E', '#9CCB5A', '#D9A441', '#D97A8C', '#9C7BD0'],
+    /**
+     * One warm family, as a fringing reef reads from the air: reef rock in two tones (a warm sand-brown and a darker umber) is most of the
+     * crest, with patches of ochre and a soft coral rose, and a little muted sage where algae turf it (the seabed's mottle: oceanCoral in
+     * ocean-mesh.ts). Muted on purpose: under the water's veil a saturated pink, lime or violet reads as confetti, not as a reef.
+     */
+    coral: { rock: ['#A88B66', '#765F4C'] as readonly [string, string], ochre: '#C49A52', rose: '#C68474', sage: '#8A9268' },
     /**
      * How much less of the water's colour the coral takes than the sand at its depth (0 as much, 1 none): it stands proud of the bottom,
      * just under the surface, so its colours read clear through the water rather than washed to pastel.
