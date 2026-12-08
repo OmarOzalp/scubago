@@ -200,7 +200,9 @@ hardly moves the mean): if a picture made fresh from the new build differs from 
 one by more than ΔE 6 on over 2% of its pixels, the bundled one is out of date, and the card
 would cross-fade from the old look into the new. (Two runs of the script on one build differ
 there on about 0.01% of pixels; the rainbow crest's picture against the calm crest's, 6.2%.)
-Every change to the still that ships together needs the check once they are merged.
+Every change to the still that ships together needs the check once they are merged. (Wave 2's merge, with
+living-island's wind, reef fish and steam over the calm crest: a picture made fresh from it differs from the bundled one
+by more than ΔE 6 on 0.2% of pixels, and the bundled one is 1.35 mean |ΔL*| from the first live frame, so it was kept.)
 The darker sea also makes the top and bottom haze read as a pale band, which is for the
 owner to judge on phone captures. The zoomed explorer's crest no longer shows broad flat
 facets of colour (they came from the seabed's facet light on the saturated mottle), and its surf's white no longer stands in a staircase of flat blocks
