@@ -473,17 +473,17 @@ second; the same at 60, 30 and 20 steps a second), before (fb227db, and wave 1's
 | Changes to who is in sight and in view a minute, turns aside | 26 | 26–27 | 0.2 |
 | Samples with 2 or fewer animals in sight | 14–19% | 13–20% | 0% |
 | Most animals fading out, or back, within 2 s (turns aside) | – | 5 | 0 (out), 1 (back) |
-| Widest arc round the island with nobody in sight: median, and share over 180° | – | 176–183°, 49–52% | 113–134°, 4–14% |
-| Samples with at most 2 pairs of footprints overlapping on the card | 59–68% | 61–73% | 7–18% |
-| … pairs of different species only | 92–93% | 90–94% | 41–58% |
-| … of different species within 0.3 of each other's depth | 98–99% | 98–99% | 83–95% |
-| Samples with 4 or more animals each within a body length of another | 18–25% | 21–23% | 65–76% |
+| Widest arc round the island with nobody in sight: median, and share over 180° | – | 176–183°, 49–52% | 113–134°, 4–15% |
+| Samples with at most 2 pairs of footprints overlapping on the card | 59–68% | 61–73% | 6–16% |
+| … pairs of different species only | 92–93% | 90–94% | 39–59% |
+| … of different species within 0.3 of each other's depth | 98–99% | 98–99% | 82–96% |
+| Samples with 4 or more animals each within a body length of another | 18–25% | 21–23% | 64–79% |
 
 The last four rows are the price of keeping everyone in sight, and the plan's targets for them (at most 2 overlapping pairs in 90%
 of samples, never a clump of 4) are not met. Most of the overlap is by design: one animal passing deep under another, a herd's or
 pod's own members side by side (the bumphead herd's three pairs alone overlap 60–90% of the time, squeezed into the reef's narrow
 deep ring), and the reef's octopus and cuttlefish over one another in the lagoon. At one depth, different species overlap no more
-than two pairs at a time in 83% (level 1) to 95% (level 5) of samples. The lever the plan names, fewer group members
+than two pairs at a time in 82% (level 1) to 96% (level 5) of samples. The lever the plan names, fewer group members
 (`GROUP_BUDGET.full` 6 to 4), lowers it in scenes with many groups (16 to 12 overlapping pairs at a time in a Home with a pod, a
 school and a shoal) but not in the demo log's, which has only the herd. Making lanes part by the bodies' drawn width, or a wider
 herd, was tried and did not help.
