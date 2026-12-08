@@ -1,12 +1,14 @@
 import type { Material, Mesh, Object3D } from 'three';
+import { COAST_KEY, coastSwayOf } from './coast-material';
 import { OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
 
 /**
  * While an islet rises from the water (unlock.tsx), whatever is still below the surface looks it:
  * under the moving waterline it takes on the water's color, and deeper down it fades from sight, so
  * the waterline crosses it as it comes up. The same water the animals swim in (underwater-material.ts);
- * lite quality measures from the calm surface. Returns a function that puts the islet's own materials
- * back, after which it looks exactly as it always has.
+ * lite quality measures from the calm surface. A coast's material sways in the wind (coast-material.ts): its copy here
+ * sways with it, the same uniforms and the same code, so nothing snaps as the islet's own material comes back. Returns a
+ * function that puts the islet's own materials back, after which it looks exactly as it always has.
  */
 export function submerge(object: Object3D, ocean: OceanUniforms, lite: boolean): () => void {
   const swapped: [Mesh, Material | Material[]][] = [];
@@ -16,7 +18,10 @@ export function submerge(object: Object3D, ocean: OceanUniforms, lite: boolean):
     if (!material) {
       material = source.clone();
       material.transparent = true;
+      // (the coast's wind, chained in first: a copy does not carry its source's onBeforeCompile)
+      const sway = coastSwayOf(source);
       material.onBeforeCompile = (shader) => {
+        sway?.(shader);
         // Shared uniforms: the islet follows the same waves and palette as the water around it.
         Object.assign(shader.uniforms, ocean);
         shader.vertexShader = `${OCEAN_SHADER_CHUNKS.waves}\nuniform float uOceanSurface;\nvarying float vSubmerged;\n${shader.vertexShader}`
@@ -31,7 +36,8 @@ export function submerge(object: Object3D, ocean: OceanUniforms, lite: boolean):
             diffuseColor.a *= 1.0 - smoothstep(.12, .5, vSubmerged);
             #include <opaque_fragment>`);
       };
-      material.customProgramCacheKey = () => (lite ? 'islet-rising-lite' : 'islet-rising');
+      const key = `${sway ? `${COAST_KEY}:` : ''}${lite ? 'islet-rising-lite' : 'islet-rising'}`;
+      material.customProgramCacheKey = () => key;
       clones.set(source, material);
     }
     return material;

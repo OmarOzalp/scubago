@@ -1,10 +1,11 @@
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, type Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, Vector2 } from 'three';
+import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, type Group, IcosahedronGeometry, type Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, shoreDistance } from '@/lib/island-outline';
 import { smoothstep } from '@/lib/steering';
 import { boulder, cliffs, delaunay, faces, hash, noise, paintFaces, triangles } from './coast-geometry';
+import { createCoastMaterial, STILL } from './coast-material';
 import { useHeldGeometry } from './geometry-cache';
 import { OceanContext } from './ocean-context';
 import { OCEAN_SHADER_CHUNKS } from './ocean-mesh';
@@ -263,21 +264,25 @@ export function* volcanicCoastJob(level: number): Job {
   return merged;
 }
 
-/** Everything solid of the Volcanic Pinnacle's island in one mesh (it never moves). */
+/**
+ * Everything solid of the Volcanic Pinnacle's island in one mesh. It never moves (the cone's slopes rise far above any band a wind could have),
+ * but it is drawn with the coasts' one material, still (coast-material.ts STILL), so that it needs no program of its own.
+ */
 export function VolcanicCoast({ level }: { level: number }) {
+  const ocean = useContext(OceanContext);
   // (made in slices, one stager step each, when the scene is staged: sliced-geometry.ts)
   const geometry = useSlicedGeometry(meshKey.volcanicCoast(level), STAGE.coast, () => volcanicCoastJob(level));
   const mesh = useMemo(() => {
     if (!geometry) return null;
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, STILL, false));
     mesh.name = 'volcanic-coast';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [geometry]);
+  }, [geometry, ocean]);
   // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
   useHeldGeometry(mesh?.geometry ?? null);
-  useEffect(() => () => (mesh?.material as MeshLambertMaterial | undefined)?.dispose(), [mesh]);
+  useEffect(() => () => (mesh?.material as Material | undefined)?.dispose(), [mesh]);
   if (!mesh) return null;
   return <Arriving>
     <primitive object={mesh} />

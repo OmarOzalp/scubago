@@ -7,7 +7,7 @@ import type { Habitat } from '@/lib/home';
 export type WarmKind =
   /** The seabed and the water's surface (lite: its one layer). */
   | 'ocean'
-  /** The shores' flat-shaded, vertex-colored solids, one-sided (kelp, volcanic, mangrove coasts, the bank's cays) and two-sided (the reef's and the wreck's). */
+  /** The shores' flat-shaded, vertex-colored solids in the wind (coast-material.ts), one-sided (kelp, volcanic, mangrove coasts, the bank's cays) and two-sided (the reef's and the wreck's). */
   | 'coast'
   /** Every animal: one program for all of them, reef and open water alike (marine-colors.ts, underwater-material.ts). */
   | 'animals'

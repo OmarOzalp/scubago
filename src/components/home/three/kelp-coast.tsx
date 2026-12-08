@@ -1,13 +1,15 @@
-import { useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, IcosahedronGeometry, Mesh, MeshLambertMaterial } from 'three';
+import { useContext, useEffect, useMemo } from 'react';
+import { type BufferGeometry, Color, IcosahedronGeometry, type Material, Mesh } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, shoreDistance } from '@/lib/island-outline';
 import { smoothstep } from '@/lib/steering';
 import { boulder, cliffs, delaunay, faces, hash, noise, paintFaces, triangles } from './coast-geometry';
+import { createCoastMaterial, type CoastWind } from './coast-material';
 import { useHeldGeometry } from './geometry-cache';
 import { useSlicedGeometry, type Job } from './sliced-geometry';
 import { meshKey } from './mesh-keys';
 import { STAGE } from './stager';
+import { OceanContext } from './ocean-context';
 import { Arriving } from './staging';
 import { holdStill } from './static-matrix';
 
@@ -37,6 +39,11 @@ const OUTLINE = (() => {
 })();
 /** Where the headland's hill rises highest (on its western end, behind the bay), how high above the cliff top, and how far it spreads (units). */
 const HILL = { x: -1.2, z: -.4, height: .24, radius: 2.2 };
+/**
+ * The wind in the cypresses (coast-material.ts), half as much as in the palms (a cypress is stiff): its band rises with the hill (`rise`, as
+ * groundAt), so the grass stays still on the hilltop and every cypress's crown sways above it, low on the headland as on the hill.
+ */
+export const KELP_WIND: CoastWind = { from: TOP + .045 + .06, to: TOP + .045 + .36, amp: .01, rise: { x: HILL.x, z: HILL.z, height: HILL.height, reach: HILL.radius } };
 /** The ground's height on top of the headland at (x, z): a low hill rising from the cliff edge, a little uneven. */
 function groundAt(x: number, z: number) {
   const inside = Math.max(0, -shoreDistance([OUTLINE], x, z));
@@ -154,20 +161,21 @@ export function* kelpCoastJob(level: number): Job {
   return merged;
 }
 
-/** Everything of the Kelp Forest's island in one mesh (it never moves): rock, hill, cypress, boulders, stacks. */
+/** Everything of the Kelp Forest's island in one mesh: rock, hill, cypress, boulders, stacks. Only the wind moves it, in the cypresses (KELP_WIND). */
 export function KelpCoast({ level }: { level: number }) {
+  const ocean = useContext(OceanContext);
   // (made in slices, one stager step each, when the scene is staged: sliced-geometry.ts)
   const geometry = useSlicedGeometry(meshKey.kelpCoast(level), STAGE.coast, () => kelpCoastJob(level));
   const mesh = useMemo(() => {
     if (!geometry) return null;
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, KELP_WIND, false));
     mesh.name = 'kelp-coast';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [geometry]);
+  }, [geometry, ocean]);
   // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
   useHeldGeometry(mesh?.geometry ?? null);
-  useEffect(() => () => (mesh?.material as MeshLambertMaterial | undefined)?.dispose(), [mesh]);
+  useEffect(() => () => (mesh?.material as Material | undefined)?.dispose(), [mesh]);
   return mesh ? <Arriving><primitive object={mesh} /></Arriving> : null;
 }

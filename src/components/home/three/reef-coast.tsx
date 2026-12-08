@@ -1,10 +1,11 @@
 import { useContext, useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, CylinderGeometry, DoubleSide, IcosahedronGeometry, Mesh, MeshLambertMaterial } from 'three';
+import { type BufferGeometry, Color, CylinderGeometry, DoubleSide, IcosahedronGeometry, Mesh, MeshLambertMaterial, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, SEABED_PROPS, shoreDistance } from '@/lib/island-outline';
 import { coralHeads, JETTY, jettyLine, type CoralHead, type CoralKind } from '@/lib/reef-coast';
 import { smoothstep } from '@/lib/steering';
 import { boulder, cliffs, delaunay, faces, hash, noise, paintFaces, triangles, type RockColors } from './coast-geometry';
+import { createCoastMaterial, type CoastWind } from './coast-material';
 import { builtOnce, useHeldGeometry } from './geometry-cache';
 import { meshKey } from './mesh-keys';
 import { useSlicedGeometry, type Job } from './sliced-geometry';
@@ -39,6 +40,11 @@ const BEACH: RockColors = { wet: SAND_WET, rock: SAND, light: SAND };
 const BEACH_ROCK: RockColors = { wet: new Color('#6C675C'), rock: new Color('#8D887A'), light: new Color('#ABA594') };
 /** The beach's foot (under the water), the berm's top, and the water's calm surface (OCEAN.surfaceLevel). */
 const FOOT = -.3, TOP = -.085, WATER = -.18;
+/**
+ * The wind in the cay's palms and forest (coast-material.ts): nothing below the boat's canopy moves (the beach, the jetty, the boat), the
+ * forest's crowns a little, the palms' crowns in full.
+ */
+export const REEF_WIND: CoastWind = { from: TOP + .065, to: .3, amp: .02 };
 /** Beach rock along the west shore: the angle about the island's middle and how far either way (rad). */
 const ROCKS = { angle: Math.PI * 1.02, spread: .38 };
 /** The Coral Reef's own island: the sandy bean Home's island always had (island-outline.ts). */
@@ -369,6 +375,7 @@ function Showpiece({ at, level, from, kind, radius, height, seed, ocean, place }
 
 /** A small cay of sand out on the reef (an islet, from level 5): a beach, a few shrubs and a palm or two. */
 function IsletCay({ position, scale, seed }: { position: [number, number]; scale: number; seed: number }) {
+  const ocean = useContext(OceanContext);
   const mesh = useMemo(() => {
     const [ix, iz] = position;
     const parts: BufferGeometry[] = [cliffs(BEACH, FOOT, TOP + .005, scale, ix, iz, seed, undefined, SHAPE)];
@@ -377,13 +384,13 @@ function IsletCay({ position, scale, seed }: { position: [number, number]; scale
     const geometry = mergeGeometries(parts);
     parts.forEach((part) => part.dispose());
     geometry.computeVertexNormals();
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }));
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, REEF_WIND, true));
     mesh.name = 'reef-islet';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [position, scale, seed]);
-  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshLambertMaterial).dispose(); }, [mesh]);
+  }, [position, scale, seed, ocean]);
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as Material).dispose(); }, [mesh]);
   return <primitive object={mesh} />;
 }
 
@@ -445,22 +452,26 @@ export function* reefCoastJob(lite: boolean): Job {
   return merged;
 }
 
-/** Everything of the Coral Reef's cay in one mesh (it never moves): beach, shrubs, forest, palms, beach rock, the jetty and the boat. */
+/**
+ * Everything of the Coral Reef's cay in one mesh: beach, shrubs, forest, palms, beach rock, the jetty and the boat. Only the wind moves it,
+ * in the palms and the forest's crowns (REEF_WIND).
+ */
 export function ReefCoast({ level, ocean, place }: { level: number; ocean: Ocean; place: readonly [number, number] }) {
   const lite = useSceneQuality() === 'lite';
+  const water = useContext(OceanContext);
   // (made in slices, one stager step each, when the scene is staged: sliced-geometry.ts)
   const geometry = useSlicedGeometry(meshKey.reefCoast(lite), STAGE.coast, () => reefCoastJob(lite));
   const mesh = useMemo(() => {
     if (!geometry) return null;
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }));
+    const mesh = new Mesh(geometry, createCoastMaterial(water, REEF_WIND, true));
     mesh.name = 'reef-coast';
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [geometry]);
+  }, [geometry, water]);
   // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
   useHeldGeometry(mesh?.geometry ?? null);
-  useEffect(() => () => (mesh?.material as MeshLambertMaterial | undefined)?.dispose(), [mesh]);
+  useEffect(() => () => (mesh?.material as Material | undefined)?.dispose(), [mesh]);
   const [first, second] = islets(6, SHAPE);
   if (!mesh) return null;
   return <Arriving>
@@ -476,18 +487,19 @@ export function ReefCoast({ level, ocean, place }: { level: number; ocean: Ocean
   </Arriving>;
 }
 
-/** The palm level 4 adds, among the trees (drawn about its own foot, so it grows in where it stands). */
+/** The palm level 4 adds, among the trees (drawn about its own foot, so it grows in where it stands: its place given to the wind as an offset). */
 function PalmAt({ x, z }: { x: number; z: number }) {
+  const ocean = useContext(OceanContext);
   const mesh = useMemo(() => {
     const parts = palm(x, z, .56, 2.2, 77), geometry = mergeGeometries(parts);
     parts.forEach((part) => part.dispose());
     geometry.translate(-x, 0, -z);
     geometry.computeVertexNormals();
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }));
+    const mesh = new Mesh(geometry, createCoastMaterial(ocean, { ...REEF_WIND, offset: [x, z] }, true));
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [x, z]);
-  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as MeshLambertMaterial).dispose(); }, [mesh]);
+  }, [x, z, ocean]);
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as Material).dispose(); }, [mesh]);
   return <primitive object={mesh} />;
 }
