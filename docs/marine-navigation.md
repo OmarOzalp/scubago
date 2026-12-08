@@ -105,7 +105,10 @@ of them decide from the same snapshot:
   encounter in five, decided when the encounter begins) it turns in and charges
   through it, then slows back to its cruise and rests at least 50 s before it can
   charge again. While charging, it still avoids the island, the frame and the other
-  animals, but it leaves its lane.
+  animals, but it leaves its lane; where the coast is in its way it slides along it
+  toward the school, not on round the island the way it usually goes (which slid a
+  charge past a bend off the other way: 2 charges in 43 ended 4 units or more from
+  the school without panicking it, none in 50 since).
 
 **Turning and banking.** The desired direction is smoothed (about 0.5 s), then
 the heading follows it through a rate-limited, nearly critically damped turn: the
@@ -122,9 +125,12 @@ touch the bottom.
 one it is in, so it leans as it begins a turn rather than after. A fish or a shark (a `shark` rig in `marine-rigs.ts`) turning at
 all leans enough to read on a phone: `BANK.floor` (0.13 rad), never past its own `bankMax`, at a turn of `BANK.floorTurn`
 (0.15 rad/s) or more, or `BANK.slowTurn` (0.4) of its top turn rate for a slow turner like the whale shark. The bank follows a
-spring a little under critical damping (`BANK.damping` 0.7, at `BANK.rate` × `bankEase`), so it settles without a wobble, slews at
-up to `BANK_SLEW` (0.8 rad/s) and never passes `bankMax`. Leaps, barrel rolls, a floater's roll onto its back and a sailfish's
-display roll as before. On the Coral Reef at level 3 the grey reef shark leans 6–7° half the time (3° before), the great white
+spring a little under critical damping (`BANK.damping` 0.7, at `BANK.rate` × `bankEase`), so it settles without a wobble, and never
+passes `bankMax`; the whole change in a step, the spring's and the hold at `bankMax` together, is `BANK_SLEW` (0.8 rad/s) at most,
+also where the room to the bottom shrinks and the bank comes back within it. Leaps, a floater's roll onto its back and a sailfish's
+display roll as before. Two intended changes came with it: a passing pair parts in depth a little sooner (the squeeze reads from
+half a unit wider apart), and whether a barrel roll has room is judged with the body level, whatever its bank then, since the roll
+turns it through every angle. On the Coral Reef at level 3 the grey reef shark leans 6–7° half the time (3° before), the great white
 about 7° (3°) and the whale shark about 4° (1°), at 60, 30 and 20 steps a second.
 
 ## The card's framing
@@ -147,25 +153,69 @@ What the animals keep to is a soft oval (`CLEAR_VIEW`, `clear` and `ovalEdge` in
 - **Up and down the view** it reaches to where the card's haze would take `CLEAR_VIEW.past` (0.04) more than its start
   (`OCEAN.edgeFade.start`, read when the motion is made, so it follows the haze: with the haze from 0.70 and animals taking 0.6 of it,
   an animal at the oval's edge takes under 5%), and never lower than the frame (with the haze starting at 0.58, the lanes at the
-  frame's height are already at its start). It is centred where the camera shows the swimming (about 0.32 toward the viewer), and
-  the frame is centred with it (`World.cz`) and never lower than it. (The plan had the lanes at 0.82 of it: at 0.88 the thresher,
-  which keeps out in the blue, still swims deeper than the Galapagos shark, at the 0.58 haze and at 0.70, and the haze is no nearer.)
+  frame's height are already at its start). It is centred where the camera shows the swimming (about 0.32 toward the viewer). Its
+  height is the view's, the same for every body: a big body's wider ocean (`factor`, shelf-water.ts) widens its frame, not the clear
+  view. (The plan had the lanes at 0.82 of it: at 0.88 the thresher, which keeps out in the blue, still swims deeper than the
+  Galapagos shark, at the 0.58 haze and at 0.70, and the haze is no nearer.)
 - **At the sides**, where there is no haze, its lanes reach `CLEAR_VIEW.sides` (0.9) of the frame.
 - **Lanes** reach `LANE.edge` (0.88) of it, by angle round the island; a pull straight in grows from there (from `CLEAR_VIEW.pull`,
   0.8, at the least), firmer at its edge and past it.
 - **Giving way.** Where the water a body fits in leaves it less than `CLEAR_VIEW.need` (0.35 units) of lane inside the oval (the
   biggest bodies on the Coral Reef's first levels, whose deep water starts near the oval's edge), the oval gives way for that body
-  there, as far out as it needs and no farther than its lane went before (`LANE.frameEdge`, 0.92 of the frame): still an oval, and
-  its pull begins where its lane ends. Passing another, the outer of the two may swing out that far for the pass (`wide`).
-- **In the explorer** (`frameZ`) it is the frame's own oval: no haze to keep out of.
+  there, as far out as it needs and no farther than its lane went before (`LANE.frameEdge`, 0.92 of the frame), nor up or down the
+  view into the haze: a band where the haze would take `CLEAR_VIEW.cap` (0.06) more than its start, its lane `CLEAR_VIEW.short` (0.03
+  of the clear view's height) short of it, and the pull back in firm there whatever its lane. The band is up and down the view only,
+  the haze's own shape: an oval cap also cut the corners, which have no haze, squeezed the whale shark against its shallows and split
+  a hammerhead pair. Passing another, the outer of the two may swing out as far as a body may give way, for the pass (`wide`).
+- **The frame** is the level's own whatever the haze (`worldFor`), centred with the clear view (`World.cz`): only the last resort,
+  what the motion reports (`ocean.world`) and every hold is judged in. Each animal's own frame (where a follower keeps its place and
+  turns back, and a lane gives way) is never lower than its clear view: with the haze from 0.70 the clear view reaches past the
+  level's frame up and down the view (4.90 against 4.73 at level 1), and a hammerhead pair split apart when a follower's place was
+  clamped inside a frame its leader's lane reached past. The tuna school's is the level's frame widened as its water asks, about the
+  island's middle as on base (centred with the animals', a split of the school left its tap target off its middle more often than
+  tuna-school.test allows, on the merge with look-pass). With the haze from 0.70 its middle is never in the haze (3 seeds × 300 s with
+  the demo log's animals; at most 0.67 of the view's half-height from its middle at levels 1 and 5, 0.65 on base). With the haze from
+  0.58 it is in the far haze 17% of the time at level 5 (10% on base) and the near haze 0.5% (9%).
+- **In the explorer** (`frameZ`) it is the frame's own oval: no haze to keep out of, no band. Several islands in one ocean (`world`,
+  until the explorer passes `frameZ`) keep the frame and view centred on the island, as the explorer's camera is.
 
-Measured with the review simulation of the demo log's Home (haze from 0.70): the animals' own haze is above 10% for under 1% of
-their visible time on every arc at levels 1 and 5 (up to 24% before), at 60 and 30 steps a second. On the near arc the time within 0.07
-of the frame drops from 56% to 30–32% at level 1 and from 33% to 4–5% at level 5, and the time heading along it from 45% to 26–29%
-and from 28% to 3–4%. What is left is the biggest bodies (whale shark, oceanic whitetip, mantas), whose deep water on the Coral Reef's
-first levels starts near the clear view's edge, so it gives way for them: they still spend a fifth to a half of their time near the
-edge of their (wider) ocean, out of the haze. (With the haze from 0.58, the frame is the clear view's limit, and the near arc's
-animals take more than a tenth of haze 40% of their visible time at level 1, 73% before.)
+Measured with the review simulation (`sim2.ts`), haze from 0.70, 300 s, at 60 and 30 steps a second, three lineups on the Coral Reef:
+the six big bodies from the start (reef manta, whitetip reef shark, whale shark, oceanic whitetip, grey reef shark, green turtle), a
+second (manta, reef fish, whale shark, garibaldi, green turtle), and the demo log's Home with its turns (the manta and the whitetip
+reef shark join late in it, at 236 s and 271 s, so their shares are of a minute or less).
+
+*Time seen in its own haze above 10% (of the time seen), by side.* At most 3.5% on any side, lineup, level and cadence: the near side
+at level 1 was 11–12% on base, 22% with the second lineup, 3.4% in the demo, and 17.5% with the clear view as first made (the oval
+as tall as a body's widened ocean, its give-way reaching 0.92 of a frame grown with the haze). A jest regression (`marine-motion.test.ts`,
+the first lineup at level 1, 60 and 30 steps a second) holds it under 10%.
+
+*Time within 0.07 of the level's frame, per species (base → now; 60 / 30 steps a second where they differ).*
+
+| Species | Six big, L1 | Six big, L5 | Second, L1 | Second, L5 | Demo, L1 | Demo, L5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| reef manta | 79% → 76 / 70% | 63 / 65% → 56% | 77% → 76% | 70% → 58% | 71 / 78% → 66% | 68% → 74 / 85% |
+| whale shark | 79% → 51 / 47% | 67 / 66% → 25 / 30% | 71% → 54% | 63% → 33% | 63% → 42% | 52% → 33 / 31% |
+| oceanic whitetip | 68% → 39 / 41% | 62% → 56% | | | 64% → 50% | 62% → 44% |
+| green turtle | 61% → 62 / 61% | 62% → 52% | 59% → 52% | 62% → 69 / 68% | | |
+| whitetip reef shark | 33% → 24 / 23% | 23 / 24% → 18 / 17% | | | 44 / 37% → 87 / 93% | 0% → 0% |
+| grey reef shark | 32% → 40 / 37% | 36 / 37% → 37 / 39% | | | 25 / 26% → 26% | 35 / 34% → 20 / 24% |
+
+Heading along the frame on the near side, level 1: 61–62% → 53–55% (six big), 62% → 45% (second), 46% → 39% (demo); level 5,
+54–55% → 27%, 46% → 29% and 28% → 12–14%. With the haze from 0.70 the clear view reaches past the level's frame up and down the
+view (its lanes, at 0.88 of it, are at 0.91 of the frame there), so on the far and near sides "within 0.07 of the frame" partly
+measures a body using the clear water the later haze leaves: the grey reef shark's rise at level 1 and the green turtle's with the
+second lineup at level 5 are that, out of the haze. The plan's targets (each species within 0.07 of the frame under 15% of the time,
+along the frame under 15% per side) are not met, and at the Coral Reef's first level they cannot be while the animals keep to their
+water: even the nearest lane a body may take (its island clearance and 0.2 out from the water it fits in) lies past 0.93 of the frame
+for 58% of the way round for the manta (73% of the near side), 42% for the green turtle, 32% for the whale shark, 28% for the
+whitetip reef shark and 21% for the oceanic whitetip (38%, 24%, 11%, 14% and 9% at level 5). The acceptance wants restating, against
+the time a body could be clear of the frame, or against the haze. A smaller `CLEAR_VIEW.need` (0.2) and wider sides (0.95) were
+tried: neither moved these shares beyond the runs' noise. The manta's and the whitetip reef shark's regressions in the demo lineup
+are of their first minute or less after joining (the manta at level 5 swims in against its way round and turns about once it has
+arrived, a smooth half turn of about 9 s); with them on the island from the start they are at or under base. What changed for the
+worse: the whale shark is near the edge of its water (its shallows) 17–18% of the time at level 1 (8% on base), and the big bodies
+turn at more than 0.7 of their top rate more often (11–24%, 6–15% on base), swinging round their oval rather than running straight
+along the frame.
 
 ## Stalls
 
@@ -197,6 +247,14 @@ or twice in the whole sweep (90 scenes of 180 s) and never turns one about, and 
 covers. The one 20-second window under 0.15 units they still find, a great white at the Mangroves, is a charge through the tuna
 school and back, 7 units swum.)
 
+With the haze from 0.70 and the clear view's band (after the review fixes), the same sweeps find no stalls at 60, 30 and 20 steps a
+second (at 20, the great white's charge at the Mangroves again), and the watchdog steers one animal for deeper water once in the
+whole sweep at 60, never at 30 or 20, and turns none about. The sweep's time within 0.07 of the frame is highest for the wobbegong
+(51%; 60% on base), the leatherback (41–42%; 63%), the humpback (40%; 62%), the southern stingray (33%), the nurse shark (30%; 45%),
+the mantas (20–29%; 31–35%), the goliath grouper (28%; 42%) and the mola (22–23%; 40%): the plan's 20% is not met for them, for the
+reason in "The clear view" (their water lies near the frame), and the wobbegong is a bottom-dweller lying on its reef there for long
+spells.
+
 ## The pose
 
 `pose.speed` and `pose.pace` are what the animal really covers over the ground each step, after the land, its water and its frame
@@ -217,9 +275,14 @@ turn it is setting itself to make (-0.8 to 0.8 rad). Both are the same at 20 and
   `EMERGE_SECONDS` (3), instead of swimming in in plain sight.
 - `focus`: where the camera looks along z when there is no `view` (the card's, `CARD_FOCUS_Z`).
 
-A body's water is the same whatever the frame (`marine-view.test.ts`). With the explorer's frame at the Coral Reef's first level,
-its animals spend 10–12% of their visible time on the frame's straight top and bottom edges (30–31% before) and 28–38% in its outer
-tenth (51–68% before): the biggest bodies' deep water lies near the frame's edge there, and more so at the last level's island.
+A body's water is the same whatever the frame (`marine-view.test.ts`, each motion made from fresh modules so neither finds the
+other's water cached). With the explorer's frame (the last level's height) at the Coral Reef's first level, its animals spend 11%
+(the big bodies) and 12% (the reef's) of their visible time on the frame's straight top and bottom edges (30–31% before) and 38% and
+29% in its outer tenth (68% and 51% before), at 60 and 30 steps a second. That is short of the plan's 10% and 25%: the deep water the
+big bodies and the reef's rays and turtles keep to lies near the frame's sides and corners at the first level (the spotted eagle ray
+26% and 59%, the reef manta 20% and 58%). Holding a body's give-way to the oval itself in the explorer brought it only to 8% and 12%,
+35% and 26%, so it is not done; the test holds them under 13% and 40%, so wave 2 starts from what is measured. The explorer's own
+camera (explorer-lands-on-life) is where to look again.
 
 ## Depth
 
@@ -815,6 +878,7 @@ start above their bands.
 | More depth separation | raise the 0.16 / −0.1 lift in `steer()` | Keep it small, so depth stays a last resort |
 | Lanes nearer the middle of each range, or spread wider | `LANE.least` / `LANE.most` (shares of the range), `LANE.drift` | `LANE.edge` is how far out in the clear view a lane may run (0.88 of it) |
 | Animals farther from the top and bottom haze | lower `CLEAR_VIEW.past`, or `LANE.edge` | It follows `OCEAN.edgeFade.start`; the biggest bodies give way where their water needs (`CLEAR_VIEW.need`) |
+| The biggest bodies giving way less far toward the haze | lower `CLEAR_VIEW.cap`, or raise `CLEAR_VIEW.short` | A band up and down the view only: the corners and sides have no haze. Below about 0.04 the Coral Reef's manta and whale shark are squeezed against their shallows |
 | The island higher or lower on the card | `CARD_FOCUS_Z` (0.3–0.7) | Re-check the far and near bands with the framing script, and re-make the starter picture |
 | A stalled animal freed sooner or later | `STALL.window`, `ratio`, `push`, `long` | Steps of a fixed length: the same at any cadence |
 | Leaning into turns | `BANK.floor`, `floorTurn`, `lead`, `BANK_SLEW` | A species' `bankMax` still caps it |
@@ -841,8 +905,10 @@ shows:
 
 - each species' clearance line (cyan), and for leapers the nearest a leap may come to
   the island (magenta);
-- the frame at the current level (white), easing as the ocean grows, and the camera's
-  view on the water (light blue), which widens with it;
+- the frame at the current level (white), easing as the ocean grows, about the middle
+  of the card's view of the swimming; the clear view's oval and the band up and down the
+  view a lane gives way to, short of the haze (mint); and the camera's view on the water
+  (light blue), which widens with it;
 - for each animal, its footprint (white), desired direction (yellow), animal
   avoidance (red) and island avoidance (green);
 - for each group, its center and the ring its members swim within (lilac), and each
@@ -876,7 +942,10 @@ while nobody is leaving; a leaver is checked against the view each step until it
 The clear view, the stall watchdog, sliding along the edge of the water, the honest pose and the banking spring cost nothing
 measurable: the demo log's Home (its lineup, the tuna school and its turns, 300 s), interleaved with the version before (the median
 of five bests of three runs), takes 138 µs a sixtieth of a second at level 1 against 137, and 102 against 103 at level 5 (80
-against 79, and 58 against 59, at 30 steps a second). Two lookups of the frame each step gave way to cheaper ones of the oval.
+against 79, and 58 against 59, at 30 steps a second). Two lookups of the frame each step gave way to cheaper ones of the oval. The review's fixes (the
+haze band, each animal's frame no lower than its clear view, a charge sliding toward the school) add a few operations per animal and
+step: interleaved with base and the version before them (best of three runs of 300 s, twice, at 60 steps a second, on a machine
+running other tests), 118–119 µs at level 1 against 111–114 on base and 110–114 before, and 92–100 against 93–94 and 94–95 at level 5.
 
 The reef's simulation costs about 2–3 µs per step for an octopus or a cuttlefish and 1 µs for a
 moray (Node), plus the open water's animals as visitors; its rocks are found once per level and
@@ -933,6 +1002,8 @@ The tests cover:
   the same whatever the frame (`marine-view.test.ts`);
 - the card's framing (`card-framing.test.ts`) and the explorer's options (`marine-view.test.ts`: its taller frame, arrivals against
   its own view, rising into view where nowhere is out of sight);
+- the biggest bodies out of the card's haze: on the Coral Reef at level 1, with the haze from 0.70, the six big bodies spend under a
+  tenth of the time they are seen in their own haze on every side, at 60 and 30 steps a second;
 - a great white passing a whale shark;
 - nimbler animals making more room;
 - the preview pair never meeting at the same depth;
@@ -978,8 +1049,9 @@ touching the open water's programs.
 ## Known limitations
 
 - On the Coral Reef's first levels the biggest bodies' deep water starts near the clear view's edge, so the view gives way for them
-  there and they spend 20–40% of their time near the edge of their ocean (which shelf-water.ts widens by up to 15% for them). The
-  tuna school keeps to the frame as it was, centred on the island.
+  there (never into the haze) and they spend a quarter to three quarters of their time within 0.07 of the frame: for the reef manta
+  at level 1, even its nearest lane lies past 0.93 of the frame for 58% of the way round ("The clear view"). The plan's per-species
+  frame target cannot be met there without taking them over their shallows; it wants restating.
 - After a charge through the tuna school a great white may swing round in one loop before it goes on round.
 
 - With six to eight large animals, the water ring (about 2.5 units wide on the
