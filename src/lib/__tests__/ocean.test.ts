@@ -1,4 +1,6 @@
 import { expect, test } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { hazeAt, OCEAN, seabedProfile, shelfStretch, waterAbsorption, waveOffset, waveSlope, waveSlopeTerms, waveTerms, type OceanConfig } from '../ocean';
 
 const layers = Object.entries(OCEAN.waves);
@@ -156,8 +158,13 @@ const lch = (hex: string) => {
 test('the reef’s crest is one warm family of rock and coral, not a rainbow', () => {
   const { rock, ochre, rose, sage } = OCEAN.reefCrest.coral;
   const all = [...rock, ochre, rose, sage].map(lch);
-  // No more colours than the old mottle had (the shader mixes each in once).
-  expect(all.length).toBeLessThanOrEqual(6);
+  // It costs no more than the old mottle did: the seabed's shader (oceanCoral, read from its source, as three.js is kept out of Jest) reads
+  // at most three noises a crest pixel for it (the old one read four), and mixes in each colour once.
+  const source = readFileSync(join(process.cwd(), 'src/components/home/three/ocean-mesh.ts'), 'utf8');
+  const coral = /\nvec3 oceanCoral\(vec2 p\) \{[\s\S]*?\n\}/.exec(source)?.[0] ?? '';
+  expect(coral).not.toBe('');
+  expect(coral.match(/oceanNoise\(/g)?.length).toBeLessThanOrEqual(3);
+  for (const name of ['rock[0]', 'rock[1]', 'ochre', 'rose', 'sage']) expect(coral.split(`OCEAN.reefCrest.coral.${name}`).length - 1).toBe(1);
   for (const { c, h } of all) {
     // Warm: from coral rose round through ochre to sage and olive, never violet, blue or a cool green.
     expect(h).toBeGreaterThan(25);
