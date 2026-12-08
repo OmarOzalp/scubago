@@ -2746,6 +2746,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     get level() { return current; },
     /** The ocean area animals keep to right now, easing to a new level's (half-sizes in units), and extra roaming room. */
     ocean,
+    /**
+     * The clear view they keep to now (CLEAR_VIEW), for a body of the usual ocean: its half-sizes across (`x`) and up and down the view
+     * (`z`) about its middle (`cz`), and how far up or down the view from there a body may give way to (`band`: Infinity without a haze).
+     */
+    get clearView() { return { x: ocean.world.x * (options.frameZ ? 1 : CLEAR_VIEW.sides / LANE.edge), z: clear.z, cz: clear.cz, band: capAt * clear.z }; },
     /** Recent splashes where a leap broke the surface (times on the scene clock). */
     splashes,
     /** Seconds simulated so far: the school's clock, which the dive cycle follows too. */
