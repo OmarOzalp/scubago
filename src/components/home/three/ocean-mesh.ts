@@ -697,10 +697,17 @@ void main() {
   // depth up it, by as much as the crest wanders, which drew pale and dark streaks down it. So the wall fades evenly into the blue as it falls.
   // (level: 1 on the crest's top and the gentle slopes, 0 on the wall; cliff: 1 on a facet as steep as the reef's wall, to 1.2 under. Away
   // from the reef only the sides of a few small islets round the explorer's other islands are that steep, and read a touch lighter by it.)
-  float trueDepth = max(0.0, uOceanSurface - vWorld.y);
-  float level = smoothstep(.35, .75, n.y), cliff = (1.0 - smoothstep(.2, .4, n.y)) * (1.0 - smoothstep(1.2, 1.6, trueDepth));
-  depthAt.x = mix(mix(max(depthAt.x, trueDepth), trueDepth, cliff), depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3), level);
-  depthAt.y = mix(depthAt.y, trueDepth, cliff);
+  // (wallClear: how much of the coral's clear share a facet keeps, OCEAN.reefCrest.clear, below. A gentle facet, most of the picture, skips
+  // the steep ones' work: level 1, cliff 0 and wallClear 1 there.)
+  float trueDepth = max(0.0, uOceanSurface - vWorld.y), sunk = depthAt.x + 8.0 * max(0.0, trueDepth - depthAt.x - .3);
+  float level = 1.0, wallClear = 1.0;
+  if (n.y < .75) {
+    level = smoothstep(.35, .75, n.y);
+    float cliff = (1.0 - smoothstep(.2, .4, n.y)) * (1.0 - smoothstep(1.2, 1.6, trueDepth));
+    depthAt.x = mix(mix(max(depthAt.x, trueDepth), trueDepth, cliff), sunk, level);
+    depthAt.y = mix(depthAt.y, trueDepth, cliff);
+    wallClear = 1.0 - (1.0 - level) * smoothstep(.2, .6, trueDepth);
+  } else depthAt.x = sunk;
   OceanWater water = oceanWaterAt(vWorld.xz);
   // Wet sand at the waterline brightens to clean sand under the shallows, broken by seagrass.
   vec3 sand = mix(water.sandWet, water.sandShallow, smoothstep(-.02, .18, depthAt.y));
@@ -719,7 +726,7 @@ void main() {
   // The deeper the seabed, the more it disappears into the water color.
   // (the crest's coral stands proud of the bottom, just under the surface: less of the water over it, OCEAN.reefCrest.clear; but down the
   // wall it takes the water's colour as the sand does once it is a little under, so the wall fades evenly into the blue)
-  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef * (1.0 - (1.0 - level) * smoothstep(.2, .6, trueDepth)));
+  float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef * wallClear);
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
