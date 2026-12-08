@@ -1030,6 +1030,18 @@ haze band, each animal's frame no lower than its clear view, a charge sliding to
 step: interleaved with base and the version before them (best of three runs of 300 s, twice, at 60 steps a second, on a machine
 running other tests), 118–119 µs at level 1 against 111–114 on base and 110–114 before, and 92–100 against 93–94 and 94–95 at level 5.
 
+Keeping every animal in sight (see [Dives, deep passes and breaths](#dives-deep-passes-and-breaths)) costs on both sides. The
+simulation: the demo log's Home (as above, best of three runs of 300 s, interleaved) takes about 160 µs a step at level 1 against
+113–125 before, and 124 against 103–104 at level 5, because every animal now counts for the others all the time (half of them
+used to be out of the lanes, faded) and a pass's reach and holds are looked after; each animal's dive and presence are worked out
+once a step for all that ask. The renderer (the software renderer at 390 × 844, quality governor off, alternating with fb227db
+and wave 1's merge, two runs each): Home draws about as much (28 draw calls and 88k triangles in a sampled frame, against 31 and
+84k, and 27–29 and 84–92k) but its frames take longer, a mean of 62.5–64.6 ms against 55.4–57.1 (fb227db) and 56.3–59.6 (wave 1),
+which tips the median over a pacing step: 66.4–66.5 ms against 50.4–52.2 and 51.2–56.7. Two or three more animals are drawn at a
+time, all of them fully. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a median of
+151.8–163.6 ms against 153.1–166.0, and 178.6–182.2 on fb227db) with as many triangles (291–294k against 298–303k, and 287–295k).
+The breaths' rings share the leaps' two instanced draws, drawn only while one is on the water.
+
 The reef's simulation costs about 2–3 µs per step for an octopus or a cuttlefish and 1 µs for a
 moray (Node), plus the open water's animals as visitors; its rocks are found once per level and
 count. Each reef animal is one skinned draw call (1,320–1,820 triangles), and the rocks are one
