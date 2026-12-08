@@ -510,15 +510,17 @@ water some 28 units round), so the cast has to keep apart where it is drawn rath
 
 - **Spread round the island** (`SPACING`, in steer(), on Home's card). Every group's leader going the same way round as others
   eases its pace toward the middle of the free water between the one ahead of it and the one behind (nose to tail along the way
-  round, a group's tail its last follower's): up to 40% slower, or up to 25% quicker but never past the top of its own cruising
+  round, a group's tail its last follower's): up to 39% slower, or up to 25% quicker but never past the top of its own cruising
   pace (its swing and surge), in full where the free water on one side is one and a half times the other's, eased over half a
   second. Those going the other way round pass through quickly and are left out, and everyone keeps the pace they have while a
   leap is under way (its room was judged with them going on as they were). Without it the cast bunched on one side of the ring,
   the empty arc a median of 113–134° with everyone in sight; with it, 88–92°. Weaker spacing was measured and does not do it: at
   15% either way, four species bunched within a body length 21–24% of the time at level 1 (13–14% at level 5), against 0.3–4%
   now (three seeds). Its strength was chosen against the tests that pin how the swimming looks as well (the grey reef shark's
-  lean, the dolphins' leaps clear of every other body, their leaps on a busy surface): these are single runs, and settings a
-  little either side failed one of them by a hair. The explorer's islands keep their own pace (see
+  lean, the dolphins' leaps clear of every other body, their leaps on a busy surface, the tuna school's tap target stretched by
+  the great white's charges): these are single runs, and settings a little either side failed one of them by a hair. At 40%
+  slower the great white met the school half as often as on wave 1 (1.25 charges into a panic in four minutes over 16 seeds,
+  against 2.06; one of the tuna test's two seeds then never stretched the school); at 39% it is 2.00, every seed stretching it. The explorer's islands keep their own pace (see
   [Where a pass is drawn](#dives-deep-passes-and-breaths)). On the breathers' Home (a pod of dolphins, three turtles, a manta, a
   grey reef shark, a whale shark and a humpback) four species never bunch, at level 1 or 5 (0423ec4: 0.2% and 0%).
 - **Part in depth where they cross** (`PART`, `part`). As two groups' animals' footprints, where each is drawn, come within 0.6

@@ -720,7 +720,7 @@ const UNDER_CLEAR = .35;
  * (With every animal in sight through its deep passes, the cast on the card is about twice what the dives left in sight:
  * docs/marine-navigation.md, "The cast on the card".)
  */
-const SPACING = { faster: .25, slower: .4, full: 1.5, ease: .5 };
+const SPACING = { faster: .25, slower: .39, full: 1.5, ease: .5 };
 /**
  * Crossing another group's animal on screen (`part`): from `near` units apart (their footprints, as drawn) the higher of the two rises up to
  * `up` and the lower sinks up to `down`, so that one is drawn passing over the other, never through it at its depth.
