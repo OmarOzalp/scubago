@@ -5,6 +5,7 @@ import { groupSizes, GROUP_STYLES } from '../marine-groups';
 import { createMarineMotion, MOVEMENT } from '../marine-motion';
 import { createSwimRig, CRUISE } from '../marine-rigs';
 import { OCEAN } from '../ocean';
+import { DIVE_CYCLE } from '../ocean-depth';
 import { marineModelFor, type MarineModel } from '../swimming';
 import { waterEdge } from '../../test-support/water-edge';
 
@@ -78,7 +79,8 @@ test('the iguana and the angelfish keep to the shore, the iguana up at the surfa
   expect(iguana.distance).toBeLessThan(waterEdge('marine-iguana', 'volcanic', 3) + 1.1);
   expect(angelfish.distance).toBeLessThan(waterEdge('king-angelfish', 'volcanic', 3) + 1.1);
   expect(iguana.near).toBeGreaterThan(.5);
-  expect(iguana.breaths).toBeGreaterThanOrEqual(5);
+  // (it comes back up to the surface after each of its dives, one a dive cycle, and is up at the start)
+  expect(iguana.breaths).toBeGreaterThanOrEqual(Math.floor(6000 * .05 / DIVE_CYCLE) + 1);
   expect(thresher.distance).toBeGreaterThan(iguana.distance + .5);
   expect(thresher.depth).toBeLessThan(galapagos.depth);
 });
