@@ -32,9 +32,10 @@ export const AMBIENT = {
    * The Coral Reef's bait balls, out over the drop-off where the open-water animals swim by (its coral heads' clouds are in the lagoon,
    * which they never enter): toward each of `angles` (degrees round the island; Home's card shows the first, the explorer both) as far out
    * as the frame the animals keep to measures `edge` (steering.ts frame), `below` their cruising depth (SWIM_LEVEL). There a shark, the
-   * whale shark or a manta goes through one about twice a minute (docs/ambient-life.md).
+   * whale shark or a manta goes through one about twice a minute (docs/ambient-life.md). On Home's card a bait ball has `share` times a
+   * lagoon cloud's share of its fish: out over the blue, where it is seen scattering, a ring of a dozen reads as a school.
    */
-  bait: { angles: [0, 200] as const, edge: .82, below: .15 },
+  bait: { angles: [0, 200] as const, edge: .82, below: .15, share: 2 },
   /** How far below the surface the highest fish swims, and above the bottom (or the coral head's top) the lowest. */
   below: .06, above: .04,
   /** How far a fish banks into its turn (rad): seen from above, its flank shows. */
@@ -87,10 +88,10 @@ export function ambientView(zoom: number, count: number, out = { shown: 0, near:
 
 /**
  * A cloud: its middle (island frame, world units), how far round it its fish keep (the coral head's own radius), what it is over (`floor`:
- * the coral head's top, the hull, or the bottom; scattering never takes a fish nearer it than AMBIENT.above), and its colour (an index
- * into the palette).
+ * the coral head's top, the hull, or the bottom; scattering never takes a fish nearer it than AMBIENT.above), whether it is one of the
+ * Coral Reef's bait balls (AMBIENT.bait), and its colour (an index into the palette).
  */
-export type AmbientCloud = { x: number; y: number; z: number; inner: number; floor: number; palette: number };
+export type AmbientCloud = { x: number; y: number; z: number; inner: number; floor: number; bait?: boolean; palette: number };
 /**
  * A fish: its rank (Home shows the first AMBIENT.home.fish; the explorer the rest as it zooms in), its cloud, how far from the
  * cloud's middle it mills (`radius`) and how high above it (`rise`), where in its circuit it starts (`phase`, rad) and how fast it goes
@@ -119,7 +120,7 @@ function baitBall(level: number, angle: number, polygons: Float32Array[]): Omit<
     let lo = 0, hi = 2 * Math.hypot(world.x, world.z);
     for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (frame(ux * mid, uz * mid, world).edge < AMBIENT.bait.edge) lo = mid; else hi = mid; }
     const x = ux * lo, z = uz * lo, floor = bottomAt(polygons, x, z);
-    if (floor < y - .5) return { x, z, y, inner: .05, floor };
+    if (floor < y - .5) return { x, z, y, inner: .05, floor, bait: true };
   }
   return null;
 }
@@ -174,17 +175,18 @@ function cloudsFor(shape: IslandShape, level: number): Omit<AmbientCloud, 'palet
 }
 
 /**
- * An island's fish (`count` of them: ambientPopulation), in clouds: the first AMBIENT.home.fish in the first few clouds (Home's), the
- * rest spread over every cloud, those first included. Most of a cloud is one colour, a few of another.
+ * An island's fish (`count` of them: ambientPopulation), in clouds: the first AMBIENT.home.fish in the first few clouds (Home's; a bait
+ * ball takes AMBIENT.bait.share turns of them), the rest spread over every cloud, those first included. Most of a cloud is one colour, a
+ * few of another.
  */
 export function ambientShoal(habitat: Habitat, level: number, count: number): AmbientShoal {
   const shape = shapeFor(habitat), palette = AMBIENT_PALETTES[shape];
   const places = cloudsFor(shape, level);
   const clouds = places.map((p, i) => ({ ...p, palette: i % palette.length }));
-  const homeClouds = Math.min(clouds.length, AMBIENT.home.clouds);
+  const turns = clouds.slice(0, AMBIENT.home.clouds).flatMap((c, i) => Array.from({ length: c.bait ? AMBIENT.bait.share : 1 }, () => i));
   const fish: AmbientFish[] = [];
   for (let rank = 0; rank < count && clouds.length; rank++) {
-    const cloud = rank < AMBIENT.home.fish ? rank % homeClouds : (rank - AMBIENT.home.fish) % clouds.length;
+    const cloud = rank < AMBIENT.home.fish ? turns[rank % turns.length] : (rank - AMBIENT.home.fish) % clouds.length;
     const c = clouds[cloud], v = (n: number) => variation(rank, n);
     // A tight mill round the cloud's middle, all of a cloud mostly one way round.
     const way = v(4) < .85 ? (cloud % 2 ? 1 : -1) : (cloud % 2 ? -1 : 1);

@@ -69,7 +69,8 @@ test("Home's fish gather in 4 tight clouds: three over the reef's biggest coral 
     expect(clouds).toHaveLength(AMBIENT.home.clouds);
     // Three round the lagoon's biggest heads.
     const big = [...coralHeads(level)].filter((h) => !h.crest).sort((a, b) => b.radius - a.radius).slice(0, 10);
-    const [bait, ...lagoon] = [...clouds].sort((a, b) => shoal.clouds[a].y - shoal.clouds[b].y);
+    const [bait, ...lagoon] = [...clouds].sort((a, b) => Number(!!shoal.clouds[b].bait) - Number(!!shoal.clouds[a].bait));
+    expect(lagoon.map((c) => shoal.clouds[c].bait)).toEqual([undefined, undefined, undefined]);
     for (const c of lagoon) expect(big.some((h) => h.x === shoal.clouds[c].x && h.z === shoal.clouds[c].z)).toBe(true);
     // The bait ball: off the island's side (toward AMBIENT.bait.angles[0]), as far out as the animals' frame measures AMBIENT.bait.edge, at
     // their cruising depth, over the deep.
@@ -78,8 +79,11 @@ test("Home's fish gather in 4 tight clouds: three over the reef's biggest coral 
     expect(Math.abs(Math.atan2(ball.z, ball.x) * 180 / Math.PI - AMBIENT.bait.angles[0])).toBeLessThanOrEqual(30);
     expect(ball.y).toBeCloseTo(SWIM_LEVEL - AMBIENT.bait.below, 6);
     expect(ball.floor).toBeLessThan(ball.y - .5);
+    // A ring of a dozen out over the blue (twice a lagoon cloud's share), six round each head.
+    expect(home.filter((f) => f.cloud === bait)).toHaveLength(12);
+    for (const c of lagoon) expect(home.filter((f) => f.cloud === c)).toHaveLength(6);
     // The explorer has the other too.
-    expect(shoal.clouds.filter((c) => c.y < SWIM_LEVEL)).toHaveLength(AMBIENT.bait.angles.length);
+    expect(shoal.clouds.filter((c) => c.bait)).toHaveLength(AMBIENT.bait.angles.length);
     const at = { x: 0, y: 0, z: 0, hx: 0, hz: 0 };
     for (const f of home) {
       const c = shoal.clouds[f.cloud];
@@ -183,7 +187,7 @@ test("the fish scatter only for the animals swimming through the water, and neve
         if (at.y + push.y < c.floor + AMBIENT.above - 1e-9) below++;
         if (push.x !== alone.x || push.y !== alone.y || push.z !== alone.z) unlike++;
         if (Math.hypot(reefOnly.x, reefOnly.z) > .1) nearDwellers++;
-        if (c.y < SWIM_LEVEL && Math.hypot(push.x, push.y, push.z) > .1) scattered = true;
+        if (c.bait && Math.hypot(push.x, push.y, push.z) > .1) scattered = true;
       }
       if (scattered && !wasScattered) baitScatters++;
       wasScattered = scattered;
