@@ -160,9 +160,12 @@ What the animals keep to is a soft oval (`CLEAR_VIEW`, `clear` and `ovalEdge` in
 - **In the explorer** (`frameZ`) it is the frame's own oval: no haze to keep out of.
 
 Measured with the review simulation of the demo log's Home (haze from 0.70): the animals' own haze is above 10% for under 1% of
-their visible time on every arc at levels 1 and 5, and the near arc's frame riding drops from 56% to 27% (level 1) and from 32% to
-3% (level 5). The biggest bodies (whale shark, oceanic whitetip, mantas) still spend 20–40% of their time near the edge of their
-(wider) ocean.
+their visible time on every arc at levels 1 and 5 (up to 24% before), at 60 and 30 steps a second. On the near arc the time within 0.07
+of the frame drops from 56% to 30–32% at level 1 and from 33% to 4–5% at level 5, and the time heading along it from 45% to 26–29%
+and from 28% to 3–4%. What is left is the biggest bodies (whale shark, oceanic whitetip, mantas), whose deep water on the Coral Reef's
+first levels starts near the clear view's edge, so it gives way for them: they still spend a fifth to a half of their time near the
+edge of their (wider) ocean, out of the haze. (With the haze from 0.58, the frame is the clear view's limit, and the near arc's
+animals take more than a tenth of haze 40% of their visible time at level 1, 73% before.)
 
 ## Stalls
 
@@ -188,14 +191,18 @@ An animal never beats its tail in place against nothing:
   before they had moved on.
 
 `lanes.ts` (48 scenes each for the reef fish, the garibaldi and the southern stingray) and `stucksweep.ts` (every island at levels 1
-and 5) find no stalls at 60, 30 and 20 steps a second (9 stalled scenes before); the watchdog fires a handful of times in the whole
-sweep.
+and 5) find no stalls at 60, 30 and 20 steps a second (9 stalled scenes before); the watchdog steers an animal for deeper water once
+or twice in the whole sweep (90 scenes of 180 s) and never turns one about, and never fires in the standard scenes of
+`marine-motion.test.ts`. (They judge a stall against the pace the animal swims at, `inspect().speed`: its pose's pace is now what it
+covers. The one 20-second window under 0.15 units they still find, a great white at the Mangroves, is a charge through the tuna
+school and back, 7 units swum.)
 
 ## The pose
 
 `pose.speed` and `pose.pace` are what the animal really covers over the ground each step, after the land, its water and its frame
 have had their say (`travel`, smoothed over a fifth of a second), not the pace it was asked to swim at: held at the edge of its water,
-it slows its stroke. A free cruiser's pace is its swimming pace to within 0.05. Two fields for the rigs, interpolated like the rest:
+it slows its stroke. A free cruiser's pace is its swimming pace to within 0.05; held against a wall of shallows across its way, an
+animal's pace is under 0.25 whenever what it covers has been under a tenth of its swimming pace for a second. Two fields for the rigs, interpolated like the rest:
 `thrust`, how hard it is speeding up or easing off toward the pace it aims for (a share of its cruise, -1 to 2), and `intent`, the
 turn it is setting itself to make (-0.8 to 0.8 rad). Both are the same at 20 and 60 fps and at 30 steps a second.
 
@@ -210,7 +217,9 @@ turn it is setting itself to make (-0.8 to 0.8 rad). Both are the same at 20 and
   `EMERGE_SECONDS` (3), instead of swimming in in plain sight.
 - `focus`: where the camera looks along z when there is no `view` (the card's, `CARD_FOCUS_Z`).
 
-A body's water is the same whatever the frame (`marine-view.test.ts`).
+A body's water is the same whatever the frame (`marine-view.test.ts`). With the explorer's frame at the Coral Reef's first level,
+its animals spend 10–12% of their visible time on the frame's straight top and bottom edges (30–31% before) and 28–38% in its outer
+tenth (51–68% before): the biggest bodies' deep water lies near the frame's edge there, and more so at the last level's island.
 
 ## Depth
 
@@ -863,6 +872,11 @@ Going round the island costs no more than the old wandering did: measured in Nod
 scene with the tuna school takes 175 µs a step against 214 before, and the four together 639 µs against 652 (one group-heavy
 scene a little more, 153 against 134: its followers meet more of the others as everyone circles). Taking turns costs nothing
 while nobody is leaving; a leaver is checked against the view each step until it is gone.
+
+The clear view, the stall watchdog, sliding along the edge of the water, the honest pose and the banking spring cost nothing
+measurable: the demo log's Home (its lineup, the tuna school and its turns, 300 s), interleaved with the version before (the median
+of five bests of three runs), takes 138 µs a sixtieth of a second at level 1 against 137, and 102 against 103 at level 5 (80
+against 79, and 58 against 59, at 30 steps a second). Two lookups of the frame each step gave way to cheaper ones of the oval.
 
 The reef's simulation costs about 2–3 µs per step for an octopus or a cuttlefish and 1 µs for a
 moray (Node), plus the open water's animals as visitors; its rocks are found once per level and
