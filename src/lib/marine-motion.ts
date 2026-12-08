@@ -701,8 +701,26 @@ const PASS_SINK = PASS.depth * DIVE_DEPTH;
  * against the frame.
  */
 const REACH = { looks: 4, ahead: 3, ease: 1, fall: .5, crest: .5, every: 3, edge: .9, frame: .93 };
-/** How far (units) a body passing deep under another it overlaps on screen keeps below it (`holdUnder`). */
-const UNDER_CLEAR = .3;
+/**
+ * How far (units) a body passing deep under another it overlaps on screen keeps below it (`holdUnder`), and above one under it (`viewReach`):
+ * enough that the two are drawn one over the other, not through each other (crowding is judged at one depth within .3: docs/marine-navigation.md).
+ */
+const UNDER_CLEAR = .35;
+/**
+ * The cast spread round the island (steer()): every group's leader going the same way round as others eases its pace toward the middle of
+ * the water between the one ahead of it and the one behind it (the free water, nose to tail, along the way round), so that those going one
+ * way keep apart instead of bunching on one side of the ring and passing each other in clumps. It slows by `slower` of its pace at most, and
+ * quickens by `faster` at most but never past the top of its own cruising pace (Movement's swing and surge); either in full where the free
+ * water on one side is `full` times the other's. Eased over `ease` seconds or so: a body's change of pace, not a jerk. (With every animal in
+ * sight through its deep passes, the cast on the card is about twice what the dives left in sight: docs/marine-navigation.md, "The cast on
+ * the card".)
+ */
+const SPACING = { faster: .3, slower: .4, full: 1.5, ease: .5 };
+/**
+ * Crossing another group's animal on screen (`part`): from `near` units apart (their footprints, as drawn) the higher of the two rises up to
+ * `up` and the lower sinks up to `down`, so that one is drawn passing over the other, never through it at its depth.
+ */
+const PART = { near: .6, up: .2, down: .35 };
 /** The most a leap's run-up turns to line up (rad), and how much nimbler it turns while doing so. */
 const LEAP_TURN = .85, LINE_UP = 2;
 
@@ -863,6 +881,8 @@ type Animal = {
   travel: number; target: number;
   /** Slowing (0..1) and rise (units) while making room for another animal; the pace of one it waits behind; how involved it is with others (0..1). */
   brake: number; lift: number; follow: number; followSpeed: number; busy: number;
+  /** How much faster (or, negative, slower) it goes to keep its place in the cast round the island (-1..1: SPACING): leaders only. */
+  spacing: number;
   previous: { x: number; z: number; y: number; heading: number; bank: number; pitch: number; spin: number; travel: number; thrust: number; intent: number };
   /** How hard it is speeding up or easing off toward the pace it aims for, and the turn it sets itself to (its pose's `thrust` and `intent`), as of its last step. */
   thrust: number; intent: number;
@@ -1220,7 +1240,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * its outer tenth, REACH.edge, unless its swimming has it there already), and no farther out in the level's frame than REACH.frame of it
    * (unless its swimming has it there already). All judged from where it is drawn at its swimming height, not where a pass has it now (a
    * pass's reach then holds steady as it sinks). Looked at REACH.looks places along the way.
-   * Nor does it sink down into another animal it is over on screen: it stays FOLLOWER_CLEAR above any body under it there (its own group's
+   * Nor does it sink down into another animal it is over on screen: it stays UNDER_CLEAR above any body under it there (its own group's
    * aside, which dive one after another), so a pass is always under the others or over them, never through.
    */
   function viewReach(a: Animal) {
@@ -1241,7 +1261,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // (one drawn below it now: one it is already under, holdUnder keeps it under)
       if (o === a || o.group === a.group || o.y - o.sunk >= a.y - a.sunk || o.present < .1) continue;
       if (footprintGap(a.base, a.heading, o.base, o.heading, o.x - a.x, o.z + o.shift - under) > FOLLOWER_CLEAR) continue;
-      reach = Math.min(reach, Math.max(0, a.y - o.y + o.sunk - FOLLOWER_CLEAR));
+      reach = Math.min(reach, Math.max(0, a.y - o.y + o.sunk - UNDER_CLEAR));
     }
     return reach;
   }
@@ -1368,7 +1388,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const animal: Animal = {
       model: member.model, lane: member.lane, group, m, base, x, z, y, heading, speed: m.cruise, turn: 0, bank: m.tilt * direction, climb: 0, shift, allowance,
       direction, halfTurn: 0,
-      want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
+      want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0,
       vx: Math.sin(heading) * m.cruise, vz: Math.cos(heading) * m.cruise, swum: m.cruise, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: m.cruise, target: m.cruise,
       previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0, travel: m.cruise, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
       bankRate: 0, finned: isFinned(member.model),
@@ -1401,7 +1421,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const follower: Animal = {
         model: head.model, lane, group: head.group, m, base: m, x, z, y, heading: head.heading, speed: head.speed, turn: 0, bank: m.tilt * head.direction, climb: 0,
         shift: head.shift, allowance, direction: head.direction, halfTurn: 0,
-        want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0,
+        want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0,
         vx: head.vx, vz: head.vz, swum: head.swum, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: head.travel, target: head.speed,
         previous: { x, z, y, heading: head.heading, bank: m.tilt * head.direction, pitch: 0, spin: 0, travel: head.travel, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
         bankRate: 0, finned: head.finned,
@@ -2031,6 +2051,35 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     } else if (a.speed < a.m.cruise * 1.1 || hunt.since > 10) { hunt.phase = 'normal'; hunt.since = 0; }
   }
 
+  /**
+   * Its lift (units, added to its height) with what crossing another group's animal on screen asks of it (PART): the higher of the two
+   * rises and the lower sinks as their footprints, where each is drawn, come within PART.near of each other.
+   */
+  function part(a: Animal, lift: number) {
+    if (!settled(a) || a.leap) return lift;
+    const x = a.x, z = a.z + a.shift;
+    for (const o of everyone) {
+      if (o.group === a.group || o.present < .5) continue;
+      const qx = o.x - x, qz = o.z + o.shift - z, near = a.base.halfLength + o.base.halfLength + PART.near;
+      if (qx * qx + qz * qz > near * near) continue;
+      const w = smoothstep(PART.near, 0, footprintGap(a.base, a.heading, o.base, o.heading, qx, qz));
+      if (w <= 0) continue;
+      const higher = a.worldY > o.worldY + 1e-3 || (Math.abs(a.worldY - o.worldY) <= 1e-3 && a.lane > o.lane);
+      lift = higher ? Math.max(lift, PART.up * w) : Math.min(lift, -PART.down * w);
+    }
+    return lift;
+  }
+  /** Whether a leader keeps its place in the cast round the island (SPACING): swimming about as usual, not leaping, hunting or stalled. */
+  const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0;
+  /** How far behind a leader its group reaches (units): its own half length, or its last follower's tail. */
+  const tailOf = (a: Animal) => {
+    let tail = a.base.halfLength;
+    for (let k = 1; k < a.group.members.length; k++) {
+      const f = a.group.members[k];
+      tail = Math.max(tail, (f.place?.to[1] ?? 0) + f.base.halfLength);
+    }
+    return tail;
+  };
   /** Decide every animal's desired direction from one snapshot, so the result never depends on update order. */
   function steer() {
     for (const a of animals) if (a.hunt && settled(a)) stalk(a, a.hunt);
@@ -2126,6 +2175,26 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       }
       return i === first ? kept : -kept;
     };
+    // The cast spread round the island (SPACING): each leader going the same way round as others eases its pace toward the middle of the
+    // free water between the one ahead of it and the one behind it, nose to tail (a group's tail is its last follower's).
+    for (let i = 0; i < animals.length; i++) {
+      const a = animals[i], self = snapshot[i];
+      let want = 0;
+      if (spreads(a) && self.presence >= .5) {
+        let ahead = Infinity, behind = Infinity;
+        for (let j = 0; j < animals.length; j++) {
+          const b = animals[j], o = snapshot[j];
+          if (j === i || b.direction !== a.direction || o.presence < .5 || !spreads(b)) continue;
+          const turn = wrap(o.angle - self.angle) * a.direction, r = (self.radius + o.radius) / 2;
+          const forward = (turn >= 0 ? turn : turn + TAU) * r, back = (turn >= 0 ? TAU - turn : -turn) * r;
+          ahead = Math.min(ahead, forward - a.base.halfLength - tailOf(b));
+          behind = Math.min(behind, back - tailOf(a) - b.base.halfLength);
+        }
+        // (free water either side, never taken as less than a little: overlapping one, it still eases away from it)
+        if (ahead < Infinity) want = clamp(Math.log(Math.max(ahead, .1) / Math.max(behind, .1)) / Math.log(SPACING.full), -1, 1);
+      }
+      a.spacing += (want - a.spacing) * ease(1 / SPACING.ease, STEP);
+    }
     const ongoing = new Set<number>();
     animals.forEach((a, i) => {
       const m = a.m, self = snapshot[i], { hx, hz, shore: here } = self, px = self.x, pz = self.z;
@@ -2169,7 +2238,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         const wait = behind ? smoothstep(.1, .45, shortfall) * smoothstep(length + 2.5, length + .6, gap) * o.presence : 0;
         if (wait > follow) { follow = wait; followSpeed = o.speed; }
       }
-      a.lift = lift;
+      a.lift = part(a, lift);
       a.follow = follow; a.followSpeed = followSpeed; a.busy = laneWeight;
       let target = self.band;
       if (laneTotal > 0) target += (laneSum / laneTotal - target) * laneWeight;
@@ -2424,7 +2493,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // A big course change ahead slows it, which tightens the turn (as animals do).
       const paced = cruise + (Math.min(cruise, Math.max(cruise * .5, a.followSpeed)) - cruise) * a.follow;
       const turning = Math.max(.15 * Math.abs(a.turn) / m.turnRate, .3 * smoothstep(.4, 1.6, Math.abs(a.want)));
-      let target = paced * (1 - .3 * a.brake) * (1 - turning), response = 1.2;
+      // Keeping its place in the cast round the island (SPACING) eases it off, or on, but never past the top of its own cruising pace.
+      const usual = paced * (1 - .3 * a.brake) * (1 - turning), spaced = usual * (1 + (a.spacing > 0 ? SPACING.faster : SPACING.slower) * a.spacing);
+      let target = a.spacing > 0 ? Math.max(usual, Math.min(spaced, m.cruise * (1 + m.swing + .08) * (1 + m.surge))) : spaced, response = 1.2;
       // A charge lines up on the school first, then accelerates hard; afterwards it slows back to its cruise gradually.
       if (hunt === 'charge') { target = m.cruise * (1 + (GREAT_WHITE_HUNT.chargeSpeed - 1) * smoothstep(.7, .25, Math.abs(a.want))); response = 1.6; }
       else if (hunt === 'exit') response = .45;
@@ -2576,7 +2647,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     watch(a, fromX, fromZ, false);
     // Its own depth, a little apart from the others', and deeper while passing beneath one.
     const dip = Math.max(place.dip * Math.sin(Math.PI * k), style.dip * under);
-    const apart = style.depthSpread * (a.index % 2 ? -1 : 1) + m.bob * Math.sin(time * TAU / m.bobPeriod + a.lane * 1.7) - dip + over - sink;
+    const apart = style.depthSpread * (a.index % 2 ? -1 : 1) + m.bob * Math.sin(time * TAU / m.bobPeriod + a.lane * 1.7) - dip + over - sink + part(a, 0);
     settleHeight(a, rise(a, swimHeight(a, apart)));
     if (m.breathe) ring(a);
     roll(a);

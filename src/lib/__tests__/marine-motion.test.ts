@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, test } from '@jest/globals';
 import { flatSeabed } from '../../test-support/flat-seabed';
 import { shoreDistance, shorePolygons, type IslandShape } from '../island-outline';
+import { hullOf } from '../marine-bodies';
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMember } from '../marine-motion';
 import { OCEAN } from '../ocean';
 import { oceanScale, smoothstep, viewHeight, type World } from '../steering';
@@ -264,6 +265,85 @@ test('the eight species together keep apart or pass at different depths', () => 
     }
   }
   expect(clashes / seenFrames).toBeLessThan(.02);
+});
+
+// The cast on the card (plan item steady-cast): with every animal in sight through its deep passes, Home's demo cast keeps apart on screen.
+// Judged as the card draws them, four times a second over five minutes with the casting's turns: each body's footprint (marine-bodies.ts
+// hull) projected onto the card (x across; down the view .8966 per unit of z and up .4428 per unit of height), everything drawn (opacity
+// over .5) counted, the reef's own animals too. 0423ec4, which hid about half the cast in its dives, is the measure:
+// - two animals of different groups overlapping at one depth (within .3: drawn through each other, not one passing over the other): at most
+//   two such pairs in 95% of moments or more (0423ec4: 98-99%);
+// - a clump, four or more different species each within a body length of another (centre to centre, their two hulls' half lengths): no
+//   more often than 0423ec4 had one, plus five points (0423ec4: 5% at the first level, 0.1% at the fifth).
+// (A group's members swim in formation, its herd's or pod's own overlap: docs/marine-navigation.md, "The cast on the card".)
+describe('the cast keeps apart on the card', () => {
+  const DEMO: MarineMember[] = [
+    { model: 'day-octopus', lane: 0, speciesId: 'mimic-octopus' }, { model: 'day-octopus', lane: 1, speciesId: 'coconut-octopus' },
+    { model: 'giant-cuttlefish', lane: 2, speciesId: 'flamboyant-cuttlefish' }, { model: 'oceanic-whitetip', lane: 3, speciesId: 'oceanic-whitetip' },
+    { model: 'reef-fish', lane: 4, speciesId: 'crocodilefish' }, { model: 'grey-reef-shark', lane: 5, speciesId: 'grey-reef-shark' },
+    { model: 'whale-shark', lane: 6, speciesId: 'whale-shark' }, { model: 'bumphead-parrotfish', lane: 7, group: 3, speciesId: 'bumphead-parrotfish' },
+  ];
+  /** The casting's turns over five minutes: one leaves (by lane) and another comes. */
+  const TURNS: [number, number, MarineMember][] = [
+    [22.9, 0, { model: 'reef-fish', lane: 8, speciesId: 'longnose-hawkfish' }], [57.9, 1, { model: 'reef-fish', lane: 9, speciesId: 'trumpetfish' }],
+    [94.7, 2, { model: 'reef-fish', lane: 10, speciesId: 'moorish-idol' }], [129.8, 3, { model: 'shark', lane: 11, speciesId: 'silky-shark' }],
+    [165, 4, { model: 'reef-fish', lane: 0, speciesId: 'garden-eel' }], [200, 5, { model: 'reef-fish', lane: 1, speciesId: 'blue-tang' }],
+    [236, 6, { model: 'reef-manta', lane: 2, speciesId: 'reef-manta' }], [271, 7, { model: 'whitetip-reef-shark', lane: 3, speciesId: 'whitetip-reef-shark' }],
+  ];
+  const KZ = .8966, KY = .4428;
+  type Drawn = { group: number; x: number; y: number; h: number; length: number; width: number };
+  /** How far apart two footprints are on the card (negative where they overlap). */
+  const cardGap = (a: Drawn, b: Drawn) => {
+    const dx = b.x - a.x, dy = b.y - a.y, reach = (p: Drawn, ux: number, uy: number) => {
+      const hx = Math.sin(p.h), hz = Math.cos(p.h);
+      return Math.hypot(p.length * (hx * ux + KZ * hz * uy), p.width * (hz * ux - KZ * hx * uy));
+    };
+    let best = -Infinity;
+    for (let k = 0; k < 36; k++) {
+      const t = Math.PI * k / 36, ux = Math.cos(t), uy = Math.sin(t);
+      best = Math.max(best, Math.abs(dx * ux + dy * uy) - reach(a, ux, uy) - reach(b, ux, uy));
+    }
+    return best;
+  };
+  it.each([[1, 60, .1], [1, 30, .1], [5, 60, .05], [5, 30, .05]])('level %i at %i steps a second: few overlaps at one depth, and clumps of four species no more than %f of the time', (level, cadence, clumps) => {
+    const motion = createMarineMotion(DEMO, level, { shape: 'reef', seed: .37, school: true, cadence });
+    let moments = 0, crowded = 0, clumped = 0, next = 0;
+    for (let frame = 1; frame <= 300 * 60; frame++) {
+      const time = frame / 60;
+      while (next < TURNS.length && time >= TURNS[next][0]) { motion.depart(TURNS[next][1], { aspect: 420 / 390 }); motion.add(TURNS[next][2], { aspect: 420 / 390 }); next++; }
+      motion.step(1 / 60, true);
+      if (frame % 15 || time <= 5) continue;
+      const shown: (Drawn & { depth: number })[] = [];
+      for (const s of motion.swimmers) {
+        const pose = motion.get(s.lane), dive = motion.dive(s.lane);
+        if (!pose || dive.opacity <= .5) continue;
+        const hull = hullOf(s.model), depth = pose.y + dive.y;
+        shown.push({ group: s.leader, x: pose.x, y: KZ * pose.z - KY * depth, h: pose.heading, length: hull.length, width: hull.width, depth });
+      }
+      moments++;
+      let oneDepth = 0;
+      const near: number[][] = shown.map(() => []);
+      for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) {
+        const a = shown[i], b = shown[j];
+        if (a.group !== b.group && Math.abs(a.depth - b.depth) < .3 && cardGap(a, b) < 0) oneDepth++;
+        if (Math.hypot(b.x - a.x, b.y - a.y) < a.length + b.length) { near[i].push(j); near[j].push(i); }
+      }
+      if (oneDepth > 2) crowded++;
+      // (the most species in any one bunch of bodies each within a body length of another)
+      const seen = shown.map(() => false);
+      let most = 0;
+      for (let i = 0; i < shown.length; i++) {
+        if (seen[i]) continue;
+        const species = new Set<number>(), queue = [i];
+        seen[i] = true;
+        while (queue.length) { const u = queue.pop()!; species.add(shown[u].group); for (const v of near[u]) if (!seen[v]) { seen[v] = true; queue.push(v); } }
+        most = Math.max(most, species.size);
+      }
+      if (most >= 4) clumped++;
+    }
+    expect(1 - crowded / moments).toBeGreaterThanOrEqual(.95);
+    expect(clumped / moments).toBeLessThanOrEqual(clumps);
+  });
 });
 
 // Breaths show on the water, and the sounders' sound-outs come one at a time (plan item steady-cast). On the Coral Reef's first level, its
