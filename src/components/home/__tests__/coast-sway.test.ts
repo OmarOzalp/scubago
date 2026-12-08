@@ -6,7 +6,10 @@ import { join } from 'node:path';
 // can't be loaded under Jest, so the coasts are built and measured by tsx in a child process, and what it found is checked here.
 const ROOT = process.cwd();
 const MEASURE = `
-import { coastSwayAt, COAST_SWAY_GLSL, STILL, WIND } from '@/components/home/three/coast-material';
+import { coastSwayAt, COAST_SWAY_GLSL, createCoastMaterial, STILL, WIND } from '@/components/home/three/coast-material';
+import { submerge } from '@/components/home/three/islet-material';
+import { createOceanUniforms } from '@/components/home/three/ocean-mesh';
+import { BufferGeometry, Group, Mesh } from 'three';
 import { runAll } from '@/components/home/three/sliced-geometry';
 import { palm, reefCoastJob, REEF_WIND } from '@/components/home/three/reef-coast';
 import { wreckCoastGeometries, WRECK_WIND } from '@/components/home/three/wreck-coast';
@@ -41,6 +44,12 @@ function tips(parts, wind) {
   return tip;
 }
 const bank = archipelagoBank(Object.values(ISLAND_PLACES).map(([x, z]) => ({ x, z })));
+// The clock a coast sways on, and an islet's rising copy of a coast's material.
+const ocean = createOceanUniforms('island'), material = createCoastMaterial(ocean, REEF_WIND, true);
+const fake = () => ({ uniforms: {}, vertexShader: '#include <begin_vertex>\\n#include <project_vertex>', fragmentShader: '#include <opaque_fragment>' });
+const own = fake(); material.onBeforeCompile(own, null);
+const islet = new Group(); islet.add(new Mesh(new BufferGeometry(), material)); submerge(islet, ocean, false);
+const copy = islet.children[0].material, rising = fake(); copy.onBeforeCompile(rising, null);
 const result = {
   reef: coast(runAll(reefCoastJob(false)), REEF_WIND, -.085),
   wreck: coast(wreckCoastGeometries(false).coast, WRECK_WIND, -.09),
@@ -52,12 +61,17 @@ const result = {
   levelFourPalm: tips(palm(-.15, .75, .56, 2.2, 77).map((g) => g.translate(.15, 0, -.75)), { ...REEF_WIND, offset: [-.15, .75] }),
   cays: bank.cays.filter((c) => c.palm).length,
   glsl: [WIND.gust.rate, WIND.gust.wave, WIND.swing.rate, WIND.flutter.rate].every((n) => COAST_SWAY_GLSL.includes(String(n).replace(/^0\\./, '0.'))),
+  clock: own.uniforms.uCoastTime === ocean.uOceanTime, key: material.customProgramCacheKey(),
+  islet: { key: copy.customProgramCacheKey(), sways: rising.vertexShader.includes('uCoastBand'), shared: rising.uniforms.uCoastBand === own.uniforms.uCoastBand },
 };
 console.log('RESULT ' + JSON.stringify(result));
 `;
 
 type Coast = { below: number; most: number; moving: number; calm: number[] };
-let measured: { reef: Coast; wreck: Coast; mangrove: Coast; kelp: Coast; volcanic: Coast; bank: Coast; palmTips: number[]; levelFourPalm: number; cays: number; glsl: boolean } | null = null;
+let measured: {
+  reef: Coast; wreck: Coast; mangrove: Coast; kelp: Coast; volcanic: Coast; bank: Coast; palmTips: number[]; levelFourPalm: number; cays: number; glsl: boolean;
+  clock: boolean; key: string; islet: { key: string; sways: boolean; shared: boolean };
+} | null = null;
 const measure = () => {
   if (measured) return measured;
   const run = spawnSync(join(ROOT, 'node_modules/.bin/tsx'), ['--eval', MEASURE], { cwd: ROOT, encoding: 'utf8', timeout: 170000 });
@@ -96,4 +110,11 @@ test('the palms\' frond tips sway .015 to .025 units at the height of a gust, th
 
 test('the shader is the twin\'s: the wind\'s rates are written into it', () => {
   expect(measure().glsl).toBe(true);
+}, 180000);
+
+test('the wind runs on the island\'s water clock (so Reduce Motion and a pause still it), in the coasts\' one program; a rising islet sways with its coast', () => {
+  const m = measure();
+  expect(m.clock).toBe(true);
+  expect(m.key).toBe('coast-sway-v1');
+  expect(m.islet).toEqual({ key: 'coast-sway-v1:islet-rising', sways: true, shared: true });
 }, 180000);

@@ -151,3 +151,38 @@ console.log('RESULT ' + JSON.stringify({ uploads, version, sway: !!mesh.geometry
   const found = JSON.parse(line.slice(7));
   expect(found).toEqual({ uploads: 0, version: 0, sway: true, key: 'marine-ocean-water-v6-anemone', chunk: true });
 }, 130000);
+
+test('the fish mesh, built for real: one instanced draw on the island\'s water clock, never tapped, left out of the kept picture, culled with its island', () => {
+  const source = readFileSync(join(process.cwd(), 'src/components/home/three/ambient-fish.tsx'), 'utf8');
+  // No frame callback: everything moves in the shader on the water clock, which stills under Reduce Motion and a pause.
+  expect(source).not.toMatch(/useFrame|needsUpdate/);
+  const probe = `
+import { act, createElement } from 'react';
+import { create } from 'react-test-renderer';
+import { OrthographicCamera } from 'three';
+import { AmbientFish } from '@/components/home/three/ambient-fish';
+import { createMovers } from '@/components/home/three/kelp-movers';
+import { OceanContext } from '@/components/home/three/ocean-context';
+import { createOceanUniforms } from '@/components/home/three/ocean-mesh';
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const ocean = createOceanUniforms('island');
+let root;
+act(() => { root = create(createElement(OceanContext.Provider, { value: ocean }, createElement(AmbientFish, { habitat: 'island', level: 1, count: 136, movers: createMovers() }))); });
+const mesh = root.root.findByType('primitive').props.object, geometry = mesh.geometry;
+const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>\\n#include <project_vertex>', fragmentShader: '#include <color_fragment>\\n#include <opaque_fragment>\\n#include <colorspace_fragment>' };
+mesh.material.onBeforeCompile(shader);
+const shown = (zoom) => { const camera = new OrthographicCamera(); camera.zoom = zoom; mesh.onBeforeRender(null, null, camera); return shader.uniforms.uAmbientView.value.x; };
+const index = geometry.index.count / 3;
+console.log('RESULT ' + JSON.stringify({
+  instances: geometry.instanceCount, triangles: index, picture: mesh.userData.hideInPicture, order: mesh.renderOrder, tap: mesh.raycast() === undefined,
+  bounds: !!geometry.boundingSphere && geometry.boundingSphere.radius > 1, clock: shader.uniforms.uOceanTime === ocean.uOceanTime, time: /uOceanTime/.test(shader.vertexShader),
+  home: shown(31), close: shown(120), key: mesh.material.customProgramCacheKey(), transparent: mesh.material.transparent,
+}));
+`;
+  const run = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), ['--eval', probe], { cwd: process.cwd(), encoding: 'utf8', timeout: 120000 });
+  const line = run.stdout.split('\n').find((l) => l.startsWith('RESULT '));
+  if (!line) throw new Error(`the fish could not be built:\n${run.stderr}`);
+  expect(JSON.parse(line.slice(7))).toEqual({
+    instances: 136, triangles: 10, picture: true, order: 1, tap: true, bounds: true, clock: true, time: true, home: 30, close: 136, key: 'ambient-fish-v1', transparent: false,
+  });
+}, 130000);
