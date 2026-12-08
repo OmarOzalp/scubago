@@ -179,8 +179,8 @@ export type ExplorerScene = {
    */
   shows?: () => ShownWater;
   /**
-   * Tell it where life is near a spot (lifeNear in explorer-view.ts), for its zoom buttons and double taps over an island's dry land to zoom
-   * toward the nearest animal on screen, or the reef's edge, rather than the palms; returns the way to stop.
+   * Tell it where life is near a spot (lifeNear in explorer-view.ts), for its + button and double taps over an island's dry land to zoom in
+   * toward its animals (the one on screen whose zoomed view holds the most of them), or the reef's edge, rather than the palms; returns the way to stop.
    */
   lookForLife?: (finder: LifeNear) => () => void;
   /** Where the camera is: the islands (their keys) nearest it first, and how many are in or near the view. What is built first, and when the camera nears another. */
@@ -502,8 +502,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   if (moments?.tag && moments.tag.label !== label) setLabel(moments.tag.label);
   const [note, setNote] = useState('');
   if (moments?.note && moments.note !== note) setNote(moments.note);
-  // The explorer's zoom buttons and double taps over an island's dry land zoom toward life (lifeNear): the nearest animal on screen, else the
-  // reef's edge. Each island's swimming says where its animals are (MarineSwimmers' `swimming`); asked only when a zoom is.
+  // The explorer's + button and double taps over an island's dry land zoom in toward life (lifeNear): the animal on screen whose zoomed view
+  // holds the most of them, else the reef's edge. Each island's swimming says where its animals are (MarineSwimmers' `swimming`); asked only when a zoom is.
   const [swimming] = useState(() => new Map<string, MarineMotion>());
   const lookForLife = explorer?.lookForLife;
   const ashore = useRef({ places, level });
