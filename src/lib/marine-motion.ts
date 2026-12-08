@@ -54,10 +54,10 @@ export type MarinePose = {
   /** A sailfish's sail, 0 (folded flat for a dash) to 1 (raised in a display); its rig's cruising setting unless set. */
   sail?: number;
   /**
-   * Passing deep under another group's animal that is drawn over it on screen (their footprints overlap): mostly hidden by it, so the
-   * renderer may spare its swimming strokes for now, and on the lite tier not draw it (animated-marine.tsx).
+   * 1 while passing deep under another group's animal that is drawn over it on screen (their footprints overlap), else 0: mostly hidden by
+   * it, so the renderer may spare its swimming strokes for now, and on the lite tier not draw it (animated-marine.tsx).
    */
-  covered?: boolean;
+  covered?: number;
 };
 
 /**
@@ -1580,7 +1580,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         if (gap < 0 && o.present >= .5) covered = true;
       }
     }
-    a.pose.covered = covered;
+    a.pose.covered = covered ? 1 : 0;
     // (never deeper than its reach: what is drawn of it stays where its swimming keeps it first)
     a.hold = Math.min(hold, a.reach);
   }

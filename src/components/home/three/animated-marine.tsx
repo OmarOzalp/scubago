@@ -164,7 +164,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       // drawing them all through their passes costs the explorer its frame). Home's one island is always in focus. On the lite tier the same
       // while another animal is drawn over it on screen (the motion's `covered`): it is mostly hidden by that one, and not drawing it spares an
       // emulated or weak GPU a skinned body.
-      const covered = !!swimming?.covered, hidden = !focus.focused || (lite && covered);
+      const covered = (swimming?.covered ?? 0) > 0, hidden = !focus.focused || (lite && covered);
       const hide = hiding.current += ((hidden ? 1 : 0) - hiding.current) * Math.min(1, dt / HIDE_SECONDS);
       const fade = dive.fade > 0 || hide <= 0 ? dive.fade : hide * Math.min(1, dive.depth / PASS.depth);
       const drawn = dive.visible && fade < .995 && seen.current;
