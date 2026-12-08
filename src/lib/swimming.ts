@@ -302,6 +302,20 @@ export function castScore(entry: DexEntry, model: MarineModel, stage: Stage, wai
   return score + CAST.waited * waited - 100 * broken;
 }
 
+/** Logged species that swim as an animal of their own at an island (`residents`: its own), every one of them, on show or not: what its lineup takes turns from. */
+export function eligibleSwimmers(residents: DexEntry[]) {
+  return swimming(residents);
+}
+/**
+ * The island guide's "waiting" (island-guide.tsx): the species that swim (`eligible`, eligibleSwimmers) not on show now, in collection order,
+ * those swimming off at the end of their turn among them (their turn is over; called in, one comes straight back: syncLineup). With the lineup's
+ * `shown`, every species that swims at the island, each once.
+ */
+export function waitingOf(lineup: Lineup, eligible: readonly DexEntry[]): DexEntry[] {
+  const on = new Set(lineup.shown.map((s) => s.species.id));
+  return eligible.filter((r) => !on.has(r.species.id));
+}
+
 /** The species that swim (`eligible`) neither on the island nor leaving it: those waiting to come on. */
 function waitingIn(lineup: Lineup, eligible: DexEntry[]) {
   const busy = new Set([...lineup.shown, ...lineup.leaving.map((l) => l.swimmer)].map((s) => s.species.id));
