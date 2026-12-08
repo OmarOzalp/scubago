@@ -725,7 +725,9 @@ const SPACING = { faster: .25, slower: .39, full: 1.5, ease: .5 };
  * The cast as a carousel (Home's card, with SPACING; docs/marine-navigation.md, "The cast on the card"): those going one way round are a
  * ring of their own, the others a second ring going the other way.
  * - A newcomer joins its ring in the middle of its widest free stretch (`freeAngle`; `join` of the room from everyone else breaks a tie),
- *   and one still swimming in to its place already counts in its ring's spacing.
+ *   but never within `apart` rad of another group, whichever way round (where none is so far off, as far from all of them as it can): one
+ *   joining right beside a group of the other ring could fall in with it and ride along for minutes. One still swimming in to its place
+ *   already counts in its ring's spacing.
  * - One that cannot keep back from the one ahead of it in its ring (still within `zone` units of it, nose to tail, after `wait` seconds of
  *   easing off as much as it may) passes it instead of trailing it, if the one ahead stops to rest now and then (Movement.pause) and the
  *   other is `quicker` by nature for it (paceOf): the two leave each other out of their spacing, the passer quickening and the other easing
@@ -735,12 +737,13 @@ const SPACING = { faster: .25, slower: .39, full: 1.5, ease: .5 };
  *   with them four times as often.)
  * - Where its stretch of the ring (`reach` rad either way, everyone there counted whichever way round they go, the school too, but never
  *   the reef's own animals: the open water pays them no attention) is more crowded than an even spread would make it, it moves on through:
- *   up to `crowd` of its pace's quickening, in full where it is `full` times as crowded, and only in open water: not while it is making room
- *   for another in its lane (`busy`), where hurrying would leave the two no time to part, and never while it hunts the school (its stalking
- *   decides its pace). It never lingers for it: slowing down in the empty stretches would take the lean out of its turns (a slower body
- *   banks less for the same curve).
+ *   up to `crowd` of its pace's quickening, in full where it is `full` times as crowded, and only in open water: eased off as much as it is
+ *   making room for another in its lane (`busy`, where hurrying would leave the two no time to part in depth), and not at all by the hunt,
+ *   neither the hunter itself (its stalking decides its pace) nor one within `reach` of the hunter or of the school it hunts (hurried
+ *   past them, the great white met the school less often). It never lingers for it: slowing down in the empty stretches would take the
+ *   lean out of its turns (a slower body banks less for the same curve).
  */
-const CAROUSEL = { join: .25, zone: 1, wait: 8, limit: 30, quicker: 1.15, reach: .87, full: 3, crowd: .6 };
+const CAROUSEL = { apart: .6, join: .25, zone: 1, wait: 8, limit: 30, quicker: 1.15, reach: .87, full: 3, crowd: .6 };
 /** A species' pace round the island by nature (units/s): its cruise, less the time it spends stopped in its pauses (Movement.pause). */
 const paceOf = (m: Movement) => m.cruise * (m.pause ? 1 - m.pause.hold / m.pause.every * (1 - m.pause.slow) : 1);
 /** Which way round the island a species goes: +1 or -1 by its lane (about two in three the one way), always (`turnAbout` aside). */
@@ -2225,18 +2228,25 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // Each keeps the pace it has while a leap is under way: the leap's room was judged with everyone going on as they were.
     let leaping = false;
     for (const o of everyone) if (o.leap && o.leap.stage !== 'settle') { leaping = true; break; }
-    // (the school round the island besides the leaders, by angle, for CAROUSEL's crowding; never the reef's own animals)
+    // (the school round the island besides the leaders, by angle, for CAROUSEL's crowding, never the reef's own animals; and whether one
+    // hunts it)
     const schoolAngle = card && school ? Math.atan2(school.state.centerZ, school.state.centerX) : 0;
+    let hunted = false;
+    for (const a of animals) if (a.hunt) { hunted = true; break; }
     for (let i = 0; i < animals.length && !leaping; i++) {
       const a = animals[i], self = snapshot[i];
       let want = 0, pass = 0, still = false;
       if (card && spreads(a) && self.presence >= .5) {
         // How crowded its stretch of the ring is (everyone there, either way round), against an even spread: it moves on through a crowd.
-        let crowd = 0, others = school ? 1 : 0;
+        // (and whether the hunt is in its stretch: the hunter, or the school it hunts)
+        let crowd = 0, others = school ? 1 : 0, byHunt = hunted && Math.abs(wrap(schoolAngle - self.angle)) < CAROUSEL.reach;
         for (let j = 0; j < animals.length; j++) {
-          if (j === i || snapshot[j].presence < .5) continue;
+          if (j === i) continue;
+          const off = Math.abs(wrap(snapshot[j].angle - self.angle));
+          if (animals[j].hunt && off < CAROUSEL.reach) byHunt = true;
+          if (snapshot[j].presence < .5) continue;
           others++;
-          crowd += Math.max(0, 1 - Math.abs(wrap(snapshot[j].angle - self.angle)) / CAROUSEL.reach) * snapshot[j].presence;
+          crowd += Math.max(0, 1 - off / CAROUSEL.reach) * snapshot[j].presence;
         }
         if (school) crowd += Math.max(0, 1 - Math.abs(wrap(schoolAngle - self.angle)) / CAROUSEL.reach);
         const even = others * CAROUSEL.reach / TAU, crowding = clamp(Math.log((crowd + .5) / (even + .5)) / Math.log(CAROUSEL.full), -1, 1);
@@ -2260,8 +2270,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         }
         // (free water either side, never taken as less than a little: overlapping one, it still eases away from it)
         if (ahead < Infinity) want = clamp(Math.log(Math.max(ahead, .1) / Math.max(behind, .1)) / Math.log(SPACING.full), -1, 1);
-        // (in open water only, as of its last step's lanes, and never while it hunts the school)
-        if (!a.hunt) want = clamp(want + CAROUSEL.crowd * Math.max(0, crowding), -1, 1);
+        // (in open water only: eased off as much as it is making room for another in its lane, as of its last step's lanes (`busy`); and
+        // never by the hunt, its own or another's: CAROUSEL)
+        if (!a.hunt && !byHunt) want = clamp(want + CAROUSEL.crowd * Math.max(0, crowding) * (1 - a.busy), -1, 1);
         // Pressed up behind the one ahead while easing off all it may: after a while it passes it instead.
         a.pressed = ahead < CAROUSEL.zone && a.spacing < -.8 ? a.pressed + STEP : 0;
         // (only one that rests now and then is passed, and only by one quicker by nature: one held up behind a quicker one that has only
@@ -2845,12 +2856,13 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     for (const key of [...encounters.keys()]) if (lanes.has(Math.floor(key / 4096)) || lanes.has(key % 4096)) encounters.delete(key);
   }
   /**
-   * Where a newcomer joins, round the island (rad, about its middle, as the camera shows it): in the middle of the widest stretch free of
-   * those going its way round (`direction`), where it keeps its place among them (the carousel: CAROUSEL), and of those the one farthest
-   * from everyone (the others only pass it).
+   * Where a newcomer joins, round the island (rad, about its middle, as the camera shows it): never within `apart` of another group (or,
+   * where the island has no such room, as far from them all as it can), and of the rest in the middle of the widest stretch free of those
+   * going its way round (`direction`), where it keeps its place among them (the carousel: CAROUSEL), `join` of the room from everyone else
+   * breaking a tie (the others only pass it).
    */
   function freeAngle(direction: number) {
-    let best = .3, room = -1, any = false;
+    let best = .3, room = -Infinity, any = false;
     for (let k = 0; k < 72; k++) {
       const angle = k * TAU / 72;
       let near = Math.PI, own = Math.PI;
@@ -2861,7 +2873,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         near = Math.min(near, d);
         if (a.direction === direction) own = Math.min(own, d);
       }
-      const score = own + CAROUSEL.join * near;
+      const score = near < CAROUSEL.apart ? near - TAU : own + CAROUSEL.join * near;
       if (score > room) { room = score; best = angle; }
     }
     return any ? best : .3;
