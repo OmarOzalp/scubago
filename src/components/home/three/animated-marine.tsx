@@ -1,9 +1,10 @@
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AnimationMixer, Group, Mesh, SkinnedMesh, Vector3 } from 'three';
+import { AnimationMixer, Group, Mesh, Object3D, SkinnedMesh, Vector3, type Material } from 'three';
 import { OceanContext } from './ocean-context';
 import { useSceneQuality } from './scene-quality';
-import { FLOOR_BIAS, prepareUnderwater, type ReefLook } from './underwater-material';
+import { costKey, costOff } from './cost-switches';
+import { FLOOR_BIAS, prepareUnderwater, underwaterRimGLSL, underwaterUnveilGLSL, type ReefLook } from './underwater-material';
 import { attachSwimRig, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
 import { disposeSkeletons } from './skeleton-dispose';
@@ -55,6 +56,35 @@ const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
   garibaldi: { effort: .3 }, 'leafy-seadragon': { effort: .3 }, 'king-angelfish': { effort: .3 },
 };
 
+/** The measuring switches (cost-switches.ts) an animal's parts are built with: none, unless the web app was opened with `?cost=`. */
+const SWITCHED = (['animals', 'opaque', 'rim', 'unveil', 'grade', 'refraction', 'wave', 'skin'] as const).some(costOff);
+const GRADE_GLSL = /float toneLuma = [^;]*;\s*diffuseColor\.rgb = max\(vec3\(0\.0\), \(mix\(vec3\(toneLuma\)[^;]*;/;
+const UNVEIL_GLSL = underwaterUnveilGLSL('animalLook.x', 'diveVeil.a', 'diveVeil.rgb');
+/** Leave out what the measuring switches name from an animal in the water (`open`: an open-water one): only when one is on. */
+function switchCosts(scene: Object3D, open: boolean) {
+  if (!SWITCHED) return;
+  if (open && costOff('animals')) scene.visible = false;
+  const materials = new Set<Material>();
+  scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    if (costOff('skin') && object instanceof SkinnedMesh) Object.defineProperty(object, 'isSkinnedMesh', { value: false });
+    if (costOff('refraction')) object.onBeforeRender = Object3D.prototype.onBeforeRender;
+    for (const material of [object.material].flat() as Material[]) materials.add(material);
+  });
+  for (const material of materials) {
+    if (costOff('opaque')) material.transparent = false;
+    const compile = material.onBeforeCompile.bind(material), key = material.customProgramCacheKey.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      compile(shader, renderer);
+      if (costOff('rim')) shader.fragmentShader = shader.fragmentShader.replace(underwaterRimGLSL, '');
+      if (costOff('unveil')) shader.fragmentShader = shader.fragmentShader.replace(UNVEIL_GLSL, '');
+      if (costOff('grade')) shader.fragmentShader = shader.fragmentShader.replace(GRADE_GLSL, '');
+      if (costOff('wave')) shader.vertexShader = shader.vertexShader.replace('uOceanSurface + oceanWave(oceanWorld.xz).y - oceanWorld.y', 'uOceanSurface - oceanWorld.y');
+    };
+    material.customProgramCacheKey = () => `${key()}${costKey()}`;
+  }
+}
+
 /** How long an animal takes to emerge from the deep where it is (s), when it comes on show late (its model just loaded). */
 const EMERGE_SECONDS = 1.6;
 /** How long (s) an animal's deep passes take to start or stop hiding it as its island leaves or takes the explorer's focus (its shadow's too). */
@@ -92,7 +122,9 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       // Reef animals are tapped by a simple shape (TAP_SHAPES), never by testing every arm.
       if (object instanceof Mesh && reef) object.raycast = () => {};
     });
-    return { instance: scene, underwater: inspect ? null : prepareUnderwater(scene, ocean ?? undefined, lite, reef, gltf.scene) };
+    const underwater = inspect ? null : prepareUnderwater(scene, ocean ?? undefined, lite, reef, gltf.scene);
+    if (underwater) switchCosts(scene, !reef);
+    return { instance: scene, underwater };
   }, [gltf.scene, inspect, ocean, lite, model]);
   useEffect(() => () => underwater?.dispose(), [underwater]);
   // The clone's own skeletons (and their bone textures on the GPU) go with it.

@@ -7,6 +7,7 @@ import {
 import { SPLASH_LIFE, type MarineMotion } from '@/lib/marine-motion';
 import { OCEAN, waveTerms } from '@/lib/ocean';
 import { OceanContext } from './ocean-context';
+import { costOff } from './cost-switches';
 
 /**
  * Splashes where a leaping dolphin breaks the surface (the motion records them; see breach.ts), and
@@ -84,7 +85,7 @@ export function MarineSplashes({ motion, lite = false }: { motion: MarineMotion;
     const drops = lite ? null : new InstancedMesh(new OctahedronGeometry(1, 0), new MeshBasicMaterial({ color: foam }), pool * SPLASH.droplets);
     drops?.instanceMatrix.setUsage(DynamicDrawUsage);
     // Drawn after the water surface, so the foam lies on top of it; nothing is drawn while there are no splashes.
-    for (const mesh of [rings, drops]) if (mesh) { mesh.renderOrder = 3; mesh.frustumCulled = false; mesh.count = 0; }
+    for (const mesh of [rings, drops]) if (mesh) { mesh.renderOrder = 3; mesh.frustumCulled = false; mesh.count = 0; mesh.visible = !costOff('splashes'); }
     const matrix = new Matrix4();
     return {
       rings, drops,
