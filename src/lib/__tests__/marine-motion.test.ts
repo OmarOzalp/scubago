@@ -1,10 +1,10 @@
-import { expect, test } from '@jest/globals';
+import { afterEach, describe, expect, it, test } from '@jest/globals';
 import { flatSeabed } from '../../test-support/flat-seabed';
 import { shoreDistance, shorePolygons, type IslandShape } from '../island-outline';
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMember } from '../marine-motion';
 import { OCEAN } from '../ocean';
 import { sampleDive } from '../ocean-depth';
-import { worldFor, type World } from '../steering';
+import { oceanScale, smoothstep, viewHeight, type World } from '../steering';
 import type { MarineModel } from '../swimming';
 
 const SIX: MarineModel[] = ['whale-shark', 'great-white-shark', 'tiger-shark', 'reef-manta', 'mola-mola', 'green-turtle'];
@@ -17,7 +17,7 @@ const school = (models: MarineModel[]): MarineMember[] => models.map((model, lan
  * clear of the island run over the island's own seabed.
  */
 const flat = { seabed: flatSeabed() };
-const frameEdge = (x: number, z: number, world: World = WORLD) => ((x / world.x) ** 6 + (z / world.z) ** 6) ** (1 / 6);
+const frameEdge = (x: number, z: number, world: World = WORLD) => ((x / world.x) ** 6 + ((z - (world.cz ?? 0)) / world.z) ** 6) ** (1 / 6);
 
 /** Separation of two footprint ellipses (negative when they overlap), from projected gaps over many axes. */
 function footprintGap(a: { x: number; z: number; heading: number; m: { halfLength: number; halfWidth: number } }, b: typeof a) {
@@ -45,7 +45,7 @@ test('animals stay in view and clear of the island and islets, at every level an
           expect(Object.values(pose).every(Number.isFinite)).toBe(true);
           // Judged where the camera shows it: inside the frame (a whale shark rounding a level 6 islet may
           // swing briefly into the haze at the corner), and its center well off the beach.
-          expect(frameEdge(seen.x, seen.z, worldFor(level))).toBeLessThan(level > 4 ? 1.35 : 1.15);
+          expect(frameEdge(seen.x, seen.z, motion.ocean.world)).toBeLessThan(level > 4 ? 1.35 : 1.15);
           expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(seen.m.islandClearance - .75);
           expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(seen.m.halfWidth * .85);
           if (islets.length) expect(shoreDistance(islets, seen.x, seen.z)).toBeGreaterThan(seen.m.halfWidth * .5);
@@ -68,7 +68,8 @@ test('turns build and settle smoothly at simulator frame rates', () => {
       // Never faster than the species' top turn rate, and turning speeds up or eases off gradually.
       expect(Math.abs(Math.atan2(Math.sin(next.heading - p.heading), Math.cos(next.heading - p.heading)))).toBeLessThanOrEqual(m.turnRate * .05 + 1e-6);
       expect(Math.abs(next.turn - p.turn)).toBeLessThan(m.turnRate * .5);
-      expect(Math.abs(next.bank - p.bank)).toBeLessThan(.03);
+      // (a body banks no quicker than BANK_SLEW, .8 rad/s: a turn reads)
+      expect(Math.abs(next.bank - p.bank)).toBeLessThan(.045);
       expect(Math.hypot(next.x - p.x, next.z - p.z)).toBeLessThan(m.cruise * (1 + m.swing + .08) * (1 + m.surge) * .05 + 1e-6);
     });
   }
@@ -337,4 +338,164 @@ test('every animal goes round the whole island, its own way round: a lap in good
   }
   // Some go round one way, some the other.
   expect(ways).toEqual(new Set([1, -1]));
+});
+
+// Nobody beats its tail in place against nothing: an animal pressed against the edge of the water it fits in slides along it, and one
+// that stalls all the same (a dead end of its water, a pinch narrower than it) is freed by the watchdog, first steered for deeper water,
+// then turned about. The scenes where animals used to stall, at the simulation's usual cadence and the phones' half one.
+describe('no animal swims in place', () => {
+  const others: MarineModel[] = ['whale-shark', 'grey-reef-shark', 'green-turtle', 'reef-manta', 'oceanic-whitetip', 'bumphead-parrotfish', 'napoleon-wrasse'];
+  const among = (model: MarineModel, lane: number) => { const models = [...others]; models.splice(lane, 0, model); return school(models); };
+  const demo: MarineMember[] = [
+    { model: 'day-octopus', lane: 0, speciesId: 'mimic-octopus' }, { model: 'day-octopus', lane: 1, speciesId: 'coconut-octopus' },
+    { model: 'giant-cuttlefish', lane: 2 }, { model: 'oceanic-whitetip', lane: 3 }, { model: 'reef-fish', lane: 4, speciesId: 'crocodilefish' },
+    { model: 'grey-reef-shark', lane: 5 }, { model: 'whale-shark', lane: 6 }, { model: 'bumphead-parrotfish', lane: 7, group: 3 },
+  ];
+  type Scene = [string, MarineMember[], number, number, boolean];
+  const scenes: Scene[] = [
+    ['the demo log\'s Home, its reef fish', demo, 1, .37, true],
+    ...[1, 2, 3].map((level): Scene => [`a garibaldi at level ${level}`, among('garibaldi', 4), level, .3, false]),
+    ...[5, 6].map((level): Scene => [`a southern stingray at level ${level}`, among('southern-stingray', 7), level, .3, false]),
+    ['a reef fish at level 6', among('reef-fish', 0), 6, .3, false],
+  ];
+  it.each(scenes.flatMap(([name, members, level, seed, withSchool]) => [60, 30].map((cadence) => [`${name}, ${cadence} steps a second`, members, level, seed, withSchool, cadence] as const)))(
+    '%s', (_name, members, level, seed, withSchool, cadence) => {
+      const motion = createMarineMotion(members, level, { shape: 'reef', seed, school: withSchool, cadence });
+      const track = new Map<number, { x: number; z: number; pace: number }[]>();
+      let worst = Infinity;
+      for (let step = 1; step <= 240 * 20; step++) {
+        motion.step(.05, true);
+        if (step % 10) continue;
+        for (const { lane } of motion.swimmers) {
+          const seen = motion.inspect(lane), pose = motion.get(lane);
+          if (!seen || !pose) continue;
+          const h = track.get(lane) ?? [];
+          track.set(lane, h);
+          h.push({ x: pose.x, z: pose.z, pace: seen.speed / seen.m.cruise });
+          // Over any 20 s (after the first 10 s), swimming at over half its cruise, it gets somewhere.
+          if (h.length <= 40 || step < 200) continue;
+          const then = h[h.length - 41], pace = h.slice(-40).reduce((sum, q) => sum + q.pace, 0) / 40;
+          if (pace > .5) worst = Math.min(worst, Math.hypot(pose.x - then.x, pose.z - then.z));
+        }
+      }
+      expect(worst).toBeGreaterThan(.15);
+    });
+});
+
+test('every pause ends: it hangs, dashes off and swims on a while before the next one comes round', () => {
+  // (the pause's slowing eases out over half a second after `hold`, and its dash over 1.6 s after `dash`)
+  for (const [model, m] of Object.entries(MOVEMENT)) {
+    if (!m.pause) continue;
+    expect([model, m.pause.hold + m.pause.dash + 2 < m.pause.every]).toEqual([model, true]);
+  }
+});
+
+describe('an animal\'s pose tells how it really swims', () => {
+  it('its speed and pace are what it covers over the ground; a free cruiser\'s pace is its swimming pace', () => {
+    for (const model of ['great-white-shark', 'whale-shark', 'bottlenose-dolphin', 'reef-manta'] as MarineModel[]) {
+      const motion = createMarineMotion([{ model, lane: 0 }], 1, flat);
+      for (let frame = 0; frame < 20 * 240; frame++) {
+        motion.step(.05, true);
+        const pose = motion.get(0)!, seen = motion.inspect(0)!;
+        if (frame < 100 || seen.leap) continue;
+        expect(Math.abs(pose.pace - seen.speed / MOVEMENT[model].cruise)).toBeLessThan(.1);
+      }
+    }
+    // Among the reef's shallows, what it covers (its place step to step, smoothed over a fifth of a second as the pose is) is what it says.
+    const motion = createMarineMotion(school(['whale-shark', 'garibaldi', 'green-turtle', 'reef-manta', 'reef-fish', 'southern-stingray']), 1, { shape: 'reef', seed: .3 });
+    const was = new Map<number, { x: number; z: number; covered: number }>();
+    let worst = 0;
+    for (let step = 0; step < 60 * 120; step++) {
+      motion.step(1 / 60, true);
+      for (const { lane } of motion.swimmers) {
+        const seen = motion.inspect(lane), pose = motion.get(lane);
+        if (!seen || !pose) continue;
+        const x = seen.x, z = seen.z - seen.shift, last = was.get(lane);
+        const covered = last ? last.covered + (Math.hypot(x - last.x, z - last.z) * 60 - last.covered) * (1 - Math.exp(-5 / 60)) : pose.speed;
+        was.set(lane, { x, z, covered });
+        if (step > 120 && !seen.leap) worst = Math.max(worst, Math.abs(pose.speed - covered) / seen.m.cruise);
+      }
+    }
+    expect(worst).toBeLessThan(.15);
+  });
+
+  it('its thrust and intent change smoothly, the same at any frame rate and at half the steps', () => {
+    const runs = [{ dt: 1 / 20, cadence: 60 }, { dt: 1 / 60, cadence: 60 }, { dt: 1 / 60, cadence: 30 }].map(({ dt, cadence }) => {
+      const motion = createMarineMotion(school(['great-white-shark', 'reef-manta', 'bottlenose-dolphin']), 1, { ...flat, cadence });
+      const series: number[][] = [[], [], [], [], [], []];
+      const every = Math.round(.5 / dt);
+      for (let k = 1; k <= Math.round(120 / dt); k++) {
+        motion.step(dt, true);
+        // (sampled every half second)
+        if (k % every) continue;
+        for (let lane = 0; lane < 3; lane++) { const p = motion.get(lane)!; series[lane * 2].push(p.thrust!); series[lane * 2 + 1].push(p.intent!); }
+      }
+      return series;
+    });
+    for (const run of runs) for (const s of run) {
+      expect(s.every((v) => Number.isFinite(v))).toBe(true);
+      expect(Math.max(...s)).toBeLessThanOrEqual(2);
+      expect(Math.min(...s)).toBeGreaterThanOrEqual(-1);
+    }
+    // (the same moments of the same swim: the mean and spread of each agree)
+    const stats = (s: number[]) => { const mean = s.reduce((a, b) => a + b, 0) / s.length; return [mean, Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / s.length)]; };
+    for (let k = 0; k < 6; k++) {
+      const [m60, s60] = stats(runs[1][k]);
+      for (const other of [runs[0][k], runs[2][k]]) { const [m, sd] = stats(other); expect(Math.abs(m - m60)).toBeLessThan(.05); expect(Math.abs(sd - s60)).toBeLessThan(.05); }
+    }
+  });
+});
+
+test('a grey reef shark leans visibly into its turns, at the phones\' 30 steps a second too, and never past its deepest bank', () => {
+  const models: MarineModel[] = ['whale-shark', 'grey-reef-shark', 'green-turtle', 'reef-manta', 'oceanic-whitetip', 'scalloped-hammerhead', 'bottlenose-dolphin', 'great-white-shark'];
+  for (const cadence of [60, 30]) {
+    const motion = createMarineMotion(school(models), 3, { shape: 'reef', seed: .3, cadence });
+    const banks = models.map(() => [] as number[]);
+    for (let step = 1; step <= 240 * 60; step++) {
+      motion.step(1 / 60, true);
+      if (step % 15 || step < 600) continue;
+      models.forEach((model, lane) => {
+        const bank = Math.abs(motion.get(lane)!.bank - MOVEMENT[model].tilt);
+        banks[lane].push(bank);
+        expect(bank).toBeLessThanOrEqual(MOVEMENT[model].bankMax + 1e-6);
+      });
+    }
+    const median = (lane: number) => [...banks[lane]].sort((a, b) => a - b)[banks[lane].length >> 1] * 180 / Math.PI;
+    // (it used to lean 3 degrees half the time, the great white 3 and the whale shark 1: too little to see on a phone)
+    expect(median(1)).toBeGreaterThanOrEqual(6);
+    expect(median(7)).toBeGreaterThanOrEqual(6);
+    expect(median(0)).toBeGreaterThanOrEqual(3);
+  }
+});
+
+// The card's haze along the top and bottom of the view (look-pass's: from .70 of its half-height, where the clear view's oval is fitted
+// when the motion is made; animals take .6 of it). On the Coral Reef's first level the deep water the biggest bodies keep to lies close to
+// the edge of the view on the near side; where they give way past their clear view for it, they still keep out of the haze.
+describe('the biggest bodies stay out of the card\'s haze', () => {
+  const start = OCEAN.edgeFade.start;
+  afterEach(() => { OCEAN.edgeFade.start = start; });
+  const BIG: MarineModel[] = ['reef-manta', 'whitetip-reef-shark', 'whale-shark', 'oceanic-whitetip', 'grey-reef-shark', 'green-turtle'];
+  /** How much of the haze an animal takes (OCEAN.underwater.hazeShare, look-pass), eased in from its start as the haze is. */
+  const SHARE = .6;
+  it.each([60, 30])('a manta, a green turtle and the reef\'s sharks at %i steps a second: in their own haze under a tenth of the time seen, on every side', (cadence) => {
+    OCEAN.edgeFade.start = .7;
+    const motion = createMarineMotion(school(BIG), 1, { shape: 'reef', seed: .37, cadence }), scale = oceanScale(1);
+    const arcs: Record<string, [number, number]> = { far: [0, 0], near: [0, 0], left: [0, 0], right: [0, 0] };
+    for (let step = 1; step <= 300 * 60; step++) {
+      motion.step(1 / 60, true);
+      if (step % 15) continue;
+      const w = motion.ocean.world;
+      for (const { lane } of motion.swimmers) {
+        const pose = motion.get(lane)!, dive = motion.dive(lane), seen = motion.inspect(lane)!;
+        if (dive.opacity <= .5) continue;
+        // (which side of the island it is on, round the middle of the view; and the haze where it is drawn)
+        const dz = seen.z - (w.cz ?? 0), arc = Math.abs(dz / w.z) > Math.abs(seen.x / w.x) ? (dz < 0 ? 'far' : 'near') : (seen.x < 0 ? 'left' : 'right');
+        const haze = SHARE * smoothstep(OCEAN.edgeFade.start, OCEAN.edgeFade.end, Math.abs(viewHeight(pose.y + dive.y, pose.z, scale)));
+        arcs[arc][1]++;
+        if (haze > .1) arcs[arc][0]++;
+      }
+    }
+    // (before: 11% of the time seen on the near side; with the clear view's oval as tall as a body's widened ocean, 18%)
+    for (const [side, [hazy, seen]] of Object.entries(arcs)) expect([side, hazy / seen < .1]).toEqual([side, true]);
+  });
 });

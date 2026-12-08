@@ -6,14 +6,13 @@ import { createSwimRig, CRUISE, SWIM_RIGS } from '../marine-rigs';
 import { OCEAN } from '../ocean';
 import { sampleDive } from '../ocean-depth';
 import { REEF_THREAT } from '../reef-life';
-import { worldFor } from '../steering';
 import type { MarineModel } from '../swimming';
 import { SCHOOL_REACTIONS } from '../tuna-school';
 
 /** The Open Ocean's animals (docs/archipelago.md). */
 const OCEAN_FIVE: MarineModel[] = ['humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'leatherback-turtle', 'oceanic-manta'];
 const school = (models: MarineModel[]): MarineMember[] => models.map((model, lane) => ({ model, lane }));
-const frameEdge = (x: number, z: number, world: { x: number; z: number }) => ((x / world.x) ** 6 + (z / world.z) ** 6) ** (1 / 6);
+const frameEdge = (x: number, z: number, world: { x: number; z: number; cz?: number }) => ((x / world.x) ** 6 + ((z - (world.cz ?? 0)) / world.z) ** 6) ** (1 / 6);
 
 test('the Open Ocean animals stay in view and clear of the island and islets, at every level', () => {
   for (const level of [1, 6]) {
@@ -26,7 +25,8 @@ test('the Open Ocean animals stay in view and clear of the island and islets, at
       for (const { lane } of members) {
         const pose = motion.get(lane)!, seen = motion.inspect(lane)!;
         expect(Object.values(pose).every(Number.isFinite)).toBe(true);
-        expect(frameEdge(seen.x, seen.z, worldFor(level))).toBeLessThan(level > 4 ? 1.35 : 1.15);
+        // (in the frame the animals keep to, which follows where the card's camera shows the swimming)
+        expect(frameEdge(seen.x, seen.z, motion.ocean.world)).toBeLessThan(level > 4 ? 1.35 : 1.15);
         expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(seen.m.islandClearance - .75);
         expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(seen.m.halfWidth * .85);
         if (islets.length) expect(shoreDistance(islets, seen.x, seen.z)).toBeGreaterThan(seen.m.halfWidth * .5);
