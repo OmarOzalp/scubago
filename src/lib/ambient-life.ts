@@ -31,6 +31,11 @@ export const AMBIENT = {
   below: .06, above: .04,
   /** How far a fish banks into its turn (rad): seen from above, its flank shows. */
   bank: .9,
+  /**
+   * How much more of the surface layer's veil a fish takes back out of itself than an animal does (underwater-material.ts UNVEIL: so
+   * .84 of it): a speck a few points long keeps its colour, over the deep as over the lagoon.
+   */
+  unveil: 1.4,
 };
 
 /**
@@ -107,9 +112,9 @@ function cloudsFor(shape: IslandShape, level: number): Omit<AmbientCloud, 'palet
     return [...hull, ...ring(.55, 20, 45, AMBIENT.clouds - hull.length, .22)];
   }
   if (shape === 'kelp') {
-    // Fusiliers among the kelp, mid-water: the plants nearest the island first, each cloud a good way from the last.
+    // Fusiliers among the kelp, high in the water under its canopy: the plants nearest the island first, each cloud a good way from the last.
     return spaced([...kelpPlants(level, KELP.plants.full)].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
-      .map((p) => ({ x: p.x, z: p.z, y: clampY(p.floor + p.height * .55, p.floor), inner: .12 })));
+      .map((p) => ({ x: p.x, z: p.z, y: clampY(SURFACE - .26, p.floor), inner: .12 })));
   }
   // Fusiliers along the volcano's walls, over the drop; silversides in the mangroves' shallows.
   return shape === 'volcanic' ? ring(.74, 10, 30, AMBIENT.clouds, .24) : ring(.32, 15, 30, AMBIENT.clouds, .12);

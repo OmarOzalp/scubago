@@ -85,7 +85,8 @@ vec3 ambientStartle(vec3 p) {
 /**
  * The fish's material: Lambert, flat shaded (so a turning fish glints), placed and swimming in the vertex shader on the island's water
  * clock (so they still when it does), in the island's water like the animals (the same depth tint, refraction, lite surface tint, share of
- * the haze and, at full quality, unveil, from the surface over each cloud: so they keep their colour over the deep). Opaque: one draw.
+ * the haze and, at full quality, unveil, from the surface over each cloud, more of it than an animal takes: AMBIENT.unveil; so they keep
+ * their colour over the deep). Opaque: one draw.
  */
 export function createAmbientMaterial(ocean: OceanUniforms, lite = false, uniforms: AmbientUniforms = createAmbientUniforms()) {
   const material = new MeshLambertMaterial({ color: '#ffffff', flatShading: true, side: DoubleSide });
@@ -103,7 +104,7 @@ varying vec3 vFishTint;\nvarying vec4 vFishVeil;\nvarying float vOceanDepth;\nva
         outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * ${glsl(HAZE_SHARE)});
         #include <opaque_fragment>`)
       // (the surface over each fish's cloud, worked out on the CPU: vFishVeil)
-      .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>${lite ? '' : underwaterUnveilGLSL('1.0', 'vFishVeil.a', 'vFishVeil.rgb')}`);
+      .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>${lite ? '' : underwaterUnveilGLSL(glsl(AMBIENT.unveil), 'vFishVeil.a', 'vFishVeil.rgb')}`);
   };
   material.customProgramCacheKey = () => (lite ? 'ambient-fish-v1-lite' : 'ambient-fish-v1');
   return material;
