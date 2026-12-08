@@ -614,8 +614,10 @@ Against the plan's targets, plainly:
 On the phone (the web build at 390×844, the demo log, one frame a second for 90 s, every body's place read from the simulation), one
 capture of each, a single path apiece and so only an illustration: wave 2 had a knot in 38% of frames (its dolphins riding behind the
 whitetip reef shark for 45 s while others crossed them), two groups drawn through each other at one depth in 13% and an empty quarter
-in 23%; the carousel as first written (before the waits for `busy` and the hunt, and the join's clearance) had no knot, two groups
-drawn through each other at one depth in 2% (the dolphins crossing the napoleon wrasse, two frames) and an empty quarter in 13%.
+in 23%. The carousel had a knot in 12% (from 70 to 78 s the oceanic whitetip crossing the dolphins as they came up behind the whitetip
+reef shark resting on the bottom), two groups drawn through each other at one depth in 4% and an empty quarter in 14%; the widest
+empty arc a median of 113°, as on wave 2. Its first version, before the waits for `busy` and the hunt and the join's clearance, had
+no knot in its one capture: how far apart single captures fall.
 
 The carousel changes paces along the ring, never lanes, and it leaves where the big bodies swim as wave 2 had them. On Home's first
 level (the six big bodies alone, five minutes at 60 steps a second), the share of the time each spends beyond 0.93 of the frame is

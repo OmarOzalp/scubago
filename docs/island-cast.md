@@ -285,8 +285,8 @@ Targets, plainly: knots in at most 3% of moments are met on average (2.3%) and a
 (3.1%); an empty quarter in at most 10% is met on average (8.6%), not in the worst runs (14.9%) nor in
 the test's runs at level 1 (10.1-10.7%, about a point worse than wave 2's). The test pins the mean of its
 four runs: knots at most 10% at level 1 and 4.5% at level 5, an empty quarter at most 13% and 9%. On the
-phone, one 90 s capture of this cast with the carousel as first written had no knot, against 38% of
-frames in one capture of wave 2: a single path each, an illustration, not a measure.
+phone, one 90 s capture of this cast had a knot in 12% of frames, against 38% in one capture of wave 2
+(and none in one of the carousel's first version): a single path each, an illustration, not a measure.
 
 ### On the phone's budget
 
