@@ -81,7 +81,7 @@ function Animal({ entry, label, onPress }: { entry: DexEntry; label: string; onP
   const tile = mix(Colors.light.backgroundElement, RARITY_COLOR[entry.species.rarity], .14);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.animal, { opacity: pressed ? .7 : 1 }]}>
     <View style={[styles.tile, { backgroundColor: tile }]}><SpeciesArt species={entry.species} width={TILE - Space.s2} paper={tile} /></View>
-    <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.animalName}>{entry.species.commonName}</Text>
+    <Text numberOfLines={2} maxFontSizeMultiplier={1.3} style={styles.animalName}>{entry.species.commonName}</Text>
   </Pressable>;
 }
 
@@ -104,7 +104,8 @@ const styles = StyleSheet.create({
   animals: { gap: Space.s2, paddingHorizontal: Space.s4 },
   animal: { width: TILE, minHeight: Size.hit, gap: Space.s1 },
   tile: { width: TILE, height: Size.hit + Space.s1, borderRadius: Radius.sm, ...continuous, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  animalName: { ...TypeScale.footnote, color: OnWater.ink },
+  // (two lines kept, so a row's pictures line up whatever their names)
+  animalName: { ...TypeScale.footnote, color: OnWater.ink, minHeight: 2 * TypeScale.footnote.lineHeight },
   find: { flexDirection: 'row', alignItems: 'center', gap: Space.s1, minHeight: Size.hit, alignSelf: 'flex-start', paddingHorizontal: Space.s4 },
   findText: { ...TypeScale.subheadStrong, color: OnWater.ink },
 });
