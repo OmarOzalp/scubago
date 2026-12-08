@@ -298,9 +298,10 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   });
   const byLane = new Map(residents.map((resident) => [resident.lane, resident]));
   const taps = tapScale ?? oceanScale(level);
-  // The reef's rocks: two dens for each moray, a rock for each octopus; an anemone for each pair of clownfish (for each place
-  // taken: one left by an animal whose turn has ended stays while another of its kind lives on the reef).
-  const { morays, octopuses, anemones } = motion.reef?.counts ?? { morays: 0, octopuses: 0, anemones: 0 };
+  // The reef's rocks: two dens for each moray, a rock for each octopus; an anemone for each pair of clownfish, for each place
+  // laid out: one left by an animal whose turn has ended stays drawn for the next of its kind (the reef animals keep clear of it);
+  // a deleted species' place goes (reef-life.ts, `placed`).
+  const { morays, octopuses, anemones } = motion.reef?.placed ?? { morays: 0, octopuses: 0, anemones: 0 };
   return <IslandFocusContext.Provider value={focus}>
     <group ref={origin} />
     {/* What moves is left out of the picture kept for the next launch (scene-snapshot.ts, stillOnly): it would be elsewhere by the time the live scene takes over. */}

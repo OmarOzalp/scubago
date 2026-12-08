@@ -215,23 +215,15 @@ the fade done, an instant departure, or one still fading when its time to swim o
 out of view, so it never stepped). `counts` still reports the places taken now;
 `marine-arrival.test.ts` relies on it.
 
-**Still to do, at integration (a merge blocker for this work's outcome):** `marine-swimmers.tsx`
-mounts `ReefRocks` and `ReefAnemones` from `motion.reef.counts`. That file belongs to another item in
-the same wave, so the change waits for it. Until it is made, the rocks still unmount when the last
-animal of their kind leaves, as before, and the reef animals keep clear of a rock that is not drawn.
-
-1. In `marine-swimmers.tsx`, at the `const { morays, octopuses, anemones } = …` before the return,
-   read `motion.reef?.placed` in place of `motion.reef?.counts`.
-2. Add to `sanctuary-scene.test.js` a test that an octopus whose turn ends keeps its rock mounted
-   after it has gone: an octopus and eight heroes at level 2 (no hero has been on long enough to go at
-   the first turn, so the octopus makes way), fake timers advanced past `turnAfter(0, 0)` in one
-   `act` (the great white comes on) and then by `TURNS.leave` in another (the octopus has gone), and
-   `rocks` still `{ morays: 0, octopuses: 1 }`. Two `act`s, because the scene must render the octopus
-   leaving before it is gone: in one, the leaving render is skipped and it reads as a deletion.
-
-Both were tried together on this branch: the new test fails without step 1 and passes with it, and
-the existing "Deleting the morays and the octopus takes their rocks away" still passes (with a running
-maximum that kept deleted places too, it failed).
+`marine-swimmers.tsx` mounts `ReefRocks` and `ReefAnemones` from `motion.reef.placed` (wired at the
+wave 1 merge, once the file's owner that wave had merged). `sanctuary-scene.test.js` pins it: an
+octopus and eight heroes at level 2 (no hero has been on long enough to go at the first turn, so the
+octopus makes way), fake timers advanced past `turnAfter(0, 0)` in one `act` (the great white comes
+on) and then by `TURNS.leave` in another (the octopus has gone), and `rocks` still
+`{ morays: 0, octopuses: 1 }`. Two `act`s, because the scene must render the octopus leaving before it
+is gone: in one, the leaving render is skipped and it reads as a deletion. The test fails with the
+scene reading `counts` and passes with `placed`, and the existing "Deleting the morays and the octopus
+takes their rocks away" still passes (with a running maximum that kept deleted places too, it failed).
 
 ## Measured
 

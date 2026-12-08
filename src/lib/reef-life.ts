@@ -1082,8 +1082,8 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     get counts() { const n = counts(); return { morays: n.moray, octopuses: n.octopus, anemones: n.clownfish }; },
     /**
      * How many the scene should draw: every place laid out (taken now, or left at the end of a turn), so a rock, den or anemone stays put
-     * when its animal's turn ends (and the reef animals keep clear of it); a deleted species' place goes. marine-swimmers.tsx still mounts
-     * from `counts` (docs/island-cast.md).
+     * when its animal's turn ends (and the reef animals keep clear of it); a deleted species' place goes. marine-swimmers.tsx mounts the
+     * rocks from this (docs/island-cast.md).
      */
     get placed() { return { morays: placed.moray, octopuses: placed.octopus, anemones: placed.clownfish }; },
     /** Counts the changes to who is on the reef (`swimmers`). */

@@ -415,3 +415,27 @@ test('an island with more species than places swaps its first after a minute or 
     jest.useRealTimers();
   }
 });
+test('a reef animal whose turn ends leaves its rock in place while it is away, for the next of its kind', async () => {
+  const { turnAfter, TURNS } = jest.requireActual('@/lib/swimming');
+  // An octopus and eight heroes: at the first turn no hero has been on the island long enough to go, so the octopus makes way.
+  const residents = [['day-octopus', 'cephalopod'], ['whale-shark', 'shark'], ['reef-manta', 'ray'], ['green-turtle', 'turtle'], ['tiger-shark', 'shark'],
+    ['sailfish', 'fish'], ['humpback-whale', 'mammal'], ['hawksbill-turtle', 'turtle'], ['great-white-shark', 'shark']].map(([id, category]) => logged(id, category));
+  useMarineModels.mockReturnValue({ models: Object.fromEntries(residents.map((r) => [r.species.id, {}])), failed: false, retry: jest.fn() });
+  jest.useFakeTimers();
+  try {
+    await act(async () => { root = create(<SanctuaryScene {...props} level={2} residents={residents} />); });
+    const swimming = () => root.root.findAllByType('swimmer').map((s) => s.props.model);
+    expect(swimming()).toContain('day-octopus');
+    expect(swimming()).not.toContain('great-white-shark');
+    expect(root.root.findByType('rocks').props).toEqual({ morays: 0, octopuses: 1 });
+    // Its turn ends: it fades out where it is as the great white comes on...
+    await act(async () => { jest.advanceTimersByTime((Math.ceil(turnAfter(0, 0)) + 1) * 1000); });
+    expect(swimming()).toContain('great-white-shark');
+    // ...and once its time to swim off is up, it has gone: its rock stays, for the next octopus.
+    await act(async () => { jest.advanceTimersByTime(TURNS.leave * 1000); });
+    expect(swimming()).not.toContain('day-octopus');
+    expect(root.root.findByType('rocks').props).toEqual({ morays: 0, octopuses: 1 });
+  } finally {
+    jest.useRealTimers();
+  }
+});
