@@ -9,6 +9,8 @@ import { coralHeads } from '../reef-coast';
 import { createMarineMotion, MOVEMENT, type MarineMember } from '../marine-motion';
 import { isReefModel } from '../reef-life';
 import { OCEAN } from '../ocean';
+import { SWIM_LEVEL } from '../ocean-depth';
+import { frame, worldFor } from '../steering';
 import type { Habitat } from '../home';
 import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environment';
 
@@ -60,15 +62,24 @@ test("Home's card shows the first 30 of them at about 31 points a unit, .14 unit
   }
 });
 
-test("Home's fish gather in 3 to 5 tight clouds over the reef's biggest coral heads, each fish within .3 units (about 9 points on the card) of its cloud's middle", () => {
+test("Home's fish gather in 4 tight clouds: three over the reef's biggest coral heads, and a bait ball out over the drop-off, where the open-water animals swim", () => {
   for (let level = 1; level <= 6; level++) {
     const shoal = ambientShoal('island', level, ambientPopulation(8, false)), home = shoal.fish.slice(0, AMBIENT.home.fish);
-    const clouds = new Set(home.map((f) => f.cloud));
-    expect(clouds.size).toBeGreaterThanOrEqual(3);
-    expect(clouds.size).toBeLessThanOrEqual(5);
-    // Each round one of the lagoon's biggest heads.
+    const clouds = [...new Set(home.map((f) => f.cloud))];
+    expect(clouds).toHaveLength(AMBIENT.home.clouds);
+    // Three round the lagoon's biggest heads.
     const big = [...coralHeads(level)].filter((h) => !h.crest).sort((a, b) => b.radius - a.radius).slice(0, 10);
-    for (const c of clouds) expect(big.some((h) => h.x === shoal.clouds[c].x && h.z === shoal.clouds[c].z)).toBe(true);
+    const [bait, ...lagoon] = [...clouds].sort((a, b) => shoal.clouds[a].y - shoal.clouds[b].y);
+    for (const c of lagoon) expect(big.some((h) => h.x === shoal.clouds[c].x && h.z === shoal.clouds[c].z)).toBe(true);
+    // The bait ball: off the island's side (toward AMBIENT.bait.angles[0]), as far out as the animals' frame measures AMBIENT.bait.edge, at
+    // their cruising depth, over the deep.
+    const ball = shoal.clouds[bait];
+    expect(frame(ball.x, ball.z, worldFor(level)).edge).toBeCloseTo(AMBIENT.bait.edge, 3);
+    expect(Math.abs(Math.atan2(ball.z, ball.x) * 180 / Math.PI - AMBIENT.bait.angles[0])).toBeLessThanOrEqual(30);
+    expect(ball.y).toBeCloseTo(SWIM_LEVEL - AMBIENT.bait.below, 6);
+    expect(ball.floor).toBeLessThan(ball.y - .5);
+    // The explorer has the other too.
+    expect(shoal.clouds.filter((c) => c.y < SWIM_LEVEL)).toHaveLength(AMBIENT.bait.angles.length);
     const at = { x: 0, y: 0, z: 0, hx: 0, hz: 0 };
     for (const f of home) {
       const c = shoal.clouds[f.cloud];
@@ -145,7 +156,7 @@ test("the fish scatter only for the animals swimming through the water, and neve
     // The island's movers as marine-swimmers.tsx writes them (setMover, with `scatters`); the same without the reef's own animals (those
     // reef-life.ts steps); and those alone, as if the fish scattered for them.
     const movers = slots(), open = slots(), dwellers = slots();
-    let below = 0, unlike = 0, nearDwellers = 0;
+    let below = 0, unlike = 0, nearDwellers = 0, baitScatters = 0, wasScattered = false;
     for (let step = 1; step <= 300 * 30; step++) {
       motion.step(1 / 30, true);
       if (step % 3) continue;
@@ -162,6 +173,7 @@ test("the fish scatter only for the animals swimming through the water, and neve
         slot++;
       }
       for (; slot < 12; slot++) for (const list of [movers, open, dwellers]) list[slot * 2].w = 0;
+      let scattered = false;
       for (const f of home) {
         const c = shoal.clouds[f.cloud];
         ambientFishAt(f, c, step / 30, at);
@@ -171,10 +183,15 @@ test("the fish scatter only for the animals swimming through the water, and neve
         if (at.y + push.y < c.floor + AMBIENT.above - 1e-9) below++;
         if (push.x !== alone.x || push.y !== alone.y || push.z !== alone.z) unlike++;
         if (Math.hypot(reefOnly.x, reefOnly.z) > .1) nearDwellers++;
+        if (c.y < SWIM_LEVEL && Math.hypot(push.x, push.y, push.z) > .1) scattered = true;
       }
+      if (scattered && !wasScattered) baitScatters++;
+      wasScattered = scattered;
     }
     // The reef's animals do come by Home's fish (an octopus out on the reef, a cuttlefish gliding over it), and the fish pay them no heed.
-    expect({ level, below, unlike, reefAnimalsBy: nearDwellers > 0 }).toEqual({ level, below: 0, unlike: 0, reefAnimalsBy: true });
+    // The bait ball scatters each time an open-water animal swims through it (about twice a minute: docs/ambient-life.md).
+    expect({ level, below, unlike, reefAnimalsBy: nearDwellers > 0, baitScatters: baitScatters >= 4 })
+      .toEqual({ level, below: 0, unlike: 0, reefAnimalsBy: true, baitScatters: true });
   }
 }, 90000);
 

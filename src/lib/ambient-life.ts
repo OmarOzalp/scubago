@@ -2,9 +2,10 @@ import type { Habitat } from './home';
 import { islandScale, shapeFor, shorePolygons, type IslandShape } from './island-outline';
 import { KELP, kelpPlants } from './kelp';
 import { OCEAN } from './ocean';
+import { SWIM_LEVEL } from './ocean-depth';
 import { coralHeads } from './reef-coast';
-import { locate, type MarineHabitat } from './reef-life';
-import { smoothstep, variation } from './steering';
+import { bottomAt, locate, type MarineHabitat } from './reef-life';
+import { frame, smoothstep, variation, worldFor } from './steering';
 import { alongWreck, WRECK } from './wreck';
 
 /**
@@ -27,6 +28,13 @@ export const AMBIENT = {
   zoom: { from: 60, full: 100 }, near: [.07, .09] as const,
   /** At most this many clouds on an island (the shader's veil for each: ambient-fish.tsx), at least `apart` (units) from one another. */
   clouds: 12, apart: 1,
+  /**
+   * The Coral Reef's bait balls, out over the drop-off where the open-water animals swim by (its coral heads' clouds are in the lagoon,
+   * which they never enter): toward each of `angles` (degrees round the island; Home's card shows the first, the explorer both) as far out
+   * as the frame the animals keep to measures `edge` (steering.ts frame), `below` their cruising depth (SWIM_LEVEL). There a shark, the
+   * whale shark or a manta goes through one about twice a minute (docs/ambient-life.md).
+   */
+  bait: { angles: [0, 200] as const, edge: .82, below: .15 },
   /** How far below the surface the highest fish swims, and above the bottom (or the coral head's top) the lowest. */
   below: .06, above: .04,
   /** How far a fish banks into its turn (rad): seen from above, its flank shows. */
@@ -100,6 +108,22 @@ const clampY = (y: number, floor: number) => Math.min(SURFACE - AMBIENT.below - 
 /** The highest a cloud's bottom may be for its fish to have room between it and the surface (both kept). */
 const ROOM = SURFACE - AMBIENT.below - .1 - AMBIENT.above - .06;
 
+/**
+ * A bait ball toward `angle` (degrees round the island) as far out as the animals' frame measures AMBIENT.bait.edge, at their cruising
+ * depth; turned a little either way if there the bottom comes up (an islet's reef); none if it does all round.
+ */
+function baitBall(level: number, angle: number, polygons: Float32Array[]): Omit<AmbientCloud, 'palette'> | null {
+  const world = worldFor(level), y = SWIM_LEVEL - AMBIENT.bait.below;
+  for (const turn of [0, 10, -10, 20, -20, 30, -30]) {
+    const a = (angle + turn) * Math.PI / 180, ux = Math.cos(a), uz = Math.sin(a);
+    let lo = 0, hi = 2 * Math.hypot(world.x, world.z);
+    for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (frame(ux * mid, uz * mid, world).edge < AMBIENT.bait.edge) lo = mid; else hi = mid; }
+    const x = ux * lo, z = uz * lo, floor = bottomAt(polygons, x, z);
+    if (floor < y - .5) return { x, z, y, inner: .05, floor };
+  }
+  return null;
+}
+
 /** The places the clouds gather at, the first the likeliest to be seen (the biggest, nearest the island), in the island's frame. */
 function cloudsFor(shape: IslandShape, level: number): Omit<AmbientCloud, 'palette'>[] {
   const polygons = shorePolygons(level, 24, shape);
@@ -121,9 +145,14 @@ function cloudsFor(shape: IslandShape, level: number): Omit<AmbientCloud, 'palet
     return picked;
   };
   if (shape === 'reef') {
-    // Milling over the lagoon's biggest coral heads.
-    return spaced([...coralHeads(level)].filter((h) => !h.crest && h.floor + h.height <= ROOM).sort((a, b) => b.radius - a.radius || a.seed - b.seed)
-      .map((h) => ({ x: h.x, z: h.z, y: clampY(h.floor + h.height + .06, h.floor + h.height), inner: Math.min(.06, h.radius * .3), floor: h.floor + h.height })));
+    // Milling over the lagoon's biggest coral heads; and a bait ball out over the drop-off on either side, where the open-water animals
+    // swim through (Home's card has three of the heads and the first).
+    const heads = [...coralHeads(level)].filter((h) => !h.crest && h.floor + h.height <= ROOM).sort((a, b) => b.radius - a.radius || a.seed - b.seed)
+      .map((h) => ({ x: h.x, z: h.z, y: clampY(h.floor + h.height + .06, h.floor + h.height), inner: Math.min(.06, h.radius * .3), floor: h.floor + h.height }));
+    const baits = AMBIENT.bait.angles.map((angle) => baitBall(level, angle, polygons)).filter((p) => p !== null);
+    // (the bait balls first, so that no head crowds one out)
+    const lagoon = spaced([...baits, ...heads]).slice(baits.length), home = AMBIENT.home.clouds - 1;
+    return [...lagoon.slice(0, home), ...baits.slice(0, 1), ...lagoon.slice(home), ...baits.slice(1)];
   }
   if (shape === 'wreck') {
     // Glassy sweepers in the shade of the sunken hull (her stern half, under the water), then round the cay.

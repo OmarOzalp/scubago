@@ -188,8 +188,11 @@ export function locate(polygons: Float32Array[], angle: number, reach: number, s
   const x = ux * lo, z = uz * lo, h = .02;
   const nx = shoreDistance(main, x + h, z) - shoreDistance(main, x - h, z), nz = shoreDistance(main, x, z + h) - shoreDistance(main, x, z - h);
   const n = Math.hypot(nx, nz) || 1;
-  return { x, z, nx: nx / n, nz: nz / n, floor: seabedProfile(reachOn(polygons, x, z), OCEAN, shape === 'reef' ? { x, z } : undefined).floor, reach };
+  return { x, z, nx: nx / n, nz: nz / n, floor: bottomAt(polygons, x, z, shape), reach };
 }
+/** The bottom's height at (x, z) in the island's frame, exactly as the seabed is drawn (islets included; the Coral Reef's lagoon on `shape`'s). */
+export const bottomAt = (polygons: Float32Array[], x: number, z: number, shape: IslandShape = 'reef') =>
+  seabedProfile(reachOn(polygons, x, z), OCEAN, shape === 'reef' ? { x, z } : undefined).floor;
 
 /**
  * The reef's rocks at a level: each moray's pair of dens (mouths facing each other along the coast,
