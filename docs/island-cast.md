@@ -260,25 +260,33 @@ each:
 
 The opening cast above, with its turns, is what the carousel on the card is measured and pinned with
 (`marine-motion.test.ts`, "the cast goes round the island as a carousel"; docs/marine-navigation.md,
-"The cast on the card", has how each is counted). Recorded from the web build's demo log and run as the
-card draws it, four join phases at levels 1 and 5:
+"The cast on the card", has how each is counted and the demo lineup's figures). Recorded from the web
+build's demo log and run as the card draws it 32 times (the turns 0 to 31.7 s later than logged, at
+levels 1 and 5, 60 and 30 steps a second): the mean of the 32, the worst run in brackets.
 
-| | Knots of 3 groups (worst run) | Overdraw at one depth | Empty quarter |
+| | Knots of 3 groups (worst run; level 1, level 5) | Overdraw at one depth | Empty quarter (worst run) |
 | --- | --- | --- | --- |
-| Wave 1 (0423ec4, three seeds) | 20.4% (23.0%) | 11.9% | 17.9% |
-| Wave 2 (5ccd47e) | 4.2% (8.6%) | 3.4% | 9.3% |
-| The carousel | 4.4% (5.7%) | 4.2% | 9.7% |
+| Wave 1 (0423ec4) | 16.2% (23.8; 12.5, 19.9) | 8.9% | 17.3% (24.0) |
+| Wave 2 (5ccd47e) | 2.9% (9.3; 2.6, 3.2) | 4.1% | 10.8% (19.9) |
+| The carousel | 2.3% (5.9; 3.2, 1.3) | 3.1% | 8.6% (14.9) |
 
 Its herd of bumphead parrotfish and pod of dolphins are three bodies each, so any group passing close
 to either with one more makes a knot; most of what is left is two groups crossing, going opposite ways
-round, as a third passes. A newcomer joins the stretch of its own way round with most room, so a turn
-no longer drops it right behind one of its own ring, and the dolphins no longer ride behind the whitetip
-reef shark while it rests (wave 2's knot in this cast: 12% of the test's moments at level 1, 2% now).
-Wave 2 had already spread this cast about as well on average; the carousel keeps its worst run lower.
-Targets: knots at most 3% of samples (met on the demo lineup, 2.2%, and in the test's run of this cast,
-2%; not on this cast's four join phases, 4.4%; the test pins 5% a run), overdraw at most 2% (not met),
-an empty quarter at most 10% (met on average, 9.7%; the test pins 15% a run). On the phone, a 90 s
-capture of this cast had no knot, against 38% of frames on wave 2.
+round, as a third passes. A newcomer joins the stretch of its own way round with most room, away from
+the other groups (unless it has no water there: docs/marine-navigation.md has the one gap left), and
+the dolphins no longer ride behind the whitetip reef shark while it rests (in
+the test's four runs of this cast, knots in 6.6-6.9% of moments at level 1 against wave 2's 12%, and
+2.4-2.6% at level 5 against 3.2-3.7%). Wave 2 had already spread this cast fairly well; over the 32
+recorded runs the carousel is a little better on average and keeps its worst runs lower, but at level 1
+it is no better than wave 2 (3.2% against 2.6%), however much better it does in the test's four runs.
+
+Targets, plainly: knots in at most 3% of moments are met on average (2.3%) and at level 5, not at level 1
+(3.2%; 6.6-6.9% in the test's runs) nor in the worst runs; overdraw at one depth in at most 2% is not met
+(3.1%); an empty quarter in at most 10% is met on average (8.6%), not in the worst runs (14.9%) nor in
+the test's runs at level 1 (10.1-10.7%, about a point worse than wave 2's). The test pins the mean of its
+four runs: knots at most 10% at level 1 and 4.5% at level 5, an empty quarter at most 13% and 9%. On the
+phone, one 90 s capture of this cast with the carousel as first written had no knot, against 38% of
+frames in one capture of wave 2: a single path each, an illustration, not a measure.
 
 ### On the phone's budget
 
