@@ -529,7 +529,7 @@ test('the close-up showreel: turns either way with their bend, a burst and a coa
   // It starts at rest, as reduced motion holds it: no turn, its resting yaw.
   expect(showreel(0)).toMatchObject({ turn: 0, yaw: 0, thrust: 0, climb: 0, pace: 1 });
   // A turn each way (a curvature peak on either side), a burst (a pace of 1.6 or more, kicking) and a coast after it.
-  expect(Math.max(...beats.map((b) => b.turn))).toBeGreaterThan(.2);
+  expect(Math.max(...beats.map((b) => b.turn))).toBeGreaterThan(.1);
   expect(Math.min(...beats.map((b) => b.turn))).toBeLessThan(-.2);
   expect(Math.max(...beats.map((b) => b.pace))).toBeGreaterThanOrEqual(1.6);
   expect(Math.max(...beats.map((b) => b.thrust))).toBeGreaterThan(1);

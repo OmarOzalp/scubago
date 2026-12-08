@@ -1055,7 +1055,8 @@ export type SwimRig = ReturnType<typeof createSwimRig>;
 export const SHOWREEL_SECONDS = 28, SHOWREEL_YAW = .6;
 export type ShowreelBeat = { pace: number; turn: number; intent: number; thrust: number; climb: number; yaw: number };
 const REEL = {
-  left: { from: 3, to: 7, rate: .25 }, right: { from: 16.5, to: 22.5, rate: -1 / 3 }, back: { from: 23, to: 28, rate: .2 },
+  // (the turns' areas: +.3, -.85 and +.55 rad, so it spends its time three-quarters on or broadside, never turned to face the camera)
+  left: { from: 3, to: 7, rate: .15 }, right: { from: 16.5, to: 22.5, rate: -.85 / 3 }, back: { from: 23, to: 28, rate: .55 / 2.5 },
   burst: { from: 8, to: 9.2 }, coast: { from: 9.2, to: 12.6 }, glance: { from: 13, to: 16 }, climb: { from: 22.5, to: 27.5 },
 };
 /** A swell from 0 up to 1 and back over [from, to] (sin²), and its integral from `from` up to `t` (seconds). */
