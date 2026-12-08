@@ -402,3 +402,42 @@ test("a deleted reef species' rock, den or anemone goes with it, unless one whos
   expect(reef.counts.octopuses).toBe(0);
   expect(reef.placed).toEqual({ morays: 1, octopuses: 1, anemones: 0 });
 });
+
+test('the reef animals roam: over 300 s, on every island and level with a cuttlefish, the cuttlefish glides about its reef edge and the octopus is often out', () => {
+  // (as each island has them: the Coral Reef's octopus, cuttlefish, moray and clownfish; the Kelp Forest's octopus, cuttlefish and wolf eel)
+  const STAY = .15, OUT = .25, SECONDS = 300, dt = 1 / 30;
+  for (const shape of ['reef', 'kelp'] as const) {
+    for (let level = 1; level <= 6; level++) {
+      const members: { model: ReefModel; lane: number }[] = [{ model: 'day-octopus', lane: 0 }, { model: 'giant-cuttlefish', lane: 1 }, { model: 'giant-moray', lane: 2 }];
+      if (shape === 'reef') members.push({ model: 'clownfish', lane: 3 });
+      const reef = createReefLife(members, level, { seed: .25, shape });
+      let { x: px, z: pz } = reef.inspect(1)!, ax = px, az = pz, travel = 0, since = 0, longest = 0;
+      let settled = 0, home = 0, outings = 0, wasOut = false;
+      for (let frame = 1; frame <= SECONDS / dt; frame++) {
+        reef.step(dt, []);
+        const t = frame * dt, c = reef.inspect(1)!, o = reef.inspect(0)!;
+        // The cuttlefish: how far it goes, and its longest stay within a few centimetres of one spot.
+        travel += Math.hypot(c.x - px, c.z - pz); px = c.x; pz = c.z;
+        if (Math.hypot(c.x - ax, c.z - az) > STAY) { ax = c.x; az = c.z; since = t; }
+        longest = Math.max(longest, t - since);
+        // The octopus: how long it stays settled by its rock (facing about and resting) before it sets out again, and how often it is out.
+        if (o.state === 'face' || o.state === 'rest') home = Math.max(home, t - settled); else settled = t;
+        const out = Math.hypot(o.x - o.rock!.spotX, o.z - o.rock!.spotZ) > OUT;
+        if (out && !wasOut) outings++;
+        wasOut = out;
+      }
+      const where = `${shape} at level ${level}`;
+      expect({ where, travelled: travel >= 3, stayed: longest <= 12, settled: home <= 30, outings: outings >= 8 })
+        .toEqual({ where, travelled: true, stayed: true, settled: true, outings: true });
+    }
+  }
+});
+
+test('a cuttlefish keeps hover spots over its stretch of reef edge, enough to glide between on every island and level, however many share the reef', () => {
+  for (const shape of ['reef', 'kelp', 'wreck', 'mangrove', 'volcanic'] as const) {
+    for (let level = 1; level <= 6; level++) {
+      const reef = createReefLife([0, 1, 2, 3].map((lane) => ({ model: 'giant-cuttlefish' as const, lane })), level, { seed: .25, shape });
+      for (const lane of [0, 1, 2, 3]) expect(reef.inspect(lane)!.spots).toBeGreaterThanOrEqual(REEF.cuttlefish.spots.fewest);
+    }
+  }
+});
