@@ -92,6 +92,8 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
   const marks = new Map<Milestone, number>();
   /** Milestones reached before the one they follow (MILESTONE_AFTER), and when. */
   const early = new Map<Milestone, number>();
+  /** Milestones that follow nothing for now (`alone`: Home's island has no animals to draw, so none will be drawn first). */
+  const alone = new Set<Milestone>();
   const episodes: Episode[] = [];
   const open = new Map<EpisodeKind, Episode>();
   const scenes = new Map<string, SceneFrames>();
@@ -125,8 +127,8 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
     mark(name: Milestone, at = now()) {
       if (marks.has(name)) return;
       const after = MILESTONE_AFTER[name];
-      if (after && !marks.has(after)) { early.set(name, at); return; }
-      marks.set(name, after ? Math.max(at, marks.get(after)!) : at);
+      if (after && !marks.has(after) && !alone.has(name)) { early.set(name, at); return; }
+      marks.set(name, after && marks.has(after) ? Math.max(at, marks.get(after)!) : at);
       for (const [waiting, was] of early) {
         if (MILESTONE_AFTER[waiting] !== name) continue;
         early.delete(waiting);
@@ -134,6 +136,16 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
       }
     },
     markAt: (name: Milestone) => marks.get(name),
+    /**
+     * Whether a milestone follows nothing for now (MILESTONE_AFTER): Home's island has no animals to draw (marine-swimmers.tsx says so as its
+     * residents change), so "all its animals present" is kept when it comes, and at once if it was waiting for a first animal.
+     */
+    alone(name: Milestone, on: boolean) {
+      if (!on) { alone.delete(name); return; }
+      alone.add(name);
+      const was = early.get(name);
+      if (was !== undefined && !marks.has(name)) { early.delete(name); marks.set(name, was); }
+    },
     /** An episode starts (the latest of its kind is the one steps go to). */
     begin(kind: EpisodeKind, label: string, at = now()) {
       const episode: Episode = { kind, label, start: at, steps: {} };
@@ -217,7 +229,7 @@ export function createPerfReport(now: () => number = () => globalThis.performanc
     counter: (key: string) => counters.get(key) ?? 0,
     counters: () => new Map(counters),
     /** For tests. */
-    reset() { marks.clear(); early.clear(); episodes.length = 0; open.clear(); scenes.clear(); counters.clear(); },
+    reset() { marks.clear(); early.clear(); alone.clear(); episodes.length = 0; open.clear(); scenes.clear(); counters.clear(); },
   };
 }
 
