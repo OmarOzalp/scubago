@@ -374,12 +374,20 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       // (its own, then a step either way, farther and farther round)
       const angle = own + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI / 12;
       const spots = spotsAt(angle);
-      if (spots.length >= F.spots.fewest || k === 23) { d.angle = angle; d.spots = spots; return; }
+      if (spots.length >= F.spots.fewest) { d.angle = angle; d.spots = spots; return; }
     }
+    // (none anywhere: its own stretch, and the middle of it to hover at)
+    const p = pointAt(own, (F.reach[0] + F.reach[1]) / 2), [low, high] = heights(p.x, p.z);
+    d.angle = own; d.spots = [{ x: p.x, z: p.z, low, high }];
   }
+  /** Each stretch's spots, found once for each level (they depend on the island and the seabed alone; layOut asks again at every change of who is on the reef). */
+  const spotsFound = new Map<string, Dweller['spots']>();
   /** The spots a cuttlefish could hover at over the stretch of reef edge about `angle`: over the edge, clear of the island as seen, its body clear of the bottom within its band. */
   function spotsAt(angle: number) {
+    const key = `${current}:${angle}`, found = spotsFound.get(key);
+    if (found) return found;
     const spots: Dweller['spots'] = [], { across, out } = F.spots;
+    spotsFound.set(key, spots);
     for (let i = 0; i < across; i++) {
       for (let j = 0; j < out; j++) {
         const p = pointAt(angle + (i / (across - 1) - .5) * 2 * F.spread * .9, F.reach[0] + (F.reach[1] - F.reach[0]) * (j + .5) / out);
