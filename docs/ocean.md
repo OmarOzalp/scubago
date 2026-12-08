@@ -38,9 +38,14 @@ mint, then fades into the water's colour as the water deepens (`seabedVisibility
 which produces the turquoise halo around the island. The
 seabed is a low-poly radial terrain drawn first, without depth testing. Its
 geometry adds relief and facet light, but it can never hide an animal, even one
-diving below the modeled floor. A steep facet (the Coral Reef's outer wall) fades by
-the water's true depth over it rather than the depth map's, so the wall falls evenly
-into the blue with no pale streaks down it.
+diving below the modeled floor. A steep facet reads the water's true depth over it
+where that is deeper than the depth map says, and the Coral Reef's outer wall (a cliff
+far steeper than any island's drop-off) only its true depth, to 1.2 under, for the
+water's colour and for how its rock is seen through it: the map is read from above, so
+it smears the deep floor's depth up the wall's top by as much as the crest wanders.
+The wall is plain reef rock, which takes the water's colour as the sand does once it is
+a little under. So the wall falls evenly into the blue with no streaks down it, pale,
+dark or of the crest's colours.
 
 **Surface layer.** The surface itself is mostly clear (`opacity`: 0.16 in the
 shallows, 0.3 over deep water) and uses premultiplied blending, so what is below
@@ -139,12 +144,22 @@ by the ocean's first layer (the seabed, or the lite backdrop, drawn before any a
   above, so it only darkens it toward the water's shade. Light does.)
 - *A share of the haze* (60%) and the key light's rim, above.
 
-**The crest.** The Coral Reef's crest is a living mottle: two browns of reef rock with
-lime, ochre, rose and violet patches broad enough to keep their colour at the card's size
-(`reefCrest.coral`; rose and violet from one noise). Standing proud of the bottom just
-under the surface, the coral takes a quarter of the water's colour the sand at its depth
-takes (`reefCrest.clear`). The lite map bakes the same mottle (the same noise and stops,
-averaged over each texel at 3 by 3 points), not a colour picked at random per texel.
+**The crest.** The Coral Reef's crest reads as a fringing reef does from the air: one
+warm family seen through clear shallow water, not a candy border (`reefCrest.coral`). Reef
+rock in two tones, a warm sand-brown and a darker umber, is most of it (about three
+quarters), under a fine grain (14 features a unit, a few pixels on the card). Where one
+broad noise is high there are patches of a soft coral rose or ochre (a second broad noise
+picks which; about a twelfth each), and where the same noise is low a little muted sage
+(about a fourteenth); the grain breaks up every patch's edge, so they read as clusters of
+coral heads rather than flat blobs. That is three noises a pixel and five colours
+(`MOTTLE` in `ocean-mesh.ts`). Every colour is muted on purpose: under the water's veil,
+saturated pink, lime and violet read as confetti. Standing proud of the bottom just under
+the surface, the coral takes a quarter of the water's colour the sand at its depth takes
+(`reefCrest.clear`), and only a third of the seabed's facet light, since lit a facet at a
+time its triangles read as flat polygons of colour. Down the wall it is plain rock
+(above). The lite map bakes the same mottle from the same recipe (`coralAt`, averaged
+over each texel at 3 by 3 points): over the card's crest the lite tier's mean colour is
+about ΔE 4 from the full tier's (December 2026).
 
 **Shadows.** Animals over the lagoon and the shelf cast a soft oval of shade on the
 sand where the sun throws it (`marine-shadow.ts`, `marine-shadows.tsx`): darkest and
@@ -159,7 +174,7 @@ the page show through and paled it). Full quality only.
 the seabed (about 4,600). Waves are evaluated per vertex, and reflection and foam
 break-up are per vertex too. Each surface or seabed pixel does one depth-map
 fetch, one facet normal and a few blend terms, plus the caustics' seven sines at full
-quality. The seabed works out the coral's four noises only where there is coral, and the
+quality. The seabed works out the coral's three noises only where there is coral, and the
 caustics only under water shallower than three times their fade depth. There are no
 render targets, screen reads or post-processing. Animals add no
 draw calls for their light, caustics, unveil or grade; their shadows add one per island, and none while
@@ -177,8 +192,12 @@ the merged build once the framing settles. Until it is, a first launch on the fi
 (and every launch whose kept picture was dropped) opens on the old pastel starter picture
 and cross-fades into the darker sea: making it again from the merged wave-1 build is a step
 before shipping, not optional. The darker sea also makes the top and bottom haze read as a
-pale band, and the zoomed explorer's crest shows broad flat facets of its colours: both
-are for the owner to judge on phone captures.
+pale band, which is for the owner to judge on phone captures. The zoomed explorer's crest
+no longer shows broad flat facets of colour (they came from the seabed's facet light on
+the saturated mottle), and its surf's white no longer stands in a staircase of flat blocks
+along the depth map's texels: the map's fourth channel is coarser than the crest's
+grooves, so the torn water dithers the surf's strength before it scales the white
+(`oceanSurf`). A softer step still shows at the surf's edge zoomed in close.
 
 ## Islands in one ocean
 
