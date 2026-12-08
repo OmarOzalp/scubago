@@ -812,7 +812,11 @@ type Animal = {
   hull: Hull; stance: Stance; margin: number;
   /** The island's steering field with the water too shallow for this animal counted as shore (seabed.ts). */
   field: ShoreField;
-  /** The ocean it keeps to: the usual one (OCEAN_GROWTH: widening as the island levels up), wider by this factor where the shelf leaves a big body no water in the view (shelf-water.ts). */
+  /**
+   * The ocean it keeps to: the usual one (OCEAN_GROWTH: widening as the island levels up), never lower than its clear view (a later haze
+   * leaves more of the view clear: a follower's place and its turning back are judged in it), wider by this factor where the shelf leaves a
+   * big body no water in the view (shelf-water.ts).
+   */
   world: World; factor: number;
   /** Where its body fits: signed distance to the places too shallow for it (negative in them), where the camera shows it. */
   free: Shallows;
@@ -993,7 +997,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const capAt = options.frameZ ? Infinity : (OCEAN.edgeFade.start + CLEAR_VIEW.cap) / clearAt;
   /**
    * The frame animals keep to at a level: the level's own, centred where the camera shows the swimming; the explorer's, `frameZ` high. Only
-   * the last resort now (the clear view is what they keep to), and the same whatever the haze: a later haze widens the clear view alone.
+   * the last resort now (the clear view is what they keep to), and the same whatever the haze (the school's and every hold are judged in it);
+   * each animal's own (`world`) is never lower than its clear view, so that a later haze, which widens the clear view, never leaves the
+   * clear view reaching past the frame its followers keep their places in.
    */
   const frameFor = (at: number): World => ({ x: worldFor(at).x, z: options.frameZ ?? worldFor(at).z, cz: middle });
   const ocean = { world: frameFor(level), roam: roamFor(level) };
@@ -1212,7 +1218,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const count = style ? clamp(Math.round(member.group ?? 1), 1, 1 + style.places.length) : 1;
     const m = count > 1 ? spread(base, style!, count - 1) : base;
     const hull = hullOf(member.model), margin = marginOf(hull), water = waterFor(m.islandClearance, m.roam[0], m.tilt, hull, margin, stanceOf(member.model, member.speciesId)), { field: steering, free: open, factor } = water;
-    const world = { x: ocean.world.x * factor, z: ocean.world.z * factor, cz: middle };
+    const world = { x: ocean.world.x * factor, z: Math.max(ocean.world.z, clear.z) * factor, cz: middle };
     const shift = apparentShift(m.depth);
     const direction = variation(member.lane, 0) < .68 ? 1 : -1;
     const target = m.islandClearance + (m.roam[0] + m.roam[1]) / 2;
@@ -2462,8 +2468,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const k = ease(OCEAN_GROWTH.ease, STEP), w = ocean.world;
     w.x += (goal.world.x - w.x) * k; w.z += (goal.world.z - w.z) * k;
     ocean.roam += (goal.roam - ocean.roam) * k;
-    for (const a of everyone) { a.world.x = w.x * a.factor; a.world.z = w.z * a.factor; }
     fitClear();
+    for (const a of everyone) { a.world.x = w.x * a.factor; a.world.z = Math.max(w.z, clear.z) * a.factor; }
     schoolOcean.world.x = w.x * schoolFactor; schoolOcean.world.z = w.z * schoolFactor;
   }
 
