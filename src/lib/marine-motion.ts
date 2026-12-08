@@ -12,7 +12,7 @@ import { SCHOOL_SHELF, shelfWater, type ShelfInput } from './shelf-water';
 import { finish, type Steps } from './slices';
 import { avoidShallows, createSeabed, edgeSide, FIELD_GRID, openedCells, SURFACE_Y, type OceanIsland, type Seabed, type Shallows } from './seabed';
 import type { WaterExtent } from './seabed-lattice';
-import { apparentShift, CARD_FOCUS_Z, clamp, ease, frame, OCEAN_GROWTH, oceanScale, roamFor, smoothstep, TAU, variation, viewBounds, viewHeight, WORLD, worldFor, wrap, type World } from './steering';
+import { apparentShift, CARD_FOCUS_Z, clamp, ease, frame, OCEAN_GROWTH, roamFor, smoothstep, TAU, variation, viewBounds, viewHeight, WORLD, worldFor, wrap, type World } from './steering';
 import type { MarineModel } from './swimming';
 import { attackRoll, createTunaSchool, GREAT_WHITE_HUNT, SCHOOL_REACTIONS, SCHOOL_SLACK, SCHOOL_WATER, TUNA_MARGIN, TUNA_SCHOOL, type SchoolNeighbor } from './tuna-school';
 
@@ -973,17 +973,19 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * On the card, up and down it reaches to where the haze begins to take an animal (`clearAt` of the view's half-height, at the height its
    * apparent place is seen at: `SEEN_Y`), centred where the camera shows the swimming (the frame's middle too); in the explorer, the frame's own.
    */
-  const focus = options.focus ?? CARD_FOCUS_Z, clearAt = OCEAN.edgeFade.start + CLEAR_VIEW.past;
-  const seen = viewBounds(SEEN_Y, 1, 1, focus), middle = options.frameZ ? 0 : (seen.top + seen.bottom) / 2;
+  // (several islands in one ocean, or the explorer's frame: the explorer's camera, which looks at the island's middle and has no haze)
+  const card = !options.frameZ && !options.world;
+  const focus = options.focus ?? (options.world ? 0 : CARD_FOCUS_Z), clearAt = OCEAN.edgeFade.start + CLEAR_VIEW.past;
+  const seen = viewBounds(SEEN_Y, 1, 1, focus), middle = card ? (seen.top + seen.bottom) / 2 : 0;
   /** How far up and down from its middle the clear view reaches at an ocean scale. */
   // (never lower than the frame: with the haze starting low, the clear view's lanes at the frame's height are already at its start)
   const clearZ = (scale: number) => options.frameZ ?? Math.max(clearAt * (seen.bottom - seen.top) / 2, WORLD.z) * scale;
   const clear = { cz: middle, z: 0 };
   /**
-   * The frame animals keep to at a level: the level's, centred where the camera shows the swimming, and never lower than the clear view
-   * (a later haze leaves more of the view clear); the explorer's, `frameZ` high. Only the last resort now: the clear view is what they keep to.
+   * The frame animals keep to at a level: the level's own, centred where the camera shows the swimming; the explorer's, `frameZ` high. Only
+   * the last resort now (the clear view is what they keep to), and the same whatever the haze: a later haze widens the clear view alone.
    */
-  const frameFor = (at: number): World => ({ x: worldFor(at).x, z: options.frameZ ?? Math.max(worldFor(at).z, clearZ(oceanScale(at))), cz: middle });
+  const frameFor = (at: number): World => ({ x: worldFor(at).x, z: options.frameZ ?? worldFor(at).z, cz: middle });
   const ocean = { world: frameFor(level), roam: roamFor(level) };
   let goal = { world: frameFor(level), roam: roamFor(level) };
   const fitClear = () => { clear.z = clearZ(ocean.world.x / WORLD.x); };
@@ -1064,7 +1066,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const atBottom = (free: Shallows): Shallows => Object.assign((x: number, z: number) => free(x, z + SHALLOWS_SHIFT), { sample: (x: number, z: number, out: ShoreSample) => free.sample(x, z + SHALLOWS_SHIFT, out) });
   const firstWater = size > 0 ? schoolWater() : null;
   let schoolFactor = firstWater?.factor ?? 1;
-  const schoolOcean = { world: { x: ocean.world.x * schoolFactor, z: ocean.world.z * schoolFactor }, get roam() { return ocean.roam; } };
+  // (its frame is the animals' own, centred where theirs is: where the camera shows the swimming)
+  const schoolOcean = { world: { x: ocean.world.x * schoolFactor, z: ocean.world.z * schoolFactor, cz: middle }, get roam() { return ocean.roam; } };
   const school = firstWater ? createTunaSchool(firstWater.field, { seed, size, ocean: schoolOcean, seabed, keepOut: atBottom(firstWater.free) }) : null;
   /** Where the bottom puts an animal at (x, z), `ahead` seconds along its way; heights above the swimming level, which the motion works in. */
   function survey(a: Animal, now = false) {

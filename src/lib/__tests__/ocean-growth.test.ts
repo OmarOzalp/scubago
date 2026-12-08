@@ -20,9 +20,9 @@ test('the ocean widens with each level while animals keep their size', () => {
   expect(oceanScale(0)).toBe(1);
   expect(oceanScale(9)).toBe(oceanScale(6));
   const motion = createMarineMotion(SCENE, 6);
-  // (the frame the animals keep to: the level's, centred where the card shows the swimming, and as tall as its clear view at least)
-  expect(motion.ocean.world.x).toBe(worldFor(6).x);
-  expect(motion.ocean.world.z).toBeGreaterThanOrEqual(worldFor(6).z);
+  // (the frame the animals keep to: the level's own, whatever the card's haze, centred where the card's camera shows the swimming: its focus,
+  // CARD_FOCUS_Z, and a little farther, the animals seen shifted toward the viewer)
+  expect(motion.ocean.world).toEqual({ ...worldFor(6), cz: expect.closeTo(.3197, 4) });
   expect(motion.ocean.roam).toBeCloseTo(roamFor(6), 9);
 });
 
@@ -40,7 +40,8 @@ test('at every level every animal and the tuna school stay in view and clear of 
         expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(MOVEMENT[model].halfWidth * .8);
       }
       const school = motion.school!;
-      expect(frame(school.state.centerX, school.state.centerZ + .4, { x: world.x * motion.schoolFactor, z: world.z * motion.schoolFactor }).edge).toBeLessThan(1.02);
+      // (in its own frame, which is the animals' widened as its water asks, and centred where theirs is)
+      expect(frame(school.state.centerX, school.state.centerZ + .4, { x: world.x * motion.schoolFactor, z: world.z * motion.schoolFactor, cz: motion.ocean.world.cz }).edge).toBeLessThan(1.02);
     }
   }
 });
