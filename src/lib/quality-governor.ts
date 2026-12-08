@@ -10,7 +10,9 @@
  * GL thread kept it waiting) is the JavaScript's: fewer pixels would not help, so only the JS ladder steps (the islands off focus at 20 steps
  * a second, then the swimming at 30 steps under a finger too, then a steady 30 frames a second under a finger), and once it is at its end
  * nothing more is shed: the resolution never drops for a JavaScript problem, so the animals stay sharp. Otherwise it is the GPU's (or the GL
- * thread's), and the resolution steps. A step up undoes the latest step down first.
+ * thread's), and the resolution ladder steps: first a little resolution with the caustics kept, then the caustics, then more resolution; a
+ * phone far over its budget (twice the share of late frames that makes a window bad) takes two rungs at once. A step up undoes the latest
+ * step down first, one rung at a time.
  */
 
 export type GovernorLevel = {
@@ -20,14 +22,17 @@ export type GovernorLevel = {
    * 56% of them. The web scales its own 1.25 by the same share.
    */
   dpr: number;
+  /** Whether the light's caustics play on the sand and the animals (water-surface.tsx): the look as designed, and a cost on every pixel of the sea. */
+  caustics: boolean;
 };
 
 /** The resolution ladder, from the look as designed to the cheapest. A phone that keeps up never leaves the first. */
 export const GOVERNOR_LEVELS: readonly GovernorLevel[] = [
-  { name: 'full', dpr: 2 },
-  { name: 'dpr 1.75', dpr: 1.75 },
-  { name: 'dpr 1.5', dpr: 1.5 },
-  { name: 'dpr 1.25', dpr: 1.25 },
+  { name: 'full', dpr: 2, caustics: true },
+  { name: 'dpr 1.75', dpr: 1.75, caustics: true },
+  { name: 'dpr 1.75, no caustics', dpr: 1.75, caustics: false },
+  { name: 'dpr 1.5', dpr: 1.5, caustics: false },
+  { name: 'dpr 1.25', dpr: 1.25, caustics: false },
 ];
 
 /**
@@ -96,13 +101,13 @@ export function createGovernor(options: GovernorOptions = {}) {
   } = options;
   const at: Record<Ladder, number> = { gpu: Math.max(0, Math.min(levels.length - 1, options.start ?? 0)), js: 0 };
   const top: Record<Ladder, number> = { gpu: levels.length - 1, js: jsLevels.length - 1 };
-  let elapsed = 0, frames = 0, misses = 0, js = 0, gl = 0, bad = 0, badJs = 0, good = 0, needUp = upAfter, clock = 0, lastUp = -Infinity, held = false;
+  let elapsed = 0, frames = 0, misses = 0, js = 0, gl = 0, bad = 0, badJs = 0, far = 0, good = 0, needUp = upAfter, clock = 0, lastUp = -Infinity, held = false;
   let judged: Judged = 'ok';
   /** The ladders stepped down, a rung each, the latest last: a step up undoes the latest first. */
   const lowered: Ladder[] = [];
   const changes: GovernorChange[] = [];
   const listeners = new Set<() => void>();
-  const reset = () => { bad = 0; badJs = 0; good = 0; };
+  const reset = () => { bad = 0; badJs = 0; far = 0; good = 0; };
   const set = (ladder: Ladder, to: number, missShare: number, jsMs: number, glMs: number) => {
     changes.push({ ladder, from: at[ladder], to, at: clock, missShare, jsMs, glMs });
     if (changes.length > 20) changes.shift();
@@ -135,10 +140,11 @@ export function createGovernor(options: GovernorOptions = {}) {
       if (share > badShare) {
         bad++; good = 0;
         if (jsBound) badJs++;
+        if (share >= 2 * badShare) far++;
         judged = jsBound ? 'js' : 'gpu';
       } else {
         judged = 'ok';
-        if (share < goodShare) { good++; bad = 0; badJs = 0; } else reset();
+        if (share < goodShare) { good++; bad = 0; badJs = 0; far = 0; } else reset();
       }
       if (bad >= downAfter) {
         if (badJs * 2 >= bad) {
@@ -146,8 +152,8 @@ export function createGovernor(options: GovernorOptions = {}) {
           if (at.js < top.js) down('js', 1, share, jsMean, glMean);
           else reset();
         } else if (at.gpu < top.gpu) {
-          // The GPU's: a rung of the resolution ladder.
-          down('gpu', 1, share, jsMean, glMean);
+          // The GPU's: a rung of the resolution ladder, or two for a phone far over its budget in every window of the run.
+          down('gpu', far >= downAfter ? 2 : 1, share, jsMean, glMean);
         } else if (at.js < top.js) {
           // At the end of the resolution ladder: a steady 30 frames a second under a finger draws less too.
           down('js', 1, share, jsMean, glMean);

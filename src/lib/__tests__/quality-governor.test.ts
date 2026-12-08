@@ -11,6 +11,15 @@ const feed = (g: ReturnType<typeof createGovernor>, seconds: number, fps: number
   }
 };
 
+/**
+ * A phone a little over its budget: every third frame of a 30 fps scene 100 ms late (a third of the frames miss: a bad window, but not twice
+ * the share that makes one bad), its JavaScript `jsMs` a frame and its wait on the GL thread `glMs`.
+ */
+const over = (g: ReturnType<typeof createGovernor>, seconds: number, jsMs = 0, glMs = 0) => {
+  let t = 0, i = 0;
+  while (t < seconds * 1000) { const d = i++ % 3 === 0 ? 100 : 33.4; g.frame(d, 30, jsMs, glMs); t += d; }
+};
+
 describe('quality governor', () => {
   it('stays at full quality while the phone keeps up', () => {
     const g = createGovernor();
@@ -21,12 +30,12 @@ describe('quality governor', () => {
 
   it('steps down after two bad windows in a row, not after one', () => {
     const g = createGovernor();
-    feed(g, 2.05, 30, 60); // one bad window
+    over(g, 2.05); // one bad window
     expect(g.level()).toBe(0);
     feed(g, 2.1, 30, 33.4); // a good one breaks the run
-    feed(g, 2.1, 30, 60);
+    over(g, 2.1);
     expect(g.level()).toBe(0);
-    feed(g, 2.1, 30, 60);
+    over(g, 2.1);
     expect(g.level()).toBe(1);
     expect(g.current()).toBe(GOVERNOR_LEVELS[1]);
   });
@@ -39,7 +48,7 @@ describe('quality governor', () => {
 
   it('steps back up only after a long run of headroom', () => {
     const g = createGovernor();
-    feed(g, 4.2, 30, 60);
+    over(g, 4.2);
     expect(g.level()).toBe(1);
     feed(g, 8, 30, 33.4);
     expect(g.level()).toBe(1);
@@ -50,7 +59,7 @@ describe('quality governor', () => {
   it('does not flap: a step up soon undone makes the next step up wait twice as long', () => {
     const g = createGovernor();
     // A phone that misses at full quality and keeps up one level down.
-    const cycle = () => { if (g.level() === 0) feed(g, 2, 30, 60); else feed(g, 2, 30, 33.4); };
+    const cycle = () => { if (g.level() === 0) over(g, 2); else feed(g, 2, 30, 33.4); };
     for (let i = 0; i < 120; i++) cycle(); // four minutes
     const changes = g.changes();
     // Each flap doubles the wait, so in four minutes it went up only a few times.
@@ -66,7 +75,7 @@ describe('quality governor', () => {
     feed(g, 30, 30, 70);
     expect(g.level()).toBe(0);
     g.hold(false);
-    feed(g, 4.2, 30, 70);
+    over(g, 4.2);
     expect(g.level()).toBe(1);
   });
 
@@ -81,10 +90,56 @@ describe('quality governor', () => {
   it('tells listeners when the level changes', () => {
     const g = createGovernor(), seen: number[] = [];
     const stop = g.subscribe(() => seen.push(g.level()));
-    feed(g, 4.2, 30, 60);
+    over(g, 4.2);
     stop();
-    feed(g, 4.2, 30, 60);
+    over(g, 4.2);
     expect(seen).toEqual([1]);
+  });
+});
+
+describe('quality governor: the resolution ladder', () => {
+  it('from the look as designed: a little resolution with the caustics kept, then the caustics, then more resolution', () => {
+    expect(GOVERNOR_LEVELS.map((l) => [l.dpr, l.caustics])).toEqual([[2, true], [1.75, true], [1.75, false], [1.5, false], [1.25, false]]);
+  });
+
+  it('a phone a little over its GPU budget keeps the caustics through its first step down in resolution', () => {
+    const g = createGovernor();
+    over(g, 4.2, 6);
+    expect(g.level()).toBe(1);
+    expect(g.current()).toMatchObject({ dpr: 1.75, caustics: true });
+    over(g, 4.2, 6);
+    expect(g.current()).toMatchObject({ dpr: 1.75, caustics: false });
+  });
+
+  it('a window at least twice over the threshold takes two rungs at once, and a step up undoes one at a time', () => {
+    const g = createGovernor();
+    feed(g, 4.2, 30, 70); // every frame late
+    expect(g.level()).toBe(2);
+    expect(g.changes()).toEqual([expect.objectContaining({ ladder: 'gpu', from: 0, to: 2 })]);
+    feed(g, 12, 30, 33.4);
+    expect(g.level()).toBe(1);
+    feed(g, 12, 30, 33.4);
+    expect(g.level()).toBe(0);
+  });
+
+  it('a phone far over its budget settles no slower than on the old four-rung ladder (three steps, 12 s)', () => {
+    const g = createGovernor();
+    feed(g, 8.5, 30, 70);
+    expect(g.level()).toBe(GOVERNOR_LEVELS.length - 1);
+  });
+
+  it('with no GL-thread wait and a low JS share, the old GPU behaviour is reproduced: the same steps at the same times', () => {
+    // The change log of the governor before the caustics rung (fb227db) for the same frames: a phone a little over, headroom, over again.
+    const BEFORE = ['gpu 0->1 @4003', 'gpu 1->2 @8006', 'gpu 2->3 @12010', 'gpu 3->2 @24031', 'gpu 2->1 @34051', 'gpu 1->2 @42129', 'gpu 2->1 @64171',
+      'gpu 1->0 @84211', 'gpu 0->1 @108320', 'gpu 1->2 @112324', 'gpu 2->1 @134367', 'gpu 1->0 @154407'];
+    const OLD_LADDER = [{ name: 'full', dpr: 2, caustics: true }, { name: 'dpr 1.75', dpr: 1.75, caustics: false }, { name: 'dpr 1.5', dpr: 1.5, caustics: false }, { name: 'dpr 1.25', dpr: 1.25, caustics: false }];
+    const scenario = (g: ReturnType<typeof createGovernor>) => {
+      over(g, 14, 6); feed(g, 24, 30, 33.4); over(g, 6, 6); feed(g, 60, 30, 33.4); over(g, 9, 6); feed(g, 100, 30, 33.4);
+      return g.changes().map((c) => `${c.ladder} ${c.from}->${c.to} @${Math.round(c.at)}`);
+    };
+    expect(scenario(createGovernor({ levels: OLD_LADDER }))).toEqual(BEFORE);
+    // The new ladder steps at the same times; only what each rung gives up differs.
+    expect(scenario(createGovernor())).toEqual(BEFORE);
   });
 });
 
@@ -142,7 +197,7 @@ describe('quality governor: the JavaScript ladder', () => {
 
   it('late frames with little JavaScript are the GPU’s: the resolution steps', () => {
     const g = createGovernor();
-    feedJs(g, 4.2, 30, 60, 6);
+    over(g, 4.2, 6);
     expect(g.level()).toBe(1);
     expect(g.jsLevel()).toBe(0);
   });
@@ -166,7 +221,7 @@ describe('quality governor: the JavaScript ladder', () => {
 
   it('a frame that waited on the GL thread longer than its JavaScript ran is the GPU’s, however long the JavaScript', () => {
     const g = createGovernor();
-    for (let t = 0; t < 4200; t += 60) g.frame(60, 30, 22, 30);
+    over(g, 4.2, 22, 30);
     expect(g.level()).toBe(1);
     expect(g.jsLevel()).toBe(0);
     expect(g.judged()).toBe('gpu');
@@ -175,7 +230,7 @@ describe('quality governor: the JavaScript ladder', () => {
 
   it('steps back up the latest step first, after the same long run of headroom', () => {
     const g = createGovernor();
-    feedJs(g, 4.2, 30, 60, 6); // resolution down
+    over(g, 4.2, 6); // resolution down
     feedJs(g, 4.2, 30, 60, 45); // then the swimming
     expect([g.level(), g.jsLevel()]).toEqual([1, 1]);
     feedJs(g, 12, 30, 33.4, 10);
