@@ -1337,3 +1337,120 @@ JavaScript a frame is within noise (the shadows' layout is a few lookups per ani
 an animal over shallow water. With the governor on, the same SwiftShader run steps down at once and the caustics go off
 with the first step. Phones: unmeasured; if a phone's report shows the GPU ladder stepping where it did not before, the
 caustics' strength (or turning them off below a GPU class) is the lever, then the shadows.
+
+## Headroom on phones (December 2026)
+
+Four changes for a mid-range phone, and a way to see what keeps one waiting. Every number here is from the web export driven by
+Playwright in a container (Chromium on SwiftShader, the demo log, a 390 x 844 window unless said, the quality governor off so both builds
+draw at the same resolution, before = `fb227db`, runs alternating); none is a phone's.
+
+### The swimming steps at the rate the picture is drawn
+
+`swimCadence` (quality-governor.ts): the swimming steps 30 times a second while its canvas is paced at 30 and nothing moves the view, and 60
+under a finger, while the view eases or glides, and on a canvas drawn at every refresh (the explorer's camera says which, every frame:
+`drawQuick`, island-focus.ts). What is drawn is interpolated between the last two steps either way, so at rest the second step of each pair was
+work no one saw. A change of cadence never moves a drawn pose: `createSteadySteps` (island-focus.ts) waits for the frame in which the school (or
+any animal) next steps, lands on that step, then feeds the motion its clock at the ratio of the two steps until the lag between the simulation
+and the picture is the new cadence's (60 to 20 goes by way of 30). The test (`island-focus.test.ts`) pins under .01 units of added jolt for every
+pair of 60, 30 and 20 at two switch times, on cruisers and the tuna school. Across the swim sweep's scenes (its first three, reef and kelp,
+six switch times each) the added jolt is under .005 at the 99th percentile. The few above .01 are the new cadence's own, not the switch's: an
+orca's breach (.30 units, in the 30 to 20 pair) has a jolt of .31 at a steady 20 steps (no switch) against .08 at 60, and a sea otter's roll (.05,
+in the 30 to 60 pair) is .106 at a steady 60 against .053 at 30, as it always was at 60. The breach at 20 is the price of the first JavaScript rung,
+paid only on an island off focus. `npm run verify:swim -- --cadence 60|30|20` (or SWIM_CADENCE) finds 0 clipped, 0 on land and 0 grazing at all
+three.
+
+### The JavaScript ladder sheds what cannot be seen, and never blurs
+
+The governor's JavaScript ladder (`JS_LEVELS`), cheapest unseen loss first: the islands off focus at 20 steps a second (focus: the island whose
+frame fills most of the screen, judged every frame with the camera `onScreen` uses, `screenShare`; another takes it only by filling a quarter
+more, so panning between two never flickers; Home's one island is always in focus, so this rung costs Home nothing), then the swimming at 30
+steps under a finger too, then a steady 30 frames a second under a finger. A late window whose frames' JavaScript took over 60% of the frame
+time their rate allows (and more than they waited on the GL thread) is the JavaScript's; a run of late windows mostly the JavaScript's never
+steps the resolution, even with the JavaScript ladder at its end (it used to fall through to the resolution ladder and blur the animals for a
+JavaScript problem). The other way still holds: with the resolution ladder at its end, a run the GPU's steps the JavaScript ladder, as before.
+Each island provides its focus to what it draws (`IslandFocusContext`, `{ focused }`, read in frame callbacks: it changes without a render),
+for a level of detail by focus.
+
+### The resolution ladder keeps the caustics a step longer, and settles a weak phone sooner
+
+2 (caustics) -> 1.75 (caustics) -> 1.75 -> 1.5 -> 1.25 pixels a point (`GovernorLevel.caustics`, read by `WaterSurface`): a phone a little over its GPU
+budget keeps the new light through its first, small step. A run of windows each with at least twice the share of late frames that makes a window
+bad takes two rungs at once, so a phone far over its budget is at the last rung in 8 s (12 s on the old four-rung ladder). With no GL-thread wait and
+a low JavaScript share, the change log is the old governor's to the millisecond (pinned in quality-governor.test.ts).
+
+### Nothing asks for a frame that does not need one
+
+`Arrive` (staging.tsx) and `Unlock` (unlock.tsx) mount the child holding their frame callback (`Frames`) only while something grows or rises in:
+an island has dozens of them, and each was a call every frame for the canvas's life. The tuna school (`TunaSchoolMesh`) neither recomposes its 28
+matrices nor uploads them, nor lays out its tap target, while its island is out of view. Tests count the subscriptions and the uploads.
+
+### First life
+
+- `useMarineModels` and the launch preload (`home-preload.ts`) ask for a lineup's models all in one task, the biggest first (`heroFirst`, by
+  `MARINE_SIZE`): a fresh load's network log has all seven of the opening cast's requests within 1 ms, the whale shark first (before: within
+  3 ms too, by name).
+- An animal joining a scene already on show only now (its model just in, or its step of the building just come) fades up out of the blue where it
+  swims over `QUICK_EMERGE_SECONDS` (0.6 s), on a first visit too: the report counts 8 "faded into view" and no "rose into view" at Home, 33 in
+  the explorer.
+- "Home: all its animals present" is never before "Home: first animal drawn" (`MILESTONE_AFTER`, perf-report.ts): before, an empty island (or one
+  whose models were all in) marked it a second or seconds before any animal was drawn.
+
+The first animal is not sooner, though. A fresh load with the demo log on (two runs each): first animal at 1528 and 1769 ms before, 1529 and
+1644 ms after. The demo log opened 5 s after a first load (the harness's flow, which gave the audit's 6.7 s; one run each): 1626 ms after the
+click before, 1597 ms after. The models are all in by 270 ms; what the first animal waits for is the building's order (stager.ts `STAGE`: the
+coast, then what grows on and round the island, then the swimming, then the first animal: eight steps, each waiting for a drawn frame, 0.7 to
+1.4 s from the scene's first frame in SwiftShader). Bringing it sooner means drawing animals round an island not yet whole, or a cheaper build
+of the props: not done here. On a phone, where parsing a model takes longer, the biggest-first order may count for more; unmeasured.
+
+### What keeps a phone waiting: the GL thread (behind a flag)
+
+Expo GL runs what three.js issues on a GL thread of its own, after the JavaScript has moved on: a phone whose GL thread cannot keep up looks on time
+to the JavaScript's clock while frames queue behind it, and the governor never saw it. With `EXPO_PUBLIC_GL_BACKPRESSURE=1` (on in the EAS preview
+profile; production leaves it unset until a device report says it helps), a phone's canvas (`GlBackpressure`, scene-canvas.native.tsx, priority
+-1001) waits at the start of one frame in three for the GL thread to work through what is queued (`flushEXP`: a no-op batch the JavaScript blocks
+on, EXWebGLMethodsDraw.cpp), and every frame while the governor's last window was the GPU's. The JavaScript and the GL thread overlap on two
+frames of three, and no more than three frames are ever queued. The wait goes to the frame's report and to `governor.frame(interval, fps, js,
+glWait)`. It is the GL thread's command processing, not the GPU finishing (the driver may queue that too), and the report says "GL-thread wait".
+`scene-canvas.test.js` drives a slow-GL fake (60 ms of GL work a frame on a 30 fps pacer): with the flag, at most 3 frames are queued and the
+resolution steps within two judging windows; without it nothing waits, frames queue past 3 and the governor stays put, as before. The simulator
+keeps `SimulatorFrames`; the web is unaffected.
+
+### `/perf`'s new rows
+
+Each scene's section: **Governor rungs** (`GPU 1/4 dpr 1.75 · JS 0/3 as designed`); **GL-thread wait** p50 / p95 of the sampled frames ("n/a on
+the web"; on a phone without the flag, says why); **Animals drawn** (in a recent frame) and **Renderer holds** (programs, geometries, textures),
+both read every 64 of the scene's frames and kept, so they are as the scene last drew under the report's own screen; and the governor's latest ten
+changes with their time on the app clock, which ladder, the share of late frames, the JavaScript and the GL-thread wait that decided each.
+
+A web build with the governor on, the explorer at rest 40 s in SwiftShader (every frame late, the JavaScript 5-7 ms of 120-200): the GPU's, so two
+rungs at once to 1.75 without caustics at 19.4 s, then 1.25 at 23.5 s; then, the resolution ladder at its end, the JavaScript ladder a rung every
+4 s. That run also showed the rungs row stuck at "GPU 0/4 full · JS 0/3" under five changes: the React Compiler keeps what a render works out from
+the governor for as long as it is the same object, so FrameReport now reads the rungs when the governor changes and keeps them as state (anything
+read from the governor, a motion or a focus belongs in a frame callback or in state set by a subscription, never in the render).
+
+### Measured
+
+`/perf` after 45 s at rest (two runs each, alternating; the explorer's frames are SwiftShader's 180-200 ms, so its JavaScript is a small part of
+them):
+
+| | before | after |
+| --- | --- | --- |
+| Explorer, V8: frame p50; JS a frame, mean | 196.6, 181.8 ms; 9.6, 6.9 ms | 184.9, 182.0 ms; 7.2, 7.4 ms |
+| Explorer, interpreter (`--no-opt --no-maglev --no-sparkplug --no-turbofan`): frame p50; JS mean | 193.6, 182.6 ms; 14.9, 16.3 ms | 183.8, 183.2 ms; 14.6, 13.5 ms |
+| Explorer, interpreter, a 360 x 300 window (10 fps; three runs each): JS mean | 14.7, 14.1, 14.9 ms | 12.0, 12.5, 12.1 ms (-16%) |
+| Home, V8: frame p50; JS mean | 61.4, 66.7 ms; 2.6, 2.1 ms | 62.1, 66.6 ms; 2.5, 2.0 ms |
+| Home, interpreter: frame p50; JS mean | 66.7, 66.3 ms; 7.1, 6.5 ms | 65.9, 65.6 ms; 5.2, 4.9 ms (-26%) |
+
+The explorer's JavaScript at rest is 10-16% less, not the third the plan hoped for. Halving the steps saved 2.4 ms a frame in the small window,
+so with the demo log's 33 animals the swimming at 60 steps was about a third of the frame's JavaScript (about 5 of 14.6 ms); the rest is
+three.js's render and the animals' rigs, which run every frame whatever the cadence. Halving a third gives a sixth. The earlier "Phase 2"
+measurement (62 species, the swimming 27 ms of a 47 ms frame, and 30 steps took the frame from 47-51 to 31-32 ms) is where the cadence pays
+most: a heavy collection on a phone. Home's JavaScript is a quarter less under the interpreter (V8 makes it small either way). Frame times
+are within noise: the explorer's p50 a little lower, Home's the same (62.1 and 66.6 ms against 61.4 and 66.7).
+
+### On a phone, to do
+
+An EAS preview build (`EXPO_PUBLIC_ISLAND_PERF=1`, `EXPO_PUBLIC_GL_BACKPRESSURE=1`) on a mid-range Android and an iPhone: Home a minute, the explorer
+at rest and dragged, then Share report from `/perf`. Read "GL-thread wait" against "JS per frame" (which of the two keeps the frames late), the
+governor's rungs and changes, and whether the flush itself costs (the wait on frames that had nothing queued). Back-pressure stays off in
+production until that report.
