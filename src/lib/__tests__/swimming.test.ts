@@ -358,9 +358,14 @@ test('the timing: the first turn after a minute or more on show on every island,
   // Home's island, the first: base fb227db's first turn came 22.9 s in.
   expect(turnAfter(0, 0)).toBeGreaterThan(60);
   // A departure is over (gone from the motion) before its lane is free again: DEPART_LIMIT + DEPART_SINK in marine-motion.ts.
+  // (they are not exported, so read from the source: each on its own, whatever the line looks like)
   const source = readFileSync(join(__dirname, '../marine-motion.ts'), 'utf8');
-  const [, limit, sink] = /DEPART_LIMIT = ([\d.]+), DEPART_SINK = ([\d.]+)/.exec(source)!;
-  expect(TURNS.leave).toBeGreaterThan(Number(limit) + Number(sink));
+  const constant = (name: string) => {
+    const found = new RegExp(`\\b${name}\\s*=\\s*([\\d.]+)`).exec(source);
+    if (!found) throw new Error(`${name} is no longer a number in marine-motion.ts: TURNS.leave must stay above the longest departure (DEPART_LIMIT + DEPART_SINK s); check it against the new code and update this test`);
+    return Number(found[1]);
+  };
+  expect(TURNS.leave).toBeGreaterThan(constant('DEPART_LIMIT') + constant('DEPART_SINK'));
   // And before the next turn could reuse it.
   expect(TURNS.leave).toBeLessThan(TURNS.every * (1 - TURNS.jitter));
 });
