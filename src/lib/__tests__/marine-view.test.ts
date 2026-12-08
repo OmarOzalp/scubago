@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { createMarineMotion, EMERGE_SECONDS, type MarineMember, type ShownView } from '@/lib/marine-motion';
 import { SWIM_LEVEL } from '@/lib/ocean-depth';
@@ -29,14 +29,26 @@ describe('in the explorer\'s taller frame', () => {
         if (f.edge > .9) { outer++; if (Math.abs(z / w.z) > Math.abs(p.x / w.x)) edges++; }
       }
     }
-    // (before the oval: 30% and 31% on the top and bottom edges, 68% and 51% in the frame's outer tenth)
-    expect(edges / seen).toBeLessThan(.15);
-    expect(outer / seen).toBeLessThan(.45);
+    // (before the oval: 30% and 31% on the top and bottom edges, 68% and 51% in the frame's outer tenth; now 11% and 12%, 38% and 29%. Short
+    // of the plan's 10% and 25%: at the first level the deep water the big bodies and the reef's rays and turtles keep to lies near the
+    // frame's sides and corners, which a give-way to the oval itself brings only to 8% and 12%, 35% and 26%; docs/marine-navigation.md)
+    expect(edges / seen).toBeLessThan(.13);
+    expect(outer / seen).toBeLessThan(.4);
   });
 
   it('a body\'s water is the same whatever the frame', () => {
     const members = school(['whale-shark', 'reef-fish', 'southern-stingray', 'green-turtle']);
-    const card = createMarineMotion(members, 1, { shape: 'reef' }), tall = createMarineMotion(members, 1, { shape: 'reef', frameZ: worldFor(6).z });
+    // (each made from a fresh copy of the modules: the seabed and every body's water are kept once worked out, and the second would find the
+    // first's and compare it with itself)
+    const fresh = (options: Parameters<typeof createMarineMotion>[2]) => {
+      let made: ReturnType<typeof createMarineMotion> | undefined;
+      jest.isolateModules(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        made = (require('@/lib/marine-motion') as typeof import('@/lib/marine-motion')).createMarineMotion(members, 1, options);
+      });
+      return made!;
+    };
+    const card = fresh({ shape: 'reef' }), tall = fresh({ shape: 'reef', frameZ: worldFor(6).z });
     for (const { lane } of members) {
       // (each animal looks its water up where the camera shows it, shifted by how high it swims: `shift`; here, at the same places of the bottom)
       const a = card.inspect(lane)!, b = tall.inspect(lane)!;
