@@ -234,14 +234,16 @@ export default function ExploreScreen() {
  * of the explorer, with its zoom buttons, was pushed off the screen by that much). On the web a page opened at /explore is rendered ahead as
  * HTML with a window of 0 x 0, and hydrating it keeps the HTML's style when the first render on the page gives another size (React does not
  * patch styles while hydrating): the explorer stayed 0 x 0, a blank page with only its buttons, for good. So while hydrating it gives what the
- * HTML had, and React renders again with the real size straight after (a store whose server snapshot differs from the client's). On a phone,
- * and on the web after a tap, it is the size at once.
+ * HTML had, and React renders again with the real size straight after (a store whose server snapshot differs from the client's). A banner not
+ * measured yet (the page loaded straight into the demo) keeps it so a moment longer, so the scene is sized once, less the banner, rather than
+ * at the window's height and again a frame later (explore-hydration.test.js). On a phone, and on the web after a tap, it is the size at once.
+ * (Exported for that test.)
  */
-function useWindowSize() {
+export function useWindowSize() {
   const window = useWindowDimensions(), banner = useDemoBannerHeight();
   const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
-  const height = Math.max(0, window.height - banner);
-  return useMemo(() => (hydrated ? { width: window.width, height } : NO_SIZE), [hydrated, window.width, height]);
+  const height = banner === null ? 0 : Math.max(0, window.height - banner);
+  return useMemo(() => (hydrated && banner !== null ? { width: window.width, height } : NO_SIZE), [hydrated, banner, window.width, height]);
 }
 const noSubscription = () => () => {};
 const NO_SIZE = { width: 0, height: 0 };

@@ -13,9 +13,10 @@ import { useAppStore } from '@/lib/store';
 /**
  * How tall the demo banner is (points), for a screen sized to the window rather than laid out under the banner (the explorer, which is the
  * window's size so that its scene is never resized by what is around it): it is that much shorter, so nothing of it is pushed off the bottom.
- * 0 without the banner (the demo off, or no DemoFrame, as on a screen in a test).
+ * 0 without the banner (the demo off, or no DemoFrame, as on a screen in a test); null while the banner is up but not measured yet (a page
+ * loaded straight into the demo, until its first layout), so such a screen can wait for it rather than be sized twice.
  */
-export const DemoBannerHeight = createContext(0);
+export const DemoBannerHeight = createContext<number | null>(0);
 export const useDemoBannerHeight = () => useContext(DemoBannerHeight);
 
 /**
@@ -28,7 +29,7 @@ export function DemoFrame({ children }: { children: ReactNode }) {
   const demo = useAppStore((s) => s.demo);
   // The app's safe areas (expo-router provides them; without them, as in a test, there is nothing to take).
   const insets = useContext(SafeAreaInsetsContext);
-  const [height, setHeight] = useState(0);
+  const [height, setHeight] = useState<number | null>(null);
   return (
     <View style={styles.frame}>
       {demo ? <DemoBanner top={insets?.top ?? 0} onLayout={({ nativeEvent: { layout } }) => setHeight(layout.height)} /> : null}
