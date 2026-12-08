@@ -691,7 +691,7 @@ function laneDrift(m: Movement, time: number, lane: number) {
  * animals that would meet in theirs pass, one moving out and the other in (or one over the other where the water is too narrow), and
  * then go back to their lanes.
  */
-const LANE = { least: .12, most: .88, drift: .14, edge: .86, frameEdge: .92 };
+const LANE = { least: .12, most: .88, drift: .14, edge: .88, frameEdge: .92 };
 /**
  * The clear view the animals keep to (`clear` and `ovalEdge` in createMarineMotion): a soft oval round the island. On the far and near
  * sides it reaches out to where the card's haze would take `past` more than its start (OCEAN.edgeFade, read when the motion is made),
