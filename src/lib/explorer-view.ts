@@ -1,10 +1,11 @@
-import { oceanScale, VIEW_ZOOM, WORLD, worldFor } from './steering';
+import { CARD_FOCUS_Z, oceanScale, VIEW_ZOOM, WORLD, worldFor } from './steering';
 
 /**
- * The island explorer's camera (src/app/explore.tsx): the island camera's angle (SCENE_CAMERA in
- * sanctuary-scene.tsx, from (0, 12, 6) looking at (0, -.15, 0)), moved over the water and zoomed in
- * and out. A view is the point on the water in the middle of the screen (x, z) and the zoom, in
- * screen points per world unit.
+ * The island explorer's camera (src/app/explore.tsx): the island camera's angle (cardCamera in
+ * steering.ts, from 12 units up and 6 toward the viewer, looking 0.15 below the water's level), moved
+ * over the water and zoomed in and out. A view is the point on the water in the middle of the screen
+ * (x, z) and the zoom, in screen points per world unit. Over an island it looks where Home's card does
+ * (CARD_FOCUS_Z toward the viewer from the island's middle: islandView).
  */
 export type ExplorerView = { x: number; z: number; zoom: number };
 /**
@@ -220,8 +221,9 @@ export function panLimit(frame: ExplorerFrame, zoom: number) {
     const lo = Math.min(...middles) - reach, hi = Math.max(...middles) + reach;
     return { c: (lo + hi) / 2, r: (hi - lo) / 2 };
   };
+  // (up and down about where the card's camera looks at each island, CARD_FOCUS_Z toward the viewer: see islandView)
   const x = axis(islands.map((p) => p[0]), roam(WORLD.x * s + EXPLORER.margin, halfX, sea.x));
-  const z = axis(islands.map((p) => p[1]), roam(WORLD.z * s + EXPLORER.margin, halfZ, sea.z));
+  const z = axis(islands.map((p) => p[1] + CARD_FOCUS_Z), roam(WORLD.z * s + EXPLORER.margin, halfZ, sea.z));
   return { x: x.r, z: z.r, cx: x.c, cz: z.c };
 }
 
@@ -231,15 +233,20 @@ export function clampView(frame: ExplorerFrame, view: ExplorerView): ExplorerVie
   return { x: clamp(view.x, limit.cx - limit.x, limit.cx + limit.x), z: clamp(view.z, limit.cz - limit.z, limit.cz + limit.z), zoom };
 }
 
-/** The whole ocean, zoomed all the way out over every island: where the explorer opens (unless at an island), and goes back to. */
+/** The whole ocean, zoomed all the way out over every island: where the explorer opens (unless at an island), and goes back to. Looked at as the card looks at its island (see islandView). */
 export const overview = (frame: ExplorerFrame): ExplorerView => {
   const a = area(frame, 0);
-  return clampView(frame, { x: (a.x0 + a.x1) / 2, z: (a.z0 + a.z1) / 2, zoom: 0 });
+  return clampView(frame, { x: (a.x0 + a.x1) / 2, z: (a.z0 + a.z1) / 2 + CARD_FOCUS_Z, zoom: 0 });
 };
 
-/** One island (its middle, x and z) as the explorer would open on it alone: its whole swimming area on screen. */
+/**
+ * One island (its middle, x and z) as the explorer would open on it alone: its whole swimming area on screen, looked at where Home's card
+ * looks at it (CARD_FOCUS_Z toward the viewer, steering.ts), so the island is where it was on the card as the explorer fades in from it, at
+ * the same height above the middle of the picture (the animals swim a little below the beach and are seen shifted toward the viewer: this
+ * centres the water they are seen in too).
+ */
 export function islandView(frame: ExplorerFrame, x: number, z: number): ExplorerView {
-  return clampView(frame, { x, z, zoom: zoomRange({ ...frame, islands: [[x, z]] }).min });
+  return clampView(frame, { x, z: z + CARD_FOCUS_Z, zoom: zoomRange({ ...frame, islands: [[x, z]] }).min });
 }
 
 /**

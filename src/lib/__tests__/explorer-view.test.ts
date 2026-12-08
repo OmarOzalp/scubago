@@ -1,7 +1,7 @@
 import { expect, test } from '@jest/globals';
 import { ISLAND_PLACES } from '../archipelago';
 import { clampView, createExplorer, EXPLORER, explorerFrameZ, islandShown, islandView, nearestIsland, overview, panBy, panLimit, shownWater, stretchZoom, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger } from '../explorer-view';
-import { oceanScale, WORLD } from '../steering';
+import { CARD_FOCUS_Z, oceanScale, WORLD } from '../steering';
 
 const PHONE: ExplorerFrame = { width: 390, height: 844, level: 1 };
 const TABLET: ExplorerFrame = { width: 1180, height: 820, level: 6 };
@@ -27,7 +27,8 @@ test('it opens all the way out: the whole ocean and every animal in view, its wa
   const frames: ExplorerFrame[] = [PHONE, { ...PHONE, level: 6 }, { width: 430, height: 932, level: 6 }, { width: 360, height: 800, level: 6 }, TABLET, { width: 1440, height: 900, level: 1 }];
   for (const frame of frames) {
     const { min, max } = zoomRange(frame), half = halfView(frame, min), s = oceanScale(frame.level);
-    expect(overview(frame)).toEqual({ x: 0, z: 0, zoom: min });
+    // (looked at where Home's card looks at the island: CARD_FOCUS_Z toward the viewer)
+    expect(overview(frame)).toEqual({ x: 0, z: CARD_FOCUS_Z, zoom: min });
     // The swimming area, and a little water around it, all on screen.
     expect(half.x).toBeGreaterThanOrEqual(WORLD.x * s + EXPLORER.frame - 1e-9);
     expect(half.z).toBeGreaterThanOrEqual(WORLD.z * s + EXPLORER.frame - 1e-9);
@@ -49,7 +50,9 @@ test('panning keeps the spot under the finger under it, and stops a little past 
   expect(moved.z).toBeCloseTo(30 * k / start.zoom, 9);
   const far = panBy(PHONE, start, -1e5, 1e5), limit = panLimit(PHONE, start.zoom), half = halfView(PHONE, start.zoom);
   expect(far.x).toBeCloseTo(limit.x, 9);
-  expect(far.z).toBeCloseTo(-limit.z, 9);
+  // (up and down, about where the card looks at the island)
+  expect(limit.cz).toBeCloseTo(CARD_FOCUS_Z, 12);
+  expect(far.z).toBeCloseTo(limit.cz - limit.z, 9);
   expect(far.x + half.x).toBeCloseTo(WORLD.x + EXPLORER.margin, 9);
   // All the way out, everything is in view; zoomed in a little, a phone moves up and down as well as across.
   expect(panLimit(PHONE, zoomRange(PHONE).min).z).toBe(0);
@@ -65,7 +68,7 @@ test('zooming about a point keeps the spot under it, within the zoom limits', ()
   expect(zoomAbout(PHONE, view, 100, 0, 0).zoom).toBeCloseTo(zoomRange(PHONE).max, 9);
   expect(zoomAbout(PHONE, view, .001, 0, 0).zoom).toBeCloseTo(zoomRange(PHONE).min, 9);
   const range = zoomRange(TABLET), clamped = clampView(TABLET, { x: 50, z: -50, zoom: range.max * 3 });
-  expect(clamped).toEqual({ x: panLimit(TABLET, range.max).x, z: -panLimit(TABLET, range.max).z, zoom: range.max });
+  expect(clamped).toEqual({ x: panLimit(TABLET, range.max).x, z: panLimit(TABLET, range.max).cz - panLimit(TABLET, range.max).z, zoom: range.max });
 });
 
 test('one finger drags the water: the spot under it stays under it, move by move', () => {
@@ -111,15 +114,16 @@ test('fingers moved one at a time (as the web sends them) count as one move: a l
     const explorer = opened(PHONE);
     explorer.zoomAt(89.16 / explorer.view.zoom, 0, 0);
     explorer.touch([{ id: 9, x: 100, y: 100 }], 0);
-    // (dragged as far up the water as the edge's limit is from the island: farther as the swimming area widens, VIEW_ZOOM)
-    explorer.touch([{ id: 9, x: -64, y: 65.5 - (WORLD.z - 4.3) * 89.16 / k }], 16);
+    // (dragged as far up the water as the edge's limit is from the island: farther as the swimming area widens, VIEW_ZOOM, and as the
+    // limits are about where the card looks, CARD_FOCUS_Z toward the viewer)
+    explorer.touch([{ id: 9, x: -64, y: 65.5 - (WORLD.z - 4.3 + CARD_FOCUS_Z) * 89.16 / k }], 16);
     explorer.touch([], 1000);
     explorer.touch([{ id: 1, x: 109, y: 7.5 }, { id: 2, x: 73.9, y: 65.8 }], 1100);
     return explorer;
   };
   const a = { id: 1, x: 114.7, y: 3.6 }, b = { id: 2, x: 81.8, y: 60.4 }, was = { x: (109 + 73.9) / 2, y: (7.5 + 65.8) / 2 };
   const together = place(), apart = place(), halfway = place(), start = together.view;
-  expect(start.z).toBeLessThan(panLimit(PHONE, start.zoom).z);
+  expect(start.z).toBeLessThan(panLimit(PHONE, start.zoom).cz + panLimit(PHONE, start.zoom).z);
   together.touch([a, b], 1116);
   // The second finger's move first, then the first's, as two events.
   apart.touch([{ id: 1, x: 109, y: 7.5 }, b], 1116);
@@ -132,7 +136,7 @@ test('fingers moved one at a time (as the web sends them) count as one move: a l
   expect(together.view.zoom).toBeCloseTo(start.zoom * spread([a, b]) / spread([{ id: 1, x: 109, y: 7.5 }, { id: 2, x: 73.9, y: 65.8 }]), 9);
   // Followed a finger at a time, the first half pinches in, meets the drawn-in limit, and the water slips.
   halfway.touch([{ id: 1, x: 109, y: 7.5 }, b], 1116);
-  expect(halfway.view.z).toBeCloseTo(panLimit(PHONE, halfway.view.zoom).z, 9);
+  expect(halfway.view.z).toBeCloseTo(panLimit(PHONE, halfway.view.zoom).cz + panLimit(PHONE, halfway.view.zoom).z, 9);
   halfway.touch([a, b], 1116);
   expect(Math.abs(halfway.view.z - together.view.z) * together.view.zoom / k).toBeGreaterThan(5);
 });
@@ -239,8 +243,8 @@ test('random touches, hundreds of them: the water under the fingers stays under 
       const after = explorer.view, same = moved.length === fingers.length && moved.every((f) => fingers.some((g) => g.id === f.id));
       // Mid-touch, never far past the limits: a pinch stretches a little past the zoom range, the view within the water for that zoom.
       const limit = panLimit(frame, after.zoom);
-      expect(Math.abs(after.x)).toBeLessThanOrEqual(limit.x + 1e-9);
-      expect(Math.abs(after.z)).toBeLessThanOrEqual(limit.z + 1e-9);
+      expect(Math.abs(after.x - limit.cx)).toBeLessThanOrEqual(limit.x + 1e-9);
+      expect(Math.abs(after.z - limit.cz)).toBeLessThanOrEqual(limit.z + 1e-9);
       expect(after.zoom).toBeLessThan(range.max * EXPLORER.stretch);
       expect(after.zoom).toBeGreaterThan(range.min / EXPLORER.stretch);
       if (moved.length === 0) {
@@ -258,7 +262,7 @@ test('random touches, hundreds of them: the water under the fingers stays under 
         expect(after.zoom).toBeCloseTo(factor === 1 ? before.zoom : stretchZoom(frame, asked), 6);
         // ...and unless the edge of the water stopped it, the spot that was under the fingers is under them still.
         const target = under(before, was.x, was.y), landed = under(after, now.x, now.y);
-        const atEdge = Math.abs(Math.abs(after.x) - limit.x) < 1e-9 || Math.abs(Math.abs(after.z) - limit.z) < 1e-9;
+        const atEdge = Math.abs(Math.abs(after.x - limit.cx) - limit.x) < 1e-9 || Math.abs(Math.abs(after.z - limit.cz) - limit.z) < 1e-9;
         if (!atEdge) {
           expect(landed.x).toBeCloseTo(target.x, 6);
           expect(landed.z).toBeCloseTo(target.z, 6);
@@ -462,16 +466,16 @@ test('every island found is in one ocean: all the way out shows them all, and th
       expect(Math.abs(z - all.z) + WORLD.z * s).toBeLessThanOrEqual(half.z + 1e-6);
     }
     expect(zoomRange(frame).min).toBeLessThanOrEqual(zoomRange(base).min + 1e-9);
-    // Over each island, as the explorer opens on one alone: its middle in the middle of the screen.
+    // Over each island, as the explorer opens on one alone: its middle in the middle of the screen, looked at as Home's card looks at it.
     for (const [x, z] of ARCHIPELAGO) {
       const there = islandView(frame, x, z);
       expect(there.x).toBeCloseTo(x, 9);
-      expect(there.z).toBeCloseTo(z, 9);
+      expect(there.z).toBeCloseTo(z + CARD_FOCUS_Z, 9);
       expect(there.zoom).toBeCloseTo(zoomRange({ ...base, islands: [[x, z]] }).min, 9);
     }
     // A long drag down the screen carries the view from the reef all the way over the Kelp Forest (and no farther than an island alone would let it).
     const home = islandView(frame, 0, 0), dragged = panBy(frame, home, 0, 1e5), alone = panLimit({ ...base, islands: [KELP] }, home.zoom);
-    expect(dragged.z).toBeCloseTo(KELP[1] - alone.z, 9);
+    expect(dragged.z).toBeCloseTo(alone.cz - alone.z, 9);
   }
   // With Home's island alone, the explorer is exactly as before.
   expect(panLimit({ ...PHONE, islands: [[0, 0]] }, 40)).toEqual(panLimit(PHONE, 40));

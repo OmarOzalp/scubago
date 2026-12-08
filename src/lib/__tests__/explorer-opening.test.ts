@@ -1,7 +1,7 @@
 import { expect, test } from '@jest/globals';
 import { ISLAND_PLACES } from '../archipelago';
 import { createExplorer, EXPLORER, EXPLORER_PICTURE_VERSION, explorerViewKey, islandsByView, islandView, overview, type ExplorerFrame } from '../explorer-view';
-import { oceanScale, WORLD } from '../steering';
+import { CARD_FOCUS_Z, oceanScale, VIEW_SPAN, WORLD } from '../steering';
 
 // What the explorer's scene builds first (staging.tsx), and the key of the picture kept of its opening view (instant-picture.tsx).
 const PHONE: ExplorerFrame = { width: 390, height: 844, level: 1 };
@@ -69,6 +69,24 @@ test('the key of the explorer’s opening view changes with the islands, the lev
   expect(explorerViewKey({ ...base, width: 430, height: 932 })).toBe(key);
   // An unmeasured screen still makes a key rather than a NaN.
   expect(explorerViewKey({ ...base, width: 0, height: 0 })).not.toContain('NaN');
+});
+
+test('opened from Home’s card, the island is where it was on the card: its middle as far above the middle of the picture, within 4 points', () => {
+  // Home's card: as wide as the phone, 420:390 (sanctuary-scene.tsx), its camera fitting VIEW_SPAN x the level's scale across its shorter side
+  // and looking at CARD_FOCUS_Z (scene-camera.tsx fit, cardCamera); a point on the water (y -.15) shows (z - focus) x zoom / k below the middle.
+  for (const phone of [{ width: 390, height: 844 }, { width: 430, height: 932 }, { width: 360, height: 800 }]) {
+    for (let level = 1; level <= 6; level++) {
+      const card = { width: phone.width, height: phone.width * 390 / 420 }, cardZoom = Math.min(card.width, card.height) / (VIEW_SPAN * oceanScale(level));
+      const onCard = (0 - CARD_FOCUS_Z) * cardZoom / k;
+      // The explorer, opened on Home's island (it opens on the island the card showed), alone or with others found.
+      for (const islands of [[ISLAND_PLACES['coral-reef']], FIVE]) {
+        const frame = { ...phone, level, islands }, view = islandView(frame, 0, 0), inExplorer = (0 - view.z) * view.zoom / k;
+        expect(Math.abs(inExplorer - onCard)).toBeLessThan(4);
+        // (before, the explorer looked at the island's middle: the island jumped down by the card's offset, 7 to 10 points)
+        expect(Math.abs(onCard)).toBeGreaterThan(6);
+      }
+    }
+  }
 });
 
 test('the view is "opening" until a finger, a button or the wheel has moved it, though the screen being measured does not count', () => {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import React, { act } from 'react';
 import { create } from 'react-test-renderer';
 import { router } from 'expo-router';
-import { SanctuaryScene } from '../sanctuary-scene';
+import { lookAtCard, SanctuaryScene, SCENE_CAMERA } from '../sanctuary-scene';
 import { useMarineModels } from '../three/use-marine-models';
 import { QUICK_EMERGE_SECONDS } from '../three/marine-swimmers';
 import { registerSeabedBake } from '@/lib/seabed-bake';
@@ -438,6 +438,14 @@ test('a reef animal whose turn ends leaves its rock in place while it is away, f
   } finally {
     jest.useRealTimers();
   }
+});
+test('the canvas is made with the card’s own pose, the one its camera keeps (motion-core’s cardCamera): no first frame of another', () => {
+  const { cardCamera, CARD_FOCUS_Z } = jest.requireActual('@/lib/steering');
+  expect(SCENE_CAMERA.position).toEqual([...cardCamera().position]);
+  expect(SCENE_CAMERA.position[2]).toBe(6 + CARD_FOCUS_Z);
+  const lookAt = jest.fn();
+  lookAtCard({ camera: { lookAt } });
+  expect(lookAt).toHaveBeenCalledWith(...cardCamera().target);
 });
 test('in the explorer each island’s animals keep to its taller frame, centred on the island as its camera is, and a newcomer swims in from out of what the screen shows', async () => {
   const { explorerFrameZ } = jest.requireActual('@/lib/explorer-view');
