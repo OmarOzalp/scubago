@@ -4,13 +4,13 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Box3, CircleGeometry, Color, DoubleSide, Group, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
+import { Box3, CircleGeometry, Color, DoubleSide, Group, Matrix3, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, oceanDepthAt, setOceanDepthMap, surfaceOver } from '../src/components/home/three/ocean-mesh.ts';
 import { DEPTH } from '../src/lib/seabed-depth.ts';
-import { ANIMAL_KEY, animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
-import { animalMaterial } from '../src/components/home/three/marine-colors.ts';
+import { ANIMAL_KEY, animalGrade, animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
+import { animalMaterial, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/three/school-hit-area.ts';
 import { createSchoolMaterial } from '../src/components/home/three/school-material.ts';
@@ -38,9 +38,51 @@ const loadModel = async (name) => {
   const bytes = readFileSync(new URL(`../assets/models/marine/${name}.glb`, import.meta.url));
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
 };
+/**
+ * A model as the app's loader makes it (marine-loader.ts): its vertex colors given an alpha, and its glTF materials made the animals' own,
+ * carrying its species' look (and so its grade). Checked by flag, not instanceof: the loader's three.js may be another copy than this module's.
+ */
+const loadAnimal = async (name) => {
+  const gltf = await loadModel(name), made = new Map();
+  standardizeVertexColors(gltf.scene);
+  gltf.scene.traverse((object) => {
+    if (!object.isMesh) return;
+    const convert = (material) => {
+      if (!material.isMeshStandardMaterial) return material;
+      if (!made.has(material)) made.set(material, animalMaterial(material, animalLook(name)));
+      return made.get(material);
+    };
+    object.material = Array.isArray(object.material) ? object.material.map(convert) : convert(object.material);
+  });
+  return gltf;
+};
+/**
+ * What a model's average shade is measured as, worked out here on its own: over its vertices (each vertex color times its material's color,
+ * by luma), and over the triangles of its back (facing up, by area): the camera above an open-water animal sees its back.
+ */
+function shadesOf(root) {
+  let vertices = 0, count = 0, back = 0, area = 0;
+  root.updateMatrixWorld(true);
+  root.traverse((object) => {
+    if (!object.isMesh) return;
+    const { position, normal, color } = object.geometry.attributes, index = object.geometry.index;
+    const tint = [object.material].flat()[0].color, weights = [.2126 * tint.r, .7152 * tint.g, .0722 * tint.b];
+    const shade = (i) => weights[0] * color.getX(i) + weights[1] * color.getY(i) + weights[2] * color.getZ(i);
+    for (let i = 0; i < color.count; i++) { vertices += shade(i); count++; }
+    const turn = new Matrix3().getNormalMatrix(object.matrixWorld), corner = (t) => (index ? index.getX(t) : t), corners = index ? index.count : position.count;
+    for (let t = 0; t + 2 < corners; t += 3) {
+      const ids = [corner(t), corner(t + 1), corner(t + 2)];
+      if (ids.reduce((sum, i) => sum + new Vector3().fromBufferAttribute(normal, i).applyMatrix3(turn).normalize().y, 0) / 3 < .5) continue;
+      const [a, b, c] = ids.map((i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld));
+      const size = b.sub(a).cross(c.sub(a)).length();
+      back += size * ids.reduce((sum, i) => sum + shade(i), 0) / 3; area += size;
+    }
+  });
+  return { vertices: vertices / count, back: back / area };
+}
 
 for (const name of MODELS) {
-  const source = await loadModel(name);
+  const source = await loadAnimal(name);
   // Measured once for the parsed model (`source`) and then kept: a clone given the kept measures has exactly what one measured itself has.
   {
     const own = clone(source.scene), firstKept = clone(source.scene), secondKept = clone(source.scene);
@@ -49,7 +91,7 @@ for (const name of MODELS) {
     assert.deepEqual(alongs(firstKept), alongs(own), `${name}: measured for the model is not what a clone measures`);
     assert.deepEqual(alongs(secondKept), alongs(own), `${name}: the kept measures are not what a clone measures`);
   }
-  const a = clone(source.scene), b = clone(source.scene);
+  const a = clone(source.scene), b = clone(source.scene), shades = shadesOf(clone(source.scene));
   const first = prepareUnderwater(a, ocean), second = prepareUnderwater(b, ocean);
   first.setDepth(.5, true);
   assert.equal(first.surfacing.value, 1);
@@ -101,10 +143,12 @@ for (const name of MODELS) {
     assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze * mix(1.0, .60, animalLook.x))'), `${name}: animals must take .6 of the haze`);
     // Its grade, for every animal (not only the reef's): its model's, at its own average shade.
     assert(/\}\s*\/\/ Its model's grade[^\n]*\n\s*float toneLuma[^\n]*\n\s*diffuseColor\.rgb = max\(vec3\(0\.0\), \(mix\(vec3\(toneLuma\), diffuseColor\.rgb, diveTone\.y\) - diveTone\.w\) \* diveTone\.z \+ diveTone\.w\) \* diveTone\.x;/.test(shader.fragmentShader), `${name}: the grade must apply to every animal`);
-    // (the loader's material carries the model's look, and so its grade; the water's copy carries a copy of it)
-    const grade = gradeOf([original.material].flat()[0].userData.animalLook);
-    assert.deepEqual([shader.uniforms.diveTone.value.y, shader.uniforms.diveTone.value.z, shader.uniforms.diveTone.value.x], [...grade], `${name}: not its model's grade`);
+    // (the loader's material carries the model's look, and so its grade: saturation, contrast, brightness and its share of the water's tint)
+    assert.deepEqual([shader.uniforms.diveTone.value.y, shader.uniforms.diveTone.value.z, shader.uniforms.diveTone.value.x, shader.uniforms.diveWater.value], [...animalGrade(name)], `${name}: not its model's grade`);
+    assert(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, oceanTone, uOceanUnderwater.z * oceanMurk * diveWater);'), `${name}: the water's tint must take its model's share`);
     assert(shader.uniforms.diveTone.value.w > .005 && shader.uniforms.diveTone.value.w < .95, `${name}: average shade ${shader.uniforms.diveTone.value.w}`);
+    // An open-water animal's contrast works about its back's shade by area (what the camera sees), not its vertices' (which its pale belly and spots pull up).
+    assert(Math.abs(shader.uniforms.diveTone.value.w - shades.back) < 1e-9, `${name}: average shade ${shader.uniforms.diveTone.value.w}, its back's ${shades.back}`);
     // Refraction: the waves' slope worked out once a draw on the CPU, at its middle, where the shader read it at every vertex (never per vertex now).
     assert(shader.vertexShader.includes('vec2 oceanShift = diveSlope * (uOceanDistortion * vOceanDepth);') && !/oceanSlope\(/.test(shader.vertexShader.replace('vec2 oceanSlope(vec2 p)', '')), `${name}: the waves' slope must not be read per vertex`);
     assert.notEqual(object.onBeforeRender, Object.getPrototypeOf(object).onBeforeRender, `${name}: no slope worked out before a draw`);
@@ -145,6 +189,10 @@ for (const name of MODELS) {
     assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v6-lite');
   });
   lite.dispose();
+  // The animals the island's look leans on most have a grade of their own, and the open-water ones' backs are not what their vertices average.
+  if (['oceanic-whitetip', 'whale-shark', 'manta', 'reef-manta', 'garibaldi'].includes(name)) assert.notDeepEqual([...animalGrade(name)], [...NO_GRADE], `${name}: no grade`);
+  if (['oceanic-whitetip', 'whale-shark'].includes(name)) assert(shades.vertices - shades.back > .1, `${name}: back ${shades.back.toFixed(3)}, vertices ${shades.vertices.toFixed(3)}`);
+  assert.deepEqual([...gradeOf(animalLook(name))], [...animalGrade(name)], `${name}: its look does not say whose grade it is`);
   assert.equal(min, 0); assert.equal(max, 1);
   assert(head > tail, `${name}: fade direction is reversed`);
   first.dispose(); second.dispose();
@@ -158,7 +206,7 @@ for (const name of MODELS) {
   const camera = new OrthographicCamera(-200, 200, 180, -180, .1, 60);
   camera.position.set(0, 12, 6); camera.lookAt(0, -.15, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   for (const name of REEF) {
-    const source = await loadModel(name);
+    const source = await loadAnimal(name), vertexShade = shadesOf(clone(source.scene)).vertices;
     for (const lite of [false, true]) {
       const a = clone(source.scene), b = clone(source.scene);
       const first = prepareUnderwater(a, ocean, lite, { bias: FLOOR_BIAS }), second = prepareUnderwater(b, ocean, lite, { bias: FLOOR_BIAS });
@@ -173,12 +221,14 @@ for (const name of MODELS) {
         assert(shader.fragmentShader.includes('if (vDiveAlong < diveHide.x || vDiveAlong > 1.0 - diveHide.y) discard;'), `${name}: no den cut`);
         assert(shader.fragmentShader.includes('* diveTone.z + diveTone.w) * diveTone.x'), `${name}: no color state`);
         assert.deepEqual([shader.uniforms.diveHide.value.x, shader.uniforms.diveHide.value.y], [.5, .1]);
-        // (its color state on top of its model's grade)
-        const grade = gradeOf([source.scene.getObjectByName(object.name).material].flat()[0].userData.animalLook);
+        // (its color state on top of its model's grade, its share of the water's tint as its grade's)
+        const grade = animalGrade(name);
+        assert.equal(shader.uniforms.diveWater.value, grade[3], `${name}: not its grade's share of the water`);
         assert(Math.abs(shader.uniforms.diveTone.value.x - .7 * grade[2]) < 1e-12 && Math.abs(shader.uniforms.diveTone.value.y - .8 * grade[0]) < 1e-12 && Math.abs(shader.uniforms.diveTone.value.z - 1.2 * grade[1]) < 1e-12, `${name}: color state not on its grade`);
         assert.equal(shader.uniforms.diveBias.value, FLOOR_BIAS);
-        // Its contrast works about its own average shade.
+        // Its contrast works about its own average shade: over all its vertices, so its color states are what they always were.
         assert(shader.uniforms.diveTone.value.w > .02 && shader.uniforms.diveTone.value.w < .8, `${name}: average shade ${shader.uniforms.diveTone.value.w}`);
+        assert(Math.abs(shader.uniforms.diveTone.value.w - vertexShade) < 1e-9, `${name}: average shade ${shader.uniforms.diveTone.value.w}, its vertices' ${vertexShade}`);
         assert.equal(shader.uniforms.diveReef.value, 1, `${name}: the reef's extra work is off for a reef animal`);
         assert(shader.vertexShader.includes('if (diveReef > .5) gl_Position.z'), `${name}: the set-back must wait on the reef flag`);
         // One program for every animal, reef or open water (the reef's work is behind the flag).
@@ -190,7 +240,7 @@ for (const name of MODELS) {
         const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
         material.onBeforeCompile(shader, null);
         assert.deepEqual([shader.uniforms.diveHide.value.x, shader.uniforms.diveHide.value.y], [0, 0], `${name}: den cut leaks between animals`);
-        assert.equal(shader.uniforms.diveTone.value.x, gradeOf([source.scene.getObjectByName(object.name).material].flat()[0].userData.animalLook)[2], `${name}: color state leaks between animals`);
+        assert.equal(shader.uniforms.diveTone.value.x, animalGrade(name)[2], `${name}: color state leaks between animals`);
       });
       first.dispose(); second.dispose();
     }
@@ -267,7 +317,7 @@ for (const name of MODELS) {
   rock.material.onBeforeCompile(shader, null);
   assert.equal(shader.uniforms.diveSeabed.value, .45);
   assert.deepEqual(shader.uniforms.animalLook.value.toArray(), [...PROP_LOOK], 'a rock must keep plain diffuse');
-  assert.deepEqual([shader.uniforms.diveTone.value.y, shader.uniforms.diveTone.value.z, shader.uniforms.diveTone.value.x], [...NO_GRADE], 'a rock has no grade');
+  assert.deepEqual([shader.uniforms.diveTone.value.y, shader.uniforms.diveTone.value.z, shader.uniforms.diveTone.value.x, shader.uniforms.diveWater.value], [...NO_GRADE], 'a rock has no grade');
   assert(shader.fragmentShader.includes('diveSeabed * (1.0 - exp(-max(0.0, vOceanDepth - .15) / uOceanSeabed.x))'));
   look.dispose();
 }

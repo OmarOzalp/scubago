@@ -39,14 +39,15 @@ export const glsl = (value: number) => value.toFixed(2).replace(/^0\./, '.');
  * Fragment GLSL, before `#include <opaque_fragment>`: deeper water softens the color (less
  * saturation, more of the water's own tone), plus the surface's tint in lite quality, where the
  * ocean has no separate surface layer drawn on top (`veil`, GLSL: how much of the surface's opacity it
- * takes; LITE_VEIL_PROP for the kelp and seagrass, as before). Shared with the tuna school.
+ * takes; LITE_VEIL_PROP for the kelp and seagrass, as before). `water` (GLSL) is how much of the water's
+ * own tone it takes (an animal's model's: its grade, AnimalGrade; all of it if not given). Shared with the tuna school.
  */
-export const underwaterTintGLSL = (lite: boolean, veil = glsl(LITE_VEIL_PROP)) => `
+export const underwaterTintGLSL = (lite: boolean, veil = glsl(LITE_VEIL_PROP), water?: string) => `
               // Deeper water softens the animal: less saturation and more of the water's own color.
               vec3 oceanTone = oceanWaterColor(vOceanDepth);
               float oceanMurk = 1.0 - exp(-max(0.0, vOceanDepth - uOceanUnderwater.x) / uOceanUnderwater.y);
               outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(.2126, .7152, .0722))), uOceanUnderwater.w * oceanMurk);
-              outgoingLight = mix(outgoingLight, oceanTone, uOceanUnderwater.z * oceanMurk);${lite ? `
+              outgoingLight = mix(outgoingLight, oceanTone, uOceanUnderwater.z * oceanMurk${water ? ` * ${water}` : ''});${lite ? `
               // The surface layer's own tint (the full ocean draws it over the animals as a separate pass),
               // below the surface only: a dolphin's fin breaking it stays clear, as in full quality.
               outgoingLight = mix(outgoingLight, oceanWaterColor(1.8), uOceanOpacity.y * ${veil} * smoothstep(0.0, .03, vOceanDepth));` : ''}`;
@@ -179,6 +180,8 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
   for (const mesh of meshes) for (const material of [mesh.material].flat()) if (grade === NO_GRADE) grade = gradeOf((material.userData as { animalLook?: AnimalLook }).animalLook);
   const setTone = (brightness: number, saturation: number, contrast: number) => { tone.value.x = brightness * grade[2]; tone.value.y = saturation * grade[0]; tone.value.z = contrast * grade[1]; };
   setTone(1, 1, 1);
+  // (and how much of the water's own colour it takes with depth)
+  const water = { value: grade[3] };
   // Full quality: the waves' slope at the animal's middle, worked out once a draw on the CPU (as the shader did at every vertex, the same number each time).
   const slope = { value: new Vector2() }, waves = lite ? null : oceanSlopeTerms(ocean);
   // Full quality: the surface layer over the animal's middle (its colour, display values, and opacity), for its unveil, worked out with the slope.
@@ -211,7 +214,7 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
         const look = lookUniform(material.userData);
         material.onBeforeCompile = (shader) => {
           // The water's uniforms are shared objects, so every animal follows the same waves and palette.
-          Object.assign(shader.uniforms, ocean, { diveDepth: depth, surfacing, diveReef: reefOn, diveHide: hide, diveTone: tone, diveBias: bias, diveSeabed: seabed, diveSlope: slope, diveVeil: veil });
+          Object.assign(shader.uniforms, ocean, { diveDepth: depth, surfacing, diveReef: reefOn, diveHide: hide, diveTone: tone, diveWater: water, diveBias: bias, diveSeabed: seabed, diveSlope: slope, diveVeil: veil });
           shadeAnimal(shader, look, false, true);
           shader.vertexShader = `attribute float diveAlong;\nuniform float diveDepth;\nuniform float surfacing;\nuniform vec2 diveSlope;\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
 varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.waves}\n${shader.vertexShader}`
@@ -228,7 +231,7 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
               vDiveAlong = diveAlong;${lite ? '' : `
               vOceanXZ = oceanWorld.xz;`}`);
           shader.vertexShader = `uniform float diveReef;\nuniform float diveBias;\nvarying float vDiveAlong;\n${lite ? '' : 'varying vec2 vOceanXZ;\n'}${shader.vertexShader}`;
-          shader.fragmentShader = `uniform float diveReef;\nuniform vec2 diveHide;\nuniform vec4 diveTone;\nuniform float diveSeabed;\nuniform vec3 uOceanSeabed;\nvarying float vDiveAlong;\n${shader.fragmentShader}`
+          shader.fragmentShader = `uniform float diveReef;\nuniform vec2 diveHide;\nuniform vec4 diveTone;\nuniform float diveWater;\nuniform float diveSeabed;\nuniform vec3 uOceanSeabed;\nvarying float vDiveAlong;\n${shader.fragmentShader}`
             .replace('#include <color_fragment>', `#include <color_fragment>
               if (diveReef > .5) {
                 // The part of it inside a den is out of sight.
@@ -238,7 +241,7 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
               float toneLuma = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
               diffuseColor.rgb = max(vec3(0.0), (mix(vec3(toneLuma), diffuseColor.rgb, diveTone.y) - diveTone.w) * diveTone.z + diveTone.w) * diveTone.x;`);
           shader.fragmentShader = `uniform vec4 uOceanUnderwater;\nuniform vec3 uOceanCard;\nuniform vec2 uOceanOpacity;\nvarying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.color}\n${lite ? '' : `uniform float uOceanTime;\nuniform vec4 diveVeil;\nvarying vec2 vOceanXZ;\n${OCEAN_SHADER_CHUNKS.caustics}\n`}${shader.fragmentShader}`
-            .replace('#include <opaque_fragment>', `${lite ? '' : underwaterCausticsGLSL}${underwaterTintGLSL(lite, `mix(${glsl(LITE_VEIL_PROP)}, ${glsl(LITE_VEIL)}, animalLook.x)`)}
+            .replace('#include <opaque_fragment>', `${lite ? '' : underwaterCausticsGLSL}${underwaterTintGLSL(lite, `mix(${glsl(LITE_VEIL_PROP)}, ${glsl(LITE_VEIL)}, animalLook.x)`, 'diveWater')}
               // A reef rock takes on the water above it like the seabed's props.
               if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed * (1.0 - exp(-max(0.0, vOceanDepth - .15) / uOceanSeabed.x)));${underwaterRimGLSL}
               outgoingLight = mix(outgoingLight, oceanTone, submersion * .8);

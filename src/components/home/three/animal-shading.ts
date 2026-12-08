@@ -49,26 +49,35 @@ const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
 };
 
 /**
- * A model's grade in the water: its saturation, its contrast about its own average shade, and its brightness (1, 1, 1: as painted).
- * A grade only, never a recolour, so the field guide's markings stay true: grey sharks, the whales and the whale shark take more
- * contrast (their pale and dark markings apart) and more light (the slate-backed ones, whose backs are no paler than the deep water,
- * the most, so that they stand clear of it as the paler grey ones do), the dark-backed manta and sperm whale more light too, and
- * the colourful fish and turtles a little more of their own colour, which the water drains as it veils them.
+ * A model's grade in the water: its saturation, its contrast about its own average shade, its brightness, and how much of the water's
+ * own colour it takes on with depth (underwaterTintGLSL; 1, 1, 1, 1: as painted, and all of the water's, as the kelp takes).
+ * A grade only, never a recolour, so the field guide's markings stay true: grey sharks and the whales take more contrast (their pale
+ * and dark markings apart) and more light (the slate-backed ones, whose backs are no paler than the deep water, the most, so that they
+ * stand clear of it as the paler grey ones do), the dark-backed manta and sperm whale more light too, and the colourful fish and
+ * turtles a little more of their own colour, which the water drains as it veils them, and less of the water's, so it keeps its hue.
+ * The whale shark, whose slate back seen from above (its many white spots apart) is as dark as the deep water, takes the most light of
+ * all, so that its body reads clear of the water as the other sharks' do, its spots still the brightest of it. (Taking less of the water's
+ * tint does not part it from the water: at its depth the tint is a paler blue than the deep water seen from above, so less of it only
+ * darkens its back toward the deep water's shade.)
  */
-export type AnimalGrade = readonly [saturation: number, contrast: number, brightness: number];
+export type AnimalGrade = readonly [saturation: number, contrast: number, brightness: number, water: number];
 /** As painted. */
-export const NO_GRADE: AnimalGrade = [1, 1, 1];
-const GREY: AnimalGrade = [1, 1.25, 1.12], SLATE: AnimalGrade = [1, 1.1, 1.5], DARK: AnimalGrade = [1, 1.25, 1.15];
+export const NO_GRADE: AnimalGrade = [1, 1, 1, 1];
+const GREY: AnimalGrade = [1, 1.25, 1.12, 1], SLATE: AnimalGrade = [1, 1.1, 1.5, 1], DARK: AnimalGrade = [1, 1.25, 1.15, 1];
+const WHALE_SHARK: AnimalGrade = [1, 1.1, 2.7, 1];
+/** A colourful fish or turtle: `saturation` more of its own colour, and less of the water's (COLOURFUL_WATER). */
+const COLOURFUL_WATER = .7;
+const BRIGHT = (saturation: number, contrast = 1, brightness = 1): AnimalGrade => [saturation, contrast, brightness, COLOURFUL_WATER];
 const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
   shark: GREY, 'grey-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'lemon-shark': GREY, 'sand-tiger-shark': GREY, 'thresher-shark': GREY,
   'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE,
   'scalloped-hammerhead': SLATE, 'tiger-shark': SLATE, 'nurse-shark': SLATE, sawfish: SLATE,
-  'whale-shark': SLATE, 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
+  'whale-shark': WHALE_SHARK, 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
   manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,
-  garibaldi: [1.15, 1, 1], clownfish: [1.2, 1, 1], 'king-angelfish': [1.25, 1, 1], lionfish: [1.2, 1, 1], 'reef-fish': [1.2, 1, 1],
-  'napoleon-wrasse': [1.2, 1, 1], 'bumphead-parrotfish': [1.2, 1, 1], batfish: [1.15, 1, 1], 'golden-jellyfish': [1.15, 1, 1],
-  'leafy-seadragon': [1.2, 1, 1], sailfish: [1.2, 1, 1], 'giant-trevally': [1.15, 1.1, 1.04], tarpon: [1.15, 1.1, 1.04],
-  'green-turtle': [1.2, 1, 1], 'hawksbill-turtle': [1.2, 1, 1], 'loggerhead-turtle': [1.2, 1, 1], 'leatherback-turtle': [1.15, 1.15, 1.04],
+  garibaldi: BRIGHT(1.15), clownfish: BRIGHT(1.2), 'king-angelfish': BRIGHT(1.25), lionfish: BRIGHT(1.2), 'reef-fish': BRIGHT(1.2),
+  'napoleon-wrasse': BRIGHT(1.2), 'bumphead-parrotfish': BRIGHT(1.2), batfish: BRIGHT(1.15), 'golden-jellyfish': BRIGHT(1.15),
+  'leafy-seadragon': BRIGHT(1.2), sailfish: BRIGHT(1.2), 'giant-trevally': BRIGHT(1.15, 1.1, 1.04), tarpon: BRIGHT(1.15, 1.1, 1.04),
+  'green-turtle': BRIGHT(1.2), 'hawksbill-turtle': BRIGHT(1.2), 'loggerhead-turtle': BRIGHT(1.2), 'leatherback-turtle': BRIGHT(1.15, 1.15, 1.04),
 };
 
 /** Each model's look, made once, so the look a material carries also says whose grade it is (gradeOf). */
