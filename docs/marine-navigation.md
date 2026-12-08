@@ -433,27 +433,46 @@ went down. The dive itself is `src/lib/ocean-depth.ts`; deciding, judging and br
   island, frame and clear-view checks, its lanes and the reef's view of it all see where it is drawn. How far it may sink
   (`reach`, `viewReach`, looked at every 3 steps while a dive is due) keeps what is drawn of it no nearer the shore than its island
   clearance, no nearer the shallows it keeps off than its swimming does, over water no shallower than half a unit (the reef's
-  crest, drawn where it is) and inside its clear view; outside the clear view it does not sink at all. In the explorer, whose frame
-  has no haze at its edges, it also sinks no farther into the frame's outer tenth than its swimming takes it (`REACH.edge`): with
-  every body in sight through its passes, the explorer's big bodies would otherwise sit on the frame's bottom edge 14% of the time
-  (now 12.5%, the reef's 11.4%; outer tenth 37.6% and 29.5%). Where there is less room the
-  whole pass is shallower, and it rises back no quicker than half a unit a second. It never sinks down into another animal drawn
-  under it on screen, and one passing under another it overlaps keeps 0.3 below it until past (`holdUnder`): a pass goes under
-  the others or over them, never through. `swim-depth.test.ts` checks the drawn place of every pass on every island at every level.
+  crest, drawn where it is), inside its clear view (outside it, it does not sink at all), and no farther out in the level's frame
+  than 0.93 of it (`REACH.frame`), unless its swimming has it there already: a pass never draws a big body out against the frame.
+  All of it is judged from where the body is drawn at its swimming height, not where the pass has it now (the shallows check took
+  the place the pass already had it, so its reach shrank as it sank). The bottom of a pass still rises and falls as the body swims
+  on, by about half a unit at level 1 and a third at level 5 (the median pass), because the room it has under it changes along the
+  way: the shore, the water's depth, its clear view, the frame and the bodies over and under it. In the explorer, whose frame has no haze at its edges, it also sinks no farther into the
+  frame's outer tenth than its swimming takes it (`REACH.edge`). Where there is less room the whole pass is shallower, and it rises
+  back no quicker than half a unit a second. It never sinks down into another animal drawn under it on screen (it stays
+  `UNDER_CLEAR`, 0.35, above it), and one passing under another it overlaps keeps 0.35 below it until past (`holdUnder`): a pass
+  goes under the others or over them, never through, and far enough apart to be drawn one over the other. `swim-depth.test.ts`
+  checks the drawn place of every pass on every island at every level. Big bodies at level 1 (the scratch simulation of six of
+  them, 300 s) are drawn on the frame's edge (over 0.93 of it) as often as they swim there, a pass adding nothing: the manta
+  67% of the time (76% and 70% at 60 and 30 steps a second in wave 1's 0423ec4), the green turtle 60% (61–62%), the oceanic
+  whitetip 41% (39–41%), the grey reef shark 41–42% (37–40%), the whale shark 54% (47–51%), the whitetip reef shark 31% (23–24%),
+  the near arc 67.8–68.0% (67.3–67.5%). The whale shark and the whitetip reef shark swim out to the frame more than in 0423ec4
+  because every animal now counts for the others' lanes all the time (half of them used to be faded out of them) and the passer
+  swings wide; with the cast's spacing off (see [The cast on the card](#the-cast-on-the-card)) the whitetip is there 38% of the
+  time. The same holds in the explorer (1200 s): its big bodies swim at its top or bottom edge 14.4–14.8% of the time and in its
+  outer tenth 39.7–40.9% (0423ec4: 13.4% and 38.9%), the same where they are drawn; spread round their island as on Home they
+  would be at 13.7–14.0% and 38.8–39.1%, but over the four minutes `marine-view.test.ts` pins (13% and 40%) they swam the edges
+  more (14–16%), so the explorer's islands keep their own pace.
 - **Sound-outs.** A sounder (`Movement.sounds`: the humpback, sperm whale, orca, dolphins, sea lion, harbor seal, dugong and the
   four turtles) sounds out on every second cycle instead of passing: from 0.825 of the way through the cycle (`SOUND`, the same
   however crowded), 14 s down out of sight. Lanes 0 to 3 sound out on even cycles and 4 to 7 on odd ones (`soundingCycle`), which
   spreads an island's sound-outs round the two; as its cycle begins a group decides (`decideSound`, on the steps, so the same at
   any frame rate) and never sounds out within 2 s of another group's sound-out decided before it, in the scene's first 30 s, or
-  while arriving or leaving (`SOUNDING`). Below a pass's depth it eases to half its cruise, so it comes back up within about 2.5
+  while arriving or leaving (`SOUNDING`). Turns are fair: no one share of the cycle spreads eight lanes' sound-outs evenly over
+  the two cycles (lanes 0 and 7 begin theirs 10 s apart, the others 20 s), so a group that gave up its last sound-out for another's
+  goes first the next time the two would meet, and the other skips that cycle. Two sounders that close take turns, each sounding
+  out once every four cycles (320 s), instead of lane 7 never sounding out at all. A sound-out lasts the rest of its cycle from
+  `SOUND.start` (`SOUND.seconds` follows from it). Below a pass's depth it eases to half its cruise, so it comes back up within about 2.5
   units of where it went down (1.5 to 2.4 in the sims, against 4 to 8 for the old dives). A pod's members go down 1.4 s apart
   (`DIVE_STAGGER`), so no more than two of them go out of sight, or come back, in any two seconds.
 - **Breaths.** An air-breather's breaths keep time with its dive cycle (`breathCycle`, `BREATHS`): as many a cycle as fit `every`
   apart (one at least), the first 2 s into it, those that would meet a pass or a sound-out skipped. A sounder's last breath before
   a sound-out ends as it goes down (a pod's members one after another, `stagger` apart; never a leap on that breath). So every
-  breather comes up at least once in every two minutes it is not sounding out. The turtles breathe now: the green turtle every 55 s
-  (rising over 3.4 s, 2.6 s up with its middle 0.12 below the surface), the hawksbill every 50, the loggerhead every 60 and the
-  leatherback every 70 (rising over 4 s).
+  breather comes up at least once in every two minutes it is not sounding out. The turtles breathe now, once a dive cycle (80 s:
+  any `every` from 40 to 80 s fits one breath a cycle), and on a sounding cycle again just before going down: the green turtle
+  rising over 3.4 s, 2.6 s up with its middle 0.12 below the surface; the hawksbill and the loggerhead the same; the leatherback
+  rising over 4 s. (Their `every`, 50 to 70 s, is how often they would like to breathe; the cycle rounds it to one breath.)
 - **Rings.** Each breath leaves one ring of foam on the water as it first comes 0.85 of the way up (`BREATH_RING`), sized by the
   body (0.3 for the smallest to 0.65 from a whale's half length). `MarineSplashes` draws them with the leaps' splashes from one
   pool of 12 (`SPLASH_POOL`, each kept `SPLASH_LIFE`, 1.1 s): a new splash takes a spent place, and with none spent a breath's
@@ -462,10 +481,14 @@ went down. The dive itself is `src/lib/ocean-depth.ts`; deciding, judging and br
 - **The renderer** (`animated-marine.tsx`) fades a body by its dive's `fade`. In the explorer, on an island off the focus
   (`IslandFocusContext`, island-focus.ts), a deep pass fades the body out going down and it is not drawn at the bottom, as the old
   dives were, easing over a second as the focus moves: that island's animals are small at the edge of the view. Home's one island
-  is always in focus.
+  is always in focus. A body passing deep under another that is drawn over it on screen (the pose's `covered`: their footprints
+  overlap) rests its swimming strokes until it is out from under (its rig and clip are not stepped), and on the lite tier it is
+  faded out the same way and not drawn while covered: it is mostly hidden there, and an emulated or weak GPU is spared a skinned
+  body. Its rig's sinking speed comes from its dive's height the frame before, so each body asks the motion for its dive once a
+  frame, and the dive it gets is the one the motion made for that call (nothing more is made for it).
 
 Measured with a scratch simulation of the demo log's Home (its eight species, the tuna school and its turns, 300 s, 4 samples a
-second; the same at 60, 30 and 20 steps a second), before (fb227db, and wave 1's 0423ec4) and after:
+second; levels 1 and 5, at 60 and 30 steps a second), before (fb227db, and wave 1's 0423ec4) and after:
 
 | | fb227db | 0423ec4 | Now |
 | --- | ---: | ---: | ---: |
@@ -473,20 +496,45 @@ second; the same at 60, 30 and 20 steps a second), before (fb227db, and wave 1's
 | Changes to who is in sight and in view a minute, turns aside | 26 | 26–27 | 0.2 |
 | Samples with 2 or fewer animals in sight | 14–19% | 13–20% | 0% |
 | Most animals fading out, or back, within 2 s (turns aside) | – | 5 | 0 (out), 1 (back) |
-| Widest arc round the island with nobody in sight: median, and share over 180° | – | 176–183°, 49–52% | 113–134°, 4–15% |
-| Samples with at most 2 pairs of footprints overlapping on the card | 59–68% | 61–73% | 6–16% |
-| … pairs of different species only | 92–93% | 90–94% | 39–59% |
-| … of different species within 0.3 of each other's depth | 98–99% | 98–99% | 82–96% |
-| Samples with 4 or more animals each within a body length of another | 18–25% | 21–23% | 64–79% |
+| Widest arc round the island with nobody in sight: median, and share over 180° | – | 176–183°, 49–52% | 88–92°, 0% |
+| Samples with at most 2 pairs of footprints overlapping on the card | 59–68% | 61–73% | 12–31% |
+| … pairs of different species only | 92–93% | 90–94% | 75–83% |
+| … of different species within 0.3 of each other's depth | 98–99% | 98–99% | 99–100% |
+| Samples with 4 or more animals each within a body length of another | 18–25% | 21–23% | 45–54% |
+| … 4 or more different species among them | – | 0.1–5% | 0.3–4% |
 
-The last four rows are the price of keeping everyone in sight, and the plan's targets for them (at most 2 overlapping pairs in 90%
-of samples, never a clump of 4) are not met. Most of the overlap is by design: one animal passing deep under another, a herd's or
-pod's own members side by side (the bumphead herd's three pairs alone overlap 60–90% of the time, squeezed into the reef's narrow
-deep ring), and the reef's octopus and cuttlefish over one another in the lagoon. At one depth, different species overlap no more
-than two pairs at a time in 82% (level 1) to 96% (level 5) of samples. The lever the plan names, fewer group members
-(`GROUP_BUDGET.full` 6 to 4), lowers it in scenes with many groups (16 to 12 overlapping pairs at a time in a Home with a pod, a
-school and a shoal) but not in the demo log's, which has only the herd. Making lanes part by the bodies' drawn width, or a wider
-herd, was tried and did not help.
+### The cast on the card
+
+Keeping every animal in sight puts about twice as many bodies on the card as the dives left (ten at level 1, on a ring of deep
+water some 28 units round), so the cast has to keep apart where it is drawn rather than by going out of sight:
+
+- **Spread round the island** (`SPACING`, in steer(), on Home's card). Every group's leader going the same way round as others
+  eases its pace toward the middle of the free water between the one ahead of it and the one behind (nose to tail along the way
+  round, a group's tail its last follower's): up to 40% slower, or up to 25% quicker but never past the top of its own cruising
+  pace (its swing and surge), in full where the free water on one side is one and a half times the other's, eased over half a
+  second. Those going the other way round pass through quickly and are left out, and everyone keeps the pace they have while a
+  leap is under way (its room was judged with them going on as they were). Without it the cast bunched on one side of the ring,
+  the empty arc a median of 113–134° with everyone in sight; with it, 88–92°. Weaker spacing was measured and does not do it: at
+  15% either way, four species bunched within a body length 21–24% of the time at level 1 (13–14% at level 5), against 0.3–4%
+  now (three seeds). Its strength was chosen against the tests that pin how the swimming looks as well (the grey reef shark's
+  lean, the dolphins' leaps clear of every other body, their leaps on a busy surface): these are single runs, and settings a
+  little either side failed one of them by a hair. The explorer's islands keep their own pace (see
+  [Where a pass is drawn](#dives-deep-passes-and-breaths)). On the breathers' Home (a pod of dolphins, three turtles, a manta, a
+  grey reef shark, a whale shark and a humpback) four species never bunch, at level 1 or 5 (0423ec4: 0.2% and 0%).
+- **Part in depth where they cross** (`PART`, `part`). As two groups' animals' footprints, where each is drawn, come within 0.6
+  of each other, the higher rises up to 0.2 and the lower sinks up to 0.35, so one is drawn passing over the other, never through
+  it at its depth; a deep pass keeps `UNDER_CLEAR` (0.35) from the body over or under it the same way. Different species
+  overlapping at one depth (within 0.3) went from at most two pairs in 82–96% of samples to 99–100%.
+
+What is left is mostly by design: one animal passing deep under another, and a group's members side by side (the bumphead herd's
+three pairs alone overlap 60–90% of the time, squeezed into the reef's narrow deep ring). The plan's targets as written (at most 2
+overlapping pairs of any kind in 90% of samples, never 4 animals within a body length of each other) count those and are not met:
+12–31% and 45–54% of samples. They cannot be with about ten bodies in sight at level 1: even spacing at 40% either way (an animal
+at 1.4 times its cruise) left four bodies within a body length of one another across species in 32% of samples at level 1 (now
+33–34%), a herd and one other animal passing it being four. The test that
+guards the cast (`marine-motion.test.ts`, "the cast keeps apart on the card") pins what can be: different species overlapping at
+one depth at most two pairs at a time in 95% of samples or more, and four or more different species bunched no more often than
+0423ec4 plus five points (10% at level 1, 5% at level 5), on the demo log's Home at levels 1 and 5 and at 60 and 30 steps a second.
 
 ## Groups
 
@@ -1037,13 +1085,23 @@ Keeping every animal in sight (see [Dives, deep passes and breaths](#dives-deep-
 simulation: the demo log's Home (as above, best of three runs of 300 s, interleaved) takes about 160 µs a step at level 1 against
 113–125 before, and 124 against 103–104 at level 5, because every animal now counts for the others all the time (half of them
 used to be out of the lanes, faded) and a pass's reach and holds are looked after; each animal's dive and presence are worked out
-once a step for all that ask. The renderer (the software renderer at 390 × 844, quality governor off, alternating with fb227db
-and wave 1's merge, two runs each): Home draws about as much (28 draw calls and 88k triangles in a sampled frame, against 31 and
-84k, and 27–29 and 84–92k) but its frames take longer, a mean of 62.5–64.6 ms against 55.4–57.1 (fb227db) and 56.3–59.6 (wave 1),
-which tips the median over a pacing step: 66.4–66.5 ms against 50.4–52.2 and 51.2–56.7. Two or three more animals are drawn at a
-time, all of them fully. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a median of
-151.8–163.6 ms against 153.1–166.0, and 178.6–182.2 on fb227db) with as many triangles (291–294k against 298–303k, and 287–295k).
-The breaths' rings share the leaps' two instanced draws, drawn only while one is on the water.
+once a step for all that ask. Keeping the cast apart on the card (spreading round the island and parting in depth) costs
+little beside that, within the noise of the measurement (best of three, two rounds alternating): 166–177 µs a step at level 1
+against 153–169 before it (136–149 in wave 1), and 121 against 121–143 at level 5 (99–107).
+
+The renderer draws about twice the animals on Home: at a sampled frame 10–11 against wave 1's 6, as many draw calls and
+triangles (27–29 and 84–88k, against 29 and 92k at that frame), every one of them skinned. On the software renderer (390 × 844,
+quality governor off, three runs alternating with wave 1's merge and the branch before the review's fixes; built before the
+cast's spacing was settled, which draws the same) Home's frames take a
+mean of 65.4–70.8 ms against 55.8–57.9 (wave 1) and 65.8–67.9 (before the fixes), a median of 66.6–66.9 ms against 50.4–54.9 and
+66.6–66.7: the software renderer skins every vertex on the processor, so each body costs it far more than a phone's GPU, but the
+cost is real, and nothing the review's fixes do takes it back on the full tier. What does: a pass covered by another body on
+screen rests its rig and clip (the processor's share), and on the lite tier, which emulated and weak GPUs and the quality
+governor's lower rungs use, it is not drawn while covered. Fading every pass out again would take the cost back with the cast;
+that trade is the owner's to make. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
+median of 165.5–165.6 ms against 166.0–167.2, two runs each) with as many triangles (294k against 294k). The breaths' rings share
+the leaps' two instanced draws, drawn only while one is on the water. Each body now asks the motion for its dive once a frame (it
+asked twice), and the dive it gets is made for that call, not copied again.
 
 The reef's simulation costs about 2–3 µs per step for an octopus or a cuttlefish and 1 µs for a
 moray (Node), plus the open water's animals as visitors; its rocks are found once per level and
