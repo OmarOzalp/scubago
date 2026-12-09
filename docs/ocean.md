@@ -108,14 +108,15 @@ polished turtle shells, matte octopus and cuttlefish), and in the water a rim: t
 silhouette's edge on the side toward the sun catches the light in a pale tint of the
 island's shallow water, and the far edge darkens a shade, so a body stands out from the
 blue as a rounded form. The rim is mixed in, never added, and weakens in murkier water.
-The close-up (no water) has the light and the sheen but no rim. The reef's rocks, coral
-and wreck share the animals' program with a look of 0, which leaves them plain diffuse.
+The close-up (no water) has its own stage and light (see "The close-up" below). The reef's
+rocks, coral and wreck share the animals' program with a look of 0, which leaves them plain
+diffuse.
 
 In the water the sheen and the rim follow a key light of their own (`ANIMAL_KEY`, high and
 to the back left) rather than the island's sun, which is only 19° off the camera's axis:
 every back has one bright edge and one dark edge (the rim squared, its dark side .55), and
 the sheen slides along it rather than sitting as a dot in its middle; the back's own 12%
-darkening is dropped there. The close-up's program (`marine-animal-v1`) is untouched.
+darkening is dropped there. The close-up is keyed by it too (`marine-animal-v2`, below).
 The key light in view space is a uniform (`uOceanKey`), worked out on the CPU once a frame
 by the ocean's first layer (the seabed, or the lite backdrop, drawn before any animal:
 `animalKeyInView`), not at every pixel of every animal.
@@ -264,6 +265,46 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   gathers its glints the same way. At 0 (the card, and close up) the water is exactly as before.
 
 With one island the maps, meshes and pixels are exactly as they were.
+
+## The close-up
+
+`/inspect` shows one animal on a small stage of its own rather than on a flat colour
+(`CloseUpStage` in `src/components/home/three/close-up-stage.tsx`, drawn by `src/app/inspect.tsx`; its palette
+`CLOSE_UP` in `animal-shading.ts`), the same on every tier:
+
+- **The water behind it.** A full-view quad in clip space (depth test off, drawn first):
+  sunlit aqua at the top of the view, a little brighter toward the key light, the pale water
+  round the animal through the middle, fading to deep blue at the foot of the view, with a
+  hair of noise so that so broad a gradient never bands. The water round the animal is pale on
+  purpose (L* about 85): a grey shark, a dark manta or an orange clownfish stands 35 to 49 L*
+  clear of it.
+- **Sand and a soft shadow.** A disc of sand (48 triangles) 1.45 units under the animal, its
+  far edge fading into the blue from 42% of its radius out, under the stage's slow caustics,
+  with the animal's shadow in it: a soft ellipse along its heading, thrown a little away from
+  the key light (`CLOSE_UP_FLOOR`).
+- **The animal's light** (`marine-animal-v2`, `shadeCloseUp`). Keyed by the water's key light
+  (`ANIMAL_KEY`) as in the water: the sheen at it, the back keeping all its light, the rim in a
+  pale tint of the sunlit water at half the water's strength (seen from a little above, a broad
+  back catches the rim all over: at full strength it greyed a manta's back and a turtle's shell),
+  and the stage's slow caustics on what faces up, by where each pixel is in the world. The key
+  light in view space is one uniform, set from the camera once a frame. Nothing of the water's
+  tint, grade or unveil: the water is behind it, not over it. `v1` was lit by the sun alone, so
+  a manta's black back was a flat black cut-out (L* 13); now it is a rounded charcoal form (the
+  darker half of its body L* 25 to 29, all of it 36 to 37, over two captures) with its pale
+  shoulder patches.
+- **Framed larger.** `INSPECT_SPAN` (`scene-camera.tsx`) fits 5 units across the canvas's
+  shorter side, not 6: a great white side on fills 66 to 71% of a phone's width as it sways,
+  with room for it to turn.
+- **Still under Reduced Motion.** The stage's clock (`uStageTime`) moves only while the scene
+  is active, so the caustics stop with the animal.
+
+It costs two draw calls and 50 triangles more than the old flat colour, and two small programs
+of its own (the close-up's program replaces `v1`, so the scenes' warm-up counts are unchanged:
+`scripts/verify-warm-up.mjs`). Measured at 390x844 on SwiftShader (a CPU renderer: per-pixel
+work costs far more there than on a phone's GPU), rAF intervals over 8 s, arms alternating, two
+rounds, the great white and the reef manta, the machine loaded by other work: p50 16.7 ms (60 fps)
+before and after in both sessions; mean 18.1 ms before and 19.9 ms after at load 12, 17.9 and 18.7
+at load 10 (the means move with the load more than with the stage).
 
 ## Quality tiers
 
