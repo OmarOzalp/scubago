@@ -272,16 +272,26 @@ With one island the maps, meshes and pixels are exactly as they were.
 (`CloseUpStage` in `src/components/home/three/close-up-stage.tsx`, drawn by `src/app/inspect.tsx`; its palette
 `CLOSE_UP` in `animal-shading.ts`), the same on every tier:
 
-- **The water behind it.** A full-view quad in clip space (depth test off, drawn first):
-  sunlit aqua at the top of the view, a little brighter toward the key light, the pale water
-  round the animal through the middle, fading to deep blue at the foot of the view, with a
-  hair of noise so that so broad a gradient never bands. The water round the animal is pale on
+- **The water and the sand, in one draw.** One opaque pass over the whole view, drawn first
+  with no depth test. A grid of 5 x 33 vertices carries the gradient, worked out once on the
+  CPU as the screen shows it (`backdropColour`): sunlit aqua at the top of the view, a little
+  brighter toward the key light, the pale water round the animal through the middle, deep blue
+  at the foot. A pixel only blends its vertices' colours, which stays within one level of 255
+  of the gradient worked out per pixel, and adds a hair of interleaved-gradient noise (a dot
+  and two fracts) so so broad a gradient never bands. The water round the animal is pale on
   purpose (L* about 85): a grey shark, a dark manta or an orange clownfish stands 35 to 49 L*
   clear of it.
-- **Sand and a soft shadow.** A disc of sand (48 triangles) 1.45 units under the animal, its
-  far edge fading into the blue from 42% of its radius out, under the stage's slow caustics,
-  with the animal's shadow in it: a soft ellipse along its heading, thrown a little away from
-  the key light (`CLOSE_UP_FLOOR`).
+- **Sand and a soft shadow.** Each pixel of that draw also knows where it looks onto the
+  floor's plane, 1.45 units under the animal (for the close-up's orthographic camera an affine
+  map of the view, set from the camera once a frame: `floorOfView`). Inside a disc of sand
+  under the middle of the animal's body at rest, sized in proportion to its frame, it draws
+  the sand under the stage's slow caustics, mixed over the water from 42% of the disc's
+  radius out to its edge. The animal's shadow lies in it: a soft ellipse under its body as it
+  is turned now (the group holding it gives its yaw), two thirds of its half length along it
+  and .7 of its half width across it, thrown a little away from the key light
+  (`CLOSE_UP_FLOOR`). The sand, the caustics' brightening and the shadow's darkening are
+  worked out as the screen shows them, so no pixel converts a colour. The animal, above the
+  sand, is drawn over it.
 - **The animal's light** (`marine-animal-v2`, `shadeCloseUp`). Keyed by the water's key light
   (`ANIMAL_KEY`) as in the water: the sheen at it, the back keeping all its light, the rim in a
   pale tint of the sunlit water at half the water's strength (seen from a little above, a broad
@@ -292,19 +302,46 @@ With one island the maps, meshes and pixels are exactly as they were.
   a manta's black back was a flat black cut-out (L* 13); now it is a rounded charcoal form (the
   darker half of its body L* 25 to 29, all of it 36 to 37, over two captures) with its pale
   shoulder patches.
-- **Framed larger.** `INSPECT_SPAN` (`scene-camera.tsx`) fits 5 units across the canvas's
-  shorter side, not 6: a great white side on fills 66 to 71% of a phone's width as it sways,
-  with room for it to turn.
+- **Framed to its animal** (`frameCloseUp` in `scene-camera.tsx`). Worked out once as the page
+  opens, from the animal's model: every skinned vertex at rest, reduced to its outline seen
+  from above (a convex hull, extruded by its height) and stretched to the reach of its stroke
+  (`marine-bodies.ts`'s hull). Every pose the close-up turns it through (`CLOSE_UP_POSE`: its
+  yaw, .6 either way for swim-with-intent's showreel, side on and past it, tilted .2 either
+  way) fits within 85% of the canvas's width and of its height, and the camera looks at the
+  middle of them all, from the same angle as ever. Wave 3 looked at the model's origin, two
+  fifths of the way back from a shark's nose, so its body sat right of the middle; at a fixed
+  5 units across, a great white's or a humpback's tail went off the right edge as it swayed.
+  `close-up-frame.test.ts` drives every model through its own rig (strokes, hard turns with a
+  climb or a dive, a burst), turns and tilts it as the close-up does and keeps every vertex on
+  a phone's, a tablet's and a desktop's canvas; at rest each body sits in the middle and a
+  great white spans 80% of a phone's width.
 - **Still under Reduced Motion.** The stage's clock (`uStageTime`) moves only while the scene
   is active, so the caustics stop with the animal.
 
-It costs two draw calls and 50 triangles more than the old flat colour, and two small programs
-of its own (the close-up's program replaces `v1`, so the scenes' warm-up counts are unchanged:
-`scripts/verify-warm-up.mjs`). Measured at 390x844 on SwiftShader (a CPU renderer: per-pixel
-work costs far more there than on a phone's GPU), rAF intervals over 8 s, arms alternating, two
-rounds, the great white and the reef manta, the machine loaded by other work: p50 16.7 ms (60 fps)
-before and after in both sessions; mean 18.1 ms before and 19.9 ms after at load 12, 17.9 and 18.7
-at load 10 (the means move with the load more than with the stage).
+It costs one draw call and 256 triangles more than the old flat colour, one small program of
+its own, and the close-up's program for the animal (which replaces `v1`, so the scenes'
+warm-up counts are unchanged: `scripts/verify-warm-up.mjs`). Framing the animal is a
+millisecond or two on a laptop for the biggest model, once.
+
+Measured unthrottled (vsync and the frame-rate limit off, so the cost shows rather than a
+16.7 ms cap), on SwiftShader (a CPU renderer: per-pixel work costs far more there than on a
+phone's GPU) at 390x844 and twice the pixels, the great white and the reef manta, three
+alternating rounds of 6 s each at load 1.1 to 2.0; mean and p50 frame, ms:
+
+| Close-up | Great white | Reef manta |
+| --- | --- | --- |
+| Wave 3 (flat colour, `v1`) | 4.2 / 4.0 | 4.3 / 4.1 |
+| The first stage (backdrop and blended disc, converted per pixel) | 10.6 / 10.2 | 11.3 / 10.8 |
+| The stage now | 8.5 / 7.9 | 8.4 / 8.1 |
+| The stage now, its draw skipped | 4.7 / 4.5 | 5.1 / 4.9 |
+
+What is left, about 3.5 ms there, is what any pass over the whole view costs a CPU renderer:
+outside the disc its pixels only take their vertices' colour, measure how far they are from the
+disc and add the noise (leaving the noise out measured the same). With the stage's draw skipped,
+the animal's own program and its larger framing cost half a millisecond to a millisecond over
+wave 3. Drawn as two passes (the gradient grid, then a blended disc of
+sand) it cost the same there; one pass needs one program and no blending. The clear stays: on a
+phone's tiled GPU it is free and spares loading the last frame.
 
 ## Quality tiers
 

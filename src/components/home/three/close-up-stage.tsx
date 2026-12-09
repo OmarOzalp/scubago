@@ -86,7 +86,7 @@ void main() {
 
 /**
  * The close-up's stage, drawn (made once): the water behind everything with the sand and the animal's shadow in it, one opaque draw over
- * the whole view (128 triangles) before anything else: the animal, above the sand, is drawn over it.
+ * the whole view (256 triangles) before anything else: the animal, above the sand, is drawn over it.
  */
 function makeCloseUpStage() {
   const stage = closeUpUniforms();
