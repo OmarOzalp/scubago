@@ -227,7 +227,8 @@ export type TurtleRig = {
   paddle: number;
   /**
    * Gliding it never freezes: the head looks about (rad either way; looks per second) and nods a little, the rear flippers trim (rad)
-   * and the front flippers feather (rad), all on its own slow clock and only as it glides.
+   * and the front flippers feather (rad), all on its own slow clock and only as it glides. (The clock wraps once a look, so each of
+   * these turns a whole number of times a look: anything else would jump as it wraps.)
    */
   look: number; lookRate: number; trim: number;
 };
@@ -830,6 +831,8 @@ export type SwimDrive = {
   thrust?: number;
   /** The turn it is setting itself to make (rad, positive to its left; 0 unless set): its head leads into it and the inside fin dips first. */
   intent?: number;
+  /** A glance aside with its head alone, as far as the head would lead into that much intent (rad; 0 unless set): body and fins go on. */
+  look?: number;
   /** How fast it goes (body lengths a second): how long a bend takes to run from its head down to its tail (a gentle default unless set). */
   speed?: number;
   /** 0 to 1: feeding (a manta's feeding circle): its cephalic lobes unfurl into a funnel (0 unless set). */
@@ -866,6 +869,12 @@ export function strokeFrequency(spec: SwimRigSpec, pace: number) {
  */
 const LEAD = .14, LEAD_MOST = .55, RING = 32, RING_STEP = 1 / 40, GAP = .5;
 /**
+ * The path's curvature as the body takes it up: through two eases in a row, each at this rate (1/s), so the bend (and the head that
+ * follows it) never changes speed in a jolt, whether the motion steps at 60, 30 or 20 Hz or a turn meets the curvature's limit. About
+ * a sixth of a second behind the path in all; the head's own lead into a turn comes from the intent, and is not held back.
+ */
+const CURVE_EASE = 16;
+/**
  * The tail's bend follows on a spring (Hz, damping ratio) that keeps up with the turn and swings on past where the bend stops, `whip`
  * times as far along the body as toward its tip: a little deeper into a turn as it starts, and once past straight as it ends.
  */
@@ -874,8 +883,17 @@ const TAIL_SPRING = { frequency: 1.2, damping: .5, whip: 1.5 };
 const SPEED_DEFAULT = .2;
 /** The head's own lead into the turn it is setting up (rad per rad of intent), and the pectorals' (rad/s of turn per rad of intent). */
 const HEAD_LEAD = .35, FIN_LEAD = .25;
-/** The turn its fins answer (rad/s): the turn it is making, or, as it sets itself to turn and before the turn comes, the one ahead (no more). */
-const leading = (s: { turn: number; intent: number }) => (Math.abs(FIN_LEAD * s.intent) > Math.abs(s.turn) ? FIN_LEAD * s.intent : s.turn);
+/**
+ * The turn its fins answer (rad/s): the larger of the turn it is making and FIN_LEAD of the one it is setting itself to make, so the
+ * inside fin dips before the turn comes; where the two disagree (it still turns one way, already wanting the other: an S-turn) their
+ * sum, so the fins pass smoothly from one side to the other, never both flipping at once.
+ */
+const leading = (s: { turn: number; intent: number }) => {
+  const ahead = FIN_LEAD * s.intent;
+  return ahead * s.turn < 0 ? s.turn + ahead : Math.abs(ahead) > Math.abs(s.turn) ? ahead : s.turn;
+};
+/** `x` held within ±`most` by a soft limit (the same as `x` while small, never a corner as it reaches the limit). */
+const soft = (x: number, most: number) => most * Math.tanh(x / most);
 /** A coast (easing off: thrust below -.15, fully at -.5) leaves this share of the stroke; a kick adds KICK of it per unit of thrust. */
 /**
  * A coast (easing off: thrust below -.15, fully at -.5) leaves this share of the stroke. A fish kicks harder speeding up, KICK of its
@@ -907,18 +925,22 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
     sail: spec.kind === 'shark' && spec.sail ? spec.sail.cruise : 1,
     // The pace it follows (speed as a share of cruise, past the stroke's own range), a kick and a coast, how much of its stroke a held
     // animal keeps (1 swimming), and the turn it sets itself to make.
-    pace: 1, kick: 0, coast: 0, held: 1, intent: 0,
+    pace: 1, kick: 0, coast: 0, held: 1, intent: 0, look: 0,
+    // The path's curvature on its way to `curvature` (the first of its two eases).
+    curveIn: 0,
     // A manta's lobes unfurled (0 rolled), a hammerhead's head scan, and a clock that runs on through glides (a bout ray's tail wave).
     unfurl: 0, scan: ((phase * .6) % TAU + TAU) % TAU, drift: ((phase % TAU) + TAU) % TAU,
     // The path's curvature at each joint in `along` as its bend reaches it, and the tail's spring (its bend and how fast that changes).
     curve: new Float32Array(along.length), bend: new Float32Array(along.length), tip: 0, tail: 0, tailRate: 0,
   };
   if (spec.kind === 'turtle' || spec.kind === 'pinniped' || (spec.kind === 'manta' && spec.bout)) state.strokes = spec.bout![0];
-  // The head's curvature over the last RING samples (`ringAt` the newest, `ringClock` seconds old), and whether it starts afresh.
+  // The head's curvature over the last RING samples (`ringAt` the newest, `ringClock` seconds old), its curvature at the last step,
+  // and whether it starts afresh.
   const ring = new Float32Array(along.length ? RING : 0);
-  let ringAt = 0, ringClock = 0, fresh = true;
-  /** The head's curvature `delay` seconds ago, between two samples. */
+  let ringAt = 0, ringClock = 0, lastCurve = 0, fresh = true;
+  /** The head's curvature `delay` seconds ago, between two samples (or between now and the newest sample). */
   const past = (delay: number) => {
+    if (delay < ringClock) return state.curvature + (ring[ringAt] - state.curvature) * (delay / ringClock);
     const back = Math.max(0, delay - ringClock) / RING_STEP, whole = Math.min(RING - 2, Math.floor(back)), part = Math.min(1, back - whole);
     const a = ring[(ringAt - whole + RING) % RING], b = ring[(ringAt - whole - 1 + RING) % RING];
     return a + (b - a) * part;
@@ -971,8 +993,12 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       const coast = clamp((-thrust - .15) / .35, 0, 1);
       state.coast = ease(state.coast, coast, coast > state.coast ? 4 : 1.2, dt);
       state.intent = ease(state.intent, clamp(drive.intent ?? 0, -.8, .8), 4, dt);
+      state.look = ease(state.look, clamp(drive.look ?? 0, -.8, .8), 4, dt);
       state.turn = ease(state.turn, clamp(drive.turn, -1.2, 1.2), 5, dt);
-      state.curvature = clamp(drive.curvature, -1.5, 1.5);
+      // (the path's curvature taken up through two eases, so the bend changes smoothly: CURVE_EASE; at once after a gap)
+      const curve = clamp(drive.curvature, -1.5, 1.5);
+      if (fresh) state.curveIn = state.curvature = curve;
+      else { state.curveIn = ease(state.curveIn, curve, CURVE_EASE, dt); state.curvature = ease(state.curvature, state.curveIn, CURVE_EASE, dt); }
       state.climb = ease(state.climb, clamp(drive.climb, -1, 1), 1.4, dt);
       state.air = ease(state.air, clamp(drive.air ?? 0, 0, 1), 6, dt);
       // A jet comes on fast and fades as the glide slows; settling and getting up are gentle.
@@ -995,10 +1021,15 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       if (bouts) stepBouts(spec as TurtleRig | PinnipedRig | MantaRig, state, dt, tempo);
       else state.phase = (state.phase + TAU * beat * dt) % TAU;
       if (along.length) {
-        // The head's curvature into the ring (filled with it after a gap), then each joint's from as long ago as its bend takes to reach it.
-        if (fresh) { ring.fill(state.curvature); ringClock = 0; state.tip = state.tail = state.curvature; state.tailRate = 0; fresh = false; }
+        // The head's curvature into the ring (filled with it after a gap), each sample as it was at its own moment (between this step's
+        // and the last), then each joint's from as long ago as its bend takes to reach it.
+        if (fresh) { ring.fill(state.curvature); ringClock = 0; lastCurve = state.curvature; state.tip = state.tail = state.curvature; state.tailRate = 0; fresh = false; }
         ringClock += dt;
-        while (ringClock >= RING_STEP) { ringClock -= RING_STEP; ringAt = (ringAt + 1) % RING; ring[ringAt] = state.curvature; }
+        while (ringClock >= RING_STEP) {
+          ringClock -= RING_STEP; ringAt = (ringAt + 1) % RING;
+          ring[ringAt] = state.curvature + (lastCurve - state.curvature) * Math.min(1, ringClock / dt);
+        }
+        lastCurve = state.curvature;
         const lag = LEAD / Math.max(drive.speed ?? SPEED_DEFAULT, .05), tip = past(Math.min(LEAD_MOST, lag * span));
         // The tail's spring chases the bend reaching the tip, and how fast that changes (so it keeps up through a turn and swings on past
         // where the bend stops: past straight as a turn ends), in steps of at most a 60th of a second, so it holds at any frame rate.
@@ -1023,13 +1054,13 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       state.phase = ((at % TAU) + TAU) % TAU;
       state.effort = clamp(drive.effort, .25, 1.6);
       state.pace = drive.effort;
-      state.turn = drive.turn; state.curvature = drive.curvature; state.climb = drive.climb; state.air = drive.air ?? 0;
+      state.turn = drive.turn; state.curvature = state.curveIn = drive.curvature; state.climb = drive.climb; state.air = drive.air ?? 0;
       state.rest = drive.rest ?? 0; state.jet = drive.jet ?? 0; state.ground = drive.ground ?? 1;
       if (spec.kind === 'shark' && spec.sail) state.sail = clamp(drive.sail ?? spec.sail.cruise, 0, 1);
       // Steady: nothing held back or lagging (the same bend all along the body), a steady kick or coast, the lobes as the pace has them.
       const thrust = clamp(drive.thrust ?? 0, -1, 2);
       state.held = 1; state.kick = Math.max(0, thrust); state.coast = clamp((-thrust - .15) / .35, 0, 1);
-      state.intent = clamp(drive.intent ?? 0, -.8, .8);
+      state.intent = clamp(drive.intent ?? 0, -.8, .8); state.look = clamp(drive.look ?? 0, -.8, .8);
       state.unfurl = spec.kind === 'manta' && spec.cephalic > 0 ? unfurled(drive.effort, drive) : 0;
       state.curve.fill(drive.curvature); state.tip = state.tail = drive.curvature; state.tailRate = 0; fresh = true;
       bendAlong(along, state);
@@ -1106,7 +1137,7 @@ type RigState = {
   activity: number; strokes: number; glide: number; bouts: number;
   rest: number; jet: number; ground: number; breath: number;
   sail: number;
-  pace: number; kick: number; coast: number; held: number; intent: number;
+  pace: number; kick: number; coast: number; held: number; intent: number; look: number; curveIn: number;
   unfurl: number; scan: number; drift: number;
   curve: Float32Array; bend: Float32Array; tip: number; tail: number; tailRate: number;
 };
@@ -1167,7 +1198,7 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   offset.y = spec.lie ? -spec.lie.sink * lying : 0;
   offset.z = 0;
   set('Root', 0, 0, spec.roll * strength * Math.sin(s.phase - k * (.75 - root)));
-  const look = HEAD_LEAD * s.intent + (spec.scan ? spec.scan * (.6 + .4 * still) * Math.sin(s.scan) : 0);
+  const look = HEAD_LEAD * (s.intent + s.look) + (spec.scan ? spec.scan * (.6 + .4 * still) * Math.sin(s.scan) : 0);
   set('Head', spec.lie ? spec.lie.pump * lying * Math.sin(4 * s.phase) : 0, Math.atan2((spec.headSteady ?? 1) * (sway(0) - sway(root)) + bendAt * s.curvature * root * root, root) + look, 0);
   let previous = 0;
   for (let i = 0; i < 5; i++) {
@@ -1228,7 +1259,7 @@ function poseCetacean(spec: CetaceanRig, s: RigState, set: SetBone, offset: { x:
   offset.y = vertical(root) - spec.heave * strength * Math.sin(s.phase - k * (1 - root));
   offset.z = 0;
   set('Root', (spec.rock ?? 0) * strength * Math.sin(s.phase - k * (1 - root)), 0, 0);
-  set('Head', -Math.atan2(vertical(0) - vertical(root), root), Math.atan2(bendAt * s.curvature * root * root, root) + .7 * HEAD_LEAD * s.intent, 0);
+  set('Head', -Math.atan2(vertical(0) - vertical(root), root), Math.atan2(bendAt * s.curvature * root * root, root) + .7 * HEAD_LEAD * (s.intent + s.look), 0);
   // Positive pitch raises the bones behind a joint (the tail runs along -Z); positive yaw swings them toward -X.
   let pitched = 0, yawed = 0;
   for (let i = 0; i < 5; i++) {
@@ -1261,18 +1292,21 @@ function poseCetacean(spec: CetaceanRig, s: RigState, set: SetBone, offset: { x:
  * by a quarter cycle, lifting the trailing edge after the leading edge. The body
  * rides up on each downstroke; the outer wing strokes harder through turns.
  */
+/** The share of its tail's wave a bout ray keeps through a glide. */
+const GLIDE_TAIL = .35;
 const WING_L = MANTA_BONES.slice(4, 9), WING_R = MANTA_BONES.slice(9, 14), MANTA_TAIL = MANTA_BONES.slice(14);
 function poseManta(spec: MantaRig, s: RigState, set: SetBone, offset: { x: number; y: number; z: number }) {
   const effort = clamp(s.effort, .25, 1.6);
   // Below cruising effort the manta increasingly glides, holding its wings in a shallow V; easing off, it glides on.
   // Bouts (the mantas, bull and cownose rays) ease the whole stroke out between bouts, into the same shallow V.
   const glide = Math.max(clamp((1 - effort) / .5, 0, 1), spec.bout ? 1 - s.activity : 0, s.coast);
-  const power = (.35 + .65 * effort) * (1 + spec.climbGain * s.climb) * (1 - .45 * glide);
+  const effortPower = (.35 + .65 * effort) * (1 + spec.climbGain * s.climb), power = effortPower * (1 - .45 * glide);
   const stroke = power * (spec.bout ? s.activity : 1);
   const asymmetry = clamp(spec.turnAsymmetry * s.turn, -.45, .45);
   const left = stroke * (1 - asymmetry), right = stroke * (1 + asymmetry);
-  // Gliding between bouts the wings are never quite still: a small ripple runs out to the tips (on a clock that runs on through glides).
-  const resting = spec.bout ? 1 - s.activity : 0;
+  // Gliding between bouts the wings are never quite still: a small ripple runs out to the tips (on a clock that runs on through glides),
+  // coming in and going as smoothly as the glide does.
+  const resting = spec.bout ? smooth(0, 1, 1 - s.activity) : 0;
   for (let i = 0; i < spec.flap.length; i++) {
     const wave = s.phase - i * spec.waveLag;
     const hold = spec.glideDihedral[i] * glide + .02 * resting * (i / (spec.flap.length - 1)) ** 2 * Math.sin(s.drift - i * spec.waveLag);
@@ -1289,10 +1323,13 @@ function poseManta(spec: MantaRig, s: RigState, set: SetBone, offset: { x: numbe
   const curl = spec.cephalic * (.6 + .4 * Math.sin(s.phase - 1.2)) * (1 - s.unfurl), open = spec.cephalic * s.unfurl;
   set('CephalicL', .3 * curl + 2.6 * open, 0, curl - 4 * open);
   set('CephalicR', .3 * curl + 2.6 * open, 0, -(curl - 4 * open));
-  // A bout ray's tail keeps a slow wave of its own through its glides (on the same running clock).
+  // A bout ray's tail keeps a slow wave of its own through its glides (on the same running clock): GLIDE_TAIL of its wave at the same
+  // effort, its glide not easing it further.
   for (let i = 0; i < spec.tail.length; i++) {
-    const wave = spec.bout ? s.activity * Math.sin(s.phase - 1.6 - .75 * i) + .3 * resting * Math.sin(s.drift - 1.6 - .75 * i) : Math.sin(s.phase - 1.6 - .75 * i);
-    set(MANTA_TAIL[i], spec.tail[i] * power * wave, -.12 * s.turn * (i + 1), 0);
+    const wave = spec.bout
+      ? power * s.activity * Math.sin(s.phase - 1.6 - .75 * i) + GLIDE_TAIL * effortPower * resting * Math.sin(s.drift - 1.6 - .75 * i)
+      : power * Math.sin(s.phase - 1.6 - .75 * i);
+    set(MANTA_TAIL[i], spec.tail[i] * wave, -.12 * s.turn * (i + 1), 0);
   }
 }
 
@@ -1355,7 +1392,8 @@ function stepBouts(spec: TurtleRig | PinnipedRig | MantaRig, s: RigState, dt: nu
  * the shell. The outer flipper works harder through turns; the rear flippers steer.
  */
 function poseTurtle(spec: TurtleRig, s: RigState, set: SetBone, offset: { x: number; y: number; z: number }) {
-  const a = s.activity, g = 1 - a, clock = s.breath;
+  // (its glide's life comes in as smoothly as the glide does, and goes as gently when the strokes start again: never a jolt)
+  const a = s.activity, g = smooth(0, 1, 1 - a), clock = s.breath;
   const strength = (.75 + .25 * clamp(s.effort, .25, 1.6)) * (1 + .25 * s.climb);
   const asymmetry = clamp(.45 * s.turn, -.35, .35);
   for (let k = 0; k < 2; k++) {
@@ -1365,7 +1403,7 @@ function poseTurtle(spec: TurtleRig, s: RigState, set: SetBone, offset: { x: num
     const flap = (spec.flap * stroke * Math.sin(p)) * a - spec.glideDroop * (1 - a);
     const sweep = (spec.sweep * stroke * -Math.cos(p)) * a - spec.glideSweep * (1 - a);
     // Leading edge up while recovering (edge-on), angled down to push on the power stroke; gliding, a gentle feathering to trim.
-    const feather = -spec.feather * stroke * Math.sin(p) * a + .04 * g * Math.sin(1.3 * clock + 1.9 * k);
+    const feather = -spec.feather * stroke * Math.sin(p) * a + .04 * g * Math.sin(clock + 1.9 * k + 2.1);
     set(TURTLE_FRONT[2 * k], feather, -mirror * sweep, mirror * flap);
     set(TURTLE_FRONT[2 * k + 1], .5 * feather, 0, mirror * spec.elbow * stroke * Math.sin(p - .8) * a);
   }
@@ -1374,11 +1412,11 @@ function poseTurtle(spec: TurtleRig, s: RigState, set: SetBone, offset: { x: num
   offset.y = spec.bob * a * Math.sin(s.phase + .3);
   offset.z = 0;
   // Gliding, the head looks about and nods; the rear flippers trim, each in its own time.
-  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .3 * spec.look * g * Math.sin(2 * clock + .7), .25 * clamp(s.turn, -1, 1) + spec.look * g * Math.sin(clock), 0);
+  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .3 * spec.look * g * Math.sin(2 * clock + .7), .25 * clamp(s.turn, -1, 1) + HEAD_LEAD * s.look + spec.look * g * Math.sin(clock), 0);
   const steer = clamp(spec.rudder * s.turn, -.5, .5);
   const paddle = spec.paddle * a * Math.sin(s.phase + 2);
-  set('RearL', 0, steer + paddle + spec.trim * g * Math.sin(1.7 * clock + .4), 0);
-  set('RearR', 0, steer - paddle - spec.trim * g * Math.sin(1.7 * clock + 2.3), 0);
+  set('RearL', 0, steer + paddle + spec.trim * g * Math.sin(2 * clock + .4), 0);
+  set('RearR', 0, steer - paddle - spec.trim * g * Math.sin(2 * clock + 2.3), 0);
   set('Tail', 0, .6 * steer, 0);
 }
 const TURTLE_FRONT = ['FrontL1', 'FrontL2', 'FrontR1', 'FrontR2'] as const;
@@ -1413,7 +1451,7 @@ function posePinniped(spec: PinnipedRig, s: RigState, set: SetBone, offset: { x:
   // and a gentle wave runs down the spine with each stroke.
   for (let i = 0; i < 5; i++) set(SPINE_BONES[i], spec.wave * a * Math.sin(s.phase - .9 - .7 * i) * (i + 1) / 5, -.25 * spec.bend * clamp(s.curve[i], -1.5, 1.5), 0);
   // The head on its long neck leads into turns, and into the turn it is setting up.
-  set('Head', -spec.head * a * Math.sin(s.phase + 1.2), spec.lead * clamp(s.turn + 2 * s.intent, -1.2, 1.2) + spec.look * (1 - a) * Math.sin(s.breath), 0);
+  set('Head', -spec.head * a * Math.sin(s.phase + 1.2), spec.lead * soft(s.turn + 2 * (s.intent + s.look), 1.2) + spec.look * (1 - a) * Math.sin(s.breath), 0);
   // The hind flippers carry on the body's curve, and part a little as each stroke drives.
   const steer = -clamp(spec.rudder * s.turn, -.5, .5);
   const part = spec.splay * a * (.5 + .5 * Math.sin(s.phase - .5));
@@ -1450,7 +1488,7 @@ function poseHindSwimmer(spec: PinnipedRig, s: RigState, set: SetBone, offset: {
   offset.z = 0;
   set('Root', spec.pitch * a * Math.sin(s.phase + .6) - .06 * s.climb, 0, 0);
   // The head steadies against the stroke, leads into turns (and the turn it is setting up) and looks about while gliding; floating, it lifts.
-  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .4 * rest, spec.lead * clamp(s.turn + 2 * s.intent, -1.2, 1.2) + spec.look * (1 - a) * Math.sin(s.breath), 0);
+  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .4 * rest, spec.lead * soft(s.turn + 2 * (s.intent + s.look), 1.2) + spec.look * (1 - a) * Math.sin(s.breath), 0);
   // Fore flippers (forepaws) tucked along the flanks, steering a little; floating, paws on the chest.
   const steer = clamp(spec.rudder * s.turn, -.5, .5);
   for (const [side, mirror] of [['L', 1], ['R', -1]] as const) {
@@ -1623,7 +1661,7 @@ function poseMoray(spec: MorayRig, s: RigState, set: SetBone, offset: { x: numbe
   set('Root', 0, 0, 0);
   // The head follows the body's line, and swimming, leads into the turn it is setting up; resting, it turns to look about and nods a
   // little as it breathes.
-  const look = spec.look * rest * (.65 * Math.sin(s.breath + 1.1) + .35 * Math.sin(2 * s.breath + 2.6)) + .85 * HEAD_LEAD * s.intent * (1 - rest);
+  const look = spec.look * rest * (.65 * Math.sin(s.breath + 1.1) + .35 * Math.sin(2 * s.breath + 2.6)) + .85 * HEAD_LEAD * (s.intent + s.look) * (1 - rest);
   set('Head', -.06 * rest * Math.sin(s.breath + .4), Math.atan2(wave(0) - wave(root) + bendAt * s.curvature * root * root, root) + look, 0);
   // The mouth: a slow gape and close with each breath, a little open while swimming.
   set('Jaw', spec.gape * (.3 + .7 * (.5 + .5 * Math.sin(s.breath))) * (.35 + .65 * rest), 0, 0);

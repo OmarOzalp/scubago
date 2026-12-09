@@ -440,12 +440,58 @@ test('turns start at the head: the bend runs down the body to the tail, which fl
   const fin = (rig: ReturnType<typeof createSwimRig>) => rig.rotation[rig.bones.indexOf('PectoralL') * 3 + 2];
   expect(fin(ready)).toBeLessThan(fin(level) - .02);
   expect(head(ready)).toBeGreaterThan(head(level) + .05);
+  // A glance (the close-up's) turns the head alone: the fins go on as they were.
+  const glancing = createSwimRig('tiger-shark'), ahead = createSwimRig('tiger-shark');
+  for (let i = 0; i < 20; i++) { glancing.step(DT, { ...CRUISE, look: .6 }); ahead.step(DT, CRUISE); }
+  expect(head(glancing)).toBeGreaterThan(head(ahead) + .05);
+  expect(fin(glancing)).toBeCloseTo(fin(ahead), 9);
+  // Through an S-turn (still turning left, already wanting to turn right) the fins pass from one side to the other smoothly: against a
+  // twin swimming straight, neither pectoral moves more than a fraction of a degree a frame (taking the larger of the two would flip
+  // both at once).
+  const weaving = createSwimRig('tiger-shark'), level2 = createSwimRig('tiger-shark');
+  const finR = (rig: ReturnType<typeof createSwimRig>) => rig.rotation[rig.bones.indexOf('PectoralR') * 3 + 2];
+  let worst = 0, last = [0, 0];
+  for (let k = 1; k <= 4 * 60; k++) {
+    weaving.step(DT, { ...CRUISE, turn: .25 - .5 * Math.min(1, k / 180), intent: -.6 });
+    level2.step(DT, CRUISE);
+    const now = [fin(weaving) - fin(level2), finR(weaving) - finR(level2)];
+    if (k > 30) worst = Math.max(worst, Math.abs(now[0] - last[0]), Math.abs(now[1] - last[1]));
+    last = now;
+  }
+  expect(worst).toBeLessThan(.004);
   // After a gap in its steps (off screen) the bend starts afresh: a turn met at once is already all the way down the body.
   const back = createSwimRig('tiger-shark'), even = createSwimRig('tiger-shark');
   back.step(DT, CRUISE);
   back.step(.6, { ...CRUISE, turn: .3, curvature: 1, speed: .17 });
   even.sample(back.phase, { ...CRUISE, turn: .3, curvature: 1 });
   expect(tail(back)).toBeCloseTo(tail(even), 2);
+});
+
+test('a bend grows evenly as a turn tightens, frame by frame, at 60 and at 30 frames a second alike', () => {
+  // The path's curvature tightening steadily (against a twin swimming straight, so the stroke cancels): each frame the spine's bend
+  // grows by the same step (within 10%), never in uneven runs as the ring of past curvatures fills (RING_STEP).
+  for (const fps of [60, 30]) {
+    for (const model of ['tiger-shark', 'california-sea-lion'] as SwimRigModel[]) {
+      const turning = createSwimRig(model), straight = createSwimRig(model), dt = 1 / fps;
+      const bones = ['Spine1', 'Spine2'].map((bone) => turning.bones.indexOf(bone) * 3 + 1);
+      const steps: number[][] = bones.map(() => []), previous = bones.map(() => 0);
+      for (let k = 1; k <= 3 * fps; k++) {
+        const curve = Math.min(1, k * dt / 4) * 1.2;
+        turning.step(dt, { ...CRUISE, turn: .2 * curve, curvature: curve, speed: .5 });
+        straight.step(dt, { ...CRUISE, speed: .5 });
+        bones.forEach((at, b) => {
+          const bend = turning.rotation[at] - straight.rotation[at];
+          if (k > 1.5 * fps && k <= 1.5 * fps + 12) steps[b].push(bend - previous[b]);
+          previous[b] = bend;
+        });
+      }
+      for (const run of steps) {
+        const mean = run.reduce((a, b) => a + b, 0) / run.length;
+        expect(Math.abs(mean)).toBeGreaterThan(1e-4);
+        for (const step of run) expect(Math.abs(step - mean)).toBeLessThanOrEqual(.1 * Math.abs(mean));
+      }
+    }
+  }
 });
 
 test('gliding never freezes: a turtle looks about and trims its flippers, a bout ray keeps a slow wave in its tail and a ripple at its wingtips', () => {
@@ -467,21 +513,38 @@ test('gliding never freezes: a turtle looks about and trims its flippers, a bout
     expect(widest.head).toBeGreaterThanOrEqual(.04);
     expect(widest.rear).toBeGreaterThanOrEqual(.04);
   }
-  // A bull ray's tail keeps at least 30% of its wave through a glide (allowing for sampling), and its wingtips ripple.
-  const ray = createSwimRig('bull-ray', .3), tip = ray.bones.indexOf('WingL5') * 3 + 2, tail = ray.bones.indexOf('Tail2') * 3;
-  let stroking = 0, gliding = 0, low = Infinity, high = -Infinity, previous = ray.rotation[tip];
-  for (let i = 0; i < 30 * 90; i++) {
-    ray.step(dt, CRUISE);
-    const still = Math.abs(ray.rotation[tip] - previous) / dt < .15;
-    previous = ray.rotation[tip];
-    if (still) {
-      gliding = Math.max(gliding, Math.abs(ray.rotation[tail]));
-      low = Math.min(low, ray.rotation[tip]);
-      high = Math.max(high, ray.rotation[tip]);
-    } else stroking = Math.max(stroking, Math.abs(ray.rotation[tail]));
+  // ...and never jumps: over two minutes at 60 fps no frame moves its rear flippers or its front flipper's feathering more than twice as
+  // far as nearly all frames do (its slow clock wraps once a look: anything on it must come round whole).
+  for (const model of ['green-turtle', 'hawksbill-turtle', 'leatherback-turtle', 'loggerhead-turtle'] as SwimRigModel[]) {
+    const rig = createSwimRig(model, .4), channels = [rig.bones.indexOf('RearL') * 3 + 1, rig.bones.indexOf('RearR') * 3 + 1, rig.bones.indexOf('FrontL1') * 3];
+    const moves: number[][] = channels.map(() => []), last = channels.map((at) => rig.rotation[at]);
+    for (let i = 0; i < 60 * 120; i++) {
+      rig.step(1 / 60, CRUISE);
+      channels.forEach((at, c) => { moves[c].push(Math.abs(rig.rotation[at] - last[c])); last[c] = rig.rotation[at]; });
+    }
+    for (const move of moves) {
+      const sorted = [...move].sort((a, b) => a - b);
+      expect(sorted[sorted.length - 1]).toBeLessThanOrEqual(2 * sorted[Math.floor(.99 * sorted.length)]);
+    }
   }
-  expect(gliding).toBeGreaterThanOrEqual(.3 * stroking * .95);
-  expect(high - low).toBeGreaterThan(.01);
+  // A bout ray's tail keeps at least 30% of its wave through a glide (where its wingtips have all but stopped: under .03 rad over
+  // 1.5 s), and its wingtips ripple.
+  for (const model of ['bull-ray', 'reef-manta', 'oceanic-manta'] as SwimRigModel[]) {
+    const ray = createSwimRig(model, .3), tip = ray.bones.indexOf('WingL5') * 3 + 2, tails = ['Tail1', 'Tail2', 'Tail3'].map((bone) => ray.bones.indexOf(bone) * 3);
+    const window: number[] = [];
+    let stroking = 0, gliding = 0, ripple = 0;
+    for (let i = 0; i < 60 * 240; i++) {
+      ray.step(1 / 60, CRUISE);
+      window.push(ray.rotation[tip]);
+      if (window.length > 90) window.shift();
+      if (i < 600) continue;
+      const span = Math.max(...window) - Math.min(...window), tail = Math.max(...tails.map((at) => Math.abs(ray.rotation[at])));
+      if (span < .03) { gliding = Math.max(gliding, tail); ripple = Math.max(ripple, span); }
+      if (span > .15) stroking = Math.max(stroking, tail);
+    }
+    expect(gliding).toBeGreaterThanOrEqual(.3 * stroking);
+    expect(ripple).toBeGreaterThan(.01);
+  }
 });
 
 test('a manta unfurls its cephalic lobes as it slows, turns or feeds, and rolls them up again cruising', () => {
