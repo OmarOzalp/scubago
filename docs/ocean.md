@@ -303,25 +303,41 @@ With one island the maps, meshes and pixels are exactly as they were.
   darker half of its body L* 25 to 29, all of it 36 to 37, over two captures) with its pale
   shoulder patches.
 - **Framed to its animal** (`frameCloseUp` in `scene-camera.tsx`). Worked out once as the page
-  opens, from the animal's model: every skinned vertex at rest, reduced to its outline seen
-  from above (a convex hull, extruded by its height) and stretched to the reach of its stroke
-  (`marine-bodies.ts`'s hull). Every pose the close-up turns it through (`CLOSE_UP_POSE`: its
-  yaw, .6 either way for swim-with-intent's showreel, side on and past it, tilted .2 either
-  way) fits within 85% of the canvas's width and of its height, and the camera looks at the
-  middle of them all, from the same angle as ever. Wave 3 looked at the model's origin, two
-  fifths of the way back from a shark's nose, so its body sat right of the middle; at a fixed
-  5 units across, a great white's or a humpback's tail went off the right edge as it swayed.
-  `close-up-frame.test.ts` drives every model through its own rig (strokes, hard turns with a
-  climb or a dive, a burst), turns and tilts it as the close-up does and keeps every vertex on
-  a phone's, a tablet's and a desktop's canvas; at rest each body sits in the middle and a
-  great white spans 80% of a phone's width.
+  opens, from the animal's model. An animal with a swim rig of its own is framed from its body
+  as that rig poses it (`strokePoints`, `CLOSE_UP_STROKES`): its cruise, a hard turn each way
+  bent to the rigs' limit (a curvature of 1.5) at its top effort with a climb or a dive, a
+  burst, and a glance each way, each at 8 points through its stroke. Only the few hundred
+  vertices that can mark its outline are posed (in 32 slices along the body, the farthest to
+  each side, the highest and the lowest, and its nose and tail), and the model's bones are put
+  back afterwards. Its outline is reduced to a convex hull seen from above, extruded by its
+  height. The three family models, which play their clips, keep their outline at rest stretched
+  to the reach of their stroke (`marine-bodies.ts`'s hull). That hull is measured over the
+  island's gentle turns, and a supple body curls far past it in a hard turn: a sea otter's tail
+  reaches .4 of its model's units to the side against a hull width of .25, which carried it off
+  a desktop's canvas. Every pose the close-up turns it through (`CLOSE_UP_POSE`: its yaw, .6
+  either way for swim-with-intent's showreel, side on and past it, tilted .2 either way) fits
+  within 90% of the canvas's width and of its height. The camera looks at the middle of them
+  all, from the same angle as ever, unless that leaves the body at rest more than 8% of the
+  view's half-width off the middle (a turtle's flippers reach far ahead of it); then it looks
+  back toward the body just far enough (`INSPECT_CENTRED`). Wave 3 looked at the model's
+  origin, two fifths of the way back from a shark's nose, so its body sat right of the middle;
+  at a fixed 5 units across, a great white's or a humpback's tail went off the right edge as it
+  swayed. `close-up-frame.test.ts` drives every model through its own rig: strokes, hard turns
+  with a climb or a dive, turns bent to the limit, a burst and a glance. It turns and tilts the
+  model as the close-up does and keeps every vertex on a phone's, a tablet's and a desktop's
+  canvas: at most .905 of the way to an edge, on this branch and merged with
+  swim-with-intent's rigs. At rest each body sits within .08 of the middle. A great white spans
+  .79 of a phone's half-width each way; the smallest, the leatherback, spans .57. Replaying the
+  merged close-up's real showreel (28 s, every vertex), the farthest any animal reaches is .93
+  of the way to an edge, for the moray in its den.
 - **Still under Reduced Motion.** The stage's clock (`uStageTime`) moves only while the scene
   is active, so the caustics stop with the animal.
 
 It costs one draw call and 256 triangles more than the old flat colour, one small program of
 its own, and the close-up's program for the animal (which replaces `v1`, so the scenes'
-warm-up counts are unchanged: `scripts/verify-warm-up.mjs`). Framing the animal is a
-millisecond or two on a laptop for the biggest model, once.
+warm-up counts are unchanged: `scripts/verify-warm-up.mjs`). Framing the animal takes 7 ms on
+average, once, on a laptop's Node (12 ms for the whale shark; about 2 ms of it is posing the
+strokes).
 
 Measured unthrottled (vsync and the frame-rate limit off, so the cost shows rather than a
 16.7 ms cap), on SwiftShader (a CPU renderer: per-pixel work costs far more there than on a
