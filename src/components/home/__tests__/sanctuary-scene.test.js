@@ -204,6 +204,20 @@ test('the reef’s small life lives only in the explorer: logged macro species, 
   // From afar, a tap on a home looks closer through the explorer.
   root.root.findByType('macro').props.onFocus(1, 2, 240);
   expect(explorer.focus).toHaveBeenCalledWith(1, 2, 240);
+  // Given a way to meet an animal (the explorer's), a tap on one up close meets it at its island, as a tap on a swimmer does; and the
+  // creatures answer on the pose board, each at home on its perch (`fixed`: the explorer eases to one met, rather than following it).
+  const { blankPose, createPoseBoard } = require('@/lib/explorer-view');
+  const { macroHomes, MACRO } = require('@/lib/macro-life');
+  const onMeet = jest.fn(), poses = createPoseBoard();
+  await act(async () => root.update(<SanctuaryScene {...props} residents={residents} explorer={explorer} onMeet={onMeet} poses={poses} />));
+  router.push.mockClear();
+  root.root.findByType('macro').props.onPress('giant-clam');
+  expect(onMeet).toHaveBeenLastCalledWith('giant-clam', 'island');
+  expect(router.push).not.toHaveBeenCalled();
+  expect(poses.all().map((a) => a.id)).toEqual(expect.arrayContaining(['pygmy-seahorse', 'giant-clam']));
+  const out = blankPose(), [clam] = macroHomes(1, ['giant-clam']);
+  expect(poses.poseOf('giant-clam', out)).toBe(out);
+  expect(out).toMatchObject({ x: clam.x, z: clam.z, kind: 'fixed', seen: true, halfLength: MACRO.radius.clam, length: 2 * MACRO.radius.clam });
   // Nothing small logged, nothing on the reef.
   await act(async () => root.update(<SanctuaryScene {...props} residents={[logged('reef-manta-ray', 'ray')]} explorer={explorer} />));
   expect(root.root.findAllByType('macro')).toHaveLength(0);

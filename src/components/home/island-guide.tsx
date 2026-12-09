@@ -6,28 +6,41 @@ import { SpeciesArt } from '@/components/species-art';
 import { mix } from '@/components/ui/color';
 import { continuous } from '@/components/ui/surface';
 import { Colors, Elevation, OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
-import { residentsOf, type IslandId } from '@/lib/archipelago';
+import { AREAS, HOME_ISLAND, isIsland, residentsOf, type AreaId, type IslandId } from '@/lib/archipelago';
 import { CATALOG_BY_ID } from '@/lib/catalog';
+import { isMacroSpecies } from '@/lib/macro-life';
 import { RARITY_COLOR } from '@/lib/rarity';
 import { eligibleSwimmers, startLineup, swimsInSchool, waitingOf, type Lineup } from '@/lib/swimming';
 import type { DexEntry } from '@/lib/types';
 
-/** Who lives at an island, as its guide shows them: on show now, waiting their turn, how many that is, and how many of its kind are still to find. */
-export type IslandGuideData = { island: IslandId; onShow: DexEntry[]; waiting: DexEntry[]; here: number; toFind: number };
+/** An area whose species live at an island, and how many of them are still to find (its set in the field guide lists those same ones). */
+export type GuideArea = { id: AreaId; name: string; color: string; toFind: number };
+/**
+ * Who lives at an island, as its guide shows them: on show now, waiting their turn, the reef's small creatures at home on it, how many that is
+ * (`here`: every animal in the guide), and how many of the species that live at the island are still to find (`toFind`), area by area (`areas`,
+ * those with any).
+ */
+export type IslandGuideData = { island: IslandId; onShow: DexEntry[]; waiting: DexEntry[]; onReef: DexEntry[]; here: number; toFind: number; areas: GuideArea[] };
 
 /**
  * An island's guide (pure, for the explorer and its tests): of the diver's species that live at `island` (`residents`, its own:
  * islandResidents), those on show in its lineup now (the scene's, or, before the scene has told it, the one a visit opens with: startLineup)
- * and the tuna the school shows; those that swim but wait their turn (waitingOf: those swimming off among them); and how many of the species
- * that live in its area (residentsOf, those the catalog has) are not in the collection yet (`found`: every species logged, wherever).
+ * and the tuna the school shows; those that swim but wait their turn (waitingOf: those swimming off among them); the reef's small creatures
+ * (macro-life.ts: drawn at home on the reef in the explorer, up close); and, of the species that live at the island, those not in the
+ * collection yet (`found`: every species logged, wherever), for each area whose species live there (as islandOf has it: the island's own area,
+ * and at Home's island the areas without an island of their own, the Open Ocean and Black Sand Bay), the catalog's residentsOf. Both counts are
+ * of the species that live at the island; a species logged that is drawn nowhere in the water (no model, nor small creature) is in neither row.
  */
 export function guideFor(island: IslandId, residents: DexEntry[], lineup: Lineup | undefined, found: ReadonlySet<string>): IslandGuideData {
   const now = lineup ?? startLineup(residents), byId = new Map(residents.map((r) => [r.species.id, r]));
   const school = residents.filter((r) => swimsInSchool(r.species.id));
   const onShow = [...now.shown.flatMap((s) => { const entry = byId.get(s.species.id); return entry ? [entry] : []; }), ...school];
   const waiting = waitingOf(now, eligibleSwimmers(residents));
-  const toFind = residentsOf(island).filter((id) => CATALOG_BY_ID.has(id) && !found.has(id)).length;
-  return { island, onShow, waiting, here: onShow.length + waiting.length, toFind };
+  const onReef = residents.filter((r) => isMacroSpecies(r.species.id));
+  const areas = AREAS.filter((area) => (isIsland(area.id) ? area.id : HOME_ISLAND) === island)
+    .map((area) => ({ id: area.id, name: area.name, color: area.color, toFind: residentsOf(area.id).filter((id) => CATALOG_BY_ID.has(id) && !found.has(id)).length }))
+    .filter((area) => area.toFind > 0);
+  return { island, onShow, waiting, onReef, here: onShow.length + waiting.length + onReef.length, toFind: areas.reduce((sum, area) => sum + area.toFind, 0), areas };
 }
 
 /** The chip's one line: "9 here · 4 to find" ("all found" once there are none). */
@@ -46,12 +59,13 @@ export function IslandGuideChip({ data, open, onPress, style }: { data: IslandGu
 }
 
 /**
- * The island guide: everyone who lives at the island in view, as pictures with their names, in two rows (swimming now: tap to follow; waiting
- * their turn: tap to call one in, and it swims in to be followed), and how many are still to find, which opens that area's set in the field
- * guide. A screen reader reaches every animal on the island through it, one button each.
+ * The island guide: everyone who lives at the island in view, as pictures with their names, in rows (swimming now: tap to follow; waiting their
+ * turn: tap to call one in, and it swims in to be followed; on the reef, the small creatures: tap to be taken to one, up close), and the areas
+ * whose species live there with how many of each are still to find, each opening that area's set in the field guide (the same ones). A screen
+ * reader reaches every animal on the island through it, one button each. `onFollow` meets an animal on show or on the reef.
  */
 export function IslandGuide({ data, onFollow, onCallIn, onFind, style }: {
-  data: IslandGuideData; onFollow: (speciesId: string) => void; onCallIn: (speciesId: string) => void; onFind: () => void; style?: StyleProp<ViewStyle>;
+  data: IslandGuideData; onFollow: (speciesId: string) => void; onCallIn: (speciesId: string) => void; onFind: (area: AreaId) => void; style?: StyleProp<ViewStyle>;
 }) {
   return <View style={[styles.sheet, style]} testID="island-guide">
     {data.onShow.length > 0 && <Row title="Swimming now">
@@ -60,19 +74,27 @@ export function IslandGuide({ data, onFollow, onCallIn, onFind, style }: {
     {data.waiting.length > 0 && <Row title="Waiting their turn">
       {data.waiting.map((entry) => <Animal key={entry.species.id} entry={entry} label={`${entry.species.commonName}, waiting its turn. Call it in`} onPress={() => onCallIn(entry.species.id)} />)}
     </Row>}
-    {data.toFind > 0 && <Pressable accessibilityRole="link" accessibilityLabel={`${data.toFind} still to find here. Open them in the field guide`} onPress={onFind}
-      style={({ pressed }) => [styles.find, { opacity: pressed ? .7 : 1 }]}>
-      <Text style={styles.findText}>+{data.toFind} still to find here</Text>
-      <Icon name="chevronRight" size={14} color={OnWater.ink} weight="bold" />
-    </Pressable>}
+    {data.onReef.length > 0 && <Row title="On the reef">
+      {data.onReef.map((entry) => <Animal key={entry.species.id} entry={entry} label={`${entry.species.commonName}, on the reef. Zoom in on it`} onPress={() => onFollow(entry.species.id)} />)}
+    </Row>}
+    {data.areas.length > 0 && <Row title="Still to find" wrap>
+      {data.areas.map((area) => <Pressable key={area.id} accessibilityRole="link" accessibilityLabel={`${area.toFind} still to find in the ${area.name}. Open them in the field guide`}
+        onPress={() => onFind(area.id)} hitSlop={2} style={({ pressed }) => [styles.find, { opacity: pressed ? .7 : 1 }]}>
+        <View style={[styles.dot, { backgroundColor: area.color }]} />
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.findText}>{area.name}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={styles.findCount}>{area.toFind}</Text>
+        <Icon name="chevronRight" size={14} color={OnWater.inkSoft} weight="bold" />
+      </Pressable>)}
+    </Row>}
   </View>;
 }
 
-/** One row of the guide: a quiet label, and its animals in a line that scrolls sideways. */
-function Row({ title, children }: { title: string; children: ReactNode }) {
+/** One row of the guide: a quiet label, and its animals in a line that scrolls sideways (or, `wrap`, its links wrapping onto a second line). */
+function Row({ title, wrap = false, children }: { title: string; wrap?: boolean; children: ReactNode }) {
   return <View style={styles.row}>
     <Text style={styles.rowTitle} accessibilityRole="header">{title}</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.animals}>{children}</ScrollView>
+    {wrap ? <View style={[styles.animals, styles.wrap]}>{children}</View>
+      : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.animals}>{children}</ScrollView>}
   </View>;
 }
 
@@ -106,6 +128,13 @@ const styles = StyleSheet.create({
   tile: { width: TILE, height: Size.hit + Space.s1, borderRadius: Radius.sm, ...continuous, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   // (two lines kept, so a row's pictures line up whatever their names)
   animalName: { ...TypeScale.footnote, color: OnWater.ink, minHeight: 2 * TypeScale.footnote.lineHeight },
-  find: { flexDirection: 'row', alignItems: 'center', gap: Space.s1, minHeight: Size.hit, alignSelf: 'flex-start', paddingHorizontal: Space.s4 },
-  findText: { ...TypeScale.subheadStrong, color: OnWater.ink },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Space.s1 },
+  // An area still to find: its dot, its name and how many, a link (44 tall, a soft pill on the panel).
+  find: {
+    flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: Size.hit, paddingLeft: Space.s3, paddingRight: Space.s2,
+    borderRadius: Radius.pill, backgroundColor: Colors.light.lagoonSoft, maxWidth: '100%',
+  },
+  dot: { width: Space.s2, height: Space.s2, borderRadius: Radius.pill },
+  findText: { ...TypeScale.footnoteStrong, color: OnWater.ink, flexShrink: 1 },
+  findCount: { ...TypeScale.footnoteStrong, color: OnWater.inkSoft },
 });

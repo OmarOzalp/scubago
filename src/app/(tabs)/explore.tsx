@@ -268,7 +268,7 @@ export default function ExploreScreen() {
       <IslandGuideChip data={guide} open={guiding} onPress={() => setGuiding((value) => !value)} />
       {guiding && <IslandGuide data={guide} style={styles.guideSheet}
         onFollow={(id) => meet(id, guide.island)} onCallIn={(id) => meet(id, guide.island, true)}
-        onFind={() => { setGuiding(false); router.push(`/rewards/collections/area-${guide.island}`); }} />}
+        onFind={(area) => { setGuiding(false); router.push(`/rewards/collections/area-${area}`); }} />}
     </View>}
     {places.length > 1 && choosing && <View style={[styles.list, { top: insets.top + 64 }]} accessibilityViewIsModal>
       {places.map((place, i) => {
@@ -325,14 +325,15 @@ const NO_LINEUPS: ReadonlyMap<string, Lineup> = new Map();
 
 /**
  * What the explorer follows for an animal met (explorer-view.ts `follow`): where it is now, read from the scene's pose board every frame into a
- * pose and a target kept for it (nothing is made per frame), at the water's level where it is seen (seenAt); null once it is off every island.
+ * pose and a target kept for it (nothing is made per frame), at the water's level where it is seen (seenAt), and whether it stays where it is
+ * (one of the reef's small creatures: the view eases to it once); null once it is off every island.
  */
 function followTarget(poses: PoseBoard, id: string) {
-  const pose = blankPose(), target: FollowTarget = { x: 0, z: 0, heading: 0, length: 1, seen: false, arriving: false };
+  const pose = blankPose(), target: FollowTarget = { x: 0, z: 0, heading: 0, length: 1, seen: false, arriving: false, fixed: false };
   return () => {
     if (!poses.poseOf(id, pose)) return null;
     target.x = pose.x; target.z = seenAt(pose.z, pose.y); target.heading = pose.heading; target.length = pose.length;
-    target.seen = pose.seen; target.arriving = pose.arriving;
+    target.seen = pose.seen; target.arriving = pose.arriving; target.fixed = pose.kind === 'fixed';
     return target;
   };
 }

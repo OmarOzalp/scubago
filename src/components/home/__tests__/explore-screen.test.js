@@ -344,7 +344,7 @@ test('the island guide: one line for the island in view; opened, follow one on s
   expect(chip.props.accessibilityLabel).toBe(`${guide.here} animals here, ${guide.toFind} still to find. Island guide`);
   await act(async () => chip.props.onPress());
   // Follow one on show.
-  answerFor();
+  const anyone = answerFor();
   await pressLabel(`${guide.onShow[0].species.commonName}, swimming now. Follow it`);
   expect(explorer.following).toBe(true);
   expect(buttonsLabelled((l) => l.endsWith('Follow it'))).toHaveLength(0);
@@ -355,10 +355,23 @@ test('the island guide: one line for the island in view; opened, follow one on s
   expect(scene().featured).toEqual({ 'coral-reef': [called.id] });
   expect(explorer.awaiting).toBe(true);
   expect(root.root.findByProps({ testID: 'meet-card' }).findAll((node) => node.type === 'Text').map((node) => node.props.children)).toContain('On its way');
-  // The rest still to find: the area's set in the field guide.
+  // One of the reef's small creatures: the view is taken to it once (it stays at home on its perch: not followed), zoomed in close, with its card.
+  anyone();
+  scene().poses.join({ pose: (id, out) => { if (id !== guide.onReef[0].species.id) return false; Object.assign(out, { x: .5, y: -.3, z: .8, heading: 0, length: .4, halfLength: .2, halfWidth: .2, seen: true, arriving: false, kind: 'fixed' }); return true; }, species: () => [] });
   await act(async () => once(buttonsLabelled((l) => l.endsWith('Island guide')))[0].props.onPress());
-  await pressLabel(`${guide.toFind} still to find here. Open them in the field guide`);
-  expect(router.push).toHaveBeenLastCalledWith('/rewards/collections/area-coral-reef');
+  const before = explorer.view.zoom;
+  await pressLabel(`${guide.onReef[0].species.commonName}, on the reef. Zoom in on it`);
+  expect(explorer.following).toBe(false);
+  expect(explorer.moving).toBe(true);
+  await act(async () => { for (let i = 0; i < 240; i++) explorer.step(1 / 60); });
+  expect(explorer.view.zoom).toBeGreaterThan(before * 2);
+  expect(root.root.findByProps({ testID: 'meet-card' }).findAll((node) => node.type === 'Text').map((node) => node.props.children)[0]).toBe(guide.onReef[0].species.commonName);
+  expect(scene().featured).toBeUndefined();
+  // The rest still to find, area by area: each area's set in the field guide (at Home's island, the Open Ocean's too).
+  await act(async () => once(buttonsLabelled((l) => l.endsWith('Island guide')))[0].props.onPress());
+  const ocean = guide.areas.find((area) => area.id === 'open-ocean');
+  await pressLabel(`${ocean.toFind} still to find in the Open Ocean. Open them in the field guide`);
+  expect(router.push).toHaveBeenLastCalledWith('/rewards/collections/area-open-ocean');
 });
 
 test('opened to follow an animal (Home’s meet card: ?follow=), it is called in at its island, kept on show, and followed as it comes into view', async () => {

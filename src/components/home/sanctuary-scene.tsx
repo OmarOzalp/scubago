@@ -27,7 +27,7 @@ import { EXPLORER_REACH } from '@/lib/seabed-bake';
 import { habitatsOf } from '@/lib/seabed-depth';
 import type { MarineModels } from './three/marine-loader';
 import { useSceneActive, useSceneVisible } from '@/hooks/use-scene-active';
-import { createPoseBoard, explorerFrameZ, lifeNear, type LifeNear, type PoseBoard, type ShownWater, type WaterReach } from '@/lib/explorer-view';
+import { createPoseBoard, explorerFrameZ, lifeNear, type LifeNear, type PoseBoard, type ShownWater, type SwimmerPose, type WaterReach } from '@/lib/explorer-view';
 import type { MarineMotion } from '@/lib/marine-motion';
 import { HOME_SHORE, type Habitat } from '@/lib/home';
 import { shapeFor, shoreDistance, shorePolygons } from '@/lib/island-outline';
@@ -37,7 +37,7 @@ import { rememberExplorerPicture, rememberHomePicture, rememberHomeScene } from 
 import { IDLE_MS } from './ocean-ahead';
 import { useIdle } from './use-idle';
 import { FrameWatch, InstantPicture, useInstantPicture } from './instant-picture';
-import { MACRO_SPECIES, macroResidents, type MacroSpecies } from '@/lib/macro-life';
+import { MACRO, MACRO_SPECIES, macroHomes, macroResidents, type MacroSpecies } from '@/lib/macro-life';
 import { cardCamera, clamp, oceanScale } from '@/lib/steering';
 import {
   ageLineup, comesNext, hasSchool, lineupSwimmers, MAX_ANIMATED, marineModelFor, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, turnAfter,
@@ -66,6 +66,7 @@ const SHOWCASE_SWIMMERS = (['whale-shark', 'great-white-shark', 'tiger-shark', '
   .map((model, lane) => ({ model, lane }));
 /** And the reef's small life, every one, in the explorer. */
 const SHOWCASE_MACRO = Object.keys(MACRO_SPECIES) as MacroSpecies[];
+const NO_REEF: readonly { id: string; x: number; y: number; z: number; reach: number }[] = [];
 
 /**
  * A mostly overhead orthographic view gives the island an illustrated 2.5D appearance. The canvas is made with the card's own pose (cardCamera
@@ -567,6 +568,27 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   // A tap on an animal (or the school, or one of the reef's small creatures) meets it, or, with no way to meet it, opens its page.
   const meet = (id: string, island: string) => { if (onMeet) onMeet(id, island); else router.push(`/species/${id}`); };
   const islandOfSpecies = (id: string) => places.find((place) => place.residents.some((r) => r.species.id === id))?.key ?? places[0].key;
+  // The reef's small creatures (the explorer's: MacroLife) answer on the pose board too, each at home on its perch (`fixed`: the explorer eases
+  // to one met, from the island guide or a tap on it, rather than following it), as far across as its home reaches.
+  const inExplorer = !!explorer;
+  const reef = useMemo(() => (!inExplorer || preview ? NO_REEF : (islands ?? [{ key: habitat, habitat, x: 0, z: 0, residents }]).flatMap((place) => {
+    const species = macroResidents(place.residents);
+    return species.length === 0 ? [] : macroHomes(level, species, shapeFor(place.habitat))
+      .map((home) => ({ id: home.species as string, x: place.x + home.x, y: home.floor + MACRO.radius[home.kind] / 2, z: place.z + home.z, reach: MACRO.radius[home.kind] }));
+  })), [inExplorer, preview, islands, habitat, residents, level]);
+  useEffect(() => {
+    if (reef.length === 0) return;
+    return poses.join({
+      species: () => reef.map((home) => home.id),
+      pose: (id: string, out: SwimmerPose) => {
+        const home = reef.find((h) => h.id === id);
+        if (!home) return false;
+        out.x = home.x; out.y = home.y; out.z = home.z; out.heading = 0; out.length = 2 * home.reach; out.halfLength = home.reach; out.halfWidth = home.reach;
+        out.seen = true; out.arriving = false; out.kind = 'fixed';
+        return true;
+      },
+    });
+  }, [reef, poses]);
   // Without the 3D scene there is nothing to swim in: an arrival is done at once.
   const now = moments?.now ?? null, onArrived = moments?.onArrived;
   useEffect(() => {
@@ -626,7 +648,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     // The reef's small life comes last (staging.tsx).
     small: explorer && !loading && macroAt(place, i).length > 0
       ? <MacroLife level={level} species={macroAt(place, i)} shape={shapeFor(place.habitat)} zoom={explorer.zoom} tapScale={explorer.tapScale} active={active}
-        onPress={(id) => router.push(`/species/${id}`)} onFocus={(x, z, zoom) => explorer.focus(place.x + x, place.z + z, zoom)} />
+        onPress={(id) => meet(id, place.key)} onFocus={(x, z, zoom) => explorer.focus(place.x + x, place.z + z, zoom)} />
       : undefined,
   }));
 

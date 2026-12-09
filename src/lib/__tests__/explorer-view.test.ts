@@ -890,6 +890,27 @@ test('held still (reduced motion) the view jumps to the animal once, zoomed for 
   expect(explorer.view).toEqual(jumped());
 });
 
+test('one of the reef’s small creatures (fixed: it stays at home) is not followed: the view eases to it once, zoomed in on it, and comes to rest; held still, it jumps', () => {
+  const explorer = opened(PHONE), range = zoomRange(PHONE);
+  const creature: FollowTarget = { x: .6, z: .9, heading: 0, length: .4, seen: true, arriving: false, fixed: true };
+  explorer.follow(() => creature);
+  expect(explorer.following).toBe(false);
+  expect(explorer.moving).toBe(true);
+  for (let i = 0; i < 600; i++) explorer.step(1 / 60);
+  expect(explorer.moving).toBe(false);
+  // (as close as an animal followed would be, within the limits: here, all the way in)
+  const goal = clampView(PHONE, { x: creature.x, z: creature.z, zoom: Math.min(range.max, FOLLOW.fill * PHONE.width / creature.length) });
+  expect(explorer.view.x).toBeCloseTo(goal.x, 3);
+  expect(explorer.view.z).toBeCloseTo(goal.z, 3);
+  expect(explorer.view.zoom).toBeCloseTo(goal.zoom, 2);
+  // Held still (reduced motion): there at once.
+  const near = opened(PHONE);
+  near.holdStill(true);
+  near.follow(() => creature);
+  expect(near.following).toBe(false);
+  expect(near.view).toEqual(goal);
+});
+
 test('an animal called in is waited for: the view stays until it is in sight in the view (or has arrived), then follows; one that never comes is given up', () => {
   const explorer = opened(PHONE), animal = lapping(3);
   let there = false;

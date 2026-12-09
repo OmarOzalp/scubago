@@ -800,7 +800,8 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
      * screen, a little behind (FOLLOW), zoomed so it fills `FOLLOW.fill` of the screen's width, until a finger lands, the wheel turns, a button is
      * pressed, or it is gone. While it sounds out of sight the view holds. `wait`: it is still to come (called in from those waiting their turn):
      * the follow begins once it is in sight in the view, or has arrived where it swims. Held still (reduced motion), the view jumps to it once.
-     * Following is not moving (`moving`, `busy` in the scene): the idle warm-up carries on meanwhile.
+     * Following is not moving (`moving`, `busy` in the scene): the idle warm-up carries on meanwhile. One that stays where it is (`fixed`: the
+     * reef's small creatures, at home) is not followed: the view eases to it once, zoomed in on it as on an animal followed (or no less than it is).
      */
     follow(target: () => FollowTarget | null, wait = false) {
       settle();
@@ -808,6 +809,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       if (wait) follow = null; else { stop(); untouched = false; }
       const now = target();
       if (!now && !wait) return;
+      if (now?.fixed && !wait) { head(clampView(frame, { x: now.x, z: now.z, zoom: Math.max(zoomFor(now.length), view.zoom) })); return; }
       if (still && now && now.seen && !wait) { jumpTo(now); return; }
       follow = { target, waiting: wait ? FOLLOW.wait : 0, x: view.x, z: view.z, zoom: view.zoom, vx: 0, vz: 0, vzoom: 0, gx: 0, gz: 0, gvx: 0, gvz: 0, fresh: true, lx: 0, ly: 0, told: false };
       moved();
