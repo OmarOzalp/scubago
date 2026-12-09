@@ -14,9 +14,10 @@ const school = (models: MarineModel[]): MarineMember[] => models.map((model, lan
 /**
  * The bottom for the tests of how a species moves by itself (its speed, turns, distance from the island, breaths): flat and deep,
  * so the island's shallows, which keep a big body to the deep water, do not bend what is measured. The tests of staying in view and
- * clear of the island run over the island's own seabed.
+ * clear of the island run over the island's own seabed. Without the island's moments (moments.ts): a patrol, a feeding circle or a
+ * turnabout is a moment of the island's, not how a species swims by itself (its tightest circle, its usual distance from the island).
  */
-const flat = { seabed: flatSeabed() };
+const flat = { seabed: flatSeabed(), moments: false };
 const frameEdge = (x: number, z: number, world: World = WORLD) => ((x / world.x) ** 6 + ((z - (world.cz ?? 0)) / world.z) ** 6) ** (1 / 6);
 
 /** Separation of two footprint ellipses (negative when they overlap), from projected gaps over many axes. */
@@ -584,41 +585,48 @@ test('every animal goes round the whole island, its own way round: a lap in good
     ['volcanic', 4, ['thresher-shark', 'galapagos-shark', 'giant-trevally', 'scalloped-hammerhead']],
   ];
   const ways = new Set<number>();
+  let turnabouts = 0;
   for (const [shape, level, models] of scenes) {
+    // (with its moments, moments.ts: a turnabout is the one time an animal heads back the way it came, on purpose, and then goes round the
+    // other way; its half turn is left out of `back`, and its way round is the one it swims now)
     const motion = createMarineMotion(school(models), level, { shape, seed: .41 });
-    const track = models.map(() => ({ total: 0, last: NaN, window: 0, run: 0, longest: 0, lap: Infinity, radius: 0 }));
+    const track = models.map((_, lane) => ({ total: 0, last: NaN, window: 0, run: 0, longest: 0, lap: Infinity, radius: 0, way: motion.inspect(lane)!.direction, turning: false }));
     const seconds = 240;
     for (let frame = 1; frame <= seconds * 20; frame++) {
       motion.step(.05, true);
+      const moment = motion.moment();
       models.forEach((model, lane) => {
         const seen = motion.inspect(lane)!, t = track[lane], angle = Math.atan2(seen.z, seen.x);
         if (!Number.isNaN(t.last)) {
-          const turned = Math.atan2(Math.sin(angle - t.last), Math.cos(angle - t.last));
+          const turned = Math.atan2(Math.sin(angle - t.last), Math.cos(angle - t.last)) * seen.direction;
           t.total += turned; t.window += turned;
         }
         t.last = angle;
         t.radius += Math.hypot(seen.x, seen.z) / (seconds * 20);
-        if (t.lap === Infinity && Math.abs(t.total) >= 2 * Math.PI) t.lap = frame / 20;
+        if (moment?.lane === lane && moment.kind === 'turnabout') t.turning = true;
+        if (t.lap === Infinity && t.total >= 2 * Math.PI) t.lap = frame / 20;
         if (frame % 20) return;
-        // Each second: did it go back against its way round (a hair aside)?
-        const back = t.window * Math.sign(t.total) < -.005;
+        // Each second: did it go back against its way round (a hair aside), outside a turnabout's half turn?
+        const back = t.window < -.005 && !t.turning;
+        if (t.turning) turnabouts++;
         t.run = back ? t.run + 1 : 0;
         t.longest = Math.max(t.longest, t.run);
-        t.window = 0;
+        t.window = 0; t.turning = false;
       });
     }
     models.forEach((model, lane) => {
       const t = track[lane];
       // Round the whole island: a full lap within the time, going round on average at no less than half its cruising pace.
       expect(t.lap).toBeLessThan(seconds);
-      expect(Math.abs(t.total) * t.radius / seconds).toBeGreaterThan(MOVEMENT[model].cruise * .5);
+      expect(t.total * t.radius / seconds).toBeGreaterThan(MOVEMENT[model].cruise * .5);
       // Its own way round, never back the way it came for more than a moment (passing another, its lane swings it a little).
       expect(t.longest).toBeLessThanOrEqual(2);
-      ways.add(Math.sign(t.total));
+      ways.add(t.way);
     });
   }
-  // Some go round one way, some the other.
+  // Some go round one way, some the other; and the scenes played turnabouts (so the exception above is one).
   expect(ways).toEqual(new Set([1, -1]));
+  expect(turnabouts).toBeGreaterThan(0);
 });
 
 // Nobody beats its tail in place against nothing: an animal pressed against the edge of the water it fits in slides along it, and one
@@ -642,20 +650,25 @@ describe('no animal swims in place', () => {
   it.each(scenes.flatMap(([name, members, level, seed, withSchool]) => [60, 30].map((cadence) => [`${name}, ${cadence} steps a second`, members, level, seed, withSchool, cadence] as const)))(
     '%s', (_name, members, level, seed, withSchool, cadence) => {
       const motion = createMarineMotion(members, level, { shape: 'reef', seed, school: withSchool, cadence });
-      const track = new Map<number, { x: number; z: number; pace: number }[]>();
+      const track = new Map<number, { x: number; z: number; pace: number; step: number }[]>();
+      // (a turnabout, moments.ts, heads back the way it came on purpose: a window over one comes back near where it began, and is not judged)
+      const turned = new Map<number, number>();
       let worst = Infinity;
       for (let step = 1; step <= 240 * 20; step++) {
         motion.step(.05, true);
+        const moment = motion.moment();
+        if (moment?.kind === 'turnabout') turned.set(moment.lane, step);
         if (step % 10) continue;
         for (const { lane } of motion.swimmers) {
           const seen = motion.inspect(lane), pose = motion.get(lane);
           if (!seen || !pose) continue;
           const h = track.get(lane) ?? [];
           track.set(lane, h);
-          h.push({ x: pose.x, z: pose.z, pace: seen.speed / seen.m.cruise });
+          h.push({ x: pose.x, z: pose.z, pace: seen.speed / seen.m.cruise, step });
           // Over any 20 s (after the first 10 s), swimming at over half its cruise, it gets somewhere.
           if (h.length <= 40 || step < 200) continue;
           const then = h[h.length - 41], pace = h.slice(-40).reduce((sum, q) => sum + q.pace, 0) / 40;
+          if ((turned.get(lane) ?? -Infinity) >= then.step) continue;
           if (pace > .5) worst = Math.min(worst, Math.hypot(pose.x - then.x, pose.z - then.z));
         }
       }
