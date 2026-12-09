@@ -11,6 +11,10 @@ import type { MarineModel } from './swimming';
  * wingtip at the bottom of a stroke), its nose and its tail (a shark's tail hangs lower than its
  * nose; negative is above the middle), how far above it reaches (a back or dorsal fin), and half its
  * span and half its length. The swimming keeps all of this above the seabed (marine-motion.ts).
+ * The stroke measured is the rig's cruise, its gentle turns and climbs with the head leading into them,
+ * a fish's burst at the top of its dash and its hardest kick, and a manta feeding (verify-marine's
+ * drives). The rigs are tuned to stay inside these (the kick's cap, the whales' rock), so the swimming
+ * itself never changes with how a body strokes.
  */
 export type Hull = { keel: number; wing: number; nose: number; tail: number; crest: number; width: number; length: number };
 const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, number, number, number]> = {
