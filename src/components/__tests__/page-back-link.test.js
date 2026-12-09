@@ -97,9 +97,10 @@ describe('a pushed page’s back link on a website', () => {
     expect(stack()).toEqual(['(tabs)']);
   });
 
-  test('on a page over a page it goes back one page at a time', async () => {
+  test('on a page over a page it goes back one page at a time, each saying "Back"', async () => {
     await start('/map');
     await open('/site/blue-corner');
+    expect(backLink().props.accessibilityLabel).toBe('Back');
     await open('/species/x');
     expect(backLink().props.accessibilityLabel).toBe('Back');
     await pressBack();
