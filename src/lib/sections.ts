@@ -1,5 +1,7 @@
 import { router, useNavigationContainerRef, type Href } from 'expo-router';
 
+import { isDialogRoute } from '@/lib/dialog-routes';
+
 /**
  * The root stack's screen that holds the tabs (src/app/(tabs)/_layout.tsx): Home, Sites, Logbook and the field guide, and the
  * island explorer, a tab with no button of its own.
@@ -54,8 +56,9 @@ function tabOf(href: Href): { name: string; params: boolean } {
  *
  * - On a tab, it switches tab. On the section already on screen, a plain address does nothing, as the phone's tab bar does.
  * - Over the tabs (a page, a dialog, a dialog over a page), it closes everything stacked over them, then switches tab.
- * - On a page or a dialog opened straight from a link (or a reload), with no tabs under it, the section opens over it (anything opened over
- *   that page closed first): the one copy of the tabs, and the browser's Back (or Android's) comes back to the page.
+ * - On a page opened straight from a link (or a reload), with no tabs under it, the section opens over it (anything opened over
+ *   that page closed first): the one copy of the tabs, and the browser's Back (or Android's) comes back to the page. A dialog or
+ *   the not-found page opened that way is replaced instead: its job is done once the diver has left it.
  *
  * Closing and then switching are two actions, and they are not atomic: the second is worked out once the first has gone
  * through, or been held up. They are two so that the browser's history gets its step: Back from the section goes to the tab
@@ -99,7 +102,9 @@ export function goToSection(href: Href, state: NavState | undefined): void {
     return;
   }
   if (top > 0) router.dismissAll();
-  router.navigate(href);
+  const bottom = open[0].name;
+  if (isDialogRoute(bottom) || bottom === '+not-found') router.replace(href);
+  else router.navigate(href);
 }
 
 /** For a screen or a button: a function that goes to a section (goToSection), read against the navigators as they are when it is called. */

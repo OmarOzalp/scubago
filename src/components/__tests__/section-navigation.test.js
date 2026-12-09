@@ -1,7 +1,7 @@
 // Going to a section (src/lib/sections.ts's goToSection) from wherever the button is: a tab, a page over the tabs, a dialog, or a
 // page opened straight from a link. It must land on the section, close what is stacked over the tabs first, never stack a
 // second copy of the tabs, and do nothing on the section already on screen. With no tabs under it (a page opened from a link),
-// the section opens over the page, so that Back comes back to it.
+// the section opens over the page, so that Back comes back to it; a dialog or the not-found page opened that way is replaced.
 // A dialog with unsaved work (useDiscardGuard) asks once: Cancel leaves everything as it was, Discard closes back to the section.
 // These run the app's real buttons (the badge page's "See your stamps", the demo banner and its "Start your own log" in a dialog,
 // the error card's "Back to my home", the saved screen's "See your island") in expo-router's own navigators, with the app's real
@@ -116,6 +116,7 @@ const routes = {
   'log/new': () => <SavedReward result={{ count: 0, siteName: 'Blue Corner', animals: [], newSpecies: [], dexNumber: 0 }} newBadges={[]} onBadgesSeen={() => {}} />,
   // A dialog with unsaved work.
   'dive/sign': Asking,
+  '+not-found': probe('not found'),
 };
 
 let app;
@@ -261,11 +262,27 @@ describe('the app’s own buttons that go to a section', () => {
     expect(stack()).toEqual(['(tabs)']);
   });
 
-  test('"See your island" on a saved screen opened straight from a link (a reload) goes Home too, over it', async () => {
+  // (round 1 opened Home over the saved screen, whose job was done: Back, or Android's, came back to "Dive saved")
+  test('"See your island" on a saved screen opened straight from a link (a reload) goes Home in its place', async () => {
     await start('/log/new');
     await press('See your island');
     expect(path()).toBe('/');
-    expect(stack()).toEqual(['log/new', '(tabs)']);
+    expect(stack()).toEqual(['(tabs)']);
+    await press('to Sites');
+    expect(path()).toBe('/map');
+  });
+});
+
+describe('a way to a section from a dialog or page opened straight from a link', () => {
+  test('the not-found page is replaced by the section, and the sections go on from there', async () => {
+    await start('/no-such-page');
+    expect(stack()).toEqual(['+not-found']);
+    await press('to Home');
+    expect(path()).toBe('/');
+    expect(stack()).toEqual(['(tabs)']);
+    await press('to Sites');
+    expect(path()).toBe('/map');
+    expect(stack()).toEqual(['(tabs)']);
   });
 });
 
@@ -312,5 +329,18 @@ describe('a way to a section from a dialog with unsaved work', () => {
     await press('to Sites');
     expect(path()).toBe('/map');
     expect(stack()).toEqual(['species/[id]', '(tabs)']);
+  });
+
+  test('opened from a link itself: it asks; Cancel keeps it; Discard puts the section in its place', async () => {
+    await start('/dive/sign');
+    await press('to Home');
+    expect(mockAsked).toHaveLength(1);
+    expect(stack()).toEqual(['dive/sign']);
+    mockAnswer = true;
+    await press('to Home');
+    expect(path()).toBe('/');
+    expect(stack()).toEqual(['(tabs)']);
+    await press('to Sites');
+    expect(path()).toBe('/map');
   });
 });
