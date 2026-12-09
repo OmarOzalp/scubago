@@ -185,34 +185,53 @@ explorer says which: `tracked`).
 ### Measured
 
 All runs used the harness on SwiftShader at 390×844, with the web canvas pinned at 1.25 and
-the governor off, against the wave-3 merge (`f01a040`). Other agents were building on the
-machine, so each run's load is given.
+the governor off, against the wave-3 merge (`f01a040`). They were measured as built after the
+review's fixes, with the arms alternating within each round and `Math.random` seeded per round.
+Each run's load is given.
 
-**Explorer `/perf`**, three alternating rounds:
+**Explorer `/perf`**, three alternating rounds (the follow opened with `?follow=reef-manta`):
 
-| Arm | Frame p50 (ms) | fps | JS per frame, mean | Draw calls | Stalls over 250 ms |
+| Arm | Frame p50 (ms) | Frame mean (ms) | JS per frame, mean | Draw calls | Stalls over 250 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| W3 merge, at rest | 151.9 / 170.2 / 144.3 | 6.3 / 5.9 / 6.8 | 6.0 / 8.1 / 4.8 | 60–62 | 7 / 25 / 5 |
-| This branch, at rest | 150.3 / 184.3 / 134.0 | 6.3 / 5.6 / 7.1 | 5.2 / 8.6 / 4.1 | 59–60 | 12 / 26 / 5 |
-| This branch, following the reef manta | 96.2 / 93.2 / 84.4 | 10.1 / 10.0 / 11.6 | 3.9 / 4.4 / 2.8 | 20–21 | 5 / 12 / 3 |
+| W3 merge, at rest | 150.1 / 150.3 / 150.0 | 157.1 / 158.3 / 155.8 | 4.8 / 5.1 / 5.1 | 60–61 | 13 / 7 / 6 |
+| This branch, at rest | 150.1 / 150.5 / 150.3 | 154.2 / 157.1 / 156.2 | 4.7 / 5.0 / 5.0 | 60 | 8 / 5 / 4 |
+| This branch, following the reef manta | 98.6 / 95.8 / 96.1 | 99.2 / 97.9 / 103.3 | 3.6 / 3.3 / 3.7 | 20–21 | 3 / 4 / 2 |
 
-- Loads were 1.9 / 3.3 / 1.6 for the merge, 2.6 / 5.9 / 2.4 for the branch at rest, and
-  2.8 / 7.3 / 2.2 for the follow.
-- At rest the branch matches the merge: the p50 means are 156.2 and 155.5 ms. Rounds 1 and 3
-  are at or below the merge; round 2's gap follows its load. No program is added: both hold 20.
-
-**Home `/perf`**, three alternating rounds (loads 4.5–2.0):
-- The merge and the branch both run at a p50 of 50.0 ms in every round.
-- fps is 19.1–19.9 for both (means 19.53 and 19.57), and JavaScript takes 1.7–2.2 against
-  1.5–1.9 ms a frame.
-- Stalls are 1/1/1 for the merge and 1/1/0 for the branch.
-- Both have 28–29 draw calls, 63–65k triangles and 19 programs.
+- Loads were 1.3 / 1.0 / 2.1 for the merge, 1.1 / 1.0 / 1.7 for the branch at rest, and
+  1.1 / 1.1 / 1.7 for the follow.
+- At rest the branch matches the merge. The p50 means are 150.1 and 150.3 ms, and the frame
+  means 157.1 and 155.8 ms.
+- No program is added: both hold 20.
 - Following, the JavaScript costs no more per frame than at rest. It costs less, because the
   zoomed-in view has fewer animals and islands to draw.
 - SwiftShader is GPU-bound at rest and following alike. The follow asks for every frame, and the
-  GPU draws one every 70–100 ms (frame gaps p50 71–101 ms over 20 s).
+  GPU draws one every 96–99 ms (p50).
 - The smoothness of the path is pinned by `explorer-view.test.ts`. What is drawn stays within half a
   pixel of a smooth path at p95. Once the zoom has settled, the coast moves only by whole pixels.
+
+**Home `/perf`**, five alternating rounds (loads 0.9–4.2; the branch ran first in rounds 4 and 5):
+- The p50 means are 50.4 ms for the merge and 50.5 ms for the branch. The frame means are 54.3
+  and 54.6 ms (+0.6%).
+- JavaScript takes 1.98 and 1.94 ms a frame.
+- Both have 28–29 draw calls, 63–65k triangles and 19 programs.
+- Stalls over 250 ms in the whole session, from the start: 2/2/2/3/1 for the merge, and
+  5/1/1/6/1 for the branch. The branch's two high counts came in its slowest-built sessions
+  (round 4 at load 4.2). Its other three sessions had one stall each.
+- As it ships, Home does nothing new per frame. The pose board is read only by a follow or by
+  the tap assist, and Home as it ships has neither.
+
+**The follow on real swimming.** A Node trace drives the explorer with the demo lineup swimming
+as the scene steps it (`createSteadySteps`), following an animal for 20 s after 10 s of swimming,
+on a 390×844 frame with frame times varied by ±10%. It ran at 60 and 30 frames a second (the
+swimming at 60, or at 30 as on the JS ladder's steady-30 rung), at 1.25 and 3 pixels a point.
+- What is drawn is never more than half a device pixel off the spring's own path (the same run,
+  not snapped): at most 0.500 in every case. That half pixel is the snapping, and nothing else.
+- Once the zoom has settled, a still coast moves by whole device pixels in every frame.
+- Against a smooth path (each frame against a 9-frame quadratic fit in time), the whale shark and
+  the oceanic whitetip stay within half a pixel at p95 (0.45–0.51). The grey reef shark does not:
+  0.60 at 60 frames and 1.25 pixels, up to 1.9 at 30 frames and 3 pixels a point. Its own middle
+  turns that sharply (p95 0.47–2.3 px off its own fit in the same runs). The follow holds the
+  animal still on screen, so the coast carries its turns; the follow adds nothing of its own.
 
 **The tap assist on Home's card** (the review's cast sim: the demo lineup and the school on the
 390×362 card, 300 s at the 60 cadence, own targets as their ovals): the share of the card where a
@@ -220,13 +239,27 @@ tap that used to open the explorer meets an animal instead was 25.7% at level 1 
 as built first. As it ships ('page') it is 0%, as at the wave-3 merge; with 'card' it is 17.3%
 (15.9%), the capsule and the school's leaving out taking a third off.
 
+In the browser, the review's 30 seeded taps on Home's card (390×844):
+- At the wave-3 merge, 5 and then 2 of the 30 opened a species page (each on an animal's own
+  target), and the rest opened the explorer.
+- As it ships, 1 and 1 did, and every other tap opened the explorer. None of them came from a near
+  miss: in 'page' mode there is no assist.
+- As first built, 11 did, 4 of them the school's tuna.
+- How many land on an animal's own target varies from run to run with where the cast is at each tap.
+
 **Captures** at 390×844 (all in the item's scratch folder):
-- a 20 s follow of the reef manta, one frame a second, with the card up;
-- the island guide's chip, the guide open, and a coconut octopus called in: the card says
-  "On its way", and the octopus is followed once it is at its rock;
-- a tap in the explorer meeting the flamboyant cuttlefish (the capture cannot tell a hit on its own
-  target from the assist's);
-- Home in both `HOME_TAP` modes: 'page' opens the species page, 'card' shows the card over the island.
+- `?follow=reef-manta`: the manta followed with its card up. The route's `follow` is cleared as it
+  is taken. A finger stops the follow and the card stays; the label then names what is in view.
+- The island guide's chip, then the guide open with its pictures drawn. It shows 30 here and 56 to
+  find, with 33 buttons: every animal, plus the three areas still to find.
+- A grey reef shark called in from the guide. The card says "On its way" until the follow begins,
+  29.7 s later at the overview: its turn's leaver swims off first, then it swims in.
+- A Pikachu nudibranch met from the guide's reef row: the view is taken to it up close, with its
+  card (no 3D button).
+- Home in both `HOME_TAP` modes:
+  - 'page' opens the species page.
+  - 'card' shows the compact card over the island. It is 118 points tall, about 31% of the
+    island's 362-point canvas. The first build's card covered 55–60%.
 
 ## One ocean
 
