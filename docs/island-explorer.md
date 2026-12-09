@@ -253,7 +253,9 @@ In the browser, the review's 30 seeded taps on Home's card (390×844):
 - The island guide's chip, then the guide open with its pictures drawn. It shows 30 here and 56 to
   find, with 33 buttons: every animal, plus the three areas still to find.
 - A grey reef shark called in from the guide. The card says "On its way" until the follow begins,
-  29.7 s later at the overview: its turn's leaver swims off first, then it swims in.
+  29.7 s later at the overview: its turn's leaver swims off first, then it swims in. That is
+  wall-clock time on SwiftShader, whose frames are longer than the swimming's 50 ms step cap, so
+  less swimming time than that went by.
 - A Pikachu nudibranch met from the guide's reef row: the view is taken to it up close, with its
   card (no 3D button).
 - Home in both `HOME_TAP` modes:
