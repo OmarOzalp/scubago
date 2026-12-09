@@ -1,6 +1,7 @@
 // Going to a section (src/lib/sections.ts's goToSection) from wherever the button is: a tab, a page over the tabs, a dialog, or a
 // page opened straight from a link. It must land on the section, close what is stacked over the tabs first, never stack a
-// second copy of the tabs, and do nothing on the section already on screen. These run the app's real buttons (the badge page's
+// second copy of the tabs, and do nothing on the section already on screen. With no tabs under it (a page opened from a link),
+// the section opens over the page, so that Back comes back to it. These run the app's real buttons (the badge page's
 // "See your stamps", the demo banner and its "Start your own log" in a dialog, the error card's "Back to my home", the saved
 // screen's "See your island") in expo-router's own navigators, with the app's real tabs layout.
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
@@ -176,12 +177,13 @@ describe('a button that goes to a section', () => {
     expect(stack()).toEqual(['(tabs)']);
   });
 
-  test('on a page opened straight from a link, and one opened over it, the section takes their place', async () => {
+  test('on a page opened straight from a link, closes what was opened over it and opens the section over the page', async () => {
     await start('/species/x');
     await open('/you');
     await press('to Sites');
     expect(path()).toBe('/map');
-    expect(stack()).toEqual(['(tabs)']);
+    // (no tabs under the page: one copy of them over it, so Back comes back to the page)
+    expect(stack()).toEqual(['species/[id]', '(tabs)']);
   });
 });
 
@@ -237,10 +239,10 @@ describe('the app’s own buttons that go to a section', () => {
     expect(stack()).toEqual(['(tabs)']);
   });
 
-  test('"See your island" on a saved screen opened straight from a link (a reload) goes Home too', async () => {
+  test('"See your island" on a saved screen opened straight from a link (a reload) goes Home too, over it', async () => {
     await start('/log/new');
     await press('See your island');
     expect(path()).toBe('/');
-    expect(stack()).toEqual(['(tabs)']);
+    expect(stack()).toEqual(['log/new', '(tabs)']);
   });
 });

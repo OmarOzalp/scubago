@@ -54,6 +54,8 @@ let app;
 afterEach(async () => {
   if (app) await app.unmount();
   app = null;
+  // (on the web a Back is history.go, which settles a moment later: let it, so the next test's app does not hear it)
+  if (Platform.OS === 'web') await act(async () => new Promise((resolve) => setTimeout(resolve, 200)));
 });
 
 const start = async (url) => {
@@ -199,14 +201,19 @@ describe('the top bar over the tabs', () => {
     expect(tabsCopies()).toBe(1);
   });
 
-  test('from a page opened straight from a link (nothing under it), a section takes its place, and the sections go on from there', async () => {
+  test('from a page opened straight from a link (nothing under it), a section opens over it, Back comes back to it, and the sections go on', async () => {
     await start('/species/x');
     await press('Sites');
     expect(path()).toBe('/map');
-    expect(stack()).toEqual(['(tabs)']);
+    // (one copy of the tabs, over the page: the browser's Back, or Android's, comes back to the page)
+    expect(stack()).toEqual(['species/[id]', '(tabs)']);
     await press('Home');
     expect(path()).toBe('/');
     expect(tabsCopies()).toBe(1);
+    await act(async () => {
+      router.back();
+    });
+    expect(path()).toBe('/species/x');
   });
 
   test('from a dialog over a tab, a section closes the dialog, and the sections go on from there', async () => {

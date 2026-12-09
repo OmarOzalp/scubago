@@ -35,8 +35,8 @@ function tabOf(href: Href): { name: string; params: boolean } {
  *
  * - On a tab, it switches tab. On the section already on screen, a plain address does nothing, as the phone's tab bar does.
  * - Over the tabs (a page, a dialog, a dialog over a page), it closes everything stacked over them first, then switches tab.
- * - On a page or a dialog opened straight from a link (or a reload), with no tabs under it, the section takes its place, as a
- *   page's own back link does on a website (WebFrame) and as `leave` does.
+ * - On a page or a dialog opened straight from a link (or a reload), with no tabs under it, the section opens over it (anything
+ *   opened over that page closed first): the one copy of the tabs, and the browser's Back (or Android's) comes back to the page.
  *
  * Why not `router.dismissTo(href)`, which closes back to a section in one go: in expo-router 58, pressed on a tab it is aimed at
  * the tab navigator, which has no POP_TO, so it does nothing at all. That left the website's top bar dead on every tab.
@@ -61,7 +61,7 @@ export function goToSection(href: Href, state: NavState | undefined): void {
     router.navigate(href);
   } else {
     if (top > 0) router.dismissAll();
-    router.replace(href);
+    router.navigate(href);
   }
 }
 
