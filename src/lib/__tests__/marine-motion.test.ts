@@ -4,7 +4,7 @@ import { shoreDistance, shorePolygons, type IslandShape } from '../island-outlin
 import { hullOf } from '../marine-bodies';
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMember } from '../marine-motion';
 import { OCEAN } from '../ocean';
-import { oceanScale, smoothstep, viewHeight, type World } from '../steering';
+import { cardCamera, oceanScale, smoothstep, viewHeight, type World } from '../steering';
 import type { MarineModel } from '../swimming';
 
 const SIX: MarineModel[] = ['whale-shark', 'great-white-shark', 'tiger-shark', 'reef-manta', 'mola-mola', 'green-turtle'];
@@ -343,6 +343,94 @@ describe('the cast keeps apart on the card', () => {
     }
     expect(1 - crowded / moments).toBeGreaterThanOrEqual(.95);
     expect(clumped / moments).toBeLessThanOrEqual(clumps);
+  });
+});
+
+// The cast as a carousel (plan item cast-spacing): the demo log's own opening cast on Home's card (docs/island-cast.md, "Measured": the
+// mimic octopus, the flamboyant cuttlefish, an oceanic whitetip, a crocodilefish, three bumphead parrotfish, a reef manta, a whitetip reef
+// shark and three bottlenose dolphins) with its turns, judged as the card draws it (its camera's look down the card, about the point it
+// looks at: cardCamera) four times a second over five minutes. One run is one path of a chaotic scene, its figures swinging by several
+// points with when things happen, so each level and cadence is run four times (the opening cast coming on `phase` s apart, as their models
+// load on the web, and the turns `offset` s later than the demo log took them) and the mean of the four is pinned:
+// - a knot, four or more bodies of three or more groups each within a body length of another on the card (centre to centre, their two
+//   hulls' half lengths): at most 10% of moments at the first level and 4.5% at the fifth (wave 1, 0423ec4: 16% and 17%; wave 2, 5ccd47e:
+//   12% and 3-4%, its dolphins riding nose to tail behind the whitetip reef shark resting on the bottom while others crossed them; the
+//   carousel 7% and 2.5%. The plan's target, 3%, is met at the fifth level only);
+// - an empty quarter, one of the card's four quarters round the island's middle (split by its diagonals) with no group in it while
+//   another holds four or more (every open-water group by its leader, each of the reef's own animals, and the school): at most 13% and 9%
+//   (wave 1 13% and 19-20%; wave 2 9-10% and 5%; the carousel 10-11% and 6%, about a point worse than wave 2 on this cast and better on
+//   the web build's recording of it, docs/marine-navigation.md: the pins are wave 2's and a margin).
+// The reef's turn-taking is the casting's (turnAfter's times as the demo log's Home took them on the web, a leaver swimming off as the
+// next comes on). docs/marine-navigation.md, "The cast on the card", has the probe and the figures over more runs.
+describe('the cast goes round the island as a carousel', () => {
+  const OPENING: MarineMember[] = [
+    { model: 'day-octopus', lane: 0, speciesId: 'mimic-octopus' }, { model: 'oceanic-whitetip', lane: 1, speciesId: 'oceanic-whitetip' },
+    { model: 'bumphead-parrotfish', lane: 2, group: 3, speciesId: 'bumphead-parrotfish' }, { model: 'giant-cuttlefish', lane: 3, speciesId: 'flamboyant-cuttlefish' },
+    { model: 'reef-manta', lane: 4, speciesId: 'reef-manta' }, { model: 'bottlenose-dolphin', lane: 5, group: 3, speciesId: 'bottlenose-dolphin' },
+    { model: 'reef-fish', lane: 6, speciesId: 'crocodilefish' }, { model: 'whitetip-reef-shark', lane: 7, speciesId: 'whitetip-reef-shark' },
+  ];
+  const TURNS: [number, number, MarineMember][] = [
+    [62.8, 6, { model: 'napoleon-wrasse', lane: 8, speciesId: 'napoleon-wrasse' }], [99.7, 7, { model: 'shark', lane: 9, speciesId: 'silky-shark' }],
+    [141, 1, { model: 'reef-fish', lane: 10, speciesId: 'trumpetfish' }], [183, 8, { model: 'scalloped-hammerhead', lane: 11, speciesId: 'scalloped-hammerhead' }],
+    [225, 9, { model: 'green-turtle', lane: 1, speciesId: 'green-turtle' }], [267, 10, { model: 'grey-reef-shark', lane: 7, speciesId: 'grey-reef-shark' }],
+  ];
+  // (down the card: its camera looks .8966 along z for each .4428 down, at the point `look`)
+  const KZ = .8966, KY = .4428, [, lookY, lookZ] = cardCamera().target, down = (y: number, z: number) => KZ * (z - lookZ) - KY * (y - lookY);
+  /** One run: the share of its moments with a knot, and with an empty quarter. */
+  function carousel(level: number, cadence: number, phase: number, offset: number) {
+    // (the scene adds them one at a time as their models load: each joins where its way round has the most room)
+    const motion = createMarineMotion([], level, { shape: 'reef', seed: .29, school: true, cadence });
+    let opened = 0, moments = 0, knotted = 0, lopsided = 0, next = 0;
+    const open = (time: number) => { while (opened < OPENING.length && time >= opened * phase) motion.add(OPENING[opened++], { aspect: 420 / 390, instant: true }); };
+    open(0);
+    for (let frame = 1; frame <= 300 * 60; frame++) {
+      const time = frame / 60;
+      open(time);
+      while (next < TURNS.length && time >= TURNS[next][0] + offset) { motion.depart(TURNS[next][1], { aspect: 420 / 390 }); motion.add(TURNS[next][2], { aspect: 420 / 390 }); next++; }
+      motion.step(1 / 60, true);
+      if (frame % 15 || time <= 5) continue;
+      const shown: { group: number; leads: boolean; x: number; y: number; length: number }[] = [];
+      for (const s of motion.swimmers) {
+        const pose = motion.get(s.lane), dive = motion.dive(s.lane);
+        if (!pose || dive.opacity <= .5) continue;
+        shown.push({ group: s.leader, leads: s.lane === s.leader, x: pose.x, y: down(pose.y + dive.y, pose.z), length: hullOf(s.model).length });
+      }
+      moments++;
+      // Knots: bodies each within a body length of another, of three groups or more, four bodies or more.
+      const near: number[][] = shown.map(() => []);
+      for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) {
+        if (Math.hypot(shown[j].x - shown[i].x, shown[j].y - shown[i].y) < shown[i].length + shown[j].length) { near[i].push(j); near[j].push(i); }
+      }
+      const seen = shown.map(() => false);
+      let knot = false;
+      for (let i = 0; i < shown.length && !knot; i++) {
+        if (seen[i]) continue;
+        const groups = new Set<number>(), queue = [i];
+        let bodies = 0;
+        seen[i] = true;
+        while (queue.length) { const u = queue.pop()!; bodies++; groups.add(shown[u].group); for (const v of near[u]) if (!seen[v]) { seen[v] = true; queue.push(v); } }
+        knot = bodies >= 4 && groups.size >= 3;
+      }
+      if (knot) knotted++;
+      // The card's quarters round the island's middle: each group once (by its leader), and the school by its middle.
+      const quarters = [0, 0, 0, 0], quarter = (x: number, y: number) => Math.floor(((Math.atan2(-y, x) + Math.PI / 4 + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 2)) % 4;
+      for (const p of shown) if (p.leads) quarters[quarter(p.x, p.y)]++;
+      const school = motion.school!.state;
+      quarters[quarter(school.centerX, down(school.centerY, school.centerZ))]++;
+      if (Math.min(...quarters) === 0 && Math.max(...quarters) >= 4) lopsided++;
+    }
+    return { knots: knotted / moments, lopsided: lopsided / moments };
+  }
+  // (each run's `phase` between one of the opening cast and the next, and `offset` of its turns)
+  const RUNS = [[0, 0], [.15, 6.5], [.3, 13], [.45, 19.5]];
+  it.each([[1, 60], [1, 30], [5, 60], [5, 30]])('level %i at %i steps a second: few knots of three groups, and the cast round the whole island', (level, cadence) => {
+    let knots = 0, lopsided = 0;
+    for (const [phase, offset] of RUNS) {
+      const run = carousel(level, cadence, phase, offset);
+      knots += run.knots / RUNS.length; lopsided += run.lopsided / RUNS.length;
+    }
+    expect(knots).toBeLessThanOrEqual(level === 1 ? .1 : .045);
+    expect(lopsided).toBeLessThanOrEqual(level === 1 ? .13 : .09);
   });
 });
 

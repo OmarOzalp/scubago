@@ -9,6 +9,7 @@ import { PASS } from '@/lib/ocean-depth';
 import { HIDE_SECONDS } from './animated-marine';
 import { IslandFocusContext } from './island-focus';
 import { OceanContext } from './ocean-context';
+import { costOff } from './cost-switches';
 
 /**
  * The animals' soft shadows on the sand of the shallows (marine-shadow.ts says how dark, how wide and where): one instanced
@@ -81,6 +82,8 @@ export function MarineShadows({ motion, count, inView }: { motion: MarineMotion;
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
     mesh.count = 0;
+    // (left out by a measuring switch: cost-switches.ts)
+    mesh.visible = !costOff('shadows');
     const matrix = new Matrix4(), size = new Vector3();
     return {
       mesh,

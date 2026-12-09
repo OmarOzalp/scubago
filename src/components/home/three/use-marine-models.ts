@@ -16,13 +16,14 @@ export function heroFirst(models: readonly MarineModel[]): MarineModel[] {
  * doesn't wait for the slowest, and each animal joins as its own model arrives (null until the first of them has). All of a
  * lineup's models are asked for at once, the biggest first (`heroFirst`).
  * Models loaded for an earlier request are there at once. Any model failing to load fails the request (the scene shows
- * its illustration, with a retry); a fresh visit to the same selection starts afresh.
+ * its illustration, with a retry); a fresh visit to the same selection starts afresh. Home's card (`card`) has each model once its lighter
+ * triangles are worked out as well (marine-loader.ts).
  */
-export function useMarineModels(requested: readonly MarineModel[]) {
+export function useMarineModels(requested: readonly MarineModel[], card = false) {
   const key = [...new Set(requested)].sort().join(',');
   const [attempt, setAttempt] = useState(0);
   // A fresh visit to the same selection must not revive an earlier failure.
-  const request = useMemo(() => ({ key, attempt }), [key, attempt]);
+  const request = useMemo(() => ({ key, attempt, card }), [key, attempt, card]);
   const [failure, setFailure] = useState<typeof request | null>(null);
   // (bumped as each model arrives, to draw the scene with it)
   const [, setArrivals] = useState(0);
@@ -31,8 +32,8 @@ export function useMarineModels(requested: readonly MarineModel[]) {
     let current = true;
     const selected = request.key ? request.key.split(',') as MarineModel[] : [];
     for (const model of heroFirst(selected)) {
-      if (getLoadedMarineModels([model])) continue;
-      loadMarineModel(model)
+      if (getLoadedMarineModels([model], request.card)) continue;
+      loadMarineModel(model, request.card)
         .then(() => { if (current) setArrivals((count) => count + 1); })
         .catch((error) => {
           if (!current) return;
@@ -44,7 +45,7 @@ export function useMarineModels(requested: readonly MarineModel[]) {
     return () => { current = false; };
   }, [request]);
   // The same object for as long as the same models are loaded (the scene compares it).
-  const loaded = getLoadedMarineModels(key ? key.split(',') as MarineModel[] : []);
+  const loaded = getLoadedMarineModels(key ? key.split(',') as MarineModel[] : [], card);
   const signature = loaded ? Object.keys(loaded).sort().join(',') : null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- (keyed by which are loaded: the models themselves never change once loaded)
   const models = useMemo(() => loaded, [signature]);

@@ -86,7 +86,11 @@ function GlBackpressure() {
  * while its frameloop is 'always', 30 unless asked for more (it is ambient, and moves by the time between frames, so animals swim
  * at the same speed at any rate: frame-pacer.tsx); `fps` 60 or more draws at every refresh. The simulator has its own pace.
  */
-export function SceneCanvas({ style, children, frameloop = 'always', fps = AMBIENT_FPS, ...props }: ComponentProps<typeof Canvas> & { fps?: number }) {
+export function SceneCanvas({ style, children, frameloop = 'always', fps = AMBIENT_FPS, touchDpr: _touchDpr, ...props }: ComponentProps<typeof Canvas> & {
+  fps?: number;
+  /** (the web's touch cap for Home's card, card-dpr.ts: a phone's resolution is the governor's alone, so it is not read here) */
+  touchDpr?: number;
+}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Two pixels a point on a phone, or fewer while the quality governor finds the phone cannot keep up (governor.tsx).
   const { governor, level } = useCanvasGovernor();

@@ -70,9 +70,7 @@ jest.mock('@/assets/models/marine/lionfish.glb', () => 50, { virtual: true });
 jest.mock('@/assets/models/marine/batfish.glb', () => 51, { virtual: true });
 
 let loader, Asset, parse, THREE;
-beforeEach(() => {
-  jest.resetModules();
-  jest.useFakeTimers();
+function setUp() {
   THREE = require('three');
   Asset = require('expo-asset').Asset;
   Asset.loadAsync.mockResolvedValue([{ localUri: 'file://model.glb' }]);
@@ -80,6 +78,11 @@ beforeEach(() => {
   parse = jest.fn(async () => ({ scene: new THREE.Group(), animations: [] }));
   require('three/examples/jsm/loaders/GLTFLoader.js').GLTFLoader.mockImplementation(() => ({ parseAsync: parse }));
   loader = require('@/components/home/three/marine-loader');
+}
+beforeEach(() => {
+  jest.resetModules();
+  jest.useFakeTimers();
+  setUp();
 });
 afterEach(() => jest.useRealTimers());
 
@@ -166,4 +169,28 @@ test('while models parse, the loader keeps their skin weights as stored, and ren
   parse.mockRejectedValueOnce(new Error('bad file'));
   await expect(loader.loadMarineModels(['reef-manta'])).rejects.toThrow('bad file');
   expect(THREE.SkinnedMesh.prototype.normalizeSkinWeights).toBe(renormalize);
+});
+
+test('for Home’s card a model is there once its lighter triangles are worked out as well; for any other scene as soon as it is parsed', async () => {
+  // (card-lod.ts, the web's, as the loader sees it: each model's work finished by hand)
+  jest.resetModules();
+  const light = new Set(), finish = [];
+  jest.doMock('@/components/home/three/card-lod', () => ({
+    forCard: (parsed) => parsed.then((gltf) => new Promise((resolve) => { finish.push(() => { light.add(gltf.scene); resolve(gltf); }); })),
+    cardLodSettled: (scene) => light.has(scene),
+  }));
+  setUp();
+  const card = loader.loadMarineModel('whale-shark', true);
+  await jest.advanceTimersByTimeAsync(0);
+  // Parsed, so there for the explorer or the close-up, but not yet for the card.
+  expect(loader.getLoadedMarineModels(['whale-shark'])).toHaveProperty('whale-shark');
+  expect(loader.getLoadedMarineModels(['whale-shark'], true)).toBeNull();
+  expect(finish).toHaveLength(1);
+  finish[0]();
+  const gltf = await card;
+  expect(loader.getLoadedMarineModels(['whale-shark'], true)).toEqual({ 'whale-shark': gltf });
+  // Another scene asking for a model is never held up by it, nor asks for its lighter triangles.
+  await expect(loader.loadMarineModel('tiger-shark')).resolves.toHaveProperty('scene');
+  expect(finish).toHaveLength(1);
+  expect(Asset.loadAsync).toHaveBeenCalledTimes(2);
 });

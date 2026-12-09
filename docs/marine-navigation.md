@@ -506,37 +506,133 @@ second; levels 1 and 5, at 60 and 30 steps a second), before (fb227db, and wave 
 ### The cast on the card
 
 Keeping every animal in sight puts about twice as many bodies on the card as the dives left (ten at level 1, on a ring of deep
-water some 28 units round), so the cast has to keep apart where it is drawn rather than by going out of sight:
+water some 28 units round), so the cast has to keep apart where it is drawn rather than by going out of sight. It goes round as a
+carousel: those going one way round are a ring, the others a second ring going the other way, and each ring keeps its groups spread
+along it while the two pass through each other.
 
 - **Spread round the island** (`SPACING`, in steer(), on Home's card). Every group's leader going the same way round as others
   eases its pace toward the middle of the free water between the one ahead of it and the one behind (nose to tail along the way
   round, a group's tail its last follower's): up to 39% slower, or up to 25% quicker but never past the top of its own cruising
   pace (its swing and surge), in full where the free water on one side is one and a half times the other's, eased over half a
   second. Those going the other way round pass through quickly and are left out, and everyone keeps the pace they have while a
-  leap is under way (its room was judged with them going on as they were). Without it the cast bunched on one side of the ring,
-  the empty arc a median of 113–134° with everyone in sight; with it, 88–92°. Weaker spacing was measured and does not do it: at
-  15% either way, four species bunched within a body length 21–24% of the time at level 1 (13–14% at level 5), against 0.3–4%
-  now (three seeds). Its strength was chosen against the tests that pin how the swimming looks as well (the grey reef shark's
-  lean, the dolphins' leaps clear of every other body, their leaps on a busy surface, the tuna school's tap target stretched by
-  the great white's charges): these are single runs, and settings a little either side failed one of them by a hair. At 40%
-  slower the great white met the school half as often as on wave 1 (1.25 charges into a panic in four minutes over 16 seeds,
-  against 2.06; one of the tuna test's two seeds then never stretched the school); at 39% it is 2.00, every seed stretching it. The explorer's islands keep their own pace (see
-  [Where a pass is drawn](#dives-deep-passes-and-breaths)). On the breathers' Home (a pod of dolphins, three turtles, a manta, a
-  grey reef shark, a whale shark and a humpback) four species never bunch, at level 1 or 5 (0423ec4: 0.2% and 0%).
+  leap is under way (its room was judged with them going on as they were). One still swimming in to its place counts already.
+  Its strength was chosen against the tests that pin how the swimming looks as well (the grey reef shark's lean, the dolphins'
+  leaps clear of every other body, their leaps on a busy surface, the tuna school's tap target stretched by the great white's
+  charges): these are single runs, and settings a little either side failed one of them by a hair. At 40% slower the great white
+  met the school half as often as on wave 1 (1.25 charges into a panic in four minutes over 16 seeds, against 2.06); at 39% it is
+  2.00, every seed stretching it. The explorer's islands keep their own pace (see
+  [Where a pass is drawn](#dives-deep-passes-and-breaths)).
+- **A newcomer joins its ring where it has room** (`freeAngle`, `CAROUSEL`: `join`, `apart`). It arrives at the middle of the widest
+  stretch free of those going its way round (of those, the one farthest from everyone else), not merely the point farthest from
+  everyone: that could be right behind one of its own ring, the two then riding nose to tail for a lap. And it never arrives within
+  0.6 rad (about 34°) of another group, whichever way round that one goes (where no angle is so far from every group, as far from all
+  of them as it can): a silky shark joining 26° from the bumphead herd fell in with it and rode along for 110 s, a knot in 20% of that
+  run's moments. One gap is left. Where the angle chosen has no water the newcomer fits in well inside the frame (`makeLeader`; most
+  often a big body on the near side of the card), it is moved a twelfth of the way round from there, whatever is there: in one run of
+  the 32 below (the demo lineup at level 1, 30 steps a second, the turns 23.1 s late) that put a silky shark 18° from the herd, and
+  the two rode together for 70 s, a knot in 27.5% of that run's moments. Moving it to freeAngle's next best angle instead mended that
+  run (8.6%) but bunched the demo Home's arrivals, which are all added this way (over the runs measured, knots at level 5 rose from 1.3%
+  to 5.3% of moments and empty quarters at level 1 from 6.9% to 11.4%), so the move is as it was.
+- **A brief pass past one resting** (`CAROUSEL`: `zone`, `wait`, `quicker`, `limit`). A leader pressed up behind the one ahead in its
+  ring (within a unit of it, nose to tail, for 8 seconds while easing off all it may) passes it if the one ahead stops to rest now and
+  then (`Movement.pause`) and it is quicker by nature (`paceOf`: its cruise less the time it spends stopped in its pauses, 1.15 times
+  the other's or more): the two leave each other out of their spacing, the passer quickening and the other easing off, until the
+  passer is a unit clear ahead (30 s at most). Before, a quick one caught behind a whitetip reef shark resting on the bottom (14 s of
+  every 26) rode nose to tail behind it for half a minute or more, and every animal crossing the pair made a knot of three groups; the
+  wave-2 phone capture shows the dolphins and the whitetip reef shark so for 45 s. One held up behind a quicker one that has only
+  paused keeps back, and the other moves on (an earlier try let either pass, and a bumphead herd spent 30 s overtaking a green turtle
+  at its own pace). Passing any slower one was tried too: two going side by side across the ring's water leave no room for those
+  coming the other way round, and in the pod test's scene (a dolphin pod crossing a whale shark, a tiger shark, a reef manta and a
+  mola going the other way, `marine-groups.test.ts`) the pod's members met them at their depth 0.9% of the time over 16 seeds, five
+  seeds over the test's 1%, against 0.2% and none without the passes. Passing sooner (3 s) took the oceanic whitetip out along the
+  frame on Home's first level (52% of the time beyond .93 of it, against 41%).
+- **Moving on through a crowd** (`CAROUSEL`: `reach`, `full`, `crowd`). Where a leader's stretch of the ring (50° either way, everyone
+  there counted whichever way round they go, and the tuna school) is more crowded than an even spread, it quickens by up to 60% of its
+  spacing's quickening, in full at three times the even share. It quickens the less the more it is making room for another in its
+  lane (`busy`): hurried through a crossing, the two have no time to part in depth. Without that, in the pod test's scene (16 seeds)
+  the pod's members met others at their depth twice as often as on wave 2, mostly the dolphins through the whale shark (0.42% of the
+  time on average and 0.78% at worst, against 0.2% and 0.4% with it, and wave 2's 0.2% and 0.3%). It never slows in the empty
+  stretches for it: slowing took the lean out of the grey reef shark's turns (a slower body banks less on the same curve; its median
+  bank fell to 5.6°, under the test's 6°). The reef's own animals are not counted: the open water pays them no attention
+  (`reef-life.test.ts` pins that it moves exactly as it would without them). The hunt is left alone: a great white hunting the school
+  keeps its own pace, its stalking deciding it, and so does any leader within 50° of the hunter or of the school it hunts. Hurried
+  past the hunt, the whale shark and the tiger shark kept the great white from the school: over 48 seeds of the tuna test's scene,
+  1.79 charges into a panic in four minutes, and 47 seeds stretching the tap target. Left alone, 1.94 and all 48, as on wave 2
+  (wave 1: 2.19 and 46).
 - **Part in depth where they cross** (`PART`, `part`). As two groups' animals' footprints, where each is drawn, come within 0.6
   of each other, the higher rises up to 0.2 and the lower sinks up to 0.35, so one is drawn passing over the other, never through
-  it at its depth; a deep pass keeps `UNDER_CLEAR` (0.35) from the body over or under it the same way. Different species
-  overlapping at one depth (within 0.3) went from at most two pairs in 82–96% of samples to 99–100%.
+  it at its depth; a deep pass keeps `UNDER_CLEAR` (0.35) from the body over or under it the same way. Parting by the hulls as drawn,
+  a second ahead of a crossing, the higher rising more where the lower is held by the bottom, and wider passing lanes in shallow
+  water were all tried and measured no better (overdraw at one depth 11.0% and 4.0% on the two lineups below, against 11.4% and
+  4.1%, over the probe's first runs), so the parting is as it was.
 
-What is left is mostly by design: one animal passing deep under another, and a group's members side by side (the bumphead herd's
-three pairs alone overlap 60–90% of the time, squeezed into the reef's narrow deep ring). The plan's targets as written (at most 2
-overlapping pairs of any kind in 90% of samples, never 4 animals within a body length of each other) count those and are not met:
-12–31% and 45–54% of samples. They cannot be with about ten bodies in sight at level 1: even spacing at 40% either way (an animal
-at 1.4 times its cruise) left four bodies within a body length of one another across species in 32% of samples at level 1 (now
-33–34%), a herd and one other animal passing it being four. The test that
-guards the cast (`marine-motion.test.ts`, "the cast keeps apart on the card") pins what can be: different species overlapping at
-one depth at most two pairs at a time in 95% of samples or more, and four or more different species bunched no more often than
-0423ec4 plus five points (10% at level 1, 5% at level 5), on the demo log's Home at levels 1 and 5 and at 60 and 30 steps a second.
+**Measured** (a scratch probe: every drawn body projected through the card's camera, four times a second over five minutes, after the
+first ten seconds). A *knot* is four or more bodies of three or more groups, each within a body length of another on the card (centre
+to centre, their two hulls' half lengths); *overdraw* is two groups' footprint ellipses on the card overlapping by more than 30% of the
+smaller, at one depth (within 0.3); an *empty quarter* is one of the card's four quarters round the island's middle (split by its
+diagonals) holding no group while another holds four or more (every group by its leader, each reef animal, and the school). One run is
+one path of a chaotic scene: a turn a few seconds earlier or later moves a run's figures by several points, and a single run flatters
+or condemns any setting. So each lineup is run 32 times, its turns 0, 2.3, 5.1, 8.7, 13.3, 17.9, 23.1 or 31.7 s later than logged, at
+levels 1 and 5 and at 60 and 30 steps a second, and the table gives the mean of the 32 with the worst run in brackets. The *demo
+lineup* is the one the older tests use (two octopuses, a cuttlefish, an oceanic whitetip, a crocodilefish, a grey reef shark, a whale
+shark and three bumphead parrotfish, with eight turns); the *demo Home* is the demo log's own opening cast and turns as the web build
+took them (recorded from it, each animal joining as its model loads).
+
+| | Knots (worst run; level 1, level 5) | Overdraw at one depth (open water only) | Empty quarter (worst run) | Widest empty arc, median |
+| --- | --- | --- | --- | --- |
+| Demo lineup, wave 1 (0423ec4) | 5.7% (10.0; 6.8, 4.7) | 23.8% (10.7%) | 19.3% (27.7) | 164° |
+| Demo lineup, wave 2 (5ccd47e) | 6.0% (14.0; 8.7, 3.3) | 12.7% (5.8%) | 6.7% (13.7) | 92° |
+| Demo lineup, the carousel | 4.5% (27.5; 7.0, 2.0) | 12.2% (5.3%) | 5.5% (10.8) | 89° |
+| Demo Home, wave 1 | 16.2% (23.8; 12.5, 19.9) | 8.9% (8.9%) | 17.3% (24.0) | 132° |
+| Demo Home, wave 2 | 2.9% (9.3; 2.6, 3.2) | 4.1% (4.0%) | 10.8% (19.9) | 94° |
+| Demo Home, the carousel | 2.3% (5.9; 3.2, 1.3) | 3.1% (3.0%) | 8.6% (14.9) | 93° |
+
+The test's run of the demo Home's cast ("the cast goes round the island as a carousel", below: four runs at each level and cadence)
+gives knots in 6.6–6.9% of moments at level 1 and 2.4–2.6% at level 5, against wave 2's 11.9–12.3% and 3.2–3.7% and wave 1's 16–17%
+at both, and an empty quarter in 10.1–10.7% and 5.7–6.0%, against wave 2's 9.1–10.3% and 5.2–5.4% and wave 1's 13–14% and 19–21%.
+The different-species pairs at one depth (at most two in 95% of samples or more, pinned below) are at most two in 98.6% of samples or
+more in every run, and four or more different species are bunched in 0.7% (demo lineup) and 0.1% (demo Home) of samples, against wave
+1's 2.4% and 4.3%. A looser count, any four bodies within a body length of each other whoever they are (a group's own members
+included), is no lower than wave 2's: 56% of samples at level 1 on the demo lineup against 54%.
+
+Against the plan's targets, plainly:
+- *Knots in at most 3% of moments*: met on the demo Home on average (2.3%) and at level 5 on both lineups. Not met at level 1 (3.2% on
+  the demo Home, 7.0% on the demo lineup, 6.6–6.9% on the test's cast), nor in the worst runs (the 27.5% is the newcomer moved off its
+  angle, under "A newcomer joins its ring" above). At level 1 on the demo lineup the carousel is about wave 1's (6.8%) and a little
+  better than wave 2's (8.7%); on the test's cast it is half wave 2's.
+- *Overdraw at one depth in at most 2% of moments*: not met anywhere (3.1% on the demo Home; 12.2% on the demo lineup, 5.3% in its
+  open water). What is left is crossings where the water is too shallow to part in depth (the bumphead herd and the whale shark on the
+  reef's narrow first-level ring, the dolphins over the flats) and, on the demo lineup, the reef's own octopus and cuttlefish over each
+  other on the reef flat (3–11% of samples by seed: `reef-life.ts` keeps an octopus clear of morays and other octopuses but not of a
+  hovering cuttlefish).
+- *An empty quarter in at most 10% of moments*: met on average on both lineups (5.5% and 8.6%), not in their worst runs (10.8% and
+  14.9%), and not on the test's cast at level 1 (10.1–10.7%, about a point worse than wave 2 there). Counted on any 90° arc rather
+  than the card's four quarters it is 40% (demo lineup) and 52% (demo Home), against wave 2's 45% and 52%; a perfectly even carousel
+  of this cast (two rings of two and four, two reef animals and the school) still has such an arc about half the time, so the quarters
+  are the measure.
+
+On the phone (the web build at 390×844, the demo log, one frame a second for 90 s, every body's place read from the simulation), one
+capture of each, a single path apiece and so only an illustration: wave 2 had a knot in 38% of frames (its dolphins riding behind the
+whitetip reef shark for 45 s while others crossed them), two groups drawn through each other at one depth in 13% and an empty quarter
+in 23%. The carousel had a knot in 12% (from 70 to 78 s the oceanic whitetip crossing the dolphins as they came up behind the whitetip
+reef shark resting on the bottom), two groups drawn through each other at one depth in 4% and an empty quarter in 14%; the widest
+empty arc a median of 113°, as on wave 2. Its first version, before the waits for `busy` and the hunt and the join's clearance, had
+no knot in its one capture: how far apart single captures fall.
+
+The carousel changes paces along the ring, never lanes, and it leaves where the big bodies swim as wave 2 had them. On Home's first
+level (the six big bodies alone, five minutes at 60 steps a second), the share of the time each spends beyond 0.93 of the frame is
+wave 2's to within a point (reef manta 67%, whitetip reef shark 31%, whale shark 54%, oceanic whitetip 41%, grey reef shark 41%, green
+turtle 59%; wave 1 76%, 24%, 51%, 39%, 40% and 62%), and on the card's right arc 49.5% of samples, as on wave 2, against wave 1's
+40.8%. The explorer keeps its own pace, so its big bodies' edges are wave 2's exactly. Wave 1 most likely had them farther in because
+its divers went out of sight, and so out of the lane negotiations: with every animal kept in sight, the outer of a passing pair swings
+out toward the frame more often. Winning that back is a matter of lanes, not of the carousel's paces, and is left to later work.
+
+The tests that guard the cast (`marine-motion.test.ts`): "the cast keeps apart on the card" pins different species overlapping
+at one depth at most two pairs at a time in 95% of samples or more, and four or more different species bunched no more often than
+0423ec4 plus five points (10% at level 1, 5% at level 5), on the demo lineup; "the cast goes round the island as a carousel" runs
+the demo Home's opening cast and turns four times at each of levels 1 and 5 and 60 and 30 steps a second (the opening cast coming on
+0, 0.15, 0.3 or 0.45 s apart, the turns 0, 6.5, 13 or 19.5 s late) and pins the mean of the four: knots at most 10% at level 1 and
+4.5% at level 5 (wave 2 fails the first), an empty quarter at most 13% and 9% (wave 2's and a margin).
 
 ## Groups
 
@@ -723,8 +819,9 @@ a level change still goes through `setLevel`).
   past the edge of the view, its group with it, fading out past 1.1 of the frame (`DEPART_FADE`), and is gone once out of sight
   (or at once if it is down on a dive); it is passed over by the others as it goes. The reef's own animals fade out where they are
   (`reef-life.ts`, `LEAVE_FADE`).
-- **Coming on** (`add()`). It arrives from the open sea as a new discovery does (`arrive()`), at the freest place round the island,
-  in its own way and with its group, and joins its lane. A reef animal arrives on the reef in its own way. The dives' staggering
+- **Coming on** (`add()`). It arrives from the open sea as a new discovery does (`arrive()`), in its own way and with its group,
+  at the middle of the widest stretch free of those going its way round, away from every other group (`freeAngle`: its place in the carousel, see
+  [The cast on the card](#the-cast-on-the-card)), and joins its lane. Those going its way round make room for it while it swims in. A reef animal arrives on the reef in its own way. The dives' staggering
   eases to the new number of species, so no animal's dive jumps.
 
 ## Reef habitats
@@ -1015,6 +1112,8 @@ start above their bands.
 | A stalled animal freed sooner or later | `STALL.window`, `ratio`, `push`, `long` | Steps of a fixed length: the same at any cadence |
 | Leaning into turns | `BANK.floor`, `floorTurn`, `lead`, `BANK_SLEW` | A species' `bankMax` still caps it |
 | Turns more or less often | The casting director's timing (`TURNS` in `src/lib/swimming.ts`) | See `docs/island-cast.md` |
+| The cast spread more evenly round the island (Home's card) | `SPACING`, and `CAROUSEL.crowd`, `reach`, `full` | Run the cast probe, the grey reef shark's lean and the tuna test's scene over 16 seeds or more: slowing anyone in the empty stretches takes the lean out of its turns, and the great white stays out of it |
+| A quick one passing one resting in its ring sooner or later | `CAROUSEL.wait`, `zone`, `quicker` | Sooner (3 s) took the oceanic whitetip along the frame's edge; later leaves it riding nose to tail. Passing any slower one crowds the ring's water: run the pod test's scene over 16 seeds |
 | Curvier, wandering paths | raise `weave` (0.15–0.35 rad) or lower `weavePeriod` | Above about 0.4 an animal starts to look lost |
 | More or fewer breaths | change `breathe.every` (s between breaths) | As many a dive cycle as fit that far apart, one at least; those that would meet a pass or sound-out are skipped |
 | Longer or shorter spells up in the water | `DIVE_CYCLE`, and the share in `sampleDive` (.8 − .15 × crowding) | Every animal stays in sight through a pass whatever the share |
@@ -1096,11 +1195,16 @@ triangles (27–29 and 84–88k, against 29 and 92k at that frame), every one of
 quality governor off, three runs alternating with wave 1's merge and the branch before the review's fixes; built before the
 cast's spacing was settled, which draws the same) Home's frames take a
 mean of 65.4–70.8 ms against 55.8–57.9 (wave 1) and 65.8–67.9 (before the fixes), a median of 66.6–66.9 ms against 50.4–54.9 and
-66.6–66.7: the software renderer skins every vertex on the processor, so each body costs it far more than a phone's GPU, but the
-cost is real, and nothing the review's fixes do takes it back on the full tier. What does: a pass covered by another body on
-screen rests its rig and clip (the processor's share), and on the lite tier, which emulated and weak GPUs and the quality
-governor's lower rungs use, it is not drawn while covered. Fading every pass out again would take the cost back with the cast;
-that trade is the owner's to make. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
+66.6–66.7. Taken apart part by part (island-performance.md, "Cost of the full cast"), the cost was not the bodies' skinning,
+shading or transparency but their triangles: the software renderer sets up and rasterizes each one at every sample, and a body on
+the card has over ten to a pixel. On the web each animal on the card is now drawn with 40% of its triangles (three/card-lod.ts; the
+explorer and the close-up keep them all), and a phone's browser draws the card at wave 1's 1.25 pixels a point: Home's frame is back
+to wave 1's with every animal drawn (three rounds alternating with wave 1's merge, the same load in each: a mean of 52.8 ms against
+56.3 and a median of 50.0 against 53.7, at or below wave 1's in every round; on a phone's browser 52.8 against 57.9), so on the web no
+trade between the cast and the frame is left to make. The phone app draws every animal with all its triangles; what the full cast
+costs a phone's GPU is for a /perf run on a device (island-performance.md, "Cost of the full cast", "Open"). A pass covered by
+another body on screen still rests its rig and clip (the processor's share), and on the lite tier, which emulated and weak GPUs
+and the quality governor's lower rungs use, it is not drawn while covered. The explorer, whose islands out of focus hide their deep passes, is as quick as wave 1's (a
 median of 165.5–165.6 ms against 166.0–167.2, two runs each) with as many triangles (294k against 294k). The breaths' rings share
 the leaps' two instanced draws, drawn only while one is on the water. Each body now asks the motion for its dive once a frame (it
 asked twice), and the dive it gets is made for that call, not copied again.

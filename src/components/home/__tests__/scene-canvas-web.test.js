@@ -4,6 +4,7 @@ import { create } from 'react-test-renderer';
 import { LEAD_MS } from '../three/frame-pacer';
 // (the web canvas, by its full name: jest-expo would pick scene-canvas.native.tsx)
 import { SceneCanvas, TOUCH_WEB_DPR, webDpr } from '../three/scene-canvas.tsx';
+import { CARD_TOUCH_WEB_DPR } from '../three/card-dpr';
 import { GOVERNOR_LEVELS } from '@/lib/quality-governor';
 
 const mockInvalidate = jest.fn();
@@ -106,5 +107,38 @@ test('on a touch screen (a coarse pointer: a phone browser at 2) the canvas is g
   } finally {
     Object.defineProperty(window, 'devicePixelRatio', { value: device, configurable: true });
     window.matchMedia = media;
+  }
+});
+
+test('Home’s card on a touch screen draws no sharper than the 1.25 the web drew at before, stepping down with the governor as that did; the explorer keeps 1.5, a computer screen 2', async () => {
+  const device = window.devicePixelRatio, media = window.matchMedia, was = process.env.EXPO_PUBLIC_WEB_DPR;
+  try {
+    delete process.env.EXPO_PUBLIC_WEB_DPR;
+    const rungs = GOVERNOR_LEVELS.map((level) => level.dpr);
+    expect(CARD_TOUCH_WEB_DPR).toBe(1.25);
+    // A phone browser at 2: the card at 1.25 at rest, and on each of the governor's rungs what wave 1's fixed 1.25 drew at (1.25 times its share of
+    // a phone's 2), so a phone browser that cannot keep up sheds pixels on Home too; the explorer as before.
+    expect(rungs).toEqual([2, 1.75, 1.75, 1.5, 1.25]);
+    expect(rungs.map((level) => webDpr(undefined, level, 2, true, CARD_TOUCH_WEB_DPR))).toEqual([1.25, 1.09375, 1.09375, .9375, .78125]);
+    expect(rungs.map((level) => webDpr(undefined, level, 2, true, CARD_TOUCH_WEB_DPR))).toEqual(rungs.map((level) => 1.25 * level / 2));
+    expect(rungs.map((level) => webDpr(undefined, level, 2, true))).toEqual([1.5, 1.5, 1.5, 1.5, 1.25]);
+    // A touch screen at 1 pixel a point: its own sharpness at rest, shed the same way.
+    expect(rungs.map((level) => webDpr(undefined, level, 1, true, CARD_TOUCH_WEB_DPR))).toEqual([1, .875, .875, .75, .625]);
+    // A computer's screen (a fine pointer) is not capped, whichever canvas; a pinned ratio stays pinned.
+    expect(webDpr(undefined, 2, 2, false, CARD_TOUCH_WEB_DPR)).toBe(2);
+    process.env.EXPO_PUBLIC_WEB_DPR = '1.25';
+    expect(webDpr(undefined, 2, 2, true, CARD_TOUCH_WEB_DPR)).toBe(1.25);
+    delete process.env.EXPO_PUBLIC_WEB_DPR;
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+    window.matchMedia = (query) => ({ matches: query === '(pointer: coarse)', media: query });
+    await act(async () => { root = create(<SceneCanvas touchDpr={CARD_TOUCH_WEB_DPR} />); });
+    expect(canvas().props.dpr).toBe(1.25);
+    expect(canvas().props.touchDpr).toBeUndefined();
+    await act(async () => root.update(<SceneCanvas />));
+    expect(canvas().props.dpr).toBe(TOUCH_WEB_DPR);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: device, configurable: true });
+    window.matchMedia = media;
+    if (was === undefined) delete process.env.EXPO_PUBLIC_WEB_DPR; else process.env.EXPO_PUBLIC_WEB_DPR = was;
   }
 });

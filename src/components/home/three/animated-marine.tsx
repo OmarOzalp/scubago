@@ -1,13 +1,16 @@
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AnimationMixer, Group, Mesh, SkinnedMesh, Vector3 } from 'three';
+import { AnimationMixer, Group, Mesh, Object3D, SkinnedMesh, Vector3, type Material } from 'three';
 import { OceanContext } from './ocean-context';
 import { useSceneQuality } from './scene-quality';
-import { FLOOR_BIAS, prepareUnderwater, type ReefLook } from './underwater-material';
+import { costKey, costOff } from './cost-switches';
+import { lightenForCard } from './card-lod';
+import type { OceanUniforms } from './ocean-mesh';
+import { FLOOR_BIAS, prepareUnderwater, underwaterRimGLSL, underwaterUnveilGLSL, type ReefLook } from './underwater-material';
 import { attachSwimRig, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
 import { disposeSkeletons } from './skeleton-dispose';
-import { EXPLORER_MARKS, markOnce, SceneMarksContext } from './scene-marks';
+import { EXPLORER_MARKS, markOnce, SceneMarksContext, type SceneMarks } from './scene-marks';
 import { IslandFocusContext } from './island-focus';
 import { perfReport } from '@/lib/perf-report';
 import { freezeMatrices } from './static-matrix';
@@ -55,6 +58,35 @@ const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
   garibaldi: { effort: .3 }, 'leafy-seadragon': { effort: .3 }, 'king-angelfish': { effort: .3 },
 };
 
+/** The measuring switches (cost-switches.ts) an animal's parts are built with: none, unless the web app was opened with `?cost=`. */
+const SWITCHED = (['animals', 'opaque', 'rim', 'unveil', 'grade', 'refraction', 'wave', 'skin'] as const).some(costOff);
+const GRADE_GLSL = /float toneLuma = [^;]*;\s*diffuseColor\.rgb = max\(vec3\(0\.0\), \(mix\(vec3\(toneLuma\)[^;]*;/;
+const UNVEIL_GLSL = underwaterUnveilGLSL('animalLook.x', 'diveVeil.a', 'diveVeil.rgb');
+/** Leave out what the measuring switches name from an animal in the water (`open`: an open-water one): only when one is on. */
+function switchCosts(scene: Object3D, open: boolean) {
+  if (!SWITCHED) return;
+  if (open && costOff('animals')) scene.visible = false;
+  const materials = new Set<Material>();
+  scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    if (costOff('skin') && object instanceof SkinnedMesh) Object.defineProperty(object, 'isSkinnedMesh', { value: false });
+    if (costOff('refraction')) object.onBeforeRender = Object3D.prototype.onBeforeRender;
+    for (const material of [object.material].flat() as Material[]) materials.add(material);
+  });
+  for (const material of materials) {
+    if (costOff('opaque')) material.transparent = false;
+    const compile = material.onBeforeCompile.bind(material), key = material.customProgramCacheKey.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      compile(shader, renderer);
+      if (costOff('rim')) shader.fragmentShader = shader.fragmentShader.replace(underwaterRimGLSL, '');
+      if (costOff('unveil')) shader.fragmentShader = shader.fragmentShader.replace(UNVEIL_GLSL, '');
+      if (costOff('grade')) shader.fragmentShader = shader.fragmentShader.replace(GRADE_GLSL, '');
+      if (costOff('wave')) shader.vertexShader = shader.vertexShader.replace('uOceanSurface + oceanWave(oceanWorld.xz).y - oceanWorld.y', 'uOceanSurface - oceanWorld.y');
+    };
+    material.customProgramCacheKey = () => `${key()}${costKey()}`;
+  }
+}
+
 /** How long an animal takes to emerge from the deep where it is (s), when it comes on show late (its model just loaded). */
 const EMERGE_SECONDS = 1.6;
 /** How long (s) an animal's deep passes take to start or stop hiding it as its island leaves or takes the explorer's focus (its shadow's too). */
@@ -73,6 +105,29 @@ export function* measureMarine(model: MarineModel, gltf: GLTF): Steps<void> {
   disposeSkeletons(probe);
 }
 
+/** Whether a scene draws its animals as Home's card does, with their lighter triangles (card-lod.ts): not the explorer, which zooms in. */
+export const drawsLight = (marks: SceneMarks) => marks !== EXPLORER_MARKS;
+
+/**
+ * An animal of `model` as it mounts: a clone of the parsed model (`source`, its scene) with a skeleton of its own (SkeletonUtils.clone, so
+ * several can share one parsed rig), dressed for the water it swims in (`underwater`; none in the close-up, `inspect`, which draws it as it
+ * is) and, on Home's card (`light`), drawn with the lighter triangles its model was given as it loaded, where it was (card-lod.ts: nothing
+ * is worked out here).
+ */
+export function swimmerOf(model: MarineModel, source: Object3D, { ocean, lite, inspect, light }: { ocean: OceanUniforms | null; lite: boolean; inspect: boolean; light: boolean }) {
+  const scene = clone(source), reef = reefLook(model);
+  scene.traverse((object) => {
+    if (object instanceof Mesh) { object.castShadow = false; object.receiveShadow = false; }
+    if (object instanceof SkinnedMesh) object.frustumCulled = false;
+    // Reef animals are tapped by a simple shape (TAP_SHAPES), never by testing every arm.
+    if (object instanceof Mesh && reef) object.raycast = () => {};
+  });
+  const underwater = inspect ? null : prepareUnderwater(scene, ocean ?? undefined, lite, reef, source);
+  if (underwater && light) lightenForCard(scene, source);
+  if (underwater) switchCosts(scene, !reef);
+  return { instance: scene, underwater };
+}
+
 export function AnimatedMarine({ model, gltf, lane, active, inspect = false, population = 1, motion, onPress, tapScale = 1, emerge = false }: {
   model: MarineModel; gltf: GLTF; lane: number; active: boolean; inspect?: boolean; population?: number; motion?: MarineMotion; onPress?: () => void;
   /** How much farther the camera has pulled back (the ocean's scale), so tap targets keep their size on screen. */
@@ -83,17 +138,9 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   // The island's water (absent in the close-up), so the animal tints and refracts with the same waves.
   const ocean = useContext(OceanContext), marks = useContext(SceneMarksContext), focus = useContext(IslandFocusContext);
   const lite = useSceneQuality() === 'lite';
-  // SkeletonUtils.clone gives each swimmer its own skeleton so several can share one parsed rig.
-  const { instance, underwater } = useMemo(() => {
-    const scene = clone(gltf.scene), reef = reefLook(model);
-    scene.traverse((object) => {
-      if (object instanceof Mesh) { object.castShadow = false; object.receiveShadow = false; }
-      if (object instanceof SkinnedMesh) object.frustumCulled = false;
-      // Reef animals are tapped by a simple shape (TAP_SHAPES), never by testing every arm.
-      if (object instanceof Mesh && reef) object.raycast = () => {};
-    });
-    return { instance: scene, underwater: inspect ? null : prepareUnderwater(scene, ocean ?? undefined, lite, reef, gltf.scene) };
-  }, [gltf.scene, inspect, ocean, lite, model]);
+  // Home's card (not the explorer, nor the close-up, which zoom in) draws it with its lighter triangles on the web (card-lod.ts).
+  const light = drawsLight(marks);
+  const { instance, underwater } = useMemo(() => swimmerOf(model, gltf.scene, { ocean, lite, inspect, light }), [gltf.scene, inspect, ocean, lite, model, light]);
   useEffect(() => () => underwater?.dispose(), [underwater]);
   // The clone's own skeletons (and their bone textures on the GPU) go with it.
   useEffect(() => () => disposeSkeletons(instance), [instance]);
