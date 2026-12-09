@@ -147,6 +147,10 @@ export default function ExploreScreen() {
   // (called in and still to come: the card says it is on its way until the follow begins)
   const [coming, setComing] = useState(false);
   const [guiding, setGuiding] = useState(false);
+  // Whether the view is on the animal met (following it, or waiting for it to come), as the explorer says: a finger, the wheel or a button stops a
+  // follow (the card stays), and so does the animal leaving every island.
+  const [tracking, setTracking] = useState(false);
+  useEffect(() => explorer.tracked(setTracking), [explorer]);
   if (!focused && (meeting || guiding || coming)) { setMeeting(null); setGuiding(false); setComing(false); }
   const meet = useCallback((id: string, island: string, called = false) => {
     const onShow = !!lineupsNow.current.get(island)?.shown.some((s) => s.species.id === id) || swimsInSchool(id);
@@ -176,9 +180,10 @@ export default function ExploreScreen() {
   }, [meet]));
   const featured = useMemo(() => (meeting?.keep ? { [meeting.island]: [meeting.id] } : undefined), [meeting]);
   const met = meeting ? home.residents.find((r) => r.species.id === meeting.id) : undefined;
-  // The island the label names (and the guide is for): the one in view, or, while an animal is met, its own (a follow takes the view out
-  // over its water, which may lie nearer the next island's middle than its own).
-  const metAt = meeting ? places.findIndex((place) => place.key === meeting.island) : -1;
+  // The island the label names (and the guide is for): the one in view, or, while the view is on an animal met (following it, or waiting for it),
+  // its own (a follow takes the view out over its water, which may lie nearer the next island's middle than its own). Once a finger has stopped
+  // the follow (the card stays), the island in view again.
+  const metAt = meeting && tracking ? places.findIndex((place) => place.key === meeting.island) : -1;
   const shown = places[metAt >= 0 ? metAt : over];
   // The island guide, for the island in view: who is on show, who waits, and how many are still to find.
   const found = useMemo(() => new Set(home.residents.map((r) => r.species.id)), [home.residents]);

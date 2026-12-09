@@ -596,6 +596,9 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   // This touch as a tap (one finger that has barely moved: where and when it landed), and the last tap (where, and when it lifted).
   let tap: Tap | null = null, lastTap: Tap | null = null;
   const listeners = new Set<(zoom: number) => void>(), watchers = new Set<() => void>(), islands = new Set<(island: number) => void>();
+  // Told whether the view is on an animal (following it, or waiting for one called in), as that changes (`tracked`).
+  const trackers = new Set<(on: boolean) => void>();
+  let tracking = false;
   // Where life is near a spot, if the scene says (lookForLife): what a zoom button or a double tap over dry land zooms about.
   let life: LifeNear | null = null;
   const shown: ShownWater = { x: 0, z: 0, halfX: 0, halfZ: 0 };
@@ -638,7 +641,25 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     listeners.forEach((listener) => listener(view.zoom));
   };
   const moved = () => { place(); watchers.forEach((watcher) => watcher()); };
-  const stop = () => { goal = null; vx = 0; vz = 0; holding = 0; follow = null; };
+  // (whether the view is on an animal now, told to `tracked` listeners when that changes: after anything that starts or ends a follow)
+  const tell = () => {
+    const on = follow !== null;
+    if (on === tracking) return;
+    tracking = on;
+    trackers.forEach((tracker) => tracker(on));
+  };
+  const stop = () => { goal = null; vx = 0; vz = 0; holding = 0; follow = null; tell(); };
+  /**
+   * A follow ended on its own (the card closed, or the animal gone): a view it took past where a finger may (waterLimit) eases back inside the
+   * limits, as one a finger or the wheel left there does (held still, it jumps). Whether the view is the one it opened on is left as it is.
+   */
+  const backInside = () => {
+    const past = pastLimit(frame, view);
+    if (past.x <= 0 && past.z <= 0) return;
+    const opened = untouched;
+    head(clampView(frame, view));
+    untouched = opened;
+  };
   /** The zoom that shows an animal `length` units long `FOLLOW.fill` of the screen's width, within the limits. */
   const zoomFor = (length: number) => { const range = zoomRange(frame); return clamp(FOLLOW.fill * Math.max(1, frame.width) / Math.max(.05, length), range.min, range.max); };
   // Straight to an animal (held still: no spring, no lead), its whole body in the middle.
@@ -667,7 +688,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       // (its first step is taken next, in the same frame: step)
       return;
     }
-    if (!target) { follow = null; return; }
+    if (!target) { follow = null; backInside(); return; }
     if (still) { jumpTo(target); follow = null; return; }
     const k = EXPLORER.depthStretch;
     // Sounding out (deep on a dive) or faded: the view holds where it is until it is back.
@@ -729,6 +750,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     vx = 0; vz = 0; holding = 0; follow = null;
     if (still) { view = next; goal = null; report(true); } else goal = next;
     moved();
+    tell();
   };
   // A double tap: closer in on that spot (over dry land, on the life near it), or all the way out again once as close as it goes.
   const toward = (fx: number, fy: number) => {
@@ -793,7 +815,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       still = value;
       if (still && goal) { const opened = untouched; head(goal); untouched = opened; }
       if (still) { vx = 0; vz = 0; }
-      if (still && follow && follow.waiting <= 0) { const target = follow.target(); follow = null; if (target) jumpTo(target); }
+      if (still && follow && follow.waiting <= 0) { const target = follow.target(); follow = null; if (target) jumpTo(target); tell(); }
     },
     /**
      * Follow an animal (`target`: where it is now, asked every frame) round its island: the view springs to it and keeps it in the middle of the
@@ -806,16 +828,24 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     follow(target: () => FollowTarget | null, wait = false) {
       settle();
       // (waiting, an eased move under way, the explorer opening from Home's card, carries on until the animal is here)
-      if (wait) follow = null; else { stop(); untouched = false; }
+      if (wait) { follow = null; tell(); } else { stop(); untouched = false; }
       const now = target();
       if (!now && !wait) return;
       if (now?.fixed && !wait) { head(clampView(frame, { x: now.x, z: now.z, zoom: Math.max(zoomFor(now.length), view.zoom) })); return; }
       if (still && now && now.seen && !wait) { jumpTo(now); return; }
       follow = { target, waiting: wait ? FOLLOW.wait : 0, x: view.x, z: view.z, zoom: view.zoom, vx: 0, vz: 0, vzoom: 0, gx: 0, gz: 0, gvx: 0, gvz: 0, fresh: true, lx: 0, ly: 0, told: false };
       moved();
+      tell();
     },
-    /** Stop following (the animal's card closed). */
-    unfollow() { follow = null; },
+    /**
+     * Stop following (the animal's card closed): a view the follow took past the limits (or a jump to the animal, held still) eases back inside
+     * them. (Nothing else leaves the view there once the fingers have lifted: a drag, a pinch or the wheel ease back on their own.)
+     */
+    unfollow() {
+      follow = null;
+      tell();
+      backInside();
+    },
     /** Whether an animal is followed now (not waiting for one to come): the camera draws at the touch rate meanwhile. */
     get following() { return !!follow && follow.waiting <= 0; },
     /** Whether the view is waiting for an animal called in to come into it. */
@@ -907,6 +937,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       opensAt = island !== undefined && islandsOf(frame)[island] ? island : undefined;
       untouched = true;
       goal = null; vx = 0; vz = 0; holding = 0; follow = null; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
+      tell();
       view = opening(); asked = view.zoom;
       const at = opensAt === undefined ? undefined : islandsOf(frame)[opensAt];
       if (card && at && sized && !still && card.zoom > 0) {
@@ -930,8 +961,12 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       if (holding > 0) { holding -= t; if (holding > 0) return view; }
       // (an animal called in is waited for while an eased move or a glide goes on)
       if (follow && follow.waiting > 0) stepFollow(follow, t);
-      if (follow && follow.waiting <= 0) stepFollow(follow, t);
-      else if (goal) {
+      const followed = follow !== null && follow.waiting <= 0 ? follow : null;
+      if (followed) stepFollow(followed, t);
+      // (a follow may have ended there: the animal gone, a wait given up)
+      if (tracking && !follow) tell();
+      if (followed) return view;
+      if (goal) {
         const k = 1 - Math.exp(-EXPLORER.ease * t);
         const zoom = Math.exp(Math.log(view.zoom) + (Math.log(goal.zoom) - Math.log(view.zoom)) * k);
         view = { x: view.x + (goal.x - view.x) * k, z: view.z + (goal.z - view.z) * k, zoom };
@@ -961,6 +996,14 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     watch(watcher: () => void) {
       watchers.add(watcher);
       return () => { watchers.delete(watcher); };
+    },
+    /**
+     * Hear whether the view is on an animal (following it, or waiting for one called in: `following || awaiting`), as that changes: a follow
+     * begun, a finger, the wheel or a button stopping it, the animal gone; returns the way to stop listening.
+     */
+    tracked(tracker: (on: boolean) => void) {
+      trackers.add(tracker);
+      return () => { trackers.delete(tracker); };
     },
     /** Hear which island the view is over (its index; -1 between two), as that changes; returns the way to stop listening. */
     near(listener: (island: number) => void) {

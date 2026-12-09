@@ -389,6 +389,34 @@ test('opened to follow an animal (Home’s meet card: ?follow=), it is called in
   expect(scene().featured).toBeUndefined();
 });
 
+test('the label names the met animal’s island while the view is on it (followed, or awaited); once a finger stops the follow, the island in view again, the card staying', async () => {
+  twoIslands();
+  await open();
+  const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
+  const explorer = scene().explorer.camera.props.explorer;
+  const label = () => once(buttonsLabelled((l) => l.endsWith('Choose an island')))[0].props.accessibilityLabel;
+  expect(label()).toBe('Home. Choose an island');
+  const anyone = answerFor();
+  // The sea otter met at the Kelp Forest (the view still over Home's island as the follow begins).
+  await act(async () => scene().onMeet('sea-otter', 'kelp-forest'));
+  expect(explorer.following).toBe(true);
+  expect(label()).toBe('Kelp Forest. Choose an island');
+  // A finger lands: the follow stops, the card stays, and the label names the island in view.
+  await act(async () => explorer.touch([{ id: 1, x: 0, y: 0 }], 0));
+  expect(explorer.following).toBe(false);
+  expect(root.root.findAllByProps({ testID: 'meet-card' }).length).toBeGreaterThan(0);
+  expect(label()).toBe('Home. Choose an island');
+  await act(async () => explorer.touch([], 100));
+  // Met again, then gone from every island: the follow ends on its own, and within a moment the label is the island in view's again.
+  await act(async () => scene().onMeet('sea-otter', 'kelp-forest'));
+  expect(label()).toBe('Kelp Forest. Choose an island');
+  anyone();
+  await act(async () => { explorer.step(1 / 60); });
+  expect(explorer.following).toBe(false);
+  expect(label()).toBe('Home. Choose an island');
+});
+
 test('?follow= is taken once, by the open it came with: back from a page opened over the explorer, a closed card stays closed and another animal met is not replaced', async () => {
   demoSightings();
   mockParams = { island: 'coral-reef', follow: 'reef-manta' };

@@ -869,6 +869,50 @@ test('followed to the edge of its water, past where a finger may take the view: 
   expect(explorer.moving).toBe(true);
 });
 
+test('a follow that ends on its own past where a finger may take the view (the card closed, or the animal gone) eases back inside the limits, never jumping', () => {
+  const end = (how: 'unfollow' | 'gone') => {
+    const explorer = opened(PHONE), animal = lapping(3.2, .4, 2);
+    const target: FollowTarget = { ...animal.target, x: 0, z: 3.4, heading: Math.PI / 2 };
+    let there = true;
+    explorer.follow(() => (there ? target : null));
+    for (let i = 0; i < 600; i++) explorer.step(1 / 60);
+    const zoom = explorer.view.zoom, limit = panLimit(PHONE, zoom);
+    expect(Math.abs(explorer.view.z - limit.cz)).toBeGreaterThan(limit.z + .1);
+    expect(explorer.opening).toBe(false);
+    if (how === 'unfollow') explorer.unfollow(); else there = false;
+    let last = explorer.step(1 / 60);
+    expect(explorer.following).toBe(false);
+    expect(explorer.moving).toBe(true);
+    for (let i = 0; i < 300; i++) {
+      const next = explorer.step(1 / 60);
+      expect(Math.abs(next.z - last.z) * zoom / k).toBeLessThan(30);
+      last = next;
+    }
+    expect(explorer.moving).toBe(false);
+    expect(clampView(PHONE, explorer.view)).toEqual(explorer.view);
+  };
+  end('unfollow');
+  end('gone');
+  // Inside the limits already: the card closing leaves the view where it is (nothing moves).
+  const explorer = opened(PHONE), resting: FollowTarget = { x: -.4, z: 0, heading: Math.PI / 2, length: 2, seen: true, arriving: false };
+  explorer.follow(() => resting);
+  for (let i = 0; i < 600; i++) explorer.step(1 / 60);
+  expect(clampView(PHONE, explorer.view)).toEqual(explorer.view);
+  const was = explorer.view;
+  explorer.unfollow();
+  expect(explorer.moving).toBe(false);
+  expect(explorer.step(1 / 60)).toEqual(was);
+  // Held still (reduced motion): straight back inside.
+  const still = opened(PHONE), target: FollowTarget = { ...lapping(3.2, .4, 2).target, x: 0, z: 3.4, heading: Math.PI / 2 };
+  still.follow(() => target);
+  for (let i = 0; i < 600; i++) still.step(1 / 60);
+  still.holdStill(true);
+  still.follow(() => target);
+  expect(clampView(PHONE, still.view)).not.toEqual(still.view);
+  still.unfollow();
+  expect(clampView(PHONE, still.view)).toEqual(still.view);
+});
+
 test('held still (reduced motion) the view jumps to the animal once, zoomed for it, with no spring and no lead; held still mid-follow, it jumps and stops', () => {
   const explorer = opened(PHONE), animal = lapping(2, .4, 2);
   // (the animal in the very middle: a follow may take the view past where a finger may, within the water, waterLimit)
@@ -888,6 +932,33 @@ test('held still (reduced motion) the view jumps to the animal once, zoomed for 
   explorer.holdStill(true);
   expect(explorer.following).toBe(false);
   expect(explorer.view).toEqual(jumped());
+});
+
+test('whoever listens hears whether the view is on an animal (followed, or awaited), as that changes: begun, stopped by a finger, the wheel or a button, the animal gone, a wait given up, the card closed', () => {
+  const explorer = opened(PHONE), animal = lapping(2), heard: boolean[] = [];
+  const leave = explorer.tracked((on) => heard.push(on));
+  let there = true;
+  explorer.follow(() => (there ? animal.target : null));
+  explorer.touch([{ id: 1, x: 0, y: 0 }], 0);
+  explorer.touch([], 50);
+  explorer.follow(() => animal.target);
+  explorer.zoomAt(1.1, 0, 0);
+  explorer.follow(() => animal.target);
+  explorer.zoomBy(EXPLORER.step);
+  explorer.follow(() => (there ? animal.target : null));
+  there = false;
+  explorer.step(1 / 60);
+  expect(heard).toEqual([true, false, true, false, true, false, true, false]);
+  explorer.follow(() => null, true);
+  for (let i = 0; i < 60 * (FOLLOW.wait + 1); i++) explorer.step(1 / 60);
+  explorer.follow(() => animal.target);
+  explorer.unfollow();
+  // (a fixed creature is eased to, never followed: nothing to hear)
+  explorer.follow(() => ({ ...animal.target, fixed: true }));
+  expect(heard).toEqual([true, false, true, false, true, false, true, false, true, false, true, false]);
+  leave();
+  explorer.follow(() => animal.target);
+  expect(heard).toHaveLength(12);
 });
 
 test('one of the reef’s small creatures (fixed: it stays at home) is not followed: the view eases to it once, zoomed in on it, and comes to rest; held still, it jumps', () => {
