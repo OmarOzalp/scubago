@@ -67,7 +67,8 @@ export function IslandGuideChip({ data, open, onPress, style }: { data: IslandGu
 export function IslandGuide({ data, onFollow, onCallIn, onFind, style }: {
   data: IslandGuideData; onFollow: (speciesId: string) => void; onCallIn: (speciesId: string) => void; onFind: (area: AreaId) => void; style?: StyleProp<ViewStyle>;
 }) {
-  return <View style={[styles.sheet, style]} testID="island-guide">
+  // (rows that scroll sideways, in a sheet that scrolls down when a short screen leaves it less room than it needs: `style`'s maxHeight)
+  return <View style={[styles.sheet, style]} testID="island-guide"><ScrollView style={styles.scroll} contentContainerStyle={styles.sheetRows} showsVerticalScrollIndicator={false}>
     {data.onShow.length > 0 && <Row title="Swimming now">
       {data.onShow.map((entry) => <Animal key={entry.species.id} entry={entry} label={`${entry.species.commonName}, swimming now. Follow it`} onPress={() => onFollow(entry.species.id)} />)}
     </Row>}
@@ -77,7 +78,7 @@ export function IslandGuide({ data, onFollow, onCallIn, onFind, style }: {
     {data.onReef.length > 0 && <Row title="On the reef">
       {data.onReef.map((entry) => <Animal key={entry.species.id} entry={entry} label={`${entry.species.commonName}, on the reef. Zoom in on it`} onPress={() => onFollow(entry.species.id)} />)}
     </Row>}
-    {data.areas.length > 0 && <Row title="Still to find" wrap>
+    {data.areas.length > 0 && <Row title="Still to find">
       {data.areas.map((area) => <Pressable key={area.id} accessibilityRole="link" accessibilityLabel={`${area.toFind} still to find in the ${area.name}. Open them in the field guide`}
         onPress={() => onFind(area.id)} hitSlop={2} style={({ pressed }) => [styles.find, { opacity: pressed ? .7 : 1 }]}>
         <View style={[styles.dot, { backgroundColor: area.color }]} />
@@ -86,15 +87,14 @@ export function IslandGuide({ data, onFollow, onCallIn, onFind, style }: {
         <Icon name="chevronRight" size={14} color={OnWater.inkSoft} weight="bold" />
       </Pressable>)}
     </Row>}
-  </View>;
+  </ScrollView></View>;
 }
 
-/** One row of the guide: a quiet label, and its animals in a line that scrolls sideways (or, `wrap`, its links wrapping onto a second line). */
-function Row({ title, wrap = false, children }: { title: string; wrap?: boolean; children: ReactNode }) {
+/** One row of the guide: a quiet label, and its animals (or areas) in a line that scrolls sideways. */
+function Row({ title, children }: { title: string; children: ReactNode }) {
   return <View style={styles.row}>
     <Text style={styles.rowTitle} accessibilityRole="header">{title}</Text>
-    {wrap ? <View style={[styles.animals, styles.wrap]}>{children}</View>
-      : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.animals}>{children}</ScrollView>}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.animals}>{children}</ScrollView>
   </View>;
 }
 
@@ -117,10 +117,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill, backgroundColor: OnWater.panel, boxShadow: Elevation.light.card,
   },
   chipText: { ...TypeScale.footnoteStrong, color: OnWater.ink },
-  sheet: {
-    gap: Space.s3, paddingVertical: Space.s3, borderRadius: Radius.lg, ...continuous,
-    backgroundColor: OnWater.panel, boxShadow: Elevation.light.raised,
-  },
+  sheet: { borderRadius: Radius.lg, ...continuous, backgroundColor: OnWater.panel, boxShadow: Elevation.light.raised, overflow: 'hidden' },
+  scroll: { flexGrow: 0 },
+  sheetRows: { gap: Space.s3, paddingVertical: Space.s3 },
   row: { gap: Space.s2 },
   rowTitle: { ...TypeScale.footnoteStrong, color: OnWater.inkSoft, paddingHorizontal: Space.s4 },
   animals: { gap: Space.s2, paddingHorizontal: Space.s4 },
@@ -128,11 +127,10 @@ const styles = StyleSheet.create({
   tile: { width: TILE, height: Size.hit + Space.s1, borderRadius: Radius.sm, ...continuous, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   // (two lines kept, so a row's pictures line up whatever their names)
   animalName: { ...TypeScale.footnote, color: OnWater.ink, minHeight: 2 * TypeScale.footnote.lineHeight },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Space.s1 },
   // An area still to find: its dot, its name and how many, a link (44 tall, a soft pill on the panel).
   find: {
     flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: Size.hit, paddingLeft: Space.s3, paddingRight: Space.s2,
-    borderRadius: Radius.pill, backgroundColor: Colors.light.lagoonSoft, maxWidth: '100%',
+    borderRadius: Radius.pill, backgroundColor: Colors.light.lagoonSoft,
   },
   dot: { width: Space.s2, height: Space.s2, borderRadius: Radius.pill },
   findText: { ...TypeScale.footnoteStrong, color: OnWater.ink, flexShrink: 1 },

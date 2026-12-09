@@ -189,6 +189,11 @@ export default function ExploreScreen() {
   const found = useMemo(() => new Set(home.residents.map((r) => r.species.id)), [home.residents]);
   const guide = shown && isIsland(shown.key) ? guideFor(shown.key, shown.residents, lineups.get(shown.key), found) : null;
   const [cardHeight, setCardHeight] = useState(0);
+  // The zoom buttons sit at the bottom right, lifted over the card while it is up; the guide's sheet, under its chip, ends above them (it
+  // scrolls when a short screen leaves it less room than it needs).
+  const controlsBottom = insets.bottom + Space.s5 + (met ? cardHeight + Space.s1 : 0);
+  const guideTop = insets.top + Space.s3 + Size.hit + Space.s1;
+  const sheetRoom = Math.max(160, size.height - guideTop - Size.hit - Space.s1 - (controlsBottom + 3 * Size.hit + 2 * Space.s3) - Space.s3);
 
   const gesture = useMemo(() => {
     const fromMiddle = (x: number, y: number) => [x - explorer.frame.width / 2, y - explorer.frame.height / 2] as const;
@@ -269,9 +274,9 @@ export default function ExploreScreen() {
       <View style={styles.spacer} />
     </View>
     {/* The island guide: one line under the island's name, opening who lives there. */}
-    {guide && guide.here > 0 && !choosing && <View style={[styles.guide, { top: insets.top + Space.s3 + Size.hit + Space.s1 }]} pointerEvents="box-none">
+    {guide && guide.here > 0 && !choosing && <View style={[styles.guide, { top: guideTop }]} pointerEvents="box-none">
       <IslandGuideChip data={guide} open={guiding} onPress={() => setGuiding((value) => !value)} />
-      {guiding && <IslandGuide data={guide} style={styles.guideSheet}
+      {guiding && <IslandGuide data={guide} style={[styles.guideSheet, { maxHeight: sheetRoom }]}
         onFollow={(id) => meet(id, guide.island)} onCallIn={(id) => meet(id, guide.island, true)}
         onFind={(area) => { setGuiding(false); router.push(`/rewards/collections/area-${area}`); }} />}
     </View>}
@@ -298,7 +303,7 @@ export default function ExploreScreen() {
         onInspect={marineModelFor(met.species) ? () => router.push({ pathname: '/inspect', params: { species: met.species.id } }) : undefined} />
     </View>}
     {/* (lifted over the card while it is up) */}
-    <View style={[styles.controls, { paddingBottom: insets.bottom + Space.s5 + (met ? cardHeight + Space.s1 : 0), paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
+    <View style={[styles.controls, { paddingBottom: controlsBottom, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
       {button('plus', 'Zoom in', () => explorer.zoomBy(EXPLORER.step))}
       {button('minus', 'Zoom out', () => explorer.zoomBy(1 / EXPLORER.step))}
       {button('locate', 'Show the whole ocean', () => explorer.showAll())}

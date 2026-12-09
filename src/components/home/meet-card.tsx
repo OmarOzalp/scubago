@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.s3, borderRadius: Radius.md, ...continuous,
   },
   buttonLabel: { ...TypeScale.button, flexShrink: 1 },
-  plain: { flex: 0, paddingHorizontal: Space.s2 },
+  plain: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: Space.s2 },
   // The compact card (Home's): a smaller drawing, and the two rows closer.
   compactCard: { gap: Space.s2, padding: Space.s2, paddingLeft: Space.s3 },
   compactTile: { width: COMPACT_ART_WIDTH + Space.s2, height: Size.hit },
