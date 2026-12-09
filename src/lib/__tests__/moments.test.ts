@@ -65,7 +65,8 @@ describe('the director', () => {
     expect(run(scene(60), 300, 1 / 60)).toEqual(sixty);
   });
 
-  it.each([60, 30, 20])('at %i steps a second: one at a time, 25 to 45 s apart, of every kind', (cadence) => {
+  const kinds = new Set<MomentKind>();
+  it.each([60, 30, 20])('at %i steps a second: one at a time, 25 to 45 s apart, more than one kind', (cadence) => {
     const played = cadence === 60 ? sixty : run(scene(cadence), 300, 1 / 60);
     expect(played.length).toBeGreaterThanOrEqual(6);
     let inRange = 0;
@@ -80,7 +81,13 @@ describe('the director', () => {
     }
     expect(inRange / (played.length - 1)).toBeGreaterThanOrEqual(.8);
     expect(played[0].at).toBeGreaterThanOrEqual(MOMENTS.first[0]);
-    expect(new Set(played.map((p) => p.kind))).toEqual(new Set(['patrol', 'circle', 'turnabout']));
+    // (the kinds come round: never one kind alone over five minutes; and every kind over the three runs, below)
+    expect(new Set(played.map((p) => p.kind)).size).toBeGreaterThanOrEqual(2);
+    for (const p of played) kinds.add(p.kind);
+  });
+
+  it('plays every kind (a circle needs open water no one will swim into: in this cast, one or two in the three runs above)', () => {
+    expect(kinds).toEqual(new Set(['patrol', 'circle', 'turnabout']));
   });
 
   it('plays none without them (`moments: false`), and none while the scene is still (Reduced Motion: it is not stepped)', () => {

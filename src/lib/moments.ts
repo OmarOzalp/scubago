@@ -60,10 +60,11 @@ export const CIRCLES: Partial<Record<MarineModel, { seconds: number; pace: numbe
 };
 /**
  * How quickly (1/s) a circle's turn eases in, and how sharply it eases out as the last of the circle comes round; how many points round it
- * are looked at, how far inside its water each must be (units), and how far past its clear view's edge the far side of the circle may
- * swing (CLEAR_VIEW: the biggest bodies' lanes run along its edge, so a circle on the open side bulges a little past it, for a few seconds).
+ * are looked at, how far inside its water each must be (units), how far past its clear view's edge the far side of the circle may
+ * swing (CLEAR_VIEW: the biggest bodies' lanes run along its edge, so a circle on the open side bulges a little past it, for a few
+ * seconds), and in how many steps over the circle's time where the others will be is looked at (`ahead`: now, and each step on).
  */
-export const CIRCLE = { ease: 2.4, out: 1.6, looks: 12, room: .05, over: .05 };
+export const CIRCLE = { ease: 2.4, out: 1.6, looks: 12, room: .05, over: .05, ahead: 4 };
 
 /**
  * A turnabout: only for a lone animal (a group's followers keep their places by their leader's way round) with a body `least` units
@@ -72,7 +73,9 @@ export const CIRCLE = { ease: 2.4, out: 1.6, looks: 12, room: .05, over: .05 };
  * `agility` times its own turn rate and `pace` of its speed, so it swings round in view rather than out into the haze. It plays only where
  * nobody else is within `clear` body lengths ahead of it in its new direction (across its path, its width and theirs and `space` units),
  * and that half turn has room on one side (marine-motion.ts, turnaboutSide). It is over once the half turn is and it heads within `onto`
- * rad of its new way round, `most` seconds at the longest.
+ * rad of its new way round, `most` seconds at the longest. Nor where another group going the new way round is near it round the island
+ * (marine-motion.ts's CAROUSEL.apart, as for a newcomer: the other way's stream has room for it), nor unless it goes the busier way
+ * round (more bodies going its way than the other, itself among them: the two ways' carousels never grow more uneven than they were).
  */
 export const TURNABOUT = { laps: 1, least: .4, agility: 2.5, pace: .75, clear: 2, space: .3, onto: .6, most: 20 };
 

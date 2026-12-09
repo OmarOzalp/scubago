@@ -2153,9 +2153,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /**
    * Whether a leader keeps its place in the cast round the island (SPACING): swimming about as usual, not leaping, hunting or stalled, nor
-   * wheeling a feeding circle or turning about (`direct`: a patrol keeps its place, at its own pace).
+   * turning about (`direct`: a patrol keeps its place, at its own pace, and a feeding circle holds one, all but still, that those behind
+   * it ease off from as from anyone slow ahead of them: left out, they closed in on it, and as it swam on it came out among them).
    */
-  const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0 && (!a.moment || a.moment.kind === 'patrol');
+  const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0 && a.moment?.kind !== 'turnabout';
   /** How far behind a leader its group reaches (units): its own half length, or its last follower's tail. */
   const tailOf = (a: Animal) => {
     let tail = a.base.halfLength;
@@ -2624,7 +2625,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * director (`direct`, once a step) plays the one it begins to its end, then waits for the next to be due, and from then looks for an animal
    * to play it every MOMENTS.look seconds. On Home's card unless told (`moments`): the explorer's islands, seen whole from farther off in a
    * frame of their own, keep to their ovals without them (with them, measured over its tallest frame, every kind drew the big bodies toward
-   * its top and bottom edges: 12.3% of their time there became 12.8 to 14.5%; docs/marine-navigation.md). Never while the scene is still (it
+   * its top and bottom edges: 12.3% of their time there became 12.6 to 16.1%; docs/marine-navigation.md). Never while the scene is still (it
    * is not stepped then).
    */
   const momentsOn = options.moments ?? card;
@@ -2680,11 +2681,24 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     }
     return true;
   }
+  /** (scratch, made once: where `along` puts an animal) */
+  const onward = { x: 0, z: 0 };
+  /**
+   * Where an animal will be `seconds` from now (in `onward`, as the camera shows it: z with its shift), going on round the island as it is:
+   * at the same distance from its middle, at its angular speed now. (How a carousel's animals go on, nearer than a straight line.)
+   */
+  function along(o: Animal, seconds: number) {
+    const x = o.x, z = o.z + o.shift, r2 = Math.max(x * x + z * z, 1e-6), r = Math.sqrt(r2);
+    const angle = Math.atan2(z, x) + o.speed * (x * Math.cos(o.heading) - z * Math.sin(o.heading)) / r2 * seconds;
+    onward.x = r * Math.cos(angle); onward.z = r * Math.sin(angle);
+  }
   /**
    * The side (+1 its left, -1 its right) a feeding circle fits to (CIRCLES, CIRCLE), the open side first (the circle's middle farther from
    * the shore), or 0 for neither: round the circle (CIRCLE.looks points) its body fits its water, keeps its island clearance and stays well
-   * inside its clear view and the frame; and nobody else (where each will be over the circle, going on as it is) comes within the circle and
-   * the two bodies' reach and room of its middle.
+   * inside its clear view and the frame; and nobody else (where each will be over the circle, going on round the island as it is: `along`)
+   * comes within the circle and the two bodies' reach and room of its middle. (Going on in a straight line, those coming up behind it in
+   * the carousel were often judged clear of it while they would close in on it as it all but stopped: with circles alone, a cast's knots
+   * on screen came to twice wave 3's.)
    */
   function circleSide(a: Animal, seconds: number) {
     const c = CIRCLES[a.model]!, r = c.pace * a.m.cruise * c.seconds / TAU, reach = Math.max(a.base.halfLength, a.base.halfWidth);
@@ -2701,8 +2715,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       for (const o of everyone) {
         if (!fits) break;
         if (o.group === a.group || o.present < .1) continue;
-        const room = r + reach + Math.max(o.base.halfLength, o.base.halfWidth) + a.m.personalSpace, ox = Math.sin(o.heading) * o.speed, oz = Math.cos(o.heading) * o.speed;
-        for (let k = 0; k <= 2 && fits; k++) fits = Math.hypot(o.x + ox * seconds * k / 2 - cx, o.z + o.shift + oz * seconds * k / 2 - cz) >= room;
+        const room = r + reach + Math.max(o.base.halfLength, o.base.halfWidth) + a.m.personalSpace;
+        for (let k = 0; k <= CIRCLE.ahead && fits; k++) { along(o, seconds * k / CIRCLE.ahead); fits = Math.hypot(onward.x - cx, onward.z - cz) >= room; }
       }
       if (fits) return side;
     }
@@ -2712,10 +2726,25 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * The side (+1 its left, -1 its right, as `turn`) a turnabout fits to (TURNABOUT), or 0 for neither: a full lap its way round since it last
    * turned about; its tight half turn's circle (TURNABOUT.pace of its speed, TURNABOUT.agility of its turn rate), at its far side and halfway
    * round, inside its water, its island clearance, its clear view (CIRCLE.over past its edge at most) and the frame, the side with more room
-   * first; and nobody else within TURNABOUT.clear body lengths ahead of it in its new direction.
+   * first; nobody else within TURNABOUT.clear body lengths ahead of it in its new direction; as for a newcomer to the carousel
+   * (CAROUSEL.apart), no other group going the new way round within that of it round the island; and only from the busier way round
+   * (counting bodies). (Turning about anywhere, into the other way's stream beside one of them and leaving one way crowded, it knotted
+   * the cast on screen: with turnabouts alone, twice wave 3's knots.)
    */
   function turnaboutSide(a: Animal) {
     if (a.round < TURNABOUT.laps * TAU) return 0;
+    // (only from the busier way round, counting bodies, itself in it: the two ways' carousels never grow more uneven than they were)
+    let own = 0, other = 0;
+    for (const b of animals) {
+      if (b.group.departure || b.present < .5) continue;
+      if (b.direction === a.direction) own += b.group.members.length; else other += b.group.members.length;
+    }
+    if (other > own) return 0;
+    const angle = Math.atan2(a.z + a.shift, a.x);
+    for (const b of animals) {
+      if (b.group === a.group || b.direction === a.direction || b.present < .1 || b.group.departure) continue;
+      if (Math.abs(wrap(Math.atan2(b.z + b.shift, b.x) - angle)) < CAROUSEL.apart) return 0;
+    }
     const bx = -Math.sin(a.heading), bz = -Math.cos(a.heading), ahead = TURNABOUT.clear * 2 * a.base.halfLength;
     for (const o of everyone) {
       if (o.group === a.group || o.present < .1) continue;
