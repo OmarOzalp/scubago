@@ -20,12 +20,13 @@ jest.mock('expo-router', () => {
     router: { push: jest.fn(), replace: jest.fn() },
     usePathname: () => mockPath,
     useIsFocused: () => true,
-    // (the top bar asks whether a tab is on top, to switch tabs there rather than close back to a section)
-    useSegments: () => (mockPath === '/' || ['/map', '/logbook', '/field-guide'].includes(mockPath) ? ['(tabs)'] : [mockPath.split('/')[1]]),
     // A link is its child, given the address (as expo-router's asChild does).
     Link: ({ children, href }) => R.cloneElement(children, { href }),
   };
 });
+// (where a section link goes is src/lib/sections.ts's, tested on expo-router's own navigators in top-bar-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/lib/store', () => ({ useAppStore: (pick) => pick({ user: { id: 'u1', username: 'reefdiver' } }) }));
