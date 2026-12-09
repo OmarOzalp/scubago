@@ -3,7 +3,6 @@ import { KELP } from './kelp';
 import { createShoreField, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
 import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallowSteps, type Hull, type Stance } from './marine-bodies';
 import { followerLane, GROUP_STYLES, type GroupStyle } from './marine-groups';
-import { CIRCLE, CIRCLES, MOMENT_ORDERS, MOMENTS, PATROL, playsMoment, TURNABOUT, within, type MomentKind } from './moments';
 import { SWIM_RIGS, type SwimRigModel } from './marine-rigs';
 import { OCEAN } from './ocean';
 import { perfReport } from './perf-report';
@@ -59,12 +58,6 @@ export type MarinePose = {
    * it, so the renderer may spare its swimming strokes for now, and on the lite tier not draw it (animated-marine.tsx).
    */
   covered?: number;
-  /**
-   * The moment it is playing (moments.ts, `direct`): a patrol along the reef wall, a feeding circle, a turnabout; undefined swimming as usual.
-   * A group's followers show their leader's. Not one of the pose's numbers: not enumerable (`withMoment`), so a walk over its values sees
-   * numbers only.
-   */
-  moment?: MomentKind;
 };
 
 /**
@@ -821,13 +814,6 @@ const LANE = { least: .12, most: .88, drift: .14, edge: .88, frameEdge: .92 };
  */
 export const CLEAR_VIEW = { past: .04, cap: .06, short: .03, pull: .8, need: .35, sides: .9 };
 /**
- * Give a pose its `moment` (MarinePose.moment), kept out of its numbers: not enumerable, so whatever walks a pose's values (the tests that
- * every one is finite, a copy of its numbers) sees numbers only, while `pose.moment` reads and writes as any field does.
- */
-function withMoment(pose: MarinePose) {
-  Object.defineProperty(pose, 'moment', { value: undefined, writable: true, enumerable: false, configurable: true });
-}
-/**
  * An animal's share of the way across its range (0 its nearest, 1 its farthest) where its lane runs now. (The island's species, lanes 0, 1, 2
  * and on, are spread across their ranges by the golden ratio: the first in the middle, the next two near either end, and so on, each new one
  * between those already there.)
@@ -874,11 +860,6 @@ type Leap = {
   /** Where the run-up started: its height and vertical speed (a breath may already be rising). */
   start: { y: number; speed: number };
 };
-/**
- * A moment a leader is playing (moments.ts, `direct`): which, seconds into it, how long it lasts (a patrol; a circle and a turnabout end as
- * their turn does), the side a circle turns to (+1 its left, as `turn`) and how far round it has turned (rad).
- */
-type Showing = { kind: MomentKind; since: number; length: number; side: number; turned: number };
 /** A follower's place beside and behind its leader: across and behind (units), moving `from` one `to` another in a trade. */
 type Place = { from: readonly [number, number]; to: readonly [number, number]; since: number; dip: number };
 /** Animals that swim together: the leader first (a lone animal is a group of one). */
@@ -991,11 +972,6 @@ type Animal = {
   steering: { roam: [number, number]; island: [number, number]; animals: [number, number]; frame: [number, number]; band: number; lane: number; low: number; high: number; gives: number };
   /** Only for species that hunt the tuna school, when there is one. */
   hunt: Hunt | null;
-  /**
-   * The moment it is playing (leaders only: `direct`; null swimming as usual), when it last began one (s), how far round the island it has
-   * gone its own way since it last turned about (rad: a turnabout waits for a lap), and its angle round the island as of its last step.
-   */
-  moment: Showing | null; lastMoment: number; round: number; angle: number;
 };
 
 /** A group's leader steers for all of it: its footprint and island clearance widen to take in its followers' places. */
@@ -1104,8 +1080,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   frameZ?: number;
   view?: (y: number) => ShownView;
   focus?: number;
-  /** Moments (moments.ts): one animal at a time now and then plays one. Off unless asked for (`direct`: what is left before Home's card plays them). */
-  moments?: boolean;
 } = {}) {
   /** The simulation's step (s), and the tuna school's: it steps every other step (interpolated like the animals): smooth for small fish, half the cost. */
   let STEP = 1 / (options.cadence ?? MOTION_CADENCE), SCHOOL_STEP = STEP * 2;
@@ -1469,9 +1443,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         ? { phase: 'normal' as HuntPhase, since: 0, encounters: 0, attack: false, charges: 0, away: true, rested: 0, aimX: 0, aimZ: 0, committed: false, line: 0, waiting: '' }
         : null,
       index: 0, place: null, slotX: x, slotZ: z, delay: 0, cycle: NaN, leapt: NaN, waiting: -Infinity, breath: 0, ringed: false, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
-      moment: null, lastMoment: -Infinity, round: TAU * TURNABOUT.laps, angle: NaN,
     };
-    withMoment(animal.pose);
     // It starts where the water puts it, not at a height of its own.
     animal.y = animal.level = animal.previous.y = animal.pose.y = swimHeight(animal, Math.sin(member.lane * 1.7) * m.bob, true);
     animal.shift = apparentShift(animal.y);
@@ -1503,9 +1475,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         hunt: null,
         index, place: { from: style.places[index - 1], to: style.places[index - 1], since: Infinity, dip: 0 }, slotX: x, slotZ: z,
         delay: index * DIVE_STAGGER, cycle: NaN, leapt: NaN, waiting: -Infinity, breath: 0, ringed: false, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
-        moment: null, lastMoment: -Infinity, round: 0, angle: NaN,
       };
-      withMoment(follower.pose);
       follower.y = follower.level = follower.previous.y = follower.pose.y = swimHeight(follower, style.depthSpread * (index % 2 ? -1 : 1), true);
       follower.shift = apparentShift(follower.y);
       Object.assign(follower, own(follower, water));
@@ -1847,8 +1817,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function considerLeap(a: Animal) {
     const c = a.m.breach;
-    // (never while its group plays a moment: `direct`)
-    if (!c || !a.m.breathe || !settled(a) || a.group.members[0].moment) return;
+    if (!c || !a.m.breathe || !settled(a)) return;
     const cycle = breathCycle(a), g = a.group;
     if (cycle.index !== a.cycle) {
       a.cycle = cycle.index;
@@ -1964,12 +1933,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /**
    * Where it is in a pause (Movement.pause): how far it has slowed (0..1), how hard it is dashing
    * (0..1), and which way a display rolls it. Only while its group swims as usual, up in the water:
-   * not arriving, hunting, playing a moment (`direct`: one that comes round meanwhile is skipped) or on a dive. A group pauses on its leader's clock.
+   * not arriving, hunting or on a dive. A group pauses on its leader's clock.
    */
   const NO_PAUSE = { slow: 0, dash: 0, side: 1 };
   function pausing(a: Animal) {
     const p = a.base.pause, head = a.group.members[0];
-    if (!p || !settled(head) || (head.hunt && head.hunt.phase !== 'normal') || head.leap || head.moment) return NO_PAUSE;
+    if (!p || !settled(head) || (head.hunt && head.hunt.phase !== 'normal') || head.leap) return NO_PAUSE;
     const at = time + head.lane * 5.3, index = Math.floor(at / p.every), into = at - index * p.every;
     const up = 1 - clamp(diveOf(head, time).depth * 4, 0, 1);
     return {
@@ -2014,9 +1983,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const level = smoothstep(0, LEVEL_ROOM, a.hi - a.lo);
     // It leans into the turn it is easing into about a second ahead (its turn eases toward what it wants: see advance()), and a fish or a
     // shark turning at all leans enough to read (BANK.floor, its bankMax at most).
-    // (wheeling a feeding circle, `direct`, it leans into the circle's own turn, quicker than any it steers for)
-    const wants = clamp(a.want * m.turnEase, -m.turnRate, m.turnRate);
-    const ahead = a.moment?.kind === 'circle' ? a.turn : wants + (a.turn - wants) * Math.exp(-3.2 * m.turnEase * BANK.lead);
+    const wants = clamp(a.want * m.turnEase, -m.turnRate, m.turnRate), ahead = wants + (a.turn - wants) * Math.exp(-3.2 * m.turnEase * BANK.lead);
     let lean = -ahead * m.bank;
     if (a.finned) {
       // (a slow turner's turns are slower: its floor comes at a share of its top turn rate)
@@ -2151,12 +2118,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     }
     return lift;
   }
-  /**
-   * Whether a leader keeps its place in the cast round the island (SPACING): swimming about as usual, not leaping, hunting or stalled, nor
-   * turning about (`direct`: a patrol keeps its place, at its own pace, and a feeding circle holds one, all but still, that those behind
-   * it ease off from as from anyone slow ahead of them: left out, they closed in on it, and as it swam on it came out among them).
-   */
-  const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0 && a.moment?.kind !== 'turnabout';
+  /** Whether a leader keeps its place in the cast round the island (SPACING): swimming about as usual, not leaping, hunting or stalled. */
+  const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0;
   /** How far behind a leader its group reaches (units): its own half length, or its last follower's tail. */
   const tailOf = (a: Animal) => {
     let tail = a.base.halfLength;
@@ -2210,17 +2173,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const limit = Math.max(LANE.edge, oval + (high + spread - shore.distance) * toOval), gives = smoothstep(LANE.edge, LANE.edge + .1, limit);
       // Its lane: its share of its species' range offshore (see LANE), squeezed into the water there is.
       const near = Math.min(high, Math.max(low, m.islandClearance + m.roam[0])), far = Math.min(high, m.islandClearance + m.roam[1] + ocean.roam);
-      // (on a patrol, `direct`, its lane eases in to the inside of its range: the nearest it may be, a little out from it)
-      const usual = near + laneShare(m, a.lane, time) * Math.max(0, far - near), inside = Math.min(high, low + PATROL.off);
       return {
         x, z, hx, hz, vx: hx * a.speed, vz: hz * a.speed, a: m.halfLength, b: m.halfWidth, space: m.personalSpace, speed: a.speed,
-        // How much of the room-making it leaves to others: bigger and less nimble animals move less. (On a patrol, `direct`, it holds its line
-        // along the reef wall and leaves all of it to the others: PATROL.heft.)
-        heft: m.halfLength * m.halfWidth / m.turnRate * (1 + PATROL.heft * patrolling(a)),
+        // How much of the room-making it leaves to others: bigger and less nimble animals move less.
+        heft: m.halfLength * m.halfWidth / m.turnRate,
         // (passing another, it may swing out as far as it went before the clear view: `wide`)
         shore, low, high, wide: Math.max(high, inFrame), clear, gives, limit, oval, toOval, spread, depth: m.depth, presence: a.present,
         // Its lane (where it would like to be offshore right now), and its position and angular speed around the island.
-        band: usual + (inside - usual) * patrolling(a),
+        band: near + laneShare(m, a.lane, time) * Math.max(0, far - near),
         angle: Math.atan2(z, x), spin: a.speed * (x * hz - z * hx) / r2, radius: Math.sqrt(r2),
       };
     });
@@ -2253,9 +2213,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
      * keeps that until the encounter is over. (A close call outside an encounter, `quick`, takes the side by where they are heading alone.)
      */
     const side = (i: number, j: number, quick = false) => {
-      // (one on a patrol, `direct`, keeps the inside, along the reef wall: the other passes outside it)
-      if (animals[i].moment?.kind === 'patrol') return -1;
-      if (animals[j].moment?.kind === 'patrol') return 1;
       const key = pairKey(i, j), [first, second] = animals[i].lane < animals[j].lane ? [i, j] : [j, i];
       let kept = encounters.get(key);
       if (kept === undefined) {
@@ -2402,12 +2359,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // (and out to sea as hard as it can while the bottom lifts it more than its back may stand out of the water: RIDING_OUT)
       // (an open-water animal, that is: a bottom-dweller lives on the bottom and a reef fish in the shallows wherever they are)
       const riding = a.stance.kind === 'open' ? smoothstep(0, RIDING_OUT, a.lo - a.hi - POKE * hullTop(a.hull, a.pitch, a.bank + a.spin)) : 0;
-      // (on a patrol, `direct`, it swings in to its line along the reef wall and holds it more firmly: PATROL.hold, PATROL.swing)
-      const patrol = patrolling(a), radial = clamp((target - here.distance) * (1.1 + PATROL.hold * patrol) + riding * 1.3, -.7 - PATROL.swing * patrol, .6);
+      const radial = clamp((target - here.distance) * 1.1 + riding * 1.3, -.7, .6);
       let rx = tx + radial * here.nx, rz = tz + radial * here.nz;
-      // (none of its meander on a patrol: a straight run along the wall)
-      if (m.weave && patrol < 1) {
-        const w = m.weave * (1 - patrol) * Math.sin(time * TAU / (m.weavePeriod ?? 10) + a.lane * 2.3), c = Math.cos(w), sw = Math.sin(w);
+      if (m.weave) {
+        const w = m.weave * Math.sin(time * TAU / (m.weavePeriod ?? 10) + a.lane * 2.3), c = Math.cos(w), sw = Math.sin(w);
         [rx, rz] = [rx * c + rz * sw, -rx * sw + rz * c];
       }
       // Arriving: straight in from the edge of the view toward its place offshore; then it joins the others.
@@ -2549,8 +2504,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       let change = wx * wx + wz * wz > 1e-8 ? wrap(Math.atan2(wx, wz) - a.heading) : 0;
       // Lining up for a leap: the heading it was judged along (the leap checks its room again before it commits).
       if (a.leap?.stage === 'build') change = wrap(a.leap.heading - a.heading);
-      // Wheeling a feeding circle (`direct`), it turns the circle's own way (advance), not where it would steer.
-      if (a.moment?.kind === 'circle') change = 0;
       if (!a.halfTurn && Math.abs(change) > 2.6) a.halfTurn = halfTurnSide(a);
       // Midway, if its turning circle now runs into the island or the frame and the other side is clear, switch.
       if (a.halfTurn && turnRoom(a, a.halfTurn) < -.3 && turnRoom(a, -a.halfTurn) > turnRoom(a, a.halfTurn) + .5) a.halfTurn = -a.halfTurn;
@@ -2580,9 +2533,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     a.travel += (Math.sqrt(vx * vx + vz * vz) - a.travel) * ease(TRAVEL_EASE, STEP);
     a.thrust = clamp((a.target - a.speed) / a.base.cruise, -1, 2); a.intent = clamp(a.want, -.8, .8);
     if (!lead) return;
-    // (only swimming about as usual: not on its way in or out of the scene, leaping, after the school, or playing a moment: a feeding circle
-    // comes back round to where it began)
-    const usual = settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && !a.moment;
+    // (only swimming about as usual: not on its way in or out of the scene, leaping, or after the school)
+    const usual = settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal');
     let stalled = usual && a.swum > STALL.pace * a.base.cruise && a.vx * a.vx + a.vz * a.vz < STALL.ratio * STALL.ratio * a.swum * a.swum;
     a.path += a.speed * STEP;
     if (time - a.anchorAt >= STALL.long) {
@@ -2612,284 +2564,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const g = a.group, head = g.members[0];
     for (const o of g.members) o.direction = -o.direction;
     head.halfTurn = halfTurnSide(head);
-    // (a turnabout moment waits for a full lap the new way round: `direct`)
-    head.round = 0;
     // (its smoothed velocity starts over: it is a new way round, and not stalled)
     for (const o of g.members) { o.vx = Math.sin(o.heading) * o.speed; o.vz = Math.cos(o.heading) * o.speed; o.swum = o.speed; }
-  }
-
-  /**
-   * Moments (moments.ts): one animal at a time on the island now and then plays something readable at a glance (a patrol along the reef
-   * wall, a feeding circle, a turnabout), on the simulation's own clock: the first MOMENTS.first seconds in, each next MOMENTS.gap after the
-   * last began, where in each range by `variation` (never Math.random: the same seed replays the same moments, at any frame rate). The
-   * director (`direct`, once a step) plays the one it begins to its end, then waits for the next to be due, and from then looks for an animal
-   * to play it every MOMENTS.look seconds. Only when asked for (`moments: true`): played on Home's card as they are, they broke what the
-   * card's cast is held to (marine-motion.test: a feeding circle turns a manta quicker than its top turn rate, and with turnabouts the
-   * carousel left a quarter of the island empty more often and an animal went back for 3 to 4 s; the cast-spacing probe's knots 4.4 to
-   * 6.0% against 2.3 to 4.5%; docs/marine-navigation.md, "Moments"), and the explorer's tallest frame drew its big bodies to its top and
-   * bottom edges (12.3% of their time there became 12.6 to 16.1%). Never while the scene is still (it is not stepped then).
-   */
-  const momentsOn = options.moments ?? false;
-  let showing: Animal | null = null, momentDue = within(MOMENTS.first, variation(seed * 977 + 3, 0)), momentLook = -1, played = 0;
-  /** How long past due the director waits for the kind it wants (MOMENTS.patience, by `variation`, a new one for each moment). */
-  let patience = within(MOMENTS.patience, variation(seed * 977 + 13, 0));
-  let lastKind: MomentKind | null = null, lastStart = -Infinity;
-  /** How many moments have played, of each kind (for the scene's report and the tests). */
-  const playedKinds: Record<MomentKind, number> = { patrol: 0, circle: 0, turnabout: 0 };
-  /** (the scene's report's rows: perf-report.ts) */
-  const MOMENT_COUNTS: Record<MomentKind, string> = { patrol: 'moments played: patrol', circle: 'moments played: circle', turnabout: 'moments played: turnabout' };
-  /** (scratch, made once: the animals that could play the next moment, and the kinds in the order they are tried) */
-  const candidates: Animal[] = [], order: MomentKind[] = [];
-  /** How far in to the inside of its range a patrol has eased its lane, and its pace off (0..1): in over PATROL.ease seconds, and out again. */
-  function patrolling(a: Animal) {
-    const M = a.moment;
-    return M?.kind === 'patrol' ? smoothstep(0, PATROL.ease, M.since) * (1 - smoothstep(M.length - PATROL.ease, M.length, M.since)) : 0;
-  }
-  /**
-   * Whether it stays in sight through the next `seconds` (its dive, now and every MOMENTS.every seconds to the end: MOMENTS.opacity or
-   * more), and for a patrol (`up`) up in the water all the while (no deeper than MOMENTS.sunk of a dive: a deep pass is drawn shifted
-   * toward the viewer, which its own steering allows for, but a patrol's pull in to the reef wall during one drew a grey reef shark over
-   * the crest, swim-depth.test).
-   */
-  function seenThrough(a: Animal, seconds: number, up: boolean) {
-    const looks = Math.ceil(seconds / MOMENTS.every);
-    for (let k = 0; k <= looks; k++) {
-      const dive = k ? diveOf(a, time + seconds * k / looks) : a.now;
-      if (dive.opacity < MOMENTS.opacity || (up && dive.depth > MOMENTS.sunk)) return false;
-    }
-    return true;
-  }
-  /** Whether all of its body is in the explorer's view (it has one: `options.view`); on the card, its clear view is what the camera shows. */
-  function inSight(a: Animal) {
-    if (!options.view) return true;
-    const v = options.view(SWIM_LEVEL + a.y), r = Math.max(a.m.halfLength, a.m.halfWidth);
-    return Math.abs(a.x - (v.cx ?? 0)) + r < v.x && a.z - r > v.top && a.z + r < v.bottom;
-  }
-  /**
-   * Whether a leader could play a moment now: swimming as usual (on the island, not leaping, after the school, stalled, turning half
-   * round, passing another in the carousel, pausing, or up for a breath), in sight (its dive's opacity MOMENTS.opacity or more) and well
-   * inside its clear view (MOMENTS.inside), all of it in the explorer's view when it has one; and with a moment its species plays.
-   */
-  function canShow(a: Animal) {
-    if (!settled(a) || a.leap || a.hunt || a.stall || a.halfTurn || a.passing >= 0 || a.breath > 0 || a.m.breathe?.float || a.now.opacity < MOMENTS.opacity) return false;
-    if (a.base.pause) { const p = pausing(a); if (p.slow > 0 || p.dash > 0) return false; }
-    return ovalEdge(a, a.x, a.z + a.shift) <= MOMENTS.inside && inSight(a) && (plays(a, 'patrol') || plays(a, 'circle') || plays(a, 'turnabout'));
-  }
-  /** A patrol's line (PATROL): how far out from the shore it runs, `off` outside the nearest its lane may be (its `low`), within its range. */
-  const patrolLine = (a: Animal) => Math.min(a.steering.high, a.steering.low + PATROL.off);
-  /**
-   * Whether a patrol fits (PATROL): it swims well out from its line now (a patrol along where it swims anyway reads as nothing), and its body
-   * fits its water along its line all the way along its run (PATROL.looks points, following the coast round its way), inside its clear view
-   * and the frame.
-   */
-  function patrolFits(a: Animal, seconds: number) {
-    const line = patrolLine(a);
-    let x = a.x, z = a.z + a.shift;
-    if (a.field.island(x, z, a.allowance).distance - line < PATROL.inward) return false;
-    const step = PATROL.pace * a.m.cruise * seconds / PATROL.looks;
-    for (let k = 1; k <= PATROL.looks; k++) {
-      const shore = a.field.island(x, z, a.allowance), d = line - shore.distance;
-      x += -shore.nz * a.direction * step + shore.nx * d; z += shore.nx * a.direction * step + shore.nz * d;
-      if (a.free(x, z) < PATROL.fits || ovalEdge(a, x, z) > 1 || frameEdge(x, z, ocean.world) > LANE.frameEdge) return false;
-    }
-    return true;
-  }
-  /** (scratch, made once: where `along` puts an animal) */
-  const onward = { x: 0, z: 0 };
-  /**
-   * Where an animal will be `seconds` from now (in `onward`, as the camera shows it: z with its shift), going on round the island as it is:
-   * at the same distance from its middle, at its angular speed now. (How a carousel's animals go on, nearer than a straight line.)
-   */
-  function along(o: Animal, seconds: number) {
-    const x = o.x, z = o.z + o.shift, r2 = Math.max(x * x + z * z, 1e-6), r = Math.sqrt(r2);
-    const angle = Math.atan2(z, x) + o.speed * (x * Math.cos(o.heading) - z * Math.sin(o.heading)) / r2 * seconds;
-    onward.x = r * Math.cos(angle); onward.z = r * Math.sin(angle);
-  }
-  /**
-   * The side (+1 its left, -1 its right) a feeding circle fits to (CIRCLES, CIRCLE), the open side first (the circle's middle farther from
-   * the shore), or 0 for neither: round the circle (CIRCLE.looks points) its body fits its water, keeps its island clearance and stays well
-   * inside its clear view and the frame; and nobody else (where each will be over the circle, going on round the island as it is: `along`)
-   * comes within the circle and the two bodies' reach and room of its middle. (Going on in a straight line, those coming up behind it in
-   * the carousel were often judged clear of it while they would close in on it as it all but stopped: with circles alone, a cast's knots
-   * on screen came to twice wave 3's.)
-   */
-  function circleSide(a: Animal, seconds: number) {
-    const c = CIRCLES[a.model]!, r = c.pace * a.m.cruise * c.seconds / TAU, reach = Math.max(a.base.halfLength, a.base.halfWidth);
-    const hx = Math.sin(a.heading), hz = Math.cos(a.heading), x = a.x, z = a.z + a.shift;
-    const open = field.shore(x + hz * r, z - hx * r) >= field.shore(x - hz * r, z + hx * r) ? 1 : -1;
-    for (const side of [open, -open]) {
-      const cx = x + hz * r * side, cz = z - hx * r * side;
-      let fits = true;
-      for (let k = 0; k < CIRCLE.looks && fits; k++) {
-        const phi = k * TAU / CIRCLE.looks, qx = cx + r * Math.cos(phi), qz = cz + r * Math.sin(phi);
-        fits = a.free(qx, qz) >= CIRCLE.room && a.field.island(qx, qz, a.allowance).distance >= a.m.islandClearance
-          && ovalEdge(a, qx, qz) <= MOMENTS.inside + CIRCLE.over && frameEdge(qx, qz, ocean.world) <= LANE.frameEdge;
-      }
-      for (const o of everyone) {
-        if (!fits) break;
-        if (o.group === a.group || o.present < .1) continue;
-        const room = r + reach + Math.max(o.base.halfLength, o.base.halfWidth) + a.m.personalSpace;
-        for (let k = 0; k <= CIRCLE.ahead && fits; k++) { along(o, seconds * k / CIRCLE.ahead); fits = Math.hypot(onward.x - cx, onward.z - cz) >= room; }
-      }
-      if (fits) return side;
-    }
-    return 0;
-  }
-  /**
-   * The side (+1 its left, -1 its right, as `turn`) a turnabout fits to (TURNABOUT), or 0 for neither: a full lap its way round since it last
-   * turned about; its tight half turn's circle (TURNABOUT.pace of its speed, TURNABOUT.agility of its turn rate), at its far side and halfway
-   * round, inside its water, its island clearance, its clear view (CIRCLE.over past its edge at most) and the frame, the side with more room
-   * first; nobody else within TURNABOUT.clear body lengths ahead of it in its new direction; as for a newcomer to the carousel
-   * (CAROUSEL.apart), no other group going the new way round within that of it round the island; and only from the busier way round
-   * (counting bodies). (Turning about anywhere, into the other way's stream beside one of them and leaving one way crowded, it knotted
-   * the cast on screen: with turnabouts alone, twice wave 3's knots.)
-   */
-  function turnaboutSide(a: Animal) {
-    if (a.round < TURNABOUT.laps * TAU) return 0;
-    // (only from the busier way round, counting bodies, itself in it: the two ways' carousels never grow more uneven than they were)
-    let own = 0, other = 0;
-    for (const b of animals) {
-      if (b.group.departure || b.present < .5) continue;
-      if (b.direction === a.direction) own += b.group.members.length; else other += b.group.members.length;
-    }
-    if (other > own) return 0;
-    const angle = Math.atan2(a.z + a.shift, a.x);
-    for (const b of animals) {
-      if (b.group === a.group || b.direction === a.direction || b.present < .1 || b.group.departure) continue;
-      if (Math.abs(wrap(Math.atan2(b.z + b.shift, b.x) - angle)) < CAROUSEL.apart) return 0;
-    }
-    const bx = -Math.sin(a.heading), bz = -Math.cos(a.heading), ahead = TURNABOUT.clear * 2 * a.base.halfLength;
-    for (const o of everyone) {
-      if (o.group === a.group || o.present < .1) continue;
-      const qx = o.x - a.x, qz = o.z + o.shift - a.z - a.shift, along = qx * bx + qz * bz, across = Math.abs(qx * bz - qz * bx), r = Math.max(o.base.halfLength, o.base.halfWidth);
-      if (along > -r && along < ahead + r && across < a.base.halfWidth + r + TURNABOUT.space) return 0;
-    }
-    // (the circle its middle swims: its clearance from the island and its clear view are its middle's, as its lane's are)
-    const hx = -bx, hz = -bz, r = TURNABOUT.pace * a.speed / (a.m.turnRate * TURNABOUT.agility);
-    let best = 0, most = -Infinity;
-    for (const side of [1, -1]) {
-      let room = Infinity;
-      for (const [along, across] of [[r, r], [0, 2 * r]]) {
-        const x = a.x + hx * along + side * hz * across, z = a.z + a.shift + hz * along - side * hx * across;
-        room = Math.min(room, a.field.island(x, z, a.allowance).distance - a.m.islandClearance, a.free(x, z) - CIRCLE.room,
-          MOMENTS.inside + CIRCLE.over - ovalEdge(a, x, z), LANE.frameEdge - frameEdge(x, z, ocean.world));
-      }
-      if (room >= 0 && room > most) { most = room; best = side; }
-    }
-    return best;
-  }
-  /** How long (s) a moment takes, as near as it can be told before it begins: a patrol's own length; a circle's and a half turn's, about. */
-  function momentLength(a: Animal, kind: MomentKind) {
-    // (a patrol: its line held for PATROL.seconds, after easing in to it and before easing out)
-    if (kind === 'patrol') return within(PATROL.seconds, variation(a.lane * 2.3 + seed * 41, played)) + 2 * PATROL.ease;
-    if (kind === 'circle') return CIRCLES[a.model]!.seconds + 2;
-    return Math.min(TURNABOUT.most, Math.PI / (a.m.turnRate * TURNABOUT.agility) + 3);
-  }
-  /**
-   * Whether a leader has room for a moment of a kind here and now, over its `length` (s): its own room check (a patrol's line along the
-   * coast, a circle's water and the others round it, a turnabout's way ahead); the side a circle turns to (0: no room).
-   */
-  function roomFor(a: Animal, kind: MomentKind, length: number) {
-    if (kind === 'patrol') return patrolFits(a, length) ? 1 : 0;
-    if (kind === 'circle') return circleSide(a, length);
-    return turnaboutSide(a);
-  }
-  /**
-   * Whether a leader plays a kind of moment (moments.ts, playsMoment: its species', and a turnabout alone), a turnabout only with a body
-   * TURNABOUT.least long or more (a small reef fish's half turn reads as nothing on the card).
-   */
-  const plays = (a: Animal, kind: MomentKind) => playsMoment(a.model, kind, a.group.members.length === 1) && (kind !== 'turnabout' || a.base.halfLength >= TURNABOUT.least);
-  /** How far a leader's body reaches from its middle (units): which of those that could play a moment is the showiest. */
-  const reachOf = (a: Animal) => Math.max(a.base.halfLength, a.base.halfWidth);
-  /** Whether a leader on the island (settled there) plays a kind of moment at all. */
-  function anyPlays(kind: MomentKind) {
-    for (const a of animals) if (settled(a) && plays(a, kind)) return true;
-    return false;
-  }
-  /** A moment begins (`direct`): its leader's, timed from now; the next one is due MOMENTS.gap after it (by `variation`). */
-  function begin(a: Animal, kind: MomentKind, length: number, side: number) {
-    a.moment = { kind, since: 0, length, side, turned: 0 };
-    a.lastMoment = lastStart = time; showing = a; lastKind = kind; played++; playedKinds[kind]++;
-    momentDue = time + within(MOMENTS.gap, variation(seed * 977 + 7, played));
-    patience = within(MOMENTS.patience, variation(seed * 977 + 13, played));
-    perfReport.count(MOMENT_COUNTS[kind]);
-    // (a turnabout: about, to the side its room check found)
-    if (kind === 'turnabout') { turnAbout(a); a.halfTurn = side; }
-  }
-  /**
-   * The next moment, if an animal can play one. The kinds in an order of their own each time (MOMENT_ORDERS, by `variation`), the kind the
-   * last one was last of all (so the island never plays one kind over and over while another could play); for each, of the animals that
-   * could play one (`canShow`) and play that kind, the one that played one longest ago first (of those, the biggest: a showpiece is the
-   * showiest animal that fits; ties by `variation`); the first that fits (in sight throughout, and its own room).
-   */
-  function startMoment() {
-    candidates.length = 0;
-    for (const a of animals) if (canShow(a)) candidates.push(a);
-    if (!candidates.length) return;
-    candidates.sort((p, q) => p.lastMoment - q.lastMoment || reachOf(q) - reachOf(p) || variation(p.lane + seed * 31, played) - variation(q.lane + seed * 31, played));
-    const pick = MOMENT_ORDERS[Math.floor(variation(seed * 53 + 11, played) * MOMENT_ORDERS.length) % MOMENT_ORDERS.length];
-    order.length = 0;
-    for (const kind of pick) if (kind !== lastKind) order.push(kind);
-    // (the kinds played least so far first, so a kind that rarely has room still comes round)
-    order.sort((p, q) => playedKinds[p] - playedKinds[q]);
-    if (lastKind) order.push(lastKind);
-    // For a while (`patience` past due, and no later than MOMENTS.until seconds after the last one began) only the first of them that a
-    // leader on the island plays at all is looked for; then any. (Its length varies, so a kind that seldom has room does not leave the
-    // island playing another at the same beat each time.)
-    const patient = time < Math.min(momentDue + patience, lastStart + MOMENTS.until);
-    let wanted: MomentKind | null = null;
-    if (patient) for (const kind of order) if (anyPlays(kind)) { wanted = kind; break; }
-    for (const kind of order) {
-      if (wanted && kind !== wanted) continue;
-      for (const a of candidates) {
-        if (!plays(a, kind)) continue;
-        const length = momentLength(a, kind);
-        if (!seenThrough(a, length, kind === 'patrol')) continue;
-        const side = roomFor(a, kind, length);
-        if (!side) continue;
-        begin(a, kind, length, side);
-        return;
-      }
-    }
-  }
-  /** Whether the moment under way is over: a patrol's time is up, a circle has come all the way round, a turnabout's half turn is done. */
-  function momentOver(a: Animal, M: Showing) {
-    if (M.kind === 'patrol') return M.since >= M.length;
-    if (M.kind === 'circle') return TAU - M.turned < .05 || M.since > CIRCLES[a.model]!.seconds + 6;
-    if (M.since > TURNABOUT.most) return true;
-    if (M.since < 1 || a.halfTurn) return false;
-    // (round onto its new way round: along the shore field's line, the way it now goes)
-    const shore = a.field.island(a.x, a.z + a.shift, a.allowance);
-    return Math.abs(wrap(a.heading - Math.atan2(-shore.nz * a.direction, shore.nx * a.direction))) < TURNABOUT.onto;
-  }
-  /** A moment ends: it swims on as usual, its stall watchdog starting over (a feeding circle comes back round to where it began). */
-  function endMoment(a: Animal) {
-    a.moment = null; showing = null;
-    a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0;
-    a.vx = Math.sin(a.heading) * a.speed; a.vz = Math.cos(a.heading) * a.speed; a.swum = a.speed;
-  }
-  /**
-   * Once a step: each leader's way round the island since it last turned about, the moment under way (one begun by `play` too, with the
-   * director off), and the next when it is due.
-   */
-  function direct() {
-    for (const a of animals) {
-      const angle = Math.atan2(a.z + a.shift, a.x);
-      if (!Number.isNaN(a.angle)) a.round += wrap(angle - a.angle) * a.direction;
-      a.angle = angle;
-    }
-    if (showing) {
-      const a = showing, M = a.moment!;
-      M.since += STEP;
-      // (over, or cut short: it leaves the island, leaps, stalls or goes after the school)
-      if (momentOver(a, M) || !settled(a) || a.leap || a.stall || (a.hunt && a.hunt.phase !== 'normal')) endMoment(a);
-      return;
-    }
-    if (!momentsOn || time < momentDue) return;
-    const look = Math.floor(time / MOMENTS.look + 1e-6);
-    if (look === momentLook) return;
-    momentLook = look;
-    startMoment();
   }
 
   /** Move every species' animal one fixed step toward its desired direction. */
@@ -2903,22 +2579,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       remember(a);
       // Turn toward the desired heading: rate-limited and damped, so turns build and settle without overshoot.
       // A charge turns a little more sharply, never like a missile. A leap holds its heading.
-      const M = a.moment;
-      if (M?.kind === 'circle') {
-        // Wheeling a feeding circle (`direct`): a full turn at the circle's own rate, eased in, and eased out as the last of it comes round.
-        const wanted = M.side * Math.min(TAU / CIRCLES[a.model]!.seconds, (TAU - M.turned) * CIRCLE.out);
-        a.turn += (wanted - a.turn) * ease(CIRCLE.ease, STEP);
-        a.heading = wrap(a.heading + a.turn * STEP);
-        M.turned += a.turn * M.side * STEP;
-      } else {
-        // (a turnabout's half turn, `direct`, is a tight one: TURNABOUT.agility)
-        const agility = hunt === 'charge' ? GREAT_WHITE_HUNT.chargeTurn : a.leap?.stage === 'build' ? LINE_UP : M?.kind === 'turnabout' && a.halfTurn ? TURNABOUT.agility : 1;
-        const turnRate = m.turnRate * agility, turnEase = m.turnEase * agility;
-        const lock = leapLock(a), wanted = clamp(a.want * turnEase, -turnRate, turnRate) * (1 - lock);
-        a.turn += (wanted - a.turn) * ease(turnEase * 3.2 + 10 * lock, STEP);
-        a.heading = wrap(a.heading + a.turn * STEP);
-        a.want -= a.turn * STEP;
-      }
+      const agility = hunt === 'charge' ? GREAT_WHITE_HUNT.chargeTurn : a.leap?.stage === 'build' ? LINE_UP : 1;
+      const turnRate = m.turnRate * agility, turnEase = m.turnEase * agility;
+      const lock = leapLock(a), wanted = clamp(a.want * turnEase, -turnRate, turnRate) * (1 - lock);
+      a.turn += (wanted - a.turn) * ease(turnEase * 3.2 + 10 * lock, STEP);
+      a.heading = wrap(a.heading + a.turn * STEP);
+      a.want -= a.turn * STEP;
       // Cruise with slow changes of pace and, for some, rare surges; ease off in tight turns and when making room.
       const surge = m.surge * Math.max(0, Math.sin(time * TAU / 23 + phase)) ** 8;
       const cruise = m.cruise * (1 + m.swing * Math.sin(time * TAU / m.swingPeriod + phase) + .08 * Math.sin(time * .071 + phase)) * (1 + surge);
@@ -2940,11 +2606,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         // Leaving: its entrance's pace, and quicker once nothing of it is seen.
         target *= (ARRIVAL_PACE[a.model] ?? 1) * (outOfView(a, a.group.departure.aspect) ? UNSEEN_PACE : 1);
       }
-      // A moment's pace (`direct`): a patrol a little below its cruise, a feeding circle slowly.
-      if (M?.kind === 'patrol') target *= 1 - (1 - PATROL.pace) * patrolling(a);
-      else if (M?.kind === 'circle') target = CIRCLES[a.model]!.pace * m.cruise;
-      // (and a turnabout's, slowed a little: TURNABOUT.pace)
-      else if (M?.kind === 'turnabout' && a.halfTurn) target *= TURNABOUT.pace;
       // A pause (Movement.pause): it slows to hang in the water, then dashes off.
       const pause = pausing(a);
       if (pause.slow > 0 || pause.dash > 0) {
@@ -3198,7 +2859,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /** Take a group off the island (the lists are made again by `roster()`), with any pass it was in. */
   function drop(g: Group) {
     const gone = new Set(g.members), lanes = new Set(g.members.map((a) => a.lane));
-    if (showing && gone.has(showing)) showing = null;
     for (const list of [animals, followers]) for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
     for (const key of [...encounters.keys()]) if (lanes.has(Math.floor(key / 4096)) || lanes.has(key % 4096)) encounters.delete(key);
   }
@@ -3266,7 +2926,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       pose.thrust = p.thrust + (a.thrust - p.thrust) * t;
       pose.intent = p.intent + (a.intent - p.intent) * t;
       pose.effort = .65 + .35 * pose.pace;
-      pose.moment = a.group.members[0].moment?.kind;
       if (a.base.pause?.sail) {
         const pause = pausing(a);
         pose.sail = pause.dash > .05 ? 0 : pause.slow > .05 ? 1 : undefined;
@@ -3425,36 +3084,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     },
     /** How many stalled animals the watchdog has freed so far: steered for deeper water (`pushes`) and turned about (`flips`). */
     unstuck() { return { pushes: unstuck.pushes, flips: unstuck.flips }; },
-    /**
-     * The moment under way on the island (moments.ts; null for none): who plays it (its leader's lane), which, seconds into it, how long it
-     * was to take (about, for a circle and a turnabout), its side (a circle's turn, +1 its left), and a patrol's line (its distance out from
-     * the shore field's coast, as `inspect`'s; NaN for the others).
-     */
-    moment(): Readonly<{ lane: number; kind: MomentKind; since: number; length: number; side: number; line: number }> | null {
-      const a = showing, M = a?.moment;
-      return a && M ? { lane: a.lane, kind: M.kind, since: M.since, length: M.length, side: M.side, line: M.kind === 'patrol' ? patrolLine(a) : NaN } : null;
-    },
-    /** How many moments have played on the island so far, in all and of each kind. */
-    moments() { return { played, ...playedKinds }; },
-    /**
-     * Whether a species' leader has room for a moment of a kind here and now (its room check alone: moments.ts; whether it is settled, in
-     * sight and plays that kind aside). For the tests of the room checks.
-     */
-    room(lane: number, kind: MomentKind) {
-      const a = byLane.get(lane);
-      return !!a && a.index === 0 && roomFor(a, kind, momentLength(a, kind)) !== 0;
-    },
-    /**
-     * Play a moment now on a species' leader (with the director off too: `moments: false`), if it plays that kind, swims on the island, no
-     * other is under way, and it has room for it (`room`): whether it began. For the tests of how each one plays.
-     */
-    play(lane: number, kind: MomentKind) {
-      const a = byLane.get(lane);
-      if (!a || a.index !== 0 || showing || !settled(a) || !plays(a, kind)) return false;
-      const length = momentLength(a, kind), side = roomFor(a, kind, length);
-      if (side) begin(a, kind, length, side);
-      return side !== 0;
-    },
     /** Turn a species' group about, to go round the island the other way in a smooth half turn (false if it isn't on the island, or leaving). */
     turnAbout(lane: number) {
       const head = byLane.get(lane);
@@ -3603,7 +3232,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         grow();
         for (const g of groups) decideSound(g);
         for (const a of everyone) look(a);
-        direct();
         steer();
         advance();
         for (const f of followers) follow(f);

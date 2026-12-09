@@ -265,8 +265,7 @@ have had their say (`travel`, smoothed over a fifth of a second), not the pace i
 it slows its stroke. A free cruiser's pace is its swimming pace to within 0.05; held against a wall of shallows across its way, an
 animal's pace is under 0.25 whenever what it covers has been under a tenth of its swimming pace for a second. Two fields for the rigs, interpolated like the rest:
 `thrust`, how hard it is speeding up or easing off toward the pace it aims for (a share of its cruise, -1 to 2), and `intent`, the
-turn it is setting itself to make (-0.8 to 0.8 rad). Both are the same at 20 and 60 fps and at 30 steps a second. And `moment`,
-the moment it is playing (`'patrol'`, `'circle'`, `'turnabout'`; see Moments), not one of its numbers: not enumerable.
+turn it is setting itself to make (-0.8 to 0.8 rad). Both are the same at 20 and 60 fps and at 30 steps a second.
 
 ## The explorer's options
 
@@ -761,117 +760,6 @@ is `DOLPHIN_BREACH` in `src/lib/breach.ts`.
 To see leaps without waiting, set `EXPO_PUBLIC_DOLPHIN_LEAPS=1` (restart Metro with
 `--clear`): every breath with room for one becomes a leap (the cooldown still holds).
 
-## Moments
-
-Now and then one animal on the island does something you can read at a glance, so the island stops reading as a conveyor
-belt and rewards watching (`src/lib/moments.ts` says what is played and when; the director is `direct` in `marine-motion.ts`).
-
-**Off unless asked for (`moments: true`), for now.** Played on Home's card as they are, the moments broke what the card's cast is
-held to, so neither the card nor the explorer plays them yet; `moments.test.ts` and the measurements below ask for them. With them on:
-
-- `marine-motion.test.ts`'s turns: a feeding circle (a full turn in 8 s) turns a manta, and a turnabout's tight half turn any
-  animal, quicker than its species' top turn rate, which every turn on the card is held to (a turnabout at the species' own rate
-  has room too seldom for moments 25 to 45 s apart: gaps of 50 to 75 s);
-- its carousel test: a quarter of the island empty while another held four or more in 13.7 to 14.8% of level 1's samples, against
-  13% at most; and its going-round test: one animal went back against its way round for 3 to 4 s, against 2 at most;
-- `swim-depth.test.ts`: after the oceanic whitetip turned about, the grey reef shark, deep on a pass, was squeezed onto the inside
-  lane meeting it head on and drawn over the reef's crest (.44 deep against .45; with moments off never, over six seeds). Giving a
-  far-side deep pass the outside lane cleared it, but drew a dolphin just past its clear view with moments off, so it is not kept;
-- the cast-spacing probe's knots on screen (below): 4.4 to 6.0% against wave 3's 2.3 to 4.5%, the turnabouts' share of it.
-
-What is left before the card plays them: a circle at the species' turn rate (a manta's takes about 21 s, a wider circle), a
-turnabout at it with a looser room check (motion-core's half turn already finds its room as it goes), and the carousel's spread kept
-with them. Each was measured below with them on.
-
-- **A patrol.** A reef shark (grey, blacktip, whitetip, Galapagos, lemon, bull, the silky), the tiger shark, the great white, the
-  hammerhead or the barracuda swings in to the reef wall and runs along it: its lane is pinned to its line (`PATROL.off`, .05 units
-  outside the nearest its lane may be) for 15 to 20 s, easing in and out over 2 s either side, at .8 of its cruise, with none of its
-  usual meander. It holds that line more firmly than it keeps its lane (`PATROL.hold`, `PATROL.swing`), keeps the inside of anyone
-  passing it and leaves them all the room-making (`PATROL.heft`). Its line is no nearer than that: any nearer, its look ahead round the
-  coast's bends holds it off the line (at .1 inside its `low`, it held within .2 of it for only 10 to 19 s of a patrol).
-- **A feeding circle.** A reef or oceanic manta, or the whale shark, slows to .4 of its cruise (the whale shark .45) and turns one
-  flat full circle, in 8 to 8.5 s (the whale shark, long and reluctant to turn, in 14), to the side with the open water, then swims
-  on the way it was going. It turns a full turn whatever it would steer for; there is no pitch loop, so its body stays level in the
-  water and its hull's place under the surface is as it always is. Its radius is its pace over its turn rate (about .17 units for a
-  reef manta): the plan's "at least 1.6 times its half length" cannot go with a slowed, 8 s circle (1.1 units at a manta's .13
-  units/s would take 53 s) nor with the water a manta keeps to, a band about .4 units wide between its island clearance and its
-  clear view. The pose shows `moment: 'circle'`, which the manta's rig reads to unfurl its cephalic lobes (swim-with-intent).
-- **A turnabout.** A lone animal (a body .4 units or more from its middle to its nose: a small reef fish's half turn reads as nothing
-  on the card) swings round in a tight half turn, at 2.5 times its turn rate and .75 of its speed (motion-core's `turnAbout`, to the
-  side its room check chose), and goes round the island the other way, for a full lap at least before it may turn about again. It is
-  the one time an animal heads back the way it came on purpose; the tests of going round leave its half turn out (see Verifying).
-
-**One at a time, on the simulation's clock.** Each island (each `createMarineMotion`) plays one moment at a time. The first is due
-10 to 20 s in and each next one 25 to 35 s after the last began, where in each range by `variation` (never `Math.random`: the same
-seed replays the same moments at any frame rate). Once one is due the director looks for an animal to play it every .5 s: for 5 to
-12 s past due (`MOMENTS.patience`, a new length for each moment, by `variation`), and no later than 40 s after the last began, only for
-the kind played least so far that an animal on the island plays (patrols and circles have room less often than turnabouts; without
-this the island played little else), then for any. With a fixed 10 s of patience and a 38 s cap, a demo island whose patrollers
-seldom had room fell back to a turnabout 37 to 39 s after the last moment every time, a beat you could set a clock by; now the
-fallback comes 30 to 40 s after it, wherever the patience ends. Each is room-checked, so one can come a little later than due. A
-candidate is a settled leader (not arriving, leaving, leaping, after the school, stalled, turning half round, passing another in the
-carousel, pausing or up for a breath), in sight (its dive's opacity .85 or more now, halfway through and at the end) and inside its
-clear view (`MOMENTS.inside`); the one that played one longest ago first and, of those, the biggest (a whale shark's or an oceanic
-whitetip's turnabout before a reef fish's, wherever both fit). A moment ends early if its
-animal leaves, leaps, stalls or goes after the school. `pose.moment` names it (a leader's and its followers'); it is kept out of the
-pose's numbers (not enumerable), so whatever walks a pose's values sees numbers only. `perfReport` counts them (`moments played:
-patrol`, and so on).
-
-**Room checks** (each like `leapFits`, against where things are and will be):
-
-| Kind | It plays only where |
-| --- | --- |
-| Patrol | it swims `PATROL.inward` (.1) or more outside its line now, its body fits the water along its line all along its run (6 points following the coast its way round, each .08 units inside its water, its clear view and the frame), and it stays up in the water all the while (no deeper than `MOMENTS.sunk` of a dive, looked at every 2 s) |
-| Circle | at 12 points round the circle (on the open side first, then the other) it keeps to its water, its island clearance, its clear view (.05 past its edge at most: the biggest bodies' lanes run along it) and the frame; and nobody else, going on round the island as they are (at their angular speed now, looked at 5 times over the circle's time), comes within the circle, the two bodies' reach and its room of its middle |
-| Turnabout | a full lap its way round since it last turned about; nobody within two body lengths ahead of it in its new direction (across its path, both widths and .3); its tight half turn's circle, at its far side and halfway round, keeps to its water, its island clearance, its clear view (.05 past its edge) and the frame; no group going the new way round within `CAROUSEL.apart` of it round the island (as for a newcomer); and it goes the busier way round, or the two ways are even (counting bodies) |
-
-**The explorer.** The explorer's islands, seen whole from farther off in a frame of their own, keep to their ovals better without
-them. Measured over the explorer's tallest frame
-(`marine-view.test.ts`'s big cast at level 1, 240 s, five seeds; `w16/w4/showpieces/sim/mview.ts`), the moments drew the big bodies
-toward its top and bottom edges: 12.3 to 12.7% of their time there without moments, 12.6 to 16.1% with them (three of five seeds past
-the test's .13; the reef cast 10.8 to 12.7% against 11.9%). Reduced Motion plays none: a still scene is not stepped.
-
-**What they did** with them on (the demo log's Home, its turns as the app makes them, 300 s; `w16/w4/showpieces/sim/moments-sim.ts`):
-
-| Scene | Played | Kinds | Started in sight, inside the clear view | Seen 70% of each or more | Start to start |
-| --- | --- | --- | --- | --- | --- |
-| Level 1, 60 steps a second | 7 | 7 turnabouts | 7 of 7 | 7 of 7 | 38.5 to 44.5 s |
-| Level 1, 30 steps a second | 7 | 7 turnabouts | 7 of 7 (the first right at its edge) | 7 of 7 | 38 to 44.5 s |
-| Level 1, 20 steps a second | 7 | 2 patrols, a circle, 4 turnabouts | 7 of 7 | 7 of 7 | 28 to 62.5 s |
-| Level 5, 60 and 20 steps a second | 8 | 3 patrols, 5 turnabouts | 8 of 8 | 8 of 8 | 32 to 40.5 s |
-| Level 5, 30 steps a second | 7 | 2 patrols, 5 turnabouts | 7 of 7 | 7 of 7 | 36.5 to 50 s |
-
-In that cast the patrollers are the grey reef shark and, later, the silky shark, and a patrol only plays up in the water
-(at level 1 the grey reef shark is often on a deep pass when it would have room); the whale shark is the only circler until it
-leaves at 236 s (the reef manta joins then), and a circle by so big a body has open water round it only now and then. Most of
-the turnabouts are the reef fish's (21 of 33 over the six runs; the rest the oceanic whitetip's and the grey reef and silky
-sharks': the biggest that fits goes first, but the sharks seldom have the room a turnabout needs). A cast of lone sharks, mantas
-and a turtle (`moments.test.ts`) plays all three kinds. The moments keep the cast's other measures where they were: no animal's
-own haze over 10% of its time in any arc; the same share of time at the frame's edge in each arc within a few points (level 1's
-near arc 40.0% against 46.2% without them, level 5's right arc 29.5% against 31.1%); about ten animals in view (9.99 to 10.06)
-and never two or fewer.
-
-**Moments and the carousel.** A moment is the one time an animal leaves its place in the carousel (CAROUSEL), so each is
-judged against it. Wave 3's cast-spacing probe (`w16/w3/csfix/sweep2.sh`: the demo lineup and the web-recorded one, 8 turn offsets,
-levels 1 and 5, 60 and 30 steps a second, 32 runs a lineup) found the first cut's moments knotting the cast on screen (knots 8.9%
-and 5.4% against wave 3's 4.5% and 2.3%): by kind, patrols not at all, a circle just after it ended (those behind it had closed in
-while it all but stopped), a turnabout everywhere after it (into the other way's stream beside one of them, leaving one way
-crowded). Hence a circle's room judged by where the others go round the island, a circler that keeps its place in the others'
-spacing, and a turnabout only into room in the other way's stream and from the busier way round (Room checks, above). With those,
-moments on (as measured before they were turned off by default), against wave 3's merge (`w16/w4/showpieces/sw/table-final2.txt`):
-
-| Lineup | Knots | Overdraw at one depth | Empty quarter (fixed) | Worst run's one-depth overlap of 2 or fewer | 4-species clumps (max) |
-| --- | --- | --- | --- | --- | --- |
-| Demo | 6.0% (4.5%) | 10.8% (12.2%) | 4.2% (5.5%) | 97.9% (98.6%) | 1.6% (.7%), max 5.1% (12.0%) |
-| Web | 4.4% (2.3%) | 3.7% (3.1%) | 7.3% (8.6%) | 97.8% (98.7%) | .1% (.1%), max 1.4% (.5%) |
-
-What is left is the turnabouts': without them the web lineup's knots are 2.3%. Over 16 seeds the carousel test's own measure held
-(one-depth overlap of 2 or fewer 99.3 to 100% of samples on average, 4-species clumps at most 2.8%), but at its own seed its
-empty-quarter bound did not (see "Off unless asked for", above). With moments off, the probe matches wave 3's runs exactly.
-
-A forced patrol held within .2 of its line for 12.2 to 21.6 s of its 19 to 24 s (32 patrols by six patrollers at level 1 and 5); a
-forced circle turned 357 to 358 degrees in 8.4 to 9.1 s for a manta and 14.3 to 14.5 s for the whale shark.
-
 ## A growing ocean
 
 As the island levels up, the ocean around it widens and the camera pulls back to
@@ -1354,8 +1242,7 @@ level.
 npx jest src/lib/__tests__/marine-motion.test.ts src/lib/__tests__/breach.test.ts \
   src/lib/__tests__/marine-groups.test.ts src/lib/__tests__/ocean-growth.test.ts \
   src/lib/__tests__/reef-life.test.ts src/lib/__tests__/marine-view.test.ts \
-  src/lib/__tests__/card-framing.test.ts src/lib/__tests__/water-cells.test.ts \
-  src/lib/__tests__/moments.test.ts
+  src/lib/__tests__/card-framing.test.ts src/lib/__tests__/water-cells.test.ts
 ```
 
 The tests cover:
@@ -1371,12 +1258,6 @@ The tests cover:
 - 20 vs 60 fps equivalence;
 - no animal swimming in place: the old stalls (the demo log's reef fish, a garibaldi at levels 1–3, a southern stingray at 5–6, a
   reef fish at 6), at 60 and 30 steps a second, never under 0.15 units in 20 s at over half their cruise;
-- the moments (`moments.test.ts`, asking for them): off unless asked for; the same ones at 20 and 60 fps and with the same seed; at 60, 30 and 20 steps a second one at a
-  time, 25 s apart at least and 50 at most (80% of gaps 45 or less), more than one kind in each run and all three over the three; none with `moments: false` or while still; the
-  pose's `moment`; the room checks turning down every cramped case (someone ahead of a turnabout, a body inside a circle either side,
-  a patrol along where the shark already swims); a patrol within .2 of its line for 12 s or more at level 1 (60 steps a second) and
-  level 5 (30); a circle of 330 to 390 degrees, within 10 s for a manta; a turnabout swimming a full lap the other way, never back
-  for more than 2 s, before it may turn again;
 - every pause ending before the next; the pose's speed being what the animal covers, and its thrust and intent the same at any
   frame rate and cadence; a grey reef shark, a great white and a whale shark leaning visibly into their turns at 60 and 30;
 - the water: only what joins the open sea, every leader starting in it on every island at every level (`water-cells.test.ts`), and
@@ -1438,6 +1319,14 @@ touching the open water's programs.
   at level 1, even its nearest lane lies past 0.93 of the frame for 58% of the way round ("The clear view"). The plan's per-species
   frame target cannot be met there without taking them over their shallows; it wants restating.
 - After a charge through the tuna school a great white may swing round in one loop before it goes on round.
+- No animal yet plays a "moment" (a shark's patrol along the reef wall, a manta's feeding circle, a turnabout). A director for them
+  was built and measured, and is not in the app: played on Home's card, a feeding circle in 8 s and a tight turnabout turn faster
+  than a species' top turn rate, a quarter of the island went empty more often than the carousel allows, an animal went back
+  against its way round for 3 to 4 s, a turned-about whitetip pushed a grey reef shark on a deep pass over the crest, the
+  stalled-swimmer guard caught the demo's reef fish, and the cast's knots on screen doubled; in the explorer the big bodies spent up
+  to 16% of their time at the frame's edges. Before they can play: a circle at the species' own turn rate (about 21 s for a
+  manta), a turnabout at it using the half turn's own room finding, and the carousel's spread kept, each held to every test above.
+  Until then a pose carries no `moment` (a manta's rig that unfurls its lobes for a feeding circle never sees one).
 
 - With six to eight large animals, the water ring (about 2.5 units wide on the
   sides) is too narrow for every pass to go side by side. Some passes overlap with
