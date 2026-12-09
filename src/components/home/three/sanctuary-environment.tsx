@@ -96,7 +96,8 @@ function IslandWorld({ habitat, level, active, growIn, reach, islands, children 
 }
 
 /**
- * Lights and backdrop for every scene; the islands and their ocean only outside the close-up.
+ * Lights and backdrop for every scene; the islands and their ocean only outside the close-up, whose stage /inspect adds itself
+ * (close-up-stage.tsx: kept out of here, as three.js is kept out of the tests that load this).
  * `islands`: every island in the ocean and what lives at each (its `content`). Unless given, the
  * habitat's island alone in the middle, with `children` living there; given, `children` go in the
  * ocean itself.

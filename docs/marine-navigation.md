@@ -1319,6 +1319,14 @@ touching the open water's programs.
   at level 1, even its nearest lane lies past 0.93 of the frame for 58% of the way round ("The clear view"). The plan's per-species
   frame target cannot be met there without taking them over their shallows; it wants restating.
 - After a charge through the tuna school a great white may swing round in one loop before it goes on round.
+- No animal yet plays a "moment" (a shark's patrol along the reef wall, a manta's feeding circle, a turnabout). A director for them
+  was built and measured, and is not in the app: played on Home's card, a feeding circle in 8 s and a tight turnabout turn faster
+  than a species' top turn rate, a quarter of the island went empty more often than the carousel allows, an animal went back
+  against its way round for 3 to 4 s, a turned-about whitetip pushed a grey reef shark on a deep pass over the crest, the
+  stalled-swimmer guard caught the demo's reef fish, and the cast's knots on screen doubled; in the explorer the big bodies spent up
+  to 16% of their time at the frame's edges. Before they can play: a circle at the species' own turn rate (about 21 s for a
+  manta), a turnabout at it using the half turn's own room finding, and the carousel's spread kept, each held to every test above.
+  Until then a pose carries no `moment` (a manta's rig that unfurls its lobes for a feeding circle never sees one).
 
 - With six to eight large animals, the water ring (about 2.5 units wide on the
   sides) is too narrow for every pass to go side by side. Some passes overlap with
