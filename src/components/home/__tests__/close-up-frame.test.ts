@@ -116,3 +116,35 @@ test("the close-up's framing turns its animal as animated-marine.tsx does, and t
   // A rig's showreel turning its close-up further than the framing allows for would carry it off the screen.
   expect(showreel ?? 0).toBeLessThanOrEqual(pose.turn);
 });
+
+test("the stage's one draw finds the sand where the camera sees the floor, and its water runs from the sunlit palette to the deep", () => {
+  // close-up-stage.tsx: the water and the sand are one pass over the whole view, each pixel finding the floor's plane through an affine map
+  // of the view (floorOfView) rather than a disc drawn in the world; the backdrop's colours are worked out once per vertex, on the screen.
+  const stage = probe(`
+import { Color, OrthographicCamera, Vector3 } from 'three';
+import { fit } from '@/components/home/three/scene-camera';
+import { backdropColour, CLOSE_UP_FLOOR, floorOfView } from '@/components/home/three/close-up-stage';
+import { CLOSE_UP } from '@/components/home/three/animal-shading';
+const camera = new OrthographicCamera(-195, 195, 325, -325, .1, 60);
+camera.position.set(0, 3.8, 9);
+fit({ camera, size: { width: 390, height: 650 }, invalidate() {} }, true, 1, { across: 5.3, tall: 4, at: [.45, .55, -.14], middle: [0, -.1], half: [.25, .5] });
+camera.updateMatrixWorld(true);
+const x = new Vector3(), z = new Vector3();
+floorOfView(camera, x, z);
+let worst = 0;
+for (const [fx, fz] of [[0, 0], [1, -.5], [-1.5, 1], [2, 2], [-2.4, -1.8]]) {
+  const p = new Vector3(fx, CLOSE_UP_FLOOR.y, fz).project(camera);
+  worst = Math.max(worst, Math.hypot(x.x * p.x + x.y * p.y + x.z - fx, z.x * p.x + z.y * p.y + z.z - fz));
+}
+// (its components are the screen's already: read as they are, not through three's colour management)
+const hex = (vx, vy) => { const c = backdropColour(vx, vy, new Color()); return '#' + [c.r, c.g, c.b].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join(''); };
+const luma = (vx, vy) => { const c = backdropColour(vx, vy, new Color()); return .2126 * c.r + .7152 * c.g + .0722 * c.b; };
+console.log('RESULT ' + JSON.stringify({ worst, foot: hex(0, -1), topLeft: hex(-1, 1), palette: [CLOSE_UP.deep, CLOSE_UP.sunlit].map((c) => c.toLowerCase()),
+  rising: [luma(0, -1), luma(0, -.5), luma(0, 0), luma(0, .5), luma(0, 1)], left: luma(-1, .9) - luma(1, .9) }));
+`);
+  expect(stage.worst).toBeLessThan(1e-6);
+  // Deep blue at the foot of the view, sunlit at the top (brightest toward the key light, to the left), lighter all the way up.
+  expect([stage.foot, stage.topLeft]).toEqual(stage.palette);
+  for (let i = 1; i < stage.rising.length; i++) expect(stage.rising[i]).toBeGreaterThan(stage.rising[i - 1]);
+  expect(stage.left).toBeGreaterThan(0);
+});

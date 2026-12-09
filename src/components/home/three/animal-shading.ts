@@ -118,7 +118,7 @@ export const ANIMAL_KEY = [-.5, .6, -.62] as const;
 export const animalKeyInView = (view: Matrix4, out: Vector3) => out.set(ANIMAL_KEY[0], ANIMAL_KEY[1], ANIMAL_KEY[2]).transformDirection(view);
 
 /**
- * The close-up's stage (/inspect: CloseUpStage in sanctuary-environment.tsx draws its water and sand; the animal's own program is the
+ * The close-up's stage (/inspect: CloseUpStage, close-up-stage.tsx, draws its water and sand in one pass; the animal's own program is the
  * close-up's, marine-animal-v2, `shadeCloseUp`). A small diorama rather than a flat backdrop:
  * - `sunlit` at the top of the view, the `water` round the animal (pale enough that a grey shark, a dark manta or an orange clownfish
  *   stands well clear of it), fading to `deep` blue at the foot of the view, where a disc of `sand` lies under the animal with its soft
