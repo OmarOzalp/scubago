@@ -1104,7 +1104,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   frameZ?: number;
   view?: (y: number) => ShownView;
   focus?: number;
-  /** Moments (moments.ts): one animal at a time now and then plays one (on Home's card unless told; the tests of how a species moves by itself leave them out). */
+  /** Moments (moments.ts): one animal at a time now and then plays one. Off unless asked for (`direct`: what is left before Home's card plays them). */
   moments?: boolean;
 } = {}) {
   /** The simulation's step (s), and the tuna school's: it steps every other step (interpolated like the animals): smooth for small fish, half the cost. */
@@ -2157,8 +2157,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * it ease off from as from anyone slow ahead of them: left out, they closed in on it, and as it swam on it came out among them).
    */
   const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0 && a.moment?.kind !== 'turnabout';
-  /** Whether a leader is on a deep pass drawn nearer the island than it swims (across the far side): `side` gives it the outside. */
-  const sunkInward = (a: Animal) => a.now.depth > MOMENTS.sunk && a.shift * a.z < 0;
   /** How far behind a leader its group reaches (units): its own half length, or its last follower's tail. */
   const tailOf = (a: Animal) => {
     let tail = a.base.halfLength;
@@ -2260,9 +2258,6 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (animals[j].moment?.kind === 'patrol') return 1;
       const key = pairKey(i, j), [first, second] = animals[i].lane < animals[j].lane ? [i, j] : [j, i];
       let kept = encounters.get(key);
-      // (one on a deep pass that is drawn nearer the island than it swims, across the far side, takes the outside from one that is not:
-      // squeezed onto the inside lane, it was drawn over the reef's crest; met head on by one turned about, `direct`, swim-depth.test)
-      if (kept === undefined && sunkInward(animals[first]) !== sunkInward(animals[second])) kept = sunkInward(animals[first]) ? 1 : -1;
       if (kept === undefined) {
         const f = snapshot[first], g = snapshot[second], heavy = f.heft >= g.heft;
         const moved = (out: number) => { const l = split(first, second, out); return heavy ? Math.abs(l.mine - f.band) : Math.abs(l.theirs - g.band); };
@@ -2628,12 +2623,13 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * wall, a feeding circle, a turnabout), on the simulation's own clock: the first MOMENTS.first seconds in, each next MOMENTS.gap after the
    * last began, where in each range by `variation` (never Math.random: the same seed replays the same moments, at any frame rate). The
    * director (`direct`, once a step) plays the one it begins to its end, then waits for the next to be due, and from then looks for an animal
-   * to play it every MOMENTS.look seconds. On Home's card unless told (`moments`): the explorer's islands, seen whole from farther off in a
-   * frame of their own, keep to their ovals without them (with them, measured over its tallest frame, every kind drew the big bodies toward
-   * its top and bottom edges: 12.3% of their time there became 12.6 to 16.1%; docs/marine-navigation.md). Never while the scene is still (it
-   * is not stepped then).
+   * to play it every MOMENTS.look seconds. Only when asked for (`moments: true`): played on Home's card as they are, they broke what the
+   * card's cast is held to (marine-motion.test: a feeding circle turns a manta quicker than its top turn rate, and with turnabouts the
+   * carousel left a quarter of the island empty more often and an animal went back for 3 to 4 s; the cast-spacing probe's knots 4.4 to
+   * 6.0% against 2.3 to 4.5%; docs/marine-navigation.md, "Moments"), and the explorer's tallest frame drew its big bodies to its top and
+   * bottom edges (12.3% of their time there became 12.6 to 16.1%). Never while the scene is still (it is not stepped then).
    */
-  const momentsOn = options.moments ?? card;
+  const momentsOn = options.moments ?? false;
   let showing: Animal | null = null, momentDue = within(MOMENTS.first, variation(seed * 977 + 3, 0)), momentLook = -1, played = 0;
   /** How long past due the director waits for the kind it wants (MOMENTS.patience, by `variation`, a new one for each moment). */
   let patience = within(MOMENTS.patience, variation(seed * 977 + 13, 0));

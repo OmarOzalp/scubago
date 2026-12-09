@@ -71,7 +71,9 @@ export const CIRCLE = { ease: 2.4, out: 1.6, looks: 12, room: .05, over: .05, ah
  * A turnabout: only for a lone animal (a group's followers keep their places by their leader's way round) with a body `least` units
  * long or more from its middle (Movement.halfLength: a small reef fish's half turn reads as nothing on the card), and only once it has gone a
  * full `laps` round the island since it last turned about (it swims at least a lap the other way first). Its half turn is a tight one, at
- * `agility` times its own turn rate and `pace` of its speed, so it swings round in view rather than out into the haze. It plays only where
+ * `agility` times its own turn rate and `pace` of its speed, so it swings round in view rather than out into the haze (quicker than the
+ * species' top turn rate, which marine-motion.test holds the card's turns to: one reason the director is off unless asked for; at its
+ * own rate the half turn has room too seldom for moments 25 to 45 s apart). It plays only where
  * nobody else is within `clear` body lengths ahead of it in its new direction (across its path, its width and theirs and `space` units),
  * and that half turn has room on one side (marine-motion.ts, turnaboutSide). It is over once the half turn is and it heads within `onto`
  * rad of its new way round, `most` seconds at the longest. Nor where another group going the new way round is near it round the island

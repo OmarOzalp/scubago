@@ -90,10 +90,13 @@ describe('the director', () => {
     expect(kinds).toEqual(new Set(['patrol', 'circle', 'turnabout']));
   });
 
-  it('plays none without them (`moments: false`), and none while the scene is still (Reduced Motion: it is not stepped)', () => {
+  it('plays none without them (`moments: false`, and unless asked for), and none while the scene is still (Reduced Motion: it is not stepped)', () => {
     const off = scene(60, false);
     expect(run(off, 120, 1 / 20)).toEqual([]);
     expect(off.moments().played).toBe(0);
+    // (off unless asked for: Home's card and the explorer as they were, docs/marine-navigation.md "Moments")
+    const plain = createMarineMotion(school(CAST), 1, { shape: 'reef', seed: .37 });
+    expect(run(plain, 120, 1 / 20)).toEqual([]);
     const still = scene(60);
     for (let i = 0; i < 2400; i++) still.step(.05, false);
     expect(still.moments().played).toBe(0);
