@@ -83,7 +83,8 @@ function LinkToSection({ href, children }: { href: Href & string; children: Reac
   const goToSection = useGoToSection();
   const onPress = (e: { preventDefault: () => void; nativeEvent?: unknown }) => {
     if (!isPlainClick(e)) return;
-    // (taken: the Link's own handler then leaves it alone)
+    // Taken. In a browser the click reaches this handler alone (react-native-web's Pressable answers it), and preventDefault keeps
+    // the browser from loading the address; on a phone, the Link's own handler then stands aside.
     e.preventDefault();
     goToSection(href);
   };

@@ -92,23 +92,36 @@ function linkIn(label) {
   return { node, key };
 }
 
-/** A click (web) or a tap (native) on the top bar's link with this label: a plain left click unless `mouse` says otherwise. */
+/**
+ * A click (web) or a tap (native) on the top bar's link with this label: a plain left click unless `mouse` says otherwise. On the
+ * web it is fired on the element the link draws (the browser's <a>), as a browser's click reaches it: through react-native-web's
+ * Pressable, whose own click handler calls the press (a Link's merged onClick on the Pressable never runs in a browser).
+ */
 async function press(label, mouse = {}) {
   const { node, key } = linkIn(label);
   const event = {
     defaultPrevented: false,
     button: 0,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
     ...mouse,
     currentTarget: { target: '' },
-    nativeEvent: { button: 0, ...mouse },
+    nativeEvent: { button: 0, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mouse },
     preventDefault() {
       this.defaultPrevented = true;
     },
     stopPropagation() {},
     persist() {},
   };
+  const host = Platform.OS === 'web' ? node.findAll((n) => typeof n.type === 'string' && typeof n.props.onClick === 'function')[0] : null;
+  if (Platform.OS === 'web') {
+    if (host?.type !== 'a' || host.props.href !== node.props.href) throw new Error(`"${label}" draws no <a href> to click at ${path()}`);
+  }
   await act(async () => {
-    node.props[key](event);
+    if (host) host.props.onClick(event);
+    else node.props[key](event);
   });
   return event;
 }
