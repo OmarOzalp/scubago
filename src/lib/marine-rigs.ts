@@ -844,7 +844,8 @@ const TAU = Math.PI * 2;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 /** Deterministic 0..1 value per integer, so every turtle's bouts vary without randomness. */
 const variation = (n: number) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
-const ease = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
+/** `current` eased toward `target` at `rate` (1/s) over `dt`; once within a millionth of it, at it (no exponential for an input at rest). */
+const ease = (current: number, target: number, rate: number, dt: number) => (Math.abs(target - current) < 1e-6 ? target : current + (target - current) * (1 - Math.exp(-rate * dt)));
 const smooth = (edge0: number, edge1: number, x: number) => { const t = clamp((x - edge0) / (edge1 - edge0), 0, 1); return t * t * (3 - 2 * t); };
 
 /** The fastest any tail, fluke or wing beats (Hz): a beat a frame pair at 30 fps' worth of room, so a quick fish never strobes. */
@@ -999,7 +1000,11 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       // (the path's curvature taken up through two eases, so the bend changes smoothly: CURVE_EASE; at once after a gap)
       const curve = clamp(drive.curvature, -1.5, 1.5);
       if (fresh) state.curveIn = state.curvature = curve;
-      else { state.curveIn = ease(state.curveIn, curve, CURVE_EASE, dt); state.curvature = ease(state.curvature, state.curveIn, CURVE_EASE, dt); }
+      else {
+        const k = 1 - Math.exp(-CURVE_EASE * dt);
+        state.curveIn += (curve - state.curveIn) * k;
+        state.curvature += (state.curveIn - state.curvature) * k;
+      }
       state.climb = ease(state.climb, clamp(drive.climb, -1, 1), 1.4, dt);
       state.air = ease(state.air, clamp(drive.air ?? 0, 0, 1), 6, dt);
       // A jet comes on fast and fades as the glide slows; settling and getting up are gentle.
