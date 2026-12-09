@@ -1,4 +1,4 @@
-import { ShaderChunk, Vector4, type Matrix4, type Vector3 } from 'three';
+import { Color, Matrix4, ShaderChunk, Vector3, Vector4 } from 'three';
 import type { MarineModel } from '@/lib/swimming';
 
 /**
@@ -20,7 +20,8 @@ import type { MarineModel } from '@/lib/swimming';
  * In the water (`shadeAnimal`'s `water`: the water's copy of an animal, and the tuna) the sheen and the rim
  * follow a key light of their own (ANIMAL_KEY), high and off to the back left, rather than the island's sun,
  * which shines from almost behind the camera, so every back has one bright edge and one dark edge and a
- * glint that slides along it rather than a dot in its middle. The close-up (no water) is lit as it always was.
+ * glint that slides along it rather than a dot in its middle. The close-up (/inspect's stage, no water: `shadeCloseUp`) is keyed by it
+ * too, with slow caustics of its own.
  *
  * Props drawn with the animals' program (the reef's rocks, coral and wreck: prepareUnderwater) have an
  * amount of 0, which leaves them exactly as they were.
@@ -116,6 +117,41 @@ export const ANIMAL_KEY = [-.5, .6, -.62] as const;
  */
 export const animalKeyInView = (view: Matrix4, out: Vector3) => out.set(ANIMAL_KEY[0], ANIMAL_KEY[1], ANIMAL_KEY[2]).transformDirection(view);
 
+/**
+ * The close-up's stage (/inspect: CloseUpStage in sanctuary-environment.tsx draws its water and sand; the animal's own program is the
+ * close-up's, marine-animal-v2, `shadeCloseUp`). A small diorama rather than a flat backdrop:
+ * - `sunlit` at the top of the view, the `water` round the animal (pale enough that a grey shark, a dark manta or an orange clownfish
+ *   stands well clear of it), fading to `deep` blue at the foot of the view, where a disc of `sand` lies under the animal with its soft
+ *   shadow, its far edge fading into the blue;
+ * - the animal lit as in the water, by ANIMAL_KEY: the sheen and the rim keyed off the camera's axis (the rim in `rimTint`, a pale tint of
+ *   the sunlit water, `rim` of the water's strength: seen from a little above, a broad back or shell catches it all over, and at full
+ *   strength it greyed a manta's black back and a turtle's olive shell), its back keeping all its light (so a manta's black back reads as
+ *   a dark, rounded form, not a cut-out);
+ * - slow caustics on what faces up, on the animal and the sand alike (`caustics`: strength, scale (1/unit) and speed of OCEAN.caustics's
+ *   pattern, slower here: the surface is far above), on the stage's own clock (`uStageTime`), still while the scene is.
+ */
+export const CLOSE_UP = {
+  sunlit: '#D3F3F1', water: '#A6DDE2', deep: '#2F6E96', sand: '#E6D8B4', rimTint: '#EEFAF8',
+  caustics: [.3, 2.4, .22] as const, rim: .5,
+};
+/**
+ * The close-up's shared uniforms, made on first use (every close-up material shares them, and the stage's sand too):
+ * - `uStageTime`, the stage's clock (s): CloseUpStage moves it on while the scene is active, so it is still under Reduced Motion;
+ * - `uStageKey`, the key light in its view space (as uOceanKey is the water's: animalKeyInView), set by CloseUpStage from its camera each
+ *   frame, and until then as /inspect's camera first looks (from (0, 3.8, 9) at (0, .2, 0));
+ * - `uStageRim`, the rim's tint (CLOSE_UP.rimTint, as linear light), and `uStageCaustics` the caustics' (CLOSE_UP.caustics: strength, scale,
+ *   speed, as the ocean's uOceanCaustics).
+ */
+let stage: { uStageTime: { value: number }; uStageKey: { value: Vector3 }; uStageRim: { value: Color }; uStageCaustics: { value: Vector4 } } | null = null;
+export function closeUpUniforms() {
+  return stage ??= {
+    uStageTime: { value: 0 },
+    uStageKey: { value: animalKeyInView(new Matrix4().lookAt(new Vector3(0, 3.8, 9), new Vector3(0, .2, 0), new Vector3(0, 1, 0)).transpose(), new Vector3()) },
+    uStageRim: { value: new Color(CLOSE_UP.rimTint) },
+    uStageCaustics: { value: new Vector4(CLOSE_UP.caustics[0], CLOSE_UP.caustics[1], CLOSE_UP.caustics[2], 1) },
+  };
+}
+
 /** How far past a body's shoulder the sun reaches (in the cosine of its angle: 0 is plain Lambert's edge), and where it is full. */
 const WRAP = .1, STEP = .75;
 
@@ -123,19 +159,21 @@ const WRAP = .1, STEP = .75;
 export const ANIMAL_PARS = 'uniform vec4 animalLook;\n';
 /** In the water only: the define the water's chunks are written for, and the key light in view space (ANIMAL_KEY, as uOceanKey: animalKeyInView). */
 const WATER_PARS = '#define ANIMAL_WATER\nuniform vec3 uOceanKey;\n#define ANIMAL_KEY uOceanKey\n';
+/** In the close-up only: its define, its key light in view space (uStageKey), its rim's tint, its clock and where each pixel is in the world. */
+const STAGE_PARS = '#define ANIMAL_STAGE\nuniform vec3 uStageKey;\n#define ANIMAL_KEY uStageKey\nuniform vec3 uStageRim;\nuniform float uStageTime;\nvarying vec3 vStageWorld;\n';
 
 /**
  * The renderer's direct light with its terminator wrapped (Lambert's and Phong's chunks share the line), weighted by the look's
  * amount so a prop keeps plain Lambert.
  */
-function wrappedLights(chunk: 'lights_lambert_pars_fragment' | 'lights_phong_pars_fragment', water: boolean) {
+function wrappedLights(chunk: 'lights_lambert_pars_fragment' | 'lights_phong_pars_fragment', keyed: boolean) {
   const plain = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
   const source = ShaderChunk[chunk];
   if (!source.includes(plain)) throw new Error(`animal-shading: ${chunk} no longer has the line it wraps`);
   const wrapped = source.replace(plain, `float dotNL = dot( geometryNormal, directLight.direction );
 	// A soft, wrapped step: the sun reaches a little past the shoulder, then the shade falls off over a short band, as a brush lays it.
 	dotNL = mix( saturate( dotNL ), smoothstep( ${(-WRAP).toFixed(2)}, ${STEP.toFixed(2)}, dotNL ), .5 * animalLook.x );`);
-  if (chunk !== 'lights_phong_pars_fragment' || !water) return wrapped;
+  if (chunk !== 'lights_phong_pars_fragment' || !keyed) return wrapped;
   // (Phong, the tuna, in the water: the glint is the key light's, so it flashes along a fish's flank as it banks into a turn)
   const glint = 'BRDF_BlinnPhong( directLight.direction,';
   if (!wrapped.includes(glint)) throw new Error(`animal-shading: ${chunk} no longer has the glint it keys`);
@@ -144,22 +182,23 @@ function wrappedLights(chunk: 'lights_lambert_pars_fragment' | 'lights_phong_par
 
 /**
  * GLSL after the lights are summed (`reflectedLight`, `normal` and `geometryViewDir` in scope): counter-shading on the summed light,
- * then the sheen added on top. Declares `animalUp` (world up, in view space) for what follows, and in the water `animalKey` (the key
- * light, view space). In the water the back keeps all its light: the key light's edges model it, and the water darkens it enough.
+ * then the sheen added on top. Declares `animalUp` (world up, in view space) for what follows, and keyed by ANIMAL_KEY (`keyed`: in the
+ * water, or on the close-up's stage) `animalKey` (the key light, view space). Keyed, the back keeps all its light: the key light's edges
+ * model it (and in the water, the water darkens it enough).
  */
-const afterLights = (water: boolean) => /* glsl */ `
+const afterLights = (keyed: boolean) => /* glsl */ `
 	vec3 animalUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
 	float animalUpness = dot( normal, animalUp );
 	// Counter-shading: the belly paler (light bounced up off the sand), the back a touch darker.
-	reflectedLight.indirectDiffuse *= 1.0 + .35 * animalLook.x * smoothstep( .1, -.7, animalUpness );${water ? `
+	reflectedLight.indirectDiffuse *= 1.0 + .35 * animalLook.x * smoothstep( .1, -.7, animalUpness );${keyed ? `
 	vec3 animalKey = ANIMAL_KEY;` : `
 	reflectedLight.directDiffuse *= 1.0 - .12 * animalLook.x * smoothstep( .3, 1.0, animalUpness );`}`;
 
-/** The narrow highlight on wet skin: the sun's in the close-up, the key light's in the water. */
-const sheenGLSL = (water: boolean) => /* glsl */ `
+/** The narrow highlight on wet skin: the sun's, or keyed (in the water, on the close-up's stage) the key light's. */
+const sheenGLSL = (keyed: boolean) => /* glsl */ `
 	#if NUM_DIR_LIGHTS > 0
-		// The sun's narrow highlight on wet skin${water ? ' (in the water, at the key light)' : ''}.
-		vec3 animalHalf = normalize( ${water ? 'animalKey' : 'directionalLights[ 0 ].direction'} + geometryViewDir );
+		// The sun's narrow highlight on wet skin${keyed ? ' (at the key light)' : ''}.
+		vec3 animalHalf = normalize( ${keyed ? 'animalKey' : 'directionalLights[ 0 ].direction'} + geometryViewDir );
 		outgoingLight += directionalLights[ 0 ].color * ( animalLook.y * pow( saturate( dot( normal, animalHalf ) ), animalLook.z ) * RECIPROCAL_PI );
 	#endif`;
 
@@ -169,11 +208,11 @@ const sheenGLSL = (water: boolean) => /* glsl */ `
  */
 export const animalRimGLSL = (color: string, keep = '1.0') => /* glsl */ `
 	// The silhouette's edge: catching the key light in a pale tint of the water on the side toward it, darker on the side away from it,
-	// so the body stands out from the blue behind it as a rounded form lit from one side (in the water only: shadeAnimal's water).
+	// so the body stands out from the blue behind it as a rounded form lit from one side (keyed: in the water, and on the close-up's stage).
 	float animalRim = 1.0 - saturate( dot( normal, geometryViewDir ) );
 	animalRim *= animalRim * animalLook.w * (${keep});
-	#ifndef ANIMAL_WATER
-		// (out of the water there is no key light of the water's: the rim is lit from above)
+	#if !defined( ANIMAL_WATER ) && !defined( ANIMAL_STAGE )
+		// (with no key light, the rim is lit from above)
 		vec3 animalKey = animalUp;
 	#endif
 	float animalSunward = dot( normal, animalKey );
@@ -182,18 +221,60 @@ export const animalRimGLSL = (color: string, keep = '1.0') => /* glsl */ `
 
 /**
  * Give a Lambert (or, for the tuna school, Phong) shader the animals' light: wrapped diffuse, counter-shading and the sheen. `look` is
- * the uniform holding its AnimalLook. The rim is the water's (animalRimGLSL, placed by the caller after its tint): the close-up, out of
- * the water and seen from the side across broad surfaces, has none (there it only greyed a turtle's shell or a manta's back). `water`:
- * an animal in the water, keyed by ANIMAL_KEY (the close-up's program, marine-animal-v1, is left exactly as it was), whose shader's uniforms
- * hold the ocean's (createOceanUniforms: uOceanKey).
+ * the uniform holding its AnimalLook. The rim is placed by the caller (animalRimGLSL: the water's after its tint; the close-up's, its own:
+ * `shadeCloseUp`). `water`: an animal in the water, keyed by ANIMAL_KEY, whose shader's uniforms hold the ocean's (createOceanUniforms:
+ * uOceanKey).
  */
 export function shadeAnimal(shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }, look: { value: Vector4 }, phong = false, water = false) {
+  light(shader, look, phong, water, water ? WATER_PARS : '');
+}
+/** The animals' light, keyed by ANIMAL_KEY or not, after `pars` (the declarations its key light and what the caller adds need). */
+function light(shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }, look: { value: Vector4 }, phong: boolean, keyed: boolean, pars: string) {
   const chunk = phong ? 'lights_phong_pars_fragment' : 'lights_lambert_pars_fragment';
   shader.uniforms.animalLook = look;
-  shader.fragmentShader = `${ANIMAL_PARS}${water ? WATER_PARS : ''}${shader.fragmentShader}`
-    .replace(`#include <${chunk}>`, wrappedLights(chunk, water))
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${afterLights(water)}`)
-    .replace('#include <envmap_fragment>', `${sheenGLSL(water)}\n\t#include <envmap_fragment>`);
+  shader.fragmentShader = `${ANIMAL_PARS}${pars}${shader.fragmentShader}`
+    .replace(`#include <${chunk}>`, wrappedLights(chunk, keyed))
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${afterLights(keyed)}`)
+    .replace('#include <envmap_fragment>', `${sheenGLSL(keyed)}\n\t#include <envmap_fragment>`);
+}
+
+/**
+ * The stage's caustics (`stageCaustics(xz, time)`, 0 to 1): the web of bright lines the sunlit surface far above focuses onto what lies
+ * under it, as the ocean's (ocean-mesh.ts, oceanCaustics: two crossing, gently warped wave patterns, bright where they cancel), at the
+ * stage's own scale and pace (uStageCaustics: CLOSE_UP.caustics). Shared by the close-up's animal and its sand (CloseUpStage).
+ */
+export const STAGE_CAUSTICS_GLSL = /* glsl */ `
+uniform vec4 uStageCaustics;
+float stageCaustics( vec2 xz, float time ) {
+	vec2 p = xz * uStageCaustics.y;
+	float t = time * uStageCaustics.z;
+	vec2 w = p + .55 * vec2( sin( p.y * .9 + t * .5 ), sin( p.x * .8 - t * .4 ) );
+	float a = sin( w.x * 2.1 + t * .7 ) + sin( w.y * 2.3 - t * .6 );
+	vec2 r = mat2( .8, .6, -.6, .8 ) * w;
+	float b = sin( r.x * 2.6 - t * .5 ) + sin( r.y * 1.9 + t * .8 );
+	float c = clamp( 1.0 - abs( a + b ) * .3, 0.0, 1.0 );
+	c *= c; c *= c;
+	return c * c;
+}`;
+/** GLSL before the close-up's rim (`normal`, `animalUp` and `diffuseColor` in scope): the stage's slow caustics on what faces up. */
+const STAGE_GLSL = /* glsl */ `
+	// Slow caustics: the light of the sunlit surface far above drifting over what faces up, lighting its own colour.
+	float stageCaustic = stageCaustics( vStageWorld.xz, uStageTime ) * smoothstep( -.2, .7, dot( normal, animalUp ) );
+	outgoingLight += diffuseColor.rgb * ( uStageCaustics.x * stageCaustic );`;
+/**
+ * The close-up's own light (marine-animal-v2: animalMaterial, out of the water, on /inspect's stage: CLOSE_UP), on a Lambert shader: the
+ * animals' light keyed by ANIMAL_KEY as in the water (the sheen at the key light, the back keeping all its light: uStageKey, worked out
+ * once a frame), slow caustics on what faces up (CLOSE_UP.caustics on the stage's clock, by world x and z), then the rim (animalRimGLSL,
+ * in CLOSE_UP.rimTint, CLOSE_UP.rim of its strength). Nothing of the water's tint, haze, grade or unveil: the stage's water is behind the
+ * animal, not over it.
+ */
+export function shadeCloseUp(shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, look: { value: Vector4 }) {
+  light(shader, look, false, true, `${STAGE_PARS}${STAGE_CAUSTICS_GLSL}\n`);
+  Object.assign(shader.uniforms, closeUpUniforms());
+  shader.vertexShader = `varying vec3 vStageWorld;\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+	vStageWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${STAGE_GLSL}${animalRimGLSL('uStageRim', CLOSE_UP.rim.toFixed(2))}
+	#include <opaque_fragment>`);
 }
 
 /** The uniform for a material's look: its own (userData.animalLook, set by animalMaterial) or, for anything else, a prop's. */

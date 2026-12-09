@@ -7,7 +7,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AnimatedMarine } from '@/components/home/three/animated-marine';
-import { SanctuaryEnvironment, WATER } from '@/components/home/three/sanctuary-environment';
+import { CLOSE_UP } from '@/components/home/three/animal-shading';
+import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environment';
 import { useMarineModels } from '@/components/home/three/use-marine-models';
 import { OnWater, Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -57,7 +58,8 @@ export default function InspectScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  stage: { flex: 1, backgroundColor: WATER.lagoon },
+  // (the close-up's stage water, CLOSE_UP, while its model loads)
+  stage: { flex: 1, backgroundColor: CLOSE_UP.water },
   canvas: { flex: 1 },
   center: { flex: 1, textAlign: 'center', alignSelf: 'center', justifyContent: 'center', paddingTop: 120 },
   // The caption is a sheet over the foot of the water: page colour, big top corners.

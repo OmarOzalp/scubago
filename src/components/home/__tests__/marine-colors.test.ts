@@ -1,7 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import type { Object3D } from 'three';
-import { ANIMAL_LOOK, animalGrade, animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../three/animal-shading';
-import { standardizeVertexColors } from '../three/marine-colors';
+import { ANIMAL_LOOK, animalGrade, animalLook, CLOSE_UP, gradeOf, NO_GRADE, PROP_LOOK } from '../three/animal-shading';
+import { CLOSE_UP_KEY, standardizeVertexColors } from '../three/marine-colors';
 
 // Three 0.186's ESM entry is outside this Expo Jest transform: a BufferAttribute that keeps its array, item size and normalized flag stands in for it.
 jest.mock('three', () => {
@@ -130,5 +130,36 @@ describe('a model\'s grade in the water', () => {
       // (made once: every material of the model carries the very same look)
       expect(animalLook(model)).toBe(animalLook(model));
     }
+  });
+});
+
+// The close-up's stage (/inspect: animal-shading.ts, CLOSE_UP): sunlit water fading to deep blue, with the animal lit by the water's key light.
+describe('the close-up\'s stage', () => {
+  /** CIE L* of an sRGB hex colour. */
+  const lightness = (hex: string) => {
+    const lin = (c: number) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+    const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+    const y = .2126 * r + .7152 * g + .0722 * b;
+    return y > .008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+  };
+
+  test('its own program, one for every animal: marine-animal-v2 (v1 was lit by the sun alone)', () => {
+    expect(CLOSE_UP_KEY).toBe('marine-animal-v2');
+  });
+
+  test('the water round the animal is pale enough for a grey shark, a dark manta or an orange clownfish to stand 15 L* clear of it; sunlit above, deep blue below', () => {
+    const water = lightness(CLOSE_UP.water);
+    // (a grey shark's body is about L* 40 to 60, a clownfish's orange about 60: its p50 well under the water's less 15)
+    expect(water).toBeGreaterThanOrEqual(80);
+    expect(lightness(CLOSE_UP.sunlit)).toBeGreaterThan(water);
+    expect(lightness(CLOSE_UP.deep)).toBeLessThan(water - 25);
+    // (the sand is lit: paler than the deep blue it fades into)
+    expect(lightness(CLOSE_UP.sand)).toBeGreaterThan(lightness(CLOSE_UP.deep) + 25);
+    // (the rim a pale tint, at part of the water's strength; slow caustics, gentler than the ocean's .42)
+    expect(lightness(CLOSE_UP.rimTint)).toBeGreaterThan(90);
+    expect(CLOSE_UP.rim).toBeGreaterThan(0);
+    expect(CLOSE_UP.rim).toBeLessThanOrEqual(1);
+    expect(CLOSE_UP.caustics[0]).toBeLessThan(.42);
+    expect(CLOSE_UP.caustics[2]).toBeLessThan(.55);
   });
 });

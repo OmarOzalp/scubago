@@ -4,13 +4,19 @@ import { OrthographicCamera } from 'three';
 import { cardCamera, OCEAN_GROWTH, VIEW_SPAN } from '@/lib/steering';
 
 /**
+ * How much of the close-up's stage (/inspect) is fitted across the canvas's shorter side (world units): its animal, scaled to 4.5
+ * (animated-marine.tsx), fills about 70% of a phone's width side on, with room left for it to turn.
+ */
+export const INSPECT_SPAN = 5;
+
+/**
  * Fit the view: the swimming area at `scale` (1 at the first level) across the canvas's shorter side. The one place the card's camera is
  * posed: from (0, 12, 6 + f) looking at (0, -.15, f), f the card's focus (CARD_FOCUS_Z, steering.ts), so the island sits a little higher on
- * the card at the camera's one angle. /inspect keeps its own pose and only looks at its animal.
+ * the card at the camera's one angle. /inspect keeps its own pose and only looks at its animal (INSPECT_SPAN across).
  */
 export function fit({ camera, size, invalidate }: Pick<RootState, 'camera' | 'size' | 'invalidate'>, inspect: boolean, scale: number) {
   if (!(camera instanceof OrthographicCamera)) return;
-  camera.zoom = Math.max(1, Math.min(size.width, size.height)) / (inspect ? 6 : VIEW_SPAN * scale);
+  camera.zoom = Math.max(1, Math.min(size.width, size.height)) / (inspect ? INSPECT_SPAN : VIEW_SPAN * scale);
   if (inspect) camera.lookAt(0, .2, 0);
   else {
     const { position: [x, y, z], target } = cardCamera();
