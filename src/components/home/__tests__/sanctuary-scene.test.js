@@ -23,8 +23,13 @@ jest.mock('../three/sanctuary-environment', () => ({ WATER: {},
 jest.mock('../three/staging', () => ({ ...jest.requireActual('../three/staging'), StagingProvider: ({ children }) => <>{children}</> }));
 jest.mock('@react-three/fiber', () => ({
   useFrame: jest.fn(),
-  useThree: (select) => select({ size: { width: 420, height: 390 }, invalidate: () => {}, camera: {} }),
+  useThree: (select) => select({ size: { width: 420, height: 390 }, invalidate: () => {}, camera: mockCamera }),
 }));
+/** A camera looking straight down on the water, 40 points a unit on a canvas 400 points across: world x across it, z down it (column-major). */
+const mockCamera = {
+  matrixWorldInverse: { elements: [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1] },
+  projectionMatrix: { elements: [.2, 0, 0, 0, 0, .2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+};
 jest.mock('../three/animated-marine', () => ({ AnimatedMarine: ({ model, onPress, lane, motion, emerge }) => <swimmer {...{ model, onPress, lane, motion, emerge }} /> }));
 // What Home's card showed last (home-start.ts): nothing kept, unless a test keeps something.
 let mockKept = null;
@@ -199,6 +204,20 @@ test('the reef’s small life lives only in the explorer: logged macro species, 
   // From afar, a tap on a home looks closer through the explorer.
   root.root.findByType('macro').props.onFocus(1, 2, 240);
   expect(explorer.focus).toHaveBeenCalledWith(1, 2, 240);
+  // Given a way to meet an animal (the explorer's), a tap on one up close meets it at its island, as a tap on a swimmer does; and the
+  // creatures answer on the pose board, each at home on its perch (`fixed`: the explorer eases to one met, rather than following it).
+  const { blankPose, createPoseBoard } = require('@/lib/explorer-view');
+  const { macroHomes, MACRO } = require('@/lib/macro-life');
+  const onMeet = jest.fn(), poses = createPoseBoard();
+  await act(async () => root.update(<SanctuaryScene {...props} residents={residents} explorer={explorer} onMeet={onMeet} poses={poses} />));
+  router.push.mockClear();
+  root.root.findByType('macro').props.onPress('giant-clam');
+  expect(onMeet).toHaveBeenLastCalledWith('giant-clam', 'island');
+  expect(router.push).not.toHaveBeenCalled();
+  expect(poses.all().map((a) => a.id)).toEqual(expect.arrayContaining(['pygmy-seahorse', 'giant-clam']));
+  const out = blankPose(), [clam] = macroHomes(1, ['giant-clam']);
+  expect(poses.poseOf('giant-clam', out)).toBe(out);
+  expect(out).toMatchObject({ x: clam.x, z: clam.z, kind: 'fixed', seen: true, halfLength: MACRO.radius.clam, length: 2 * MACRO.radius.clam });
   // Nothing small logged, nothing on the reef.
   await act(async () => root.update(<SanctuaryScene {...props} residents={[logged('reef-manta-ray', 'ray')]} explorer={explorer} />));
   expect(root.root.findAllByType('macro')).toHaveLength(0);
@@ -504,4 +523,110 @@ test('the explorer’s zoom toward life finds the island’s animals: over its d
   await act(async () => root.unmount());
   root = null;
   expect(stop).toHaveBeenCalled();
+});
+
+// ── Meeting the animals in the water ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Eleven species with models of their own: more than an island shows at once (MAX_ANIMATED), so some wait their turn. */
+const CROWD = [['whale-shark', 'shark'], ['tiger-shark', 'shark'], ['great-white-shark', 'shark'], ['reef-manta', 'ray'], ['green-turtle', 'turtle'], ['bottlenose-dolphin', 'mammal'],
+  ['mola-mola', 'fish'], ['great-barracuda', 'fish'], ['sailfish', 'fish'], ['spotted-eagle-ray', 'ray'], ['golden-jellyfish', 'jellyfish']];
+const crowd = () => CROWD.map(([id, category]) => logged(id, category));
+const allModels = () => Object.fromEntries(CROWD.map(([id]) => [id, {}]));
+
+test('given a way to meet an animal, a tap on it (or on the school) meets it at its island; without one, its page as ever', async () => {
+  useMarineModels.mockReturnValue({ models: { 'reef-fish': {}, 'whale-shark': {} }, failed: false, retry: jest.fn() });
+  const onMeet = jest.fn(), residents = [logged('whale-shark', 'shark'), logged('yellowfin-tuna', 'fish')];
+  router.push.mockClear();
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} onMeet={onMeet} />); });
+  root.root.findByType('swimmer').props.onPress();
+  expect(onMeet).toHaveBeenLastCalledWith('whale-shark', 'island');
+  root.root.findByType('school').props.onPress();
+  expect(onMeet).toHaveBeenLastCalledWith('yellowfin-tuna', 'island');
+  expect(router.push).not.toHaveBeenCalled();
+  await act(async () => root.update(<SanctuaryScene {...props} residents={residents} />));
+  root.root.findByType('swimmer').props.onPress();
+  expect(router.push).toHaveBeenLastCalledWith('/species/whale-shark');
+});
+
+test('each island’s swimming answers on the pose board for its species (the school’s tuna too), and stops when it goes', async () => {
+  useMarineModels.mockReturnValue({ models: { 'whale-shark': {}, 'reef-manta': {} }, failed: false, retry: jest.fn() });
+  const { createPoseBoard, blankPose } = require('@/lib/explorer-view');
+  const poses = createPoseBoard(), residents = [logged('whale-shark', 'shark'), logged('reef-manta', 'ray'), logged('yellowfin-tuna', 'fish')];
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} poses={poses} />); });
+  expect(poses.all().map((a) => a.id).sort()).toEqual(['reef-manta', 'whale-shark', 'yellowfin-tuna']);
+  const out = blankPose(), { motion, lane } = root.root.findAllByType('swimmer').find((s) => s.props.model === 'whale-shark').props;
+  expect(poses.poseOf('whale-shark', out)).toBe(out);
+  expect(out.x).toBeCloseTo(motion.get(lane).x, 9);
+  expect(out.y).toBeCloseTo(motion.get(lane).y + motion.dive(lane).y, 9);
+  expect(out.heading).toBe(motion.get(lane).heading);
+  // (its body's length, for the explorer's zoom on it)
+  expect(out.length).toBeGreaterThan(2);
+  expect(poses.poseOf('orca', out)).toBeNull();
+  await act(async () => root.unmount());
+  root = null;
+  expect(poses.all()).toEqual([]);
+});
+
+test('an island keeps a featured species on show (an animal met, or called in from those waiting), once its model is there; the lineup is told; island 0’s moments are as before', async () => {
+  const { startLineup } = require('@/lib/swimming');
+  const residents = crowd(), waiting = CROWD.map(([id]) => id).filter((id) => !startLineup(residents).shown.some((s) => s.species.id === id));
+  expect(waiting.length).toBeGreaterThan(0);
+  const called = waiting[0], heard = jest.fn();
+  // Its model not there yet: it is asked for, and comes on once it is.
+  useMarineModels.mockReturnValue({ models: Object.fromEntries(Object.entries(allModels()).filter(([id]) => id !== called)), failed: false, retry: jest.fn() });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} featured={{ island: [called] }} onLineups={heard} />); });
+  expect(useMarineModels.mock.lastCall[0]).toContain(called);
+  expect(root.root.findAllByType('swimmer').map((s) => s.props.model)).not.toContain(called);
+  useMarineModels.mockReturnValue({ models: allModels(), failed: false, retry: jest.fn() });
+  await act(async () => root.update(<SanctuaryScene {...props} residents={[...residents]} featured={{ island: [called] }} onLineups={heard} />));
+  expect(root.root.findAllByType('swimmer').map((s) => s.props.model)).toContain(called);
+  const lineup = heard.mock.lastCall[0].get('island');
+  expect(lineup.shown.map((s) => s.species.id)).toContain(called);
+  expect(lineup.leaving).toHaveLength(1);
+});
+
+test('in the explorer, given a way to meet an animal, a tap no animal took is caught there too (the tap assist), opening nothing of its own', async () => {
+  useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
+  const onOpen = jest.fn(), onMeet = jest.fn(), residents = [logged('clown-triggerfish', 'fish')];
+  const explorer = { camera: null, tapScale: 1, zoom: () => 40, focus: jest.fn() };
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} onOpen={onOpen} onMeet={onMeet} explorer={explorer} />); });
+  const catcher = root.root.findAll((node) => node.type === 'mesh' && typeof node.props.onClick === 'function');
+  expect(catcher).toHaveLength(1);
+  catcher[0].props.onClick({ delta: 2, stopPropagation: jest.fn() });
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(onMeet).not.toHaveBeenCalled();
+});
+
+test('on Home’s card as it ships (HOME_TAP page: no onMeet), a tap on the water right beside an animal opens the island, as it always has; with onMeet (HOME_TAP card) it meets the animal', async () => {
+  useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
+  const { createPoseBoard } = require('@/lib/explorer-view');
+  // A clownfish 40 points right of the canvas's middle and 40 up, swimming down it, 20 points long and 8 wide (the board answering for it).
+  const poses = createPoseBoard();
+  poses.join({
+    species: () => ['clownfish'],
+    pose: (id, out) => {
+      if (id !== 'clownfish') return false;
+      Object.assign(out, { x: 1, y: 0, z: -1, heading: 0, length: .5, halfLength: .25, halfWidth: .1, seen: true, arriving: false, kind: 'swimmer' });
+      return true;
+    },
+  });
+  const onOpen = jest.fn(), onMeet = jest.fn(), stopPropagation = jest.fn();
+  // (a tap 12 points past its tail: well within the assist's reach, outside its own target)
+  const nearMiss = { delta: 2, stopPropagation, pointer: { x: 40 / 200, y: -(-40 + 10 + 12) / 200 } };
+  const catcher = () => root.root.findAll((node) => node.type === 'mesh' && typeof node.props.onClick === 'function')[0];
+  const lay = () => root.root.findAll((node) => typeof node.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { width: 400, height: 400 } } });
+  await act(async () => { root = create(<SanctuaryScene {...props} poses={poses} onOpen={onOpen} />); });
+  await act(async () => lay());
+  catcher().props.onClick(nearMiss);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(router.push).not.toHaveBeenCalledWith('/species/clownfish');
+  // Switched to meet the animals on the card: the same tap meets the clownfish, and opens nothing.
+  await act(async () => root.update(<SanctuaryScene {...props} poses={poses} onOpen={onOpen} onMeet={onMeet} />));
+  catcher().props.onClick(nearMiss);
+  expect(onMeet).toHaveBeenCalledWith('clownfish', 'island');
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  // Farther off, still the island.
+  catcher().props.onClick({ delta: 2, stopPropagation, pointer: { x: -.75, y: .75 } });
+  expect(onOpen).toHaveBeenCalledTimes(2);
+  expect(onMeet).toHaveBeenCalledTimes(1);
 });

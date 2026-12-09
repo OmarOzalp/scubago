@@ -9,8 +9,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, oceanDepthAt, setOceanDepthMap, surfaceOver } from '../src/components/home/three/ocean-mesh.ts';
 import { DEPTH } from '../src/lib/seabed-depth.ts';
-import { ANIMAL_KEY, animalGrade, animalLook, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
-import { animalMaterial, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
+import { ANIMAL_KEY, animalGrade, animalLook, CLOSE_UP, closeUpUniforms, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
+import { animalMaterial, CLOSE_UP_KEY, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/three/school-hit-area.ts';
 import { createSchoolMaterial } from '../src/components/home/three/school-material.ts';
@@ -328,12 +328,24 @@ for (const name of MODELS) {
   const closeUp = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
   dolphin.onBeforeCompile(closeUp, null);
   assert.deepEqual(closeUp.uniforms.animalLook.value.toArray(), [...animalLook('bottlenose-dolphin')]);
-  assert(!closeUp.fragmentShader.includes('float animalRim') && !closeUp.fragmentShader.includes('oceanCaustics('), 'the close-up has neither the water\'s rim nor its caustics');
-  assert(closeUp.fragmentShader.includes('animalHalf'), 'the close-up keeps the sheen');
-  // The close-up is lit as it always was: the sun's sheen and the back's darkening, none of the water's key light, grade or unveil.
-  assert(!closeUp.fragmentShader.includes('ANIMAL_WATER') && !closeUp.fragmentShader.includes('animalKey') && !closeUp.fragmentShader.includes('oceanUnveil') && !closeUp.fragmentShader.includes('diveTone'), 'the close-up must not take the water\'s look');
-  assert(closeUp.fragmentShader.includes('vec3 animalHalf = normalize( directionalLights[ 0 ].direction + geometryViewDir )') && closeUp.fragmentShader.includes('reflectedLight.directDiffuse *= 1.0 - .12 * animalLook.x'), 'the close-up\'s light changed');
-  assert.equal(dolphin.customProgramCacheKey(), 'marine-animal-v1');
+  // The close-up's own program (marine-animal-v2, /inspect's stage: animal-shading.ts, shadeCloseUp): keyed by the key light as in the water
+  // (the sheen at it, the back keeping all its light, the rim in the stage's pale tint at CLOSE_UP.rim of its strength), with the stage's slow
+  // caustics on what faces up, worked out from where each pixel is in the world, on the stage's clock; none of the water's tint, grade or unveil.
+  assert.equal(dolphin.customProgramCacheKey(), CLOSE_UP_KEY);
+  assert.equal(CLOSE_UP_KEY, 'marine-animal-v2');
+  const stage = closeUpUniforms(), fs = closeUp.fragmentShader;
+  assert(fs.includes('#define ANIMAL_STAGE') && fs.includes('uniform vec3 uStageKey;') && fs.includes('#define ANIMAL_KEY uStageKey') && fs.includes('vec3 animalKey = ANIMAL_KEY;'), 'the close-up is not keyed by the stage\'s key light');
+  assert(fs.includes('vec3 animalHalf = normalize( animalKey + geometryViewDir )') && !fs.includes('reflectedLight.directDiffuse *= 1.0 - .12'), 'the close-up\'s sheen is not the key light\'s, or its back is darkened');
+  assert.equal((fs.match(/float animalRim = 1\.0 - saturate\(/g) ?? []).length, 1, 'the close-up has one rim');
+  assert(fs.includes(`animalRim *= animalRim * animalLook.w * (${CLOSE_UP.rim.toFixed(2)})`) && fs.includes('outgoingLight = mix( outgoingLight, uStageRim,'), 'the close-up\'s rim is not the stage\'s');
+  assert(fs.indexOf('float stageCaustic = stageCaustics( vStageWorld.xz, uStageTime )') > 0 && fs.indexOf('float stageCaustic') < fs.indexOf('float animalRim'), 'the stage\'s caustics must light the close-up before its rim');
+  assert(closeUp.vertexShader.includes('vStageWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;'), 'the close-up\'s caustics need where each pixel is in the world');
+  assert(!fs.includes('#define ANIMAL_WATER') && !fs.includes('oceanUnveil') && !fs.includes('diveTone') && !fs.includes('uOceanKey') && !fs.includes('oceanCaustics('), 'the close-up must not take the water\'s look');
+  assert(closeUp.uniforms.uStageKey === stage.uStageKey && closeUp.uniforms.uStageTime === stage.uStageTime && closeUp.uniforms.uStageCaustics === stage.uStageCaustics && closeUp.uniforms.uStageRim === stage.uStageRim, 'the close-up\'s uniforms are not the stage\'s shared ones');
+  // (its key light starts as /inspect's camera first looks: in view space, up and to the left, toward the viewer's far side)
+  const inspectCamera = new OrthographicCamera(); inspectCamera.position.set(0, 3.8, 9); inspectCamera.lookAt(0, .2, 0); inspectCamera.updateMatrixWorld();
+  assert(stage.uStageKey.value.distanceTo(new Vector3(...ANIMAL_KEY).transformDirection(inspectCamera.matrixWorldInverse)) < 1e-9, 'the close-up\'s first key light is not as /inspect\'s camera first looks');
+  console.log(`close-up: ${CLOSE_UP_KEY}, keyed by the stage's key light, its rim at ${CLOSE_UP.rim} of the water's, the stage's caustics; none of the water's look`);
   assert(animalLook('bottlenose-dolphin')[1] > animalLook('day-octopus')[1], 'a dolphin is glossier than an octopus');
   const body = new Mesh(new CircleGeometry(1, 8), dolphin);
   prepareUnderwater(body, ocean);

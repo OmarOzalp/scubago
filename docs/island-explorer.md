@@ -1,9 +1,10 @@
 # Island explorer
 
 The diver's archipelago full screen: every island they have found, in one ocean, to sail
-between, zoom in on and look around ([One ocean](#one-ocean)). It opens with a tap
+between, zoom in on and look around ([One ocean](#one-ocean)), and to meet the animals in the
+water ([Meeting the animals](#meeting-the-animals)). It opens with a tap
 anywhere on the Home card's island that isn't an animal (a tap on an animal still opens
-its page), or from the card's expand button at its top right ("Explore your ocean": on a
+its page: `HOME_TAP`), or from the card's expand button at its top right ("Explore your ocean": on a
 phone a round 44 pt chip with the expand icon, on a website a small panel reading
 "Explore"), once an animal swims there or small life lives on the reef, and closes with
 ✕. A screen reader has the whole island as one button ("Explore your islands") instead
@@ -27,8 +28,9 @@ edge of the screen, and the reef's small life, too small for the card ([Macro li
 | Look around | Drag (let go fast to glide on), with one finger or several | Drag | |
 | See the whole ocean again | Double tap when all the way in | | **⌖** "Show the whole ocean" |
 | Go to another island | Drag across the water to it | Drag | Its name under the label ("Kelp Forest. Sail there") |
-| Revisit a discovery | Tap the animal | Click it | |
-| Find the reef's small life | Tap its home (a sea fan, a starfish…) to zoom in on it, then tap the creature | Click | |
+| Meet an animal | Tap it, or just beside it: the view follows it with its card | Click it | Its picture in the island guide ("30 here · 56 to find") |
+| Call one in that waits its turn | | | Its picture in the guide's "Waiting their turn" row |
+| Find the reef's small life | Tap its home (a sea fan, a starfish…) to zoom in on it, then tap the creature to meet it | Click | Its picture in the guide's "On the reef" row |
 
 It opens all the way out: the whole ocean and every animal in view, the water filling
 the screen. Pinch in from there to see the smaller things, and back out: between all
@@ -37,6 +39,229 @@ either end, it stretches a little and springs back. A hint
 ("Pinch or double-tap to look closer · drag to look around") shows for five seconds,
 with a second line when small creatures live on the reef ("2 small creatures live on
 the reef: zoom in close to find them").
+
+## Meeting the animals
+
+A tap on an animal in the explorer meets it: the view glides to it and follows it round its
+island, and a card along the bottom shows it. The island guide, one line under the island's
+name, shows everyone who lives there and calls in those waiting their turn.
+
+**Following** (`follow` in `explorer-view.ts`, `FOLLOW`):
+
+- The view springs to the animal, critically damped at 2.5/s: from anywhere on screen it is
+  within 11% of the way in 1.5 s, never overshooting. It knows how fast its goal moves, so a
+  lapping animal is kept up with rather than trailed.
+- It keeps a fifth of the screen's shorter side of lead ahead of the animal, along its heading
+  as the screen shows it. The animal swims into the middle of the screen rather than out of
+  it, and the lead turns with it.
+- The zoom eases so the body fills .45 of the screen's width, within the zoom limits.
+- A followed view may go as far as the water reaches (`waterLimit`), past where a finger may
+  take it (`panLimit`). An animal at the edge of its water still comes to the middle. A finger
+  landing there carries the view on from where it is, never jumping to the limit, and it
+  eases back inside once the finger lifts. The wheel eases it back too, and so does a follow
+  that ends on its own: the card closed (`unfollow`) or the animal gone from every island. A
+  view already inside the limits is left where it is.
+- What is drawn is set on whole pixels of the canvas (the camera tells it the canvas's pixels
+  per point). Once the zoom has settled, the coast moves only by whole pixels, so it pans
+  without shimmering. What is drawn is never more than half a pixel off the smooth path. Once
+  all but there, the zoom is set exactly on its goal.
+- While the animal sounds out (deep on a dive, faded), the view holds where it is.
+- A finger, a pinch, the wheel or any button stops the follow at once. The card stays until
+  it is closed.
+- A double tap on the water zooms in, as ever. On or near an animal the taps meet it instead:
+  the second tap's meet starts the follow again, which cancels the double tap's zoom, and the
+  follow zooms in on the animal itself (to .45 of the screen's width), so the view still ends
+  up close, on the animal.
+- With Reduce Motion on, the view jumps to the animal once: no spring, no lead.
+- **Frame rate.** Following draws at the quality governor's touch rate, as a finger does:
+  every refresh while the phone has the headroom, and the paced 30 once the JS ladder takes
+  its "steady 30" rung (`explorer-camera.tsx`). The swimming steps at the rate drawn.
+- **Not a move.** `moving`, and the scene's `busy()`, stay false while following, so the
+  idle warm-up of the other islands' programs carries on meanwhile.
+
+**The pose board** (`createPoseBoard`). Each island's swimming (`MarineSwimmers`) answers on
+it for where each of its species is now: the group's leader, or the tuna school's middle for
+the tuna it shows. The world position is the island's place plus the pose and the dive's
+height, the same sums as the "New" tag's. It also says how long the body is (`length`, for the
+zoom) and how far it reaches along its heading and across (`halfLength`, `halfWidth`, for the
+tap assist), whether it is in sight, whether it is still swimming in, and what it is (`kind`:
+a swimmer, the school, or one of the reef's small creatures, `fixed`). The scene puts the reef's
+small creatures on it too, each at home on its perch. The explorer reads the animal it follows
+every frame into a pose it keeps.
+
+**What a follow costs each frame.** The spring is one function writing into a kept result
+(`springStep`); the zoom range and the water's box are worked out once for the screen as it is
+(they change only at a resize); the water's limit is written into a kept object; and the island
+the view is over (`nearestIsland`, asked on every frame any move takes) is found in one pass. The
+view drawn is the one object made each frame, as with every move. With the review's script (Node,
+5 islands, level 3) a step while following made 18.8 KB before and 3.3 KB after (at rest 91
+bytes); most of what is left is the engine's own boxes for numbers.
+
+**The meet card** (`meet-card.tsx`):
+
+- The animal's drawing and name first.
+- Its rarity and how often it has been logged as two small chips. "On its way" is a third
+  chip while one called in swims to the island.
+- Two buttons: Species page (`/species/<id>`) and See in 3D (`/inspect?species=<id>`, only for an
+  animal with a model of its own: not a school's tuna, nor a small creature).
+- A close button.
+- Every target is 44 points or more. The card is announced as it opens.
+- It is drawn over the water the same in both schemes, like everything over it.
+- It reads the collection and changes nothing.
+- While it is up, the zoom buttons sit above it and the hint steps aside.
+
+An animal met while on show is featured at its island while the card is up, so its turn does
+not end under the camera. One of the reef's small creatures (from the guide, or tapped up close)
+is not followed: it stays at home, so the view eases to it once (`fixed`), zoomed in on it as on
+an animal followed, and the card comes up.
+
+While the view is on the animal met (following it, or waiting for one called in), the label and
+the guide name its island: a follow takes the view out over its water, which may lie nearer the
+next island's middle. Once a finger, the wheel or a button stops the follow (the card stays), or
+the animal leaves, they name the island in view again, as the switcher's list does (the
+explorer says which: `tracked`).
+
+**The island guide** (`island-guide.tsx`):
+
+- A chip under the island's name shows one line for the island in view, such as
+  "30 here · 56 to find". Both are counts of the species that live at the island: "here", every
+  animal in the guide; "to find", the catalog's species of every area whose animals swim there
+  (`islandOf`: the island's own area, and at Home's island the Open Ocean and Black Sand Bay,
+  which have no island of their own) not in the collection yet. On the demo log Home's island has
+  87 such species: 31 logged (30 in the guide, and the hairy squat lobster, which nothing draws in
+  the water) and 56 to find.
+- The chip opens rows of pictures with names:
+  - **Swimming now:** tap one to follow it. The tuna the school shows are here too.
+  - **Waiting their turn:** those swimming off at the end of their turn are among them (`waitingOf`).
+    Tap one to call it in. It becomes the island's featured species (`useLineups` takes featured
+    species per island), comes on at once, and the casting director's leavers pick who makes way.
+    It is featured only once its model is loaded, so it swims in from beyond the view rather than
+    fading in where it is. The follow waits (`follow(..., wait)`) until it is in sight in the view,
+    or has arrived, and starts there. The card says "On its way" meanwhile. An open-water animal
+    called in at the overview can take 20–30 s to arrive (its turn's leaver first swims off, then
+    it swims in from beyond the view, the casting director's own pace), and the view waits where it
+    is; the follow starting on arrival is what the plan asked for, so this is kept.
+  - **On the reef:** the reef's small creatures. Tap one to be taken to it, zoomed in, with its card.
+- **Still to find**, under the rows: each area whose species live at the island, with its coloured
+  dot and how many of its species are still to find ("Coral Reef 28", "Open Ocean 14", "Black Sand
+  Bay 14" at Home's island; one area elsewhere). Each opens that area's set
+  (`/rewards/collections/area-<area>`), whose still to find are those same species.
+- A screen reader reaches every animal on the island through the guide, one button each.
+- Island 0's discovery moments are featured exactly as before. The explorer has none of its
+  own; Home has no guide.
+
+**Taps that land** (`TapAnywhere`, `TAP_ASSIST`):
+
+- The animals' own tap targets, at least 28 points across, are hit first.
+- Wherever an animal is met rather than its page opened (the explorer, and Home's card with
+  `HOME_TAP` 'card'), a tap that no target took is projected against every swimming animal on
+  screen and in sight. Within 22 points of an animal's body it meets the nearest. The body is a
+  capsule on screen (`tapBody`): along its length, as wide as it is (a manta's across its wings),
+  so the reach is 22 points beside a long flank as ahead of a nose (as a circle as wide as the
+  body is long, it reached 46 points beside a whale shark's flank). A near miss on a small fish
+  meets the fish.
+- The tuna school is left out (its own target is its whole spread), and so are the reef's small
+  creatures (their own targets).
+- Otherwise, on Home's card, the tap opens the explorer. In the explorer it does nothing of its
+  own.
+- Home's card as it ships (`HOME_TAP` 'page') has no assist: a tap on the water opens the island,
+  however near an animal, as it did at the wave-3 merge.
+
+**Home** (`HOME_TAP` in `src/app/(tabs)/index.tsx`):
+
+- `'page'`, the default, is today's behaviour: a tap on an animal opens its species page, one
+  tap away, and a tap on the water opens the explorer, however near an animal (no tap assist).
+  The heaviest scene in the app is never opened by a tap on an animal.
+- `'card'` shows a compact meet card over Home's island without leaving Home: one short row of
+  the drawing, the name and the chips, and one of Follow in the water with Species page as a
+  plain link beside it (no 3D button: the species page has the close-up). Follow in the water
+  opens the explorer at that island with `?follow=<id>`: the animal is called in, kept on show
+  and followed as it comes into view. The ask is taken once, by the open it came with (cleared
+  from the route as it is taken): back from a page opened over the explorer, a closed card stays
+  closed, and another animal met since is not replaced. A near miss meets the animal (the assist).
+- `EXPO_PUBLIC_HOME_TAP=card` builds the other mode, for the owner to decide from captures of
+  both.
+
+### Measured
+
+All runs used the harness on SwiftShader at 390×844, with the web canvas pinned at 1.25 and
+the governor off, against the wave-3 merge (`f01a040`). They were measured as built after the
+review's fixes, with the arms alternating within each round and `Math.random` seeded per round.
+Each run's load is given.
+
+**Explorer `/perf`**, three alternating rounds (the follow opened with `?follow=reef-manta`):
+
+| Arm | Frame p50 (ms) | Frame mean (ms) | JS per frame, mean | Draw calls | Stalls over 250 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| W3 merge, at rest | 150.1 / 150.3 / 150.0 | 157.1 / 158.3 / 155.8 | 4.8 / 5.1 / 5.1 | 60–61 | 13 / 7 / 6 |
+| This branch, at rest | 150.1 / 150.5 / 150.3 | 154.2 / 157.1 / 156.2 | 4.7 / 5.0 / 5.0 | 60 | 8 / 5 / 4 |
+| This branch, following the reef manta | 98.6 / 95.8 / 96.1 | 99.2 / 97.9 / 103.3 | 3.6 / 3.3 / 3.7 | 20–21 | 3 / 4 / 2 |
+
+- Loads were 1.3 / 1.0 / 2.1 for the merge, 1.1 / 1.0 / 1.7 for the branch at rest, and
+  1.1 / 1.1 / 1.7 for the follow.
+- At rest the branch matches the merge. The p50 means are 150.1 and 150.3 ms, and the frame
+  means 157.1 and 155.8 ms.
+- No program is added: both hold 20.
+- Following, the JavaScript costs no more per frame than at rest. It costs less, because the
+  zoomed-in view has fewer animals and islands to draw.
+- SwiftShader is GPU-bound at rest and following alike. The follow asks for every frame, and the
+  GPU draws one every 96–99 ms (p50).
+- The smoothness of the path is pinned by `explorer-view.test.ts`. What is drawn stays within half a
+  pixel of a smooth path at p95. Once the zoom has settled, the coast moves only by whole pixels.
+
+**Home `/perf`**, five alternating rounds (loads 0.9–4.2; the branch ran first in rounds 4 and 5):
+- The p50 means are 50.4 ms for the merge and 50.5 ms for the branch. The frame means are 54.3
+  and 54.6 ms (+0.6%).
+- JavaScript takes 1.98 and 1.94 ms a frame.
+- Both have 28–29 draw calls, 63–65k triangles and 19 programs.
+- Stalls over 250 ms in the whole session, from the start: 2/2/2/3/1 for the merge, and
+  5/1/1/6/1 for the branch. The branch's two high counts came in its slowest-built sessions
+  (round 4 at load 4.2). Its other three sessions had one stall each.
+- As it ships, Home does nothing new per frame. The pose board is read only by a follow or by
+  the tap assist, and Home as it ships has neither.
+
+**The follow on real swimming.** A Node trace drives the explorer with the demo lineup swimming
+as the scene steps it (`createSteadySteps`), following an animal for 20 s after 10 s of swimming,
+on a 390×844 frame with frame times varied by ±10%. It ran at 60 and 30 frames a second (the
+swimming at 60, or at 30 as on the JS ladder's steady-30 rung), at 1.25 and 3 pixels a point.
+- What is drawn is never more than half a device pixel off the spring's own path (the same run,
+  not snapped): at most 0.500 in every case. That half pixel is the snapping, and nothing else.
+- Once the zoom has settled, a still coast moves by whole device pixels in every frame.
+- Against a smooth path (each frame against a 9-frame quadratic fit in time), the whale shark and
+  the oceanic whitetip stay within half a pixel at p95 (0.45–0.51). The grey reef shark does not:
+  0.60 at 60 frames and 1.25 pixels, up to 1.9 at 30 frames and 3 pixels a point. Its own middle
+  turns that sharply (p95 0.47–2.3 px off its own fit in the same runs). The follow holds the
+  animal still on screen, so the coast carries its turns; the follow adds nothing of its own.
+
+**The tap assist on Home's card** (the review's cast sim: the demo lineup and the school on the
+390×362 card, 300 s at the 60 cadence, own targets as their ovals): the share of the card where a
+tap that used to open the explorer meets an animal instead was 25.7% at level 1 (23.3% at level 5)
+as built first. As it ships ('page') it is 0%, as at the wave-3 merge; with 'card' it is 17.3%
+(15.9%), the capsule and the school's leaving out taking a third off.
+
+In the browser, the review's 30 seeded taps on Home's card (390×844):
+- At the wave-3 merge, 5 and then 2 of the 30 opened a species page (each on an animal's own
+  target), and the rest opened the explorer.
+- As it ships, 1 and 1 did, and every other tap opened the explorer. None of them came from a near
+  miss: in 'page' mode there is no assist.
+- As first built, 11 did, 4 of them the school's tuna.
+- How many land on an animal's own target varies from run to run with where the cast is at each tap.
+
+**Captures** at 390×844 (all in the item's scratch folder):
+- `?follow=reef-manta`: the manta followed with its card up. The route's `follow` is cleared as it
+  is taken. A finger stops the follow and the card stays; the label then names what is in view.
+- The island guide's chip, then the guide open with its pictures drawn. It shows 30 here and 56 to
+  find, with 33 buttons: every animal, plus the three areas still to find.
+- A grey reef shark called in from the guide. The card says "On its way" until the follow begins,
+  29.7 s later at the overview: its turn's leaver swims off first, then it swims in. That is
+  wall-clock time on SwiftShader, whose frames are longer than the swimming's 50 ms step cap, so
+  less swimming time than that went by.
+- A Pikachu nudibranch met from the guide's reef row: the view is taken to it up close, with its
+  card (no 3D button).
+- Home in both `HOME_TAP` modes:
+  - 'page' opens the species page.
+  - 'card' shows the compact card over the island. It is 118 points tall, about 31% of the
+    island's 362-point canvas. The first build's card covered 55–60%.
 
 ## One ocean
 
@@ -397,6 +622,13 @@ island), and the card says the creatures live on the reef, too small to see from
 
 - Every gesture has a button: zoom in, zoom out and show the whole ocean, each 44 pt
   with a label. Close is a labelled button too.
+- Every animal on the island in view is a labelled button in the island guide ("Reef Manta
+  Ray, swimming now. Follow it"; "Whale Shark, waiting its turn. Call it in"; "Pygmy Seahorse,
+  on the reef. Zoom in on it"); the guide's chip says how many live there and how many are still
+  to find, and each area still to find is a link that says how many ("14 still to find in the
+  Open Ocean"). The meet card is announced as it
+  opens, and its buttons (44 pt) say whose page or close-up they open.
+- With Reduce Motion on, meeting an animal jumps the view to it once; nothing springs.
 - With Reduce Motion on, the animals hold still as they do on Home, buttons and double
   taps jump to their goal instead of sweeping, nothing glides, and the hint disappears
   instead of fading.
@@ -426,6 +658,16 @@ island), and the card says the creatures live on the reef, too small to see from
 | `flick`, `topSpeed` | 250, 2500 | Slowest release that glides, and the fastest glide (pt/s) |
 | `sample` | 100 | How far back the release speed is measured (ms) |
 | `pinchFloor` | 12 | Fingers closer than this (pt from their middle) only drag |
+
+| `FOLLOW` | Default | What it does |
+| --- | ---: | --- |
+| `omega` | 2.5 | How quickly the view springs to an animal it follows (1/s, critically damped) |
+| `lead` | 0.2 | How far ahead of it the view keeps, along its heading (share of the screen's shorter side) |
+| `leadEase` | 1.5 | How quickly the lead turns with it (1/s) |
+| `fill` | 0.45 | The zoom shows its body this share of the screen's width (within the zoom limits) |
+| `wait` | 60 | How long a follow waits for an animal called in to come into view (s) |
+
+`TAP_ASSIST` (22 pt): how near an animal's body on screen a tap that no target took may land and still meet it.
 
 ## Verifying
 
@@ -468,6 +710,36 @@ The tests cover:
   with its scene kept, starting where the card showed the island (`explore-screen.test.js`);
 - a page loaded straight at `/explore` hydrating to the window less the banner, sized once
   (`explore-hydration.test.js`);
+- following an animal lapping its island, on four screens and three bodies: within 15% of the
+  screen of its place (the middle, less the lead) from 1.5 s on, the zoom at .45 of the width for
+  its length; set on whole pixels, the coast moving by whole pixels once the zoom has settled and
+  what is drawn half a pixel off a smooth path at p95; a finger, a pinch, a button, the wheel or
+  the card's close stopping it at once; sounding out holding the view; Reduce Motion jumping
+  once; one called in waited for, an eased move going on meanwhile, given up after `FOLLOW.wait`;
+  a view followed to the edge of its water carried on by a finger without a jump and eased back
+  inside, and so when the card closes or the animal is gone; a small creature (`fixed`) eased to
+  once; the `tracked` listener through every start and end of a follow; the pose board, and the
+  tap assist's nearest body as a capsule (beside a long flank as ahead of a nose; a manta across
+  its wings) (`explorer-view.test.ts`);
+- the camera drawing at the touch rate while it follows (every refresh, or the paced 30 on the
+  steady-30 rung), following never moving nor busy (`explorer-camera.test.js`), and 20 s of the
+  camera following an animal with the pacer mounted, never a frame doubled (`frame-pacer.test.js`);
+- the meet card (name, rarity, times logged, its page, the close-up, close, 44 pt targets,
+  announced), the island guide's chip and rows (follow one, call one in: featured at its island
+  and waited for, a small creature eased to, an area's set still to find), `?follow=` (taken
+  once: back from a page over the explorer, no card and nobody called in), the label naming the
+  met island only while the view is on it, and the copy budget with the guide's line and a card
+  counted on their own (`explore-screen.test.js`);
+- the guide's counts against the lineup, `islandOf` and `residentsOf` (both of the island's
+  species, area by area), every drawn animal once, one button per animal and per area, and a
+  species called in on show within one transition (`DEPART_LIMIT` + 5 s) and kept there while
+  featured (`island-guide.test.js`, `swimming.test.ts`);
+- a tap on an animal (or a small creature up close) meeting it given a way to, its page without
+  one; the pose board, the small creatures on it; an island's featured species coming on once its
+  model is there; the explorer's catcher; Home's card as it ships, a near miss opening the island
+  (`sanctuary-scene.test.js`); the tap assist's 22 points from a capsule, the school and small
+  creatures left out (`tap-target.test.js`); Home's two `HOME_TAP` modes, 'card' compact
+  (`home-screen.test.js`);
 - what the screen shows, as an island's animals are told it, matching what the camera draws
   at every height from any island; the explorer's frame height at every level;
 - zooming toward life: over the land, the island's own animal whose zoomed view holds the most
@@ -522,6 +794,17 @@ water a wide screen draws stays within 16-bit indices, and
   feather star when zoomed all the way in; the pipefish itself stays in view.
 - Opening an animal's page from the explorer pushes it above the explorer, and back
   returns to the explorer where it was.
+- "Still to find" opens an area's set in the field guide (`/rewards/collections/area-<id>`),
+  not the field guide's Animals tab filtered to the island: that tab has no area filter. So Home's
+  island, whose species come from three areas, lists three sets to open.
+- A species logged that nothing draws in the water (seven in the catalog: the hairy squat lobster,
+  the bobtail squid, the banded sea krait...) is in neither of the guide's counts nor its rows.
+- Back from a page opened over the explorer, the meet card is gone (it closes as the explorer is
+  left), and the view opens afresh on the island.
+- A species called back while it swims off at the end of its turn leaves at once and swims in
+  afresh from the open sea (its lane is still its own: `syncLineup`).
+- An animal met while swimming off is followed but not kept: it swims away, and the follow ends
+  once it has gone.
 - Among the archipelago's islands a body held at the frame's side can pass through one of
   the bank's rocks past the frame's corners (`SWIM_SCENE=explorer npm run verify:swim`). The
   steering's to fix (`marine-motion.ts`): the rocks are not in what it steers round, and a body

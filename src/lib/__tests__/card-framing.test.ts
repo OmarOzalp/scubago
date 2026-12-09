@@ -2,7 +2,7 @@ import { expect, jest, test } from '@jest/globals';
 
 import { OrthographicCamera } from 'three';
 
-import { fit } from '@/components/home/three/scene-camera';
+import { fit, type CloseUpFrame } from '@/components/home/three/scene-camera';
 import { CARD_FOCUS_Z, cardCamera, VIEW_SPAN, viewBounds, viewHeight } from '@/lib/steering';
 
 // The Home card's camera looks a little toward the viewer of the island's middle (CARD_FOCUS_Z), so the ring of deep water sits in the
@@ -21,11 +21,11 @@ jest.mock('three', () => ({
 }));
 jest.mock('@react-three/fiber', () => ({ useFrame: () => {}, useThree: () => {} }));
 
-const pose = (inspect: boolean, width = 420, height = 390, scale = 1, start: [number, number, number] = [0, 12, 6]) => {
+const pose = (inspect: boolean, width = 420, height = 390, scale = 1, start: [number, number, number] = [0, 12, 6], frame?: CloseUpFrame) => {
   const camera = new OrthographicCamera() as unknown as FakeCamera;
   camera.position.set(...start);
   let drawn = 0;
-  fit({ camera, size: { width, height, top: 0, left: 0 }, invalidate: () => { drawn++; } } as never, inspect, scale);
+  fit({ camera, size: { width, height, top: 0, left: 0 }, invalidate: () => { drawn++; } } as never, inspect, scale, frame);
   return { camera, drawn };
 };
 
@@ -55,11 +55,20 @@ test('the card looks at (0, -.15, f) from (0, 12, 6 + f): the same angle as ever
   expect(pose(false, 390, 844, 1.2).camera.zoom).toBeCloseTo(390 / (VIEW_SPAN * 1.2), 9);
 });
 
-test('/inspect keeps its own pose', () => {
+test('/inspect keeps its own angle, and frames its animal', () => {
+  // Before its animal's size is known: 6 units across the shorter side, looking at where it swims from (0, 3.8, 9), as it always did.
   const { camera } = pose(true, 400, 400, 1, [0, 3.8, 9]);
-  expect([camera.position.x, camera.position.y, camera.position.z]).toEqual([0, 3.8, 9]);
+  expect(camera.position.x).toBe(0); expect(camera.position.y).toBeCloseTo(3.8, 9); expect(camera.position.z).toBe(9);
   expect(camera.looked).toEqual([0, .2, 0]);
   expect(camera.zoom).toBeCloseTo(400 / 6, 9);
+  // Framed to its animal (closeUpFrame: close-up-frame.test.ts): looking at the middle of its body from the same angle, its widest across the
+  // canvas's width or its tallest up its height, whichever fits less.
+  const frame: CloseUpFrame = { across: 5, tall: 4, at: [.4, .5, -.1], middle: [0, -.1], half: [.25, .5] };
+  const framed = pose(true, 390, 650, 1, [0, 3.8, 9], frame).camera;
+  expect(framed.looked).toEqual([.4, .5, -.1]);
+  expect(framed.position.x).toBeCloseTo(.4, 9); expect(framed.position.y).toBeCloseTo(4.1, 9); expect(framed.position.z).toBeCloseTo(8.9, 9);
+  expect(framed.zoom).toBeCloseTo(390 / 5, 9);
+  expect(pose(true, 1280, 600, 1, [0, 3.8, 9], frame).camera.zoom).toBeCloseTo(600 / 4, 9);
 });
 
 test('viewHeight and viewBounds say where the card shows a point', () => {

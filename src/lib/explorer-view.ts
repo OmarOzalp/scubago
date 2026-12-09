@@ -211,6 +211,114 @@ export function lifeNear(x: number, z: number, shown: ShownWater, islands: reado
   return null;
 }
 
+/**
+ * What answers for a species on the pose board: one of the island's animals (`swimmer`), the tuna school (`school`: its pose is the school's
+ * tap area, which already covers its whole spread), or one of the reef's small creatures at home on its perch (`fixed`: met by easing the view
+ * to it once, not followed; its own tap target is the only one, and it is drawn only up close).
+ */
+export type PoseKind = 'swimmer' | 'school' | 'fixed';
+/**
+ * Where one of the scene's animals is now, as the explorer follows it and a tap near it meets it (each island's swimming publishes its own:
+ * marine-swimmers.tsx): its middle in the ocean (world x, y and z, its island's place added), its heading (rad: its nose points along
+ * (sin, cos) of it in x and z), how long its body is at its longest (`length`, units: the explorer's zoom on it) and how far it reaches from
+ * its middle along its heading and across it (`halfLength`, `halfWidth`: its body on screen, for the tap assist), whether it is in sight
+ * (`seen`: not deep on a dive, sounding out, nor faded out of the water), whether it is still swimming in at the start of its turn
+ * (`arriving`), and what it is (`kind`).
+ */
+export type SwimmerPose = {
+  x: number; y: number; z: number; heading: number; length: number; halfLength: number; halfWidth: number; seen: boolean; arriving: boolean; kind: PoseKind;
+};
+/** A pose to write into. */
+export const blankPose = (): SwimmerPose => ({ x: 0, y: 0, z: 0, heading: 0, length: 1, halfLength: .5, halfWidth: .5, seen: false, arriving: false, kind: 'swimmer' });
+/**
+ * One island's animals as its swimming answers for them: the pose of a species on it (written into `out`; false when it is not on the
+ * island), and the species on it now.
+ */
+export type PoseReader = { pose: (speciesId: string, out: SwimmerPose) => boolean; species: () => readonly string[] };
+
+/**
+ * Where every island's animals are (the scene's "pose board"): each island's swimming joins it with a reader while it swims, and the
+ * explorer reads the one it follows from it every frame (poseOf, writing into a pose it keeps: nothing is made), a tap no animal took
+ * the ones near it (all).
+ */
+export function createPoseBoard() {
+  const readers: PoseReader[] = [];
+  return {
+    /** An island's swimming starts answering; returns the way to stop. */
+    join(reader: PoseReader) {
+      readers.push(reader);
+      return () => { const at = readers.indexOf(reader); if (at >= 0) readers.splice(at, 1); };
+    },
+    /** Where a species is now (written into `out`), or null where no island has it. */
+    poseOf(speciesId: string, out: SwimmerPose): SwimmerPose | null {
+      for (let i = 0; i < readers.length; i++) if (readers[i].pose(speciesId, out)) return out;
+      return null;
+    },
+    /** Every species on every island, with its pose (a list made for the asking: a tap). */
+    all() {
+      const list: { id: string; pose: SwimmerPose }[] = [];
+      for (const reader of readers) for (const id of reader.species()) { const pose = blankPose(); if (reader.pose(id, pose)) list.push({ id, pose }); }
+      return list;
+    },
+  };
+}
+export type PoseBoard = ReturnType<typeof createPoseBoard>;
+
+/**
+ * How near (points) a tap that no animal's own tap target took may land to an animal's body on screen and still meet it (the tap assist,
+ * tap-anywhere.tsx): a near miss on a small fish meets the fish. The targets themselves (at least 28 points across) are hit first.
+ */
+export const TAP_ASSIST = 22;
+/**
+ * An animal's body as a tap sees it on screen (points; down the screen is +y): a capsule, the line from (x - ux, y - uy) to (x + ux, y + uy)
+ * through its middle rounded by `r` (a long fish: along its length, as wide as it is; a manta: across its wings). No line (ux, uy 0): a circle.
+ */
+export type TapBody = { id: string; x: number; y: number; r: number; ux?: number; uy?: number };
+/**
+ * An animal's body on screen as a capsule (TapBody), from where its middle is seen (cx, cy) and where the tip of its nose (ax, ay) and the
+ * edge of its flank (bx, by) are, each from its middle (points): the longer of the two through its middle, rounded by the shorter.
+ */
+export function tapBody(id: string, cx: number, cy: number, ax: number, ay: number, bx: number, by: number): TapBody {
+  const a = Math.hypot(ax, ay), b = Math.hypot(bx, by);
+  if (a >= b) { const k = a > 0 ? 1 - b / a : 0; return { id, x: cx, y: cy, r: b, ux: ax * k, uy: ay * k }; }
+  const k = 1 - a / b;
+  return { id, x: cx, y: cy, r: a, ux: bx * k, uy: by * k };
+}
+/**
+ * The animal a tap that no animal took meets: of those on screen (`animals`: each body as a capsule, TapBody), the one whose body is nearest
+ * the tap at (x, y), if that is within `reach` points of its edge; else null.
+ */
+export function nearestTapped(animals: readonly TapBody[], x: number, y: number, reach = TAP_ASSIST): string | null {
+  let pick: string | null = null, best = Infinity;
+  for (const a of animals) {
+    const ux = a.ux ?? 0, uy = a.uy ?? 0, along = ux * ux + uy * uy, dx = x - a.x, dy = y - a.y;
+    // (the nearest point of its line, then out to the edge of its body)
+    const t = along > 0 ? clamp((dx * ux + dy * uy) / along, -1, 1) : 0;
+    const gap = Math.max(0, Math.hypot(dx - t * ux, dy - t * uy) - a.r);
+    if (gap <= reach && gap < best) { best = gap; pick = a.id; }
+  }
+  return pick;
+}
+
+/**
+ * What the explorer follows (createExplorer's `follow`): where the animal is seen now (world x, and z at the water's level: seenAt), its heading,
+ * how long it is (units), whether it is in sight and whether it is still swimming in (as SwimmerPose). Null: it has gone.
+ */
+export type FollowTarget = Pick<SwimmerPose, 'x' | 'z' | 'heading' | 'length' | 'seen' | 'arriving'> & {
+  /** It stays where it is (one of the reef's small creatures, at home): the view eases to it once, an eased move, rather than following it. */
+  fixed?: boolean;
+};
+/**
+ * Following an animal round its island (an animal met in the explorer):
+ * - the view springs toward it, critically damped (`omega`, 1/s: from anywhere on screen it is within 11% of the way in 1.5 s, never
+ *   overshooting), knowing how fast it swims, so it keeps up with a lapping animal rather than trailing it;
+ * - `lead` of the screen's shorter side ahead of it along its heading, so it swims into the middle of the screen rather than out of it (the lead
+ *   turning with it at `leadEase`, 1/s);
+ * - zoomed so its body is `fill` of the screen's width, within the zoom limits;
+ * - and while it is to come into view (called in from those waiting its turn), it waits up to `wait` seconds for it.
+ */
+export const FOLLOW = { omega: 2.5, lead: .2, leadEase: 1.5, fill: .45, wait: 60 };
+
 /** A box on the water (world units, from x0 to x1 and z0 to z1). */
 type Box = { x0: number; x1: number; z0: number; z1: number };
 const HOME: readonly (readonly [number, number])[] = [[0, 0]];
@@ -322,6 +430,32 @@ export function panLimit(frame: ExplorerFrame, zoom: number) {
   return { x: x.r, z: z.r, cx: x.c, cz: z.c };
 }
 
+/**
+ * Where the middle of the view may go at this zoom while it follows an animal (as panLimit): anywhere its edges stay inside the water (the
+ * explorer's water, waterReach, reaches far past every swimming area), so an animal at the edge of its own is still brought to the middle of
+ * the screen. A finger landing then carries the view on from there, and once it lifts the view eases back inside panLimit's.
+ */
+export function waterLimit(frame: ExplorerFrame, zoom: number, out = { x: 0, z: 0, cx: 0, cz: 0 }, sea: Box = waterBox(frame)) {
+  const halfX = frame.width / (2 * zoom), halfZ = frame.height * EXPLORER.depthStretch / (2 * zoom);
+  out.x = Math.max(0, (sea.x1 - sea.x0) / 2 - halfX); out.z = Math.max(0, (sea.z1 - sea.z0) / 2 - halfZ); out.cx = (sea.x0 + sea.x1) / 2; out.cz = (sea.z0 + sea.z1) / 2;
+  return out;
+}
+/**
+ * One step of a critically damped spring at rate `w` (1/s), over `t` seconds (`decay`: e^-wt), worked out exactly, so it is the same at any
+ * frame rate: x(t) = (x + (v + w x) t) e^-wt, from `offset` and `speed` (each from its goal), written into `out` (it runs every frame a follow
+ * takes: nothing is made).
+ */
+function springStep(offset: number, speed: number, w: number, t: number, decay: number, out: { offset: number; speed: number }) {
+  const c = speed + w * offset;
+  out.offset = (offset + c * t) * decay;
+  out.speed = (speed - w * c * t) * decay;
+}
+/** How far (units, each way) a view lies past panLimit's at its zoom: 0 inside them. */
+function pastLimit(frame: ExplorerFrame, view: ExplorerView) {
+  const limit = panLimit(frame, view.zoom);
+  return { x: Math.max(0, Math.abs(view.x - limit.cx) - limit.x), z: Math.max(0, Math.abs(view.z - limit.cz) - limit.z) };
+}
+
 /** The nearest view inside the explorer's limits. */
 export function clampView(frame: ExplorerFrame, view: ExplorerView): ExplorerView {
   const range = zoomRange(frame), zoom = clamp(view.zoom, range.min, range.max), limit = panLimit(frame, zoom);
@@ -369,11 +503,16 @@ export function islandView(frame: ExplorerFrame, x: number, z: number): Explorer
  * way across).
  */
 export function nearestIsland(frame: ExplorerFrame, view: Pick<ExplorerView, 'x' | 'z'>) {
-  const islands = islandsOf(frame), away = islands.map(([x, z]) => Math.hypot(x - view.x, z - view.z));
-  const order = away.map((_, i) => i).sort((a, b) => away[a] - away[b]);
-  if (order.length < 2) return 0;
-  const [first, second] = order, apart = Math.hypot(islands[first][0] - islands[second][0], islands[first][1] - islands[second][1]);
-  return away[second] - away[first] < apart * EXPLORER.between ? -1 : first;
+  const islands = islandsOf(frame);
+  if (islands.length < 2) return 0;
+  // (the nearest two, in one pass: it is asked on every frame the view moves, so nothing is made; of two as near, the first in the frame's order)
+  let first = -1, second = -1, near = Infinity, next = Infinity;
+  for (let i = 0; i < islands.length; i++) {
+    const away = Math.hypot(islands[i][0] - view.x, islands[i][1] - view.z);
+    if (away < near) { second = first; next = near; first = i; near = away; } else if (away < next) { second = i; next = away; }
+  }
+  const apart = Math.hypot(islands[first][0] - islands[second][0], islands[first][1] - islands[second][1]);
+  return next - near < apart * EXPLORER.between ? -1 : first;
 }
 
 /**
@@ -417,12 +556,14 @@ export function zoomAbout(frame: ExplorerFrame, view: ExplorerView, factor: numb
  * to be seen at `zoom` (from their spread, stretched past the limits by stretchZoom). The view that
  * keeps the water that was under their middle under it at the new zoom, found in one go and only
  * then kept inside the limits for that zoom (moving first and zooming after, the limits of the old
- * zoom would stop a move the new zoom allows, and the water would slip).
+ * zoom would stop a move the new zoom allows, and the water would slip). `slack`: how far past the
+ * limits (units, each way) the view may still be held, where a follow left it (createExplorer).
  */
-export function followFingers(frame: ExplorerFrame, view: ExplorerView, was: { x: number; y: number }, now: { x: number; y: number }, zoom = view.zoom): ExplorerView {
-  const k = EXPLORER.depthStretch, limit = panLimit(frame, zoom);
+const NO_SLACK = { x: 0, z: 0 };
+export function followFingers(frame: ExplorerFrame, view: ExplorerView, was: { x: number; y: number }, now: { x: number; y: number }, zoom = view.zoom, slack = NO_SLACK): ExplorerView {
+  const k = EXPLORER.depthStretch, limit = panLimit(frame, zoom), sx = limit.x + slack.x, sz = limit.z + slack.z;
   const spot = { x: view.x + was.x / view.zoom, z: view.z + was.y * k / view.zoom };
-  return { x: clamp(spot.x - now.x / zoom, limit.cx - limit.x, limit.cx + limit.x), z: clamp(spot.z - now.y * k / zoom, limit.cz - limit.z, limit.cz + limit.z), zoom };
+  return { x: clamp(spot.x - now.x / zoom, limit.cx - sx, limit.cx + sx), z: clamp(spot.z - now.y * k / zoom, limit.cz - sz, limit.cz + sz), zoom };
 }
 
 /** The fingers' middle and how far apart they are (their average distance from it). */
@@ -471,9 +612,25 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   // This touch as a tap (one finger that has barely moved: where and when it landed), and the last tap (where, and when it lifted).
   let tap: Tap | null = null, lastTap: Tap | null = null;
   const listeners = new Set<(zoom: number) => void>(), watchers = new Set<() => void>(), islands = new Set<(island: number) => void>();
+  // Told whether the view is on an animal (following it, or waiting for one called in), as that changes (`tracked`).
+  const trackers = new Set<(on: boolean) => void>();
+  let tracking = false;
   // Where life is near a spot, if the scene says (lookForLife): what a zoom button or a double tap over dry land zooms about.
   let life: LifeNear | null = null;
   const shown: ShownWater = { x: 0, z: 0, halfX: 0, halfZ: 0 };
+  // An animal followed (follow): where it is, how long to wait for it still (0 once it is followed), the view's own path toward it before it
+  // is set on whole pixels (x, z, zoom, and how fast each goes), the goal it springs to as the last frame had it and how fast that moves (`fresh`:
+  // none yet), the lead (points on screen), and whether its zoom has been told to the tap targets. `pixels`: the canvas's drawing-buffer pixels
+  // per point (the camera says).
+  type Following = {
+    target: () => FollowTarget | null; waiting: number; x: number; z: number; zoom: number; vx: number; vz: number; vzoom: number;
+    gx: number; gz: number; gvx: number; gvz: number; fresh: boolean; lx: number; ly: number; told: boolean;
+  };
+  let follow: Following | null = null, pixels = 1;
+  const sprung = { offset: 0, speed: 0 };
+  // How far past panLimit's limits (units, each way) a follow left the view when the fingers took it: they carry it on from there without a
+  // jump (the slack shrinking as they bring it back), and it eases back inside once they lift.
+  const slack = { x: 0, z: 0 };
   /**
    * The point to zoom in by `factor` about (screen points from the middle of `from`) for a spot there: the spot itself, or, over an island's
    * dry land, the one that brings the life near it (lookForLife) to the middle of the screen: a point on screen at `a` comes to the middle
@@ -500,7 +657,103 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     listeners.forEach((listener) => listener(view.zoom));
   };
   const moved = () => { place(); watchers.forEach((watcher) => watcher()); };
-  const stop = () => { goal = null; vx = 0; vz = 0; holding = 0; };
+  // (whether the view is on an animal now, told to `tracked` listeners when that changes: after anything that starts or ends a follow)
+  const tell = () => {
+    const on = follow !== null;
+    if (on === tracking) return;
+    tracking = on;
+    trackers.forEach((tracker) => tracker(on));
+  };
+  const stop = () => { goal = null; vx = 0; vz = 0; holding = 0; follow = null; tell(); };
+  /**
+   * A follow ended on its own (the card closed, or the animal gone): a view it took past where a finger may (waterLimit) eases back inside the
+   * limits, as one a finger or the wheel left there does (held still, it jumps). Whether the view is the one it opened on is left as it is.
+   */
+  const backInside = () => {
+    const past = pastLimit(frame, view);
+    if (past.x <= 0 && past.z <= 0) return;
+    const opened = untouched;
+    head(clampView(frame, view));
+    untouched = opened;
+  };
+  // The zoom limits and the water's box for the frame as it is, worked out once for it (they change only with it, at a resize), not on every
+  // frame a follow takes; and the water's limit at the follow's zoom, written into one kept for it.
+  const measured = { of: null as ExplorerFrame | null, range: zoomRange(initial), sea: waterBox(initial) };
+  const measure = () => {
+    if (measured.of !== frame) { measured.of = frame; measured.range = zoomRange(frame); measured.sea = waterBox(frame); }
+    return measured;
+  };
+  const followLimit = { x: 0, z: 0, cx: 0, cz: 0 };
+  /** The zoom that shows an animal `length` units long `FOLLOW.fill` of the screen's width, within the limits. */
+  const zoomFor = (length: number) => { const { range } = measure(); return clamp(FOLLOW.fill * Math.max(1, frame.width) / Math.max(.05, length), range.min, range.max); };
+  // Straight to an animal (held still: no spring, no lead), its whole body in the middle.
+  const jumpTo = (target: FollowTarget) => {
+    const zoom = zoomFor(target.length), limit = waterLimit(frame, zoom);
+    view = { x: clamp(target.x, limit.cx - limit.x, limit.cx + limit.x), z: clamp(target.z, limit.cz - limit.z, limit.cz + limit.z), zoom };
+    report(true);
+    moved();
+  };
+  /**
+   * One frame of following (`t` seconds): the spring toward the animal and its lead, the zoom toward its own, both within the limits; what is
+   * drawn is that set on whole pixels of the canvas, so the coast, which does not move, moves on screen only by whole pixels (no shimmer).
+   */
+  const stepFollow = (f: Following, t: number) => {
+    const target = f.target();
+    if (f.waiting > 0) {
+      // (called in: once it is in sight in the view, or has arrived where it swims; given up on after FOLLOW.wait)
+      f.waiting -= t;
+      const water = shownWater(frame, view, shown);
+      const inView = !!target && Math.abs(target.x - water.x) < water.halfX && Math.abs(target.z - water.z) < water.halfZ;
+      if (!target || !target.seen || (target.arriving && !inView)) { if (f.waiting <= 0) follow = null; return; }
+      // (it is here: the follow takes the view from wherever an eased move or a glide had it, and the view is no longer where it opened)
+      f.waiting = 0; f.fresh = true; f.x = view.x; f.z = view.z; f.zoom = view.zoom;
+      goal = null; vx = 0; vz = 0; untouched = false;
+      moved();
+      // (its first step is taken next, in the same frame: step)
+      return;
+    }
+    if (!target) { follow = null; backInside(); return; }
+    if (still) { jumpTo(target); follow = null; return; }
+    const k = EXPLORER.depthStretch;
+    // Sounding out (deep on a dive) or faded: the view holds where it is until it is back.
+    if (!target.seen || t <= 0) { f.vx = 0; f.vz = 0; f.vzoom = 0; f.fresh = true; return; }
+    // The lead: FOLLOW.lead of the screen's shorter side ahead of it, along its heading as the screen shows it, turning with it.
+    const sx = Math.sin(target.heading), sy = Math.cos(target.heading) / k, n = Math.hypot(sx, sy) || 1, lead = FOLLOW.lead * Math.min(Math.max(1, frame.width), Math.max(1, frame.height));
+    const turn = 1 - Math.exp(-FOLLOW.leadEase * t);
+    f.lx += (sx / n * lead - f.lx) * turn; f.ly += (sy / n * lead - f.ly) * turn;
+    // The goal (the point to bring to the middle of the screen), and how fast it moves, smoothed over about an eighth of a second (the animal is
+    // drawn between its steps, so this is steady): just found (or back in sight), it starts from where it is.
+    const goalX = target.x + f.lx / f.zoom, goalZ = target.z + f.ly * k / f.zoom, goalLog = Math.log(zoomFor(target.length));
+    if (f.fresh) { f.fresh = false; f.gx = goalX; f.gz = goalZ; f.gvx = 0; f.gvz = 0; }
+    const smooth = 1 - Math.exp(-8 * t);
+    f.gvx += ((goalX - f.gx) / t - f.gvx) * smooth; f.gvz += ((goalZ - f.gz) / t - f.gvz) * smooth;
+    // A critically damped spring toward the goal (springStep), from where the goal was as the frame began and moving with it: the offset from the
+    // goal and the speed relative to it, written into `sprung`. It keeps up with an animal swimming steadily, never trailing it.
+    const w = FOLLOW.omega, decay = Math.exp(-w * t);
+    springStep(f.x - f.gx, f.vx - f.gvx, w, t, decay, sprung); f.x = goalX + sprung.offset; f.vx = sprung.speed + f.gvx;
+    springStep(f.z - f.gz, f.vz - f.gvz, w, t, decay, sprung); f.z = goalZ + sprung.offset; f.vz = sprung.speed + f.gvz;
+    f.gx = goalX; f.gz = goalZ;
+    springStep(Math.log(f.zoom) - goalLog, f.vzoom, w, t, decay, sprung);
+    const ol = sprung.offset;
+    f.zoom = Math.exp(goalLog + ol); f.vzoom = sprung.speed;
+    // (all but there, the zoom is set on its goal: a zoom still creeping by millionths would move the coast by fractions of a pixel)
+    if (Math.abs(ol) < 1e-4 && Math.abs(f.vzoom) < 1e-3) { f.zoom = Math.exp(goalLog); f.vzoom = 0; }
+    // Within the water (waterLimit: the view may follow past where a finger may take it, so an animal at the edge of its water still comes to the
+    // middle of the screen); pressing against its edge, it stops on that side.
+    const { range, sea } = measure();
+    if (f.zoom < range.min || f.zoom > range.max) { f.zoom = clamp(f.zoom, range.min, range.max); f.vzoom = 0; }
+    const limit = waterLimit(frame, f.zoom, followLimit, sea);
+    const cx = clamp(f.x, limit.cx - limit.x, limit.cx + limit.x), cz = clamp(f.z, limit.cz - limit.z, limit.cz + limit.z);
+    if (cx !== f.x) { f.x = cx; f.vx = 0; }
+    if (cz !== f.z) { f.z = cz; f.vz = 0; }
+    // On whole pixels of the canvas (across, and up the screen: a unit of depth is 1 / k of a unit across there). (The view drawn is the one
+    // thing made each frame, as with every move the explorer makes: the scene reads it as a whole.)
+    const across = f.zoom * pixels;
+    view = { x: Math.round(f.x * across) / across, z: Math.round(f.z * across / k) * k / across, zoom: f.zoom };
+    // (the tap targets hear the zoom once it has settled, not frame by frame: that would draw the island again)
+    if (!f.told && Math.abs(ol) < .002) { f.told = true; report(true); }
+    place();
+  };
   // Follow the fingers' moves since the view was last read, all at once.
   const settle = () => {
     if (!pending) return;
@@ -509,16 +762,18 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     const was = hand(next.map((f) => before.get(f.id)!)), now = hand(next);
     const pinching = next.length > 1 && was.spread >= EXPLORER.pinchFloor && now.spread >= EXPLORER.pinchFloor;
     if (pinching) asked *= now.spread / was.spread;
-    view = followFingers(frame, view, was, now, pinching ? stretchZoom(frame, asked) : view.zoom);
+    view = followFingers(frame, view, was, now, pinching ? stretchZoom(frame, asked) : view.zoom, slack);
+    if (slack.x > 0 || slack.z > 0) { const past = pastLimit(frame, view); slack.x = Math.min(slack.x, past.x); slack.z = Math.min(slack.z, past.z); }
     fingers = next;
   };
   // Ease to a view (or, held still, go straight there).
   const head = (next: ExplorerView) => {
     settle();
     untouched = false;
-    vx = 0; vz = 0; holding = 0;
+    vx = 0; vz = 0; holding = 0; follow = null;
     if (still) { view = next; goal = null; report(true); } else goal = next;
     moved();
+    tell();
   };
   // A double tap: closer in on that spot (over dry land, on the life near it), or all the way out again once as close as it goes.
   const toward = (fx: number, fy: number) => {
@@ -544,7 +799,10 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     fingers = []; trail = []; pinched = false; tap = null;
     // About the fingers' middle as they lifted, so what was between them stays put.
     if (view.zoom > range.max || view.zoom < range.min) head(zoomAbout(frame, view, 1, end?.x ?? 0, end?.y ?? 0));
+    // (left past the limits by a follow: back inside them)
+    else if (slack.x > 0 || slack.z > 0) head(clampView(frame, view));
     else { report(true); moved(); }
+    slack.x = 0; slack.z = 0;
     if (!tapped) lastTap = null;
     else if (lastTap && tapped.t - lastTap.t <= EXPLORER.tapGap && Math.hypot(tapped.x - lastTap.x, tapped.y - lastTap.y) <= EXPLORER.tapNear) {
       toward(lastTap.x, lastTap.y);
@@ -575,12 +833,48 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       report(true);
       moved();
     },
-    /** Hold the view still (reduced motion): moves jump to their goal and nothing glides. */
+    /** Hold the view still (reduced motion): moves jump to their goal and nothing glides; an animal followed is jumped to, once. */
     holdStill(value: boolean) {
       still = value;
       if (still && goal) { const opened = untouched; head(goal); untouched = opened; }
       if (still) { vx = 0; vz = 0; }
+      if (still && follow && follow.waiting <= 0) { const target = follow.target(); follow = null; if (target) jumpTo(target); tell(); }
     },
+    /**
+     * Follow an animal (`target`: where it is now, asked every frame) round its island: the view springs to it and keeps it in the middle of the
+     * screen, a little behind (FOLLOW), zoomed so it fills `FOLLOW.fill` of the screen's width, until a finger lands, the wheel turns, a button is
+     * pressed, or it is gone. While it sounds out of sight the view holds. `wait`: it is still to come (called in from those waiting their turn):
+     * the follow begins once it is in sight in the view, or has arrived where it swims. Held still (reduced motion), the view jumps to it once.
+     * Following is not moving (`moving`, `busy` in the scene): the idle warm-up carries on meanwhile. One that stays where it is (`fixed`: the
+     * reef's small creatures, at home) is not followed: the view eases to it once, zoomed in on it as on an animal followed (or no less than it is).
+     */
+    follow(target: () => FollowTarget | null, wait = false) {
+      settle();
+      // (waiting, an eased move under way, the explorer opening from Home's card, carries on until the animal is here)
+      if (wait) { follow = null; tell(); } else { stop(); untouched = false; }
+      const now = target();
+      if (!now && !wait) return;
+      if (now?.fixed && !wait) { head(clampView(frame, { x: now.x, z: now.z, zoom: Math.max(zoomFor(now.length), view.zoom) })); return; }
+      if (still && now && now.seen && !wait) { jumpTo(now); return; }
+      follow = { target, waiting: wait ? FOLLOW.wait : 0, x: view.x, z: view.z, zoom: view.zoom, vx: 0, vz: 0, vzoom: 0, gx: 0, gz: 0, gvx: 0, gvz: 0, fresh: true, lx: 0, ly: 0, told: false };
+      moved();
+      tell();
+    },
+    /**
+     * Stop following (the animal's card closed): a view the follow took past the limits (or a jump to the animal, held still) eases back inside
+     * them. (Nothing else leaves the view there once the fingers have lifted: a drag, a pinch or the wheel ease back on their own.)
+     */
+    unfollow() {
+      follow = null;
+      tell();
+      backInside();
+    },
+    /** Whether an animal is followed now (not waiting for one to come): the camera draws at the touch rate meanwhile. */
+    get following() { return !!follow && follow.waiting <= 0; },
+    /** Whether the view is waiting for an animal called in to come into it. */
+    get awaiting() { return !!follow && follow.waiting > 0; },
+    /** The canvas's drawing-buffer pixels per point (the camera says): a followed view is set on whole ones. */
+    setPixels(ratio: number) { if (ratio > 0 && Number.isFinite(ratio)) pixels = ratio; },
     /**
      * The fingers down now (none once the last lifts), at `time` (ms, now unless given). With the same
      * fingers as last time, the view follows them; when one lands or lifts, it carries on from there
@@ -604,6 +898,8 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       // A new touch stops any glide or eased move (a spring back too) where it is.
       if (fingers.length === 0) {
         stop(); pinched = false; asked = askedFor(frame, view.zoom);
+        const past = pastLimit(frame, view);
+        slack.x = past.x; slack.z = past.z;
         tap = next.length === 1 ? { t: time, x: next[0].x, y: next[0].y } : null;
       } else tap = null;
       // A finger landed or lifted: the view carries on from here.
@@ -613,7 +909,13 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       fingers = next.map((f) => ({ ...f }));
     },
     /** Zoom by `factor` about a point at once (the mouse wheel; screen points from the middle). */
-    zoomAt(factor: number, fx: number, fy: number) { settle(); stop(); untouched = false; view = zoomAbout(frame, view, factor, fx, fy); report(); moved(); },
+    zoomAt(factor: number, fx: number, fy: number) {
+      settle();
+      // (a view a follow left past the limits eases back inside them, rather than jumping there with the first turn of the wheel)
+      const past = pastLimit(frame, view), next = zoomAbout(frame, view, factor, fx, fy);
+      if (past.x > 0 || past.z > 0) { head(next); return; }
+      stop(); untouched = false; view = next; report(); moved();
+    },
     /**
      * Ease the zoom by `factor` about a point (screen points from the middle); the zoom buttons give none: about the middle of the screen, or,
      * with it over an island's dry land, the life near it (lookForLife).
@@ -657,7 +959,8 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     reopen(island?: number, card?: CardEntry | null) {
       opensAt = island !== undefined && islandsOf(frame)[island] ? island : undefined;
       untouched = true;
-      goal = null; vx = 0; vz = 0; holding = 0; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
+      goal = null; vx = 0; vz = 0; holding = 0; follow = null; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
+      tell();
       view = opening(); asked = view.zoom;
       const at = opensAt === undefined ? undefined : islandsOf(frame)[opensAt];
       if (card && at && sized && !still && card.zoom > 0) {
@@ -679,6 +982,13 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       const t = Math.max(0, Math.min(dt, .1));
       // (opened from Home's card: held where the card showed the island while the fade from Home plays)
       if (holding > 0) { holding -= t; if (holding > 0) return view; }
+      // (an animal called in is waited for while an eased move or a glide goes on)
+      if (follow && follow.waiting > 0) stepFollow(follow, t);
+      const followed = follow !== null && follow.waiting <= 0 ? follow : null;
+      if (followed) stepFollow(followed, t);
+      // (a follow may have ended there: the animal gone, a wait given up)
+      if (tracking && !follow) tell();
+      if (followed) return view;
       if (goal) {
         const k = 1 - Math.exp(-EXPLORER.ease * t);
         const zoom = Math.exp(Math.log(view.zoom) + (Math.log(goal.zoom) - Math.log(view.zoom)) * k);
@@ -709,6 +1019,14 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     watch(watcher: () => void) {
       watchers.add(watcher);
       return () => { watchers.delete(watcher); };
+    },
+    /**
+     * Hear whether the view is on an animal (following it, or waiting for one called in: `following || awaiting`), as that changes: a follow
+     * begun, a finger, the wheel or a button stopping it, the animal gone; returns the way to stop listening.
+     */
+    tracked(tracker: (on: boolean) => void) {
+      trackers.add(tracker);
+      return () => { trackers.delete(tracker); };
     },
     /** Hear which island the view is over (its index; -1 between two), as that changes; returns the way to stop listening. */
     near(listener: (island: number) => void) {

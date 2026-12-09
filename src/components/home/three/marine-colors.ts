@@ -1,5 +1,8 @@
 import { BufferAttribute, MeshLambertMaterial, type BufferGeometry, type Color, type InterleavedBufferAttribute, type Mesh, type Object3D, type Side } from 'three';
-import { ANIMAL_LOOK, lookUniform, shadeAnimal, type AnimalLook } from './animal-shading';
+import { ANIMAL_LOOK, lookUniform, shadeCloseUp, type AnimalLook } from './animal-shading';
+
+/** The close-up's program (animalMaterial): one for every animal, out of the water. */
+export const CLOSE_UP_KEY = 'marine-animal-v2';
 
 /**
  * Gives every mesh under `root` vertex colors with an alpha: white and opaque where it had none (the eyes of the first three
@@ -52,8 +55,9 @@ export function animalMaterial(source: { color: Color; side: Side; transparent: 
     alphaTest: source.alphaTest, depthWrite: source.depthWrite, depthTest: source.depthTest,
   });
   material.userData.animalLook = look;
-  // As drawn in the close-up, out of the water (in a scene the water's copy replaces this): one program for every animal, the look per material.
-  material.onBeforeCompile = (shader) => shadeAnimal(shader, lookUniform(material.userData));
-  material.customProgramCacheKey = () => 'marine-animal-v1';
+  // As drawn in the close-up, on /inspect's stage (animal-shading.ts, shadeCloseUp; in a scene the water's copy replaces this): one program
+  // for every animal, the look per material. (v2: keyed by the key light, with the rim and the stage's slow caustics; v1 was lit by the sun alone.)
+  material.onBeforeCompile = (shader) => shadeCloseUp(shader, lookUniform(material.userData));
+  material.customProgramCacheKey = () => CLOSE_UP_KEY;
   return material;
 }

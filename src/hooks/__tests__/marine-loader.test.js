@@ -140,7 +140,7 @@ test('Lambert conversion retains vertex markings and transparent double-sided fi
   expect(mesh.material.depthWrite).toBe(false);
   // The species' own light (animal-shading.ts): kept with the material, so the water's copy of it keeps it too.
   expect(mesh.material.userData.animalLook).toEqual(require('@/components/home/three/animal-shading').animalLook('whale-shark'));
-  expect(mesh.material.customProgramCacheKey()).toBe('marine-animal-v1');
+  expect(mesh.material.customProgramCacheKey()).toBe('marine-animal-v2');
 });
 
 test('while models parse, the loader keeps their skin weights as stored, and renormalizes again after', async () => {

@@ -29,7 +29,8 @@ let mockFocused = true, mockParams = {};
 jest.mock('expo-router', () => {
   const { useEffect } = require('react');
   return {
-    router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismiss: jest.fn(), canGoBack: () => true },
+    // (setParams changes the route's params, as the router does: the screen reads them as it draws next)
+    router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismiss: jest.fn(), canGoBack: () => true, setParams: jest.fn((changed) => { mockParams = { ...mockParams, ...changed }; }) },
     useLocalSearchParams: () => mockParams,
     useIsFocused: () => mockFocused,
     useFocusEffect: (callback) => { const focused = mockFocused; useEffect(() => (focused ? callback() : undefined), [callback, focused]); },
@@ -253,12 +254,197 @@ test('the hint is there the first three times the explorer opens, and never afte
   expect(root.root.findAll((node) => node.props.accessibilityLabel === 'Zoom in').length).toBeGreaterThan(0);
 });
 
-test('copy budget: the hint reads in at most 13 words, and the overlay says nothing else but the island’s name', async () => {
+// Every piece of text the overlay draws (a Text's children joined: a count beside a word is one line).
+const texts = () => root.root.findAll((node) => node.type === 'Text').map((node) => [node.props.children].flat().join(''));
+const words = (text) => text.match(/[\p{L}\p{N}][\p{L}\p{N}'’.,%/+-]*/gu)?.length ?? 0;
+
+// The copy budget, updated deliberately with the island guide and the meet card (meet-in-the-water): each is counted on its own.
+test('copy budget: the hint reads in at most 13 words; besides the island’s name the overlay says one line of the guide (at most 5 words), and a meet card no sentence', async () => {
   await open();
-  const words = (text) => text.match(/[\p{L}\p{N}][\p{L}\p{N}'’.,%/-]*/gu)?.length ?? 0;
   const hint = root.root.findAll((node) => typeof node.props.children === 'string' && node.props.children.startsWith('Tap an animal to meet it'))[0];
   expect(words(hint.props.children)).toBeLessThanOrEqual(13);
-  const all = root.root.findAll((node) => node.type === 'Text' && typeof node.props.children === 'string').map((node) => node.props.children);
-  expect(all).toEqual(['Home', hint.props.children]);
-  // (With several islands the same one name is the switcher: no list of island names until it is opened.)
+  // Nothing logged: nothing lives here to guide to.
+  expect(texts()).toEqual(['Home', hint.props.children]);
+  await leave();
+  // The demo diver's islands: the guide's one line under the name.
+  demoSightings();
+  await open();
+  const shown = texts(), line = shown.find((text) => / here · /.test(text));
+  expect(shown).toEqual(['Home', line, expect.stringMatching(/^Tap an animal to meet it/)]);
+  expect(words(line)).toBeLessThanOrEqual(5);
+  // A meet card: a name, two small chips and two buttons (and the guide's line, the name and nothing else; the hint steps aside).
+  await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  const card = root.root.findByProps({ testID: 'meet-card' });
+  const said = card.findAll((node) => node.type === 'Text').map((node) => [node.props.children].flat().join(''));
+  expect(said).toEqual(['Reef Manta Ray', 'Uncommon', expect.stringMatching(/^Logged /), 'Species page', 'See in 3D']);
+  expect(said.reduce((sum, text) => sum + words(text), 0)).toBeLessThanOrEqual(12);
+  expect(texts().filter((text) => !said.includes(text))).toEqual(['Home', line]);
+});
+
+/** The scene's props (the explorer's SanctuaryScene: its ways to meet an animal, the pose board, who is kept on show). */
+const scene = () => root.root.findByType('scene').props;
+/** The demo diver's whole log (more species at Home's island than it shows at once). */
+const demoSightings = () => {
+  const { buildDemoLog } = require('@/lib/demo-log');
+  mockSightings = buildDemoLog('2026-12-07').sightings;
+};
+/** The pose board answering for every species, wherever (a reader standing in for the islands' swimming): `seen` says whether it is in sight. */
+const answerFor = (seen = true) => scene().poses.join({ pose: (id, out) => { out.x = 1; out.y = 0; out.z = 1; out.heading = 0; out.length = 2; out.seen = seen; out.arriving = false; return true; }, species: () => [] });
+const pressLabel = async (label) => { await act(async () => once(buttonsLabelled((l) => l === label))[0].props.onPress()); };
+
+test('a tap on an animal meets it: the camera follows it (never busy), and its card has its name, rarity, times logged, its page, the 3D close-up and a close, every target 44 points or more, announced', async () => {
+  const { AccessibilityInfo } = require('react-native');
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const sighting = (speciesId, i) => ({ id: `s${i}`, speciesId, siteId: 'blue-corner', sightedOn: '2026-01-0' + (i + 1), isDemo: false });
+  mockSightings = [sighting('reef-manta', 0), sighting('reef-manta', 1), sighting('whale-shark', 2)];
+  await open();
+  const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
+  const explorer = scene().explorer.camera.props.explorer;
+  answerFor();
+  // (the scene says who is on the island: the manta is on show, so it is kept there while it is met)
+  const { startLineup } = require('@/lib/swimming');
+  await act(async () => scene().onLineups(new Map([['coral-reef', startLineup(scene().islands[0].residents)]])));
+  await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  expect(explorer.following).toBe(true);
+  expect(scene().explorer.busy()).toBe(false);
+  expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
+  expect(announce).toHaveBeenLastCalledWith('Reef Manta Ray. Uncommon, logged 2 times.');
+  const card = root.root.findByProps({ testID: 'meet-card' });
+  for (const target of card.findAll((node) => node.type === 'View' && node.props.accessibilityRole === 'button')) {
+    const style = styleOf(target);
+    expect(Math.max(style.minHeight ?? 0, style.height ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  await pressLabel('Reef Manta Ray: species page');
+  expect(router.push).toHaveBeenLastCalledWith('/species/reef-manta');
+  await pressLabel('See the reef manta ray in 3D');
+  expect(router.push).toHaveBeenLastCalledWith({ pathname: '/inspect', params: { species: 'reef-manta' } });
+  // Another tap on the water (a finger) stops the follow, the card staying; the close takes the card away.
+  explorer.touch([{ id: 1, x: 0, y: 0 }], 0);
+  expect(explorer.following).toBe(false);
+  expect(root.root.findAllByProps({ testID: 'meet-card' }).length).toBeGreaterThan(0);
+  await pressLabel('Close');
+  expect(root.root.findAllByProps({ testID: 'meet-card' })).toHaveLength(0);
+  expect(scene().featured).toBeUndefined();
+  announce.mockRestore();
+});
+
+test('the island guide: one line for the island in view; opened, follow one on show, call one in (it is kept on show at its island, and followed as it comes), or open the area’s set still to find', async () => {
+  demoSightings();
+  await open();
+  const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
+  const explorer = scene().explorer.camera.props.explorer;
+  const { guideFor } = require('../island-guide');
+  const { startLineup } = require('@/lib/swimming');
+  const home = scene().islands.find((place) => place.key === 'coral-reef'), lineup = startLineup(home.residents);
+  await act(async () => scene().onLineups(new Map([['coral-reef', lineup]])));
+  const found = new Set(scene().residents.map((r) => r.species.id)), guide = guideFor('coral-reef', home.residents, lineup, found);
+  const chip = once(buttonsLabelled((l) => l.endsWith('Island guide')))[0];
+  expect(chip.props.accessibilityLabel).toBe(`${guide.here} animals here, ${guide.toFind} still to find. Island guide`);
+  await act(async () => chip.props.onPress());
+  // Follow one on show.
+  const anyone = answerFor();
+  await pressLabel(`${guide.onShow[0].species.commonName}, swimming now. Follow it`);
+  expect(explorer.following).toBe(true);
+  expect(buttonsLabelled((l) => l.endsWith('Follow it'))).toHaveLength(0);
+  // Call one in: kept on show at its island, the follow waiting for it to come into view, the card saying it is on its way.
+  await act(async () => once(buttonsLabelled((l) => l.endsWith('Island guide')))[0].props.onPress());
+  const called = guide.waiting[0].species;
+  await pressLabel(`${called.commonName}, waiting its turn. Call it in`);
+  expect(scene().featured).toEqual({ 'coral-reef': [called.id] });
+  expect(explorer.awaiting).toBe(true);
+  expect(root.root.findByProps({ testID: 'meet-card' }).findAll((node) => node.type === 'Text').map((node) => node.props.children)).toContain('On its way');
+  // One of the reef's small creatures: the view is taken to it once (it stays at home on its perch: not followed), zoomed in close, with its card.
+  anyone();
+  scene().poses.join({ pose: (id, out) => { if (id !== guide.onReef[0].species.id) return false; Object.assign(out, { x: .5, y: -.3, z: .8, heading: 0, length: .4, halfLength: .2, halfWidth: .2, seen: true, arriving: false, kind: 'fixed' }); return true; }, species: () => [] });
+  await act(async () => once(buttonsLabelled((l) => l.endsWith('Island guide')))[0].props.onPress());
+  const before = explorer.view.zoom;
+  await pressLabel(`${guide.onReef[0].species.commonName}, on the reef. Zoom in on it`);
+  expect(explorer.following).toBe(false);
+  expect(explorer.moving).toBe(true);
+  await act(async () => { for (let i = 0; i < 240; i++) explorer.step(1 / 60); });
+  expect(explorer.view.zoom).toBeGreaterThan(before * 2);
+  expect(root.root.findByProps({ testID: 'meet-card' }).findAll((node) => node.type === 'Text').map((node) => node.props.children)[0]).toBe(guide.onReef[0].species.commonName);
+  expect(scene().featured).toBeUndefined();
+  // The rest still to find, area by area: each area's set in the field guide (at Home's island, the Open Ocean's too).
+  await act(async () => once(buttonsLabelled((l) => l.endsWith('Island guide')))[0].props.onPress());
+  const ocean = guide.areas.find((area) => area.id === 'open-ocean');
+  await pressLabel(`${ocean.toFind} still to find in the Open Ocean. Open them in the field guide`);
+  expect(router.push).toHaveBeenLastCalledWith('/rewards/collections/area-open-ocean');
+});
+
+test('opened to follow an animal (Home’s meet card: ?follow=), it is called in at its island, kept on show, and followed as it comes into view', async () => {
+  demoSightings();
+  mockParams = { island: 'coral-reef', follow: 'reef-manta' };
+  await open();
+  const explorer = scene().explorer.camera.props.explorer;
+  expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
+  expect(explorer.awaiting).toBe(true);
+  expect(root.root.findAllByProps({ testID: 'meet-card' }).length).toBeGreaterThan(0);
+  // (a species not logged, or one that does not swim, is not followed)
+  await leave();
+  mockParams = { follow: 'not-a-species' };
+  await open();
+  expect(scene().featured).toBeUndefined();
+});
+
+test('the label names the met animal’s island while the view is on it (followed, or awaited); once a finger stops the follow, the island in view again, the card staying', async () => {
+  twoIslands();
+  await open();
+  const surface = root.root.findAll((node) => typeof node.props.onLayout === 'function' && node.props.collapsable === false)[0];
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
+  const explorer = scene().explorer.camera.props.explorer;
+  const label = () => once(buttonsLabelled((l) => l.endsWith('Choose an island')))[0].props.accessibilityLabel;
+  expect(label()).toBe('Home. Choose an island');
+  const anyone = answerFor();
+  // The sea otter met at the Kelp Forest (the view still over Home's island as the follow begins).
+  await act(async () => scene().onMeet('sea-otter', 'kelp-forest'));
+  expect(explorer.following).toBe(true);
+  expect(label()).toBe('Kelp Forest. Choose an island');
+  // A finger lands: the follow stops, the card stays, and the label names the island in view.
+  await act(async () => explorer.touch([{ id: 1, x: 0, y: 0 }], 0));
+  expect(explorer.following).toBe(false);
+  expect(root.root.findAllByProps({ testID: 'meet-card' }).length).toBeGreaterThan(0);
+  expect(label()).toBe('Home. Choose an island');
+  await act(async () => explorer.touch([], 100));
+  // Met again, then gone from every island: the follow ends on its own, and within a moment the label is the island in view's again.
+  await act(async () => scene().onMeet('sea-otter', 'kelp-forest'));
+  expect(label()).toBe('Kelp Forest. Choose an island');
+  anyone();
+  await act(async () => { explorer.step(1 / 60); });
+  expect(explorer.following).toBe(false);
+  expect(label()).toBe('Home. Choose an island');
+});
+
+test('?follow= is taken once, by the open it came with: back from a page opened over the explorer, a closed card stays closed and another animal met is not replaced', async () => {
+  demoSightings();
+  mockParams = { island: 'coral-reef', follow: 'reef-manta' };
+  await open();
+  expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
+  // (cleared from the route as it is taken)
+  expect(router.setParams).toHaveBeenLastCalledWith({ follow: undefined });
+  expect(mockParams).toEqual({ island: 'coral-reef', follow: undefined });
+  const refocus = async () => {
+    mockFocused = false; await act(async () => root.update(<ExploreScreen />));
+    mockFocused = true; await act(async () => root.update(<ExploreScreen />));
+  };
+  const explorer = scene().explorer.camera.props.explorer;
+  // The card closed, then a page opened over the explorer and closed again: no card, nobody called in.
+  await pressLabel('Close');
+  await refocus();
+  expect(root.root.findAllByProps({ testID: 'meet-card' })).toHaveLength(0);
+  expect(scene().featured).toBeUndefined();
+  expect(explorer.awaiting).toBe(false);
+  // Another animal met since, and its page opened over the explorer: back, the manta is not called in in its place.
+  answerFor();
+  await act(async () => scene().onMeet('whale-shark', 'coral-reef'));
+  await refocus();
+  expect(scene().featured).toBeUndefined();
+  expect(explorer.awaiting).toBe(false);
+  // A new open from Home's meet card asks again, and is taken.
+  mockParams = { island: 'coral-reef', follow: 'reef-manta' };
+  await refocus();
+  expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
+  expect(explorer.awaiting).toBe(true);
 });

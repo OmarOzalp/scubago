@@ -8,8 +8,9 @@ import { readFileSync } from 'node:fs';
 import { AnimationMixer, Box3, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { createSwimRig, RIG_EULER_ORDER } from '../src/lib/marine-rigs.ts';
+import { createSwimRig, KICK_MOST, RIG_EULER_ORDER } from '../src/lib/marine-rigs.ts';
 import { hullOf } from '../src/lib/marine-bodies.ts';
+import { MOVEMENT } from '../src/lib/marine-motion.ts';
 import { MARINE_SIZE } from '../src/components/home/three/tap-target.ts';
 
 const SPECIES = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
@@ -44,6 +45,28 @@ const POSES = {
   sailfish: [{ effort: 1, turn: 0, curvature: 0, climb: 0, sail: 1 }, { effort: 1, turn: 0, curvature: 0, climb: 0, sail: 0 }, 'sail folds into its groove'],
   clownfish: [{ effort: .25, turn: 0, curvature: 0, climb: 0 }, { effort: 1.5, turn: 0, curvature: 0, climb: 0 }, 'darting wags the body'],
 };
+/**
+ * The procedural rig's poses each body must stay inside its hull over: its cruise, and gentle turns and climbs with its head leading into
+ * the turn it is setting itself to make (or a reef animal's own pose); a fish's burst, kicking hard at the top of the dash it makes
+ * (its pause's, marine-motion.ts: as fast as it dashes, thrust 2 at most) or of a surge; any fish's hardest kick (the rig's own cap,
+ * KICK_MOST: the motion speeds every swimmer up, not only those that dash); a manta feeding with its cephalic lobes unfurled.
+ */
+const BURST = { effort: 2.6, turn: 0, curvature: 0, climb: 0, thrust: 2 };
+const KICK = { effort: 1.3, turn: 0, curvature: 0, climb: 0, thrust: KICK_MOST };
+const FEED = { effort: .6, turn: 0, curvature: 0, climb: 0, feed: 1 };
+const burstOf = (name) => {
+  const { pause, surge } = MOVEMENT[name];
+  if (pause) return { ...BURST, effort: pause.burst, thrust: Math.min(BURST.thrust, pause.burst - pause.slow) };
+  return surge > 0 ? { ...BURST, effort: 1 + surge, thrust: surge } : null;
+};
+function drivesOf(name, spec) {
+  const drives = POSES[name] ? [POSES[name][0], POSES[name][1]]
+    : [{ effort: 1, turn: 0, curvature: 0, climb: 0 }, { effort: 1, turn: .2, curvature: .4, climb: .2, intent: .8 }, { effort: 1, turn: -.2, curvature: -.4, climb: -.2, intent: -.8 }];
+  if (spec.kind === 'shark' && burstOf(name)) drives.push(burstOf(name));
+  if (spec.kind === 'shark') drives.push(KICK);
+  if (spec.kind === 'manta' && spec.cephalic > 0) drives.push(FEED);
+  return drives;
+}
 for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES]) {
   const bytes = readFileSync(new URL(`../assets/models/marine/${name}.glb`, import.meta.url));
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
@@ -95,6 +118,7 @@ for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES]) {
   }
   // The hull's table is measured over a swimming stroke and rounded up: nothing of the body may reach past it (a family model's clip: the clip's own).
   const inside = (what) => {
+    if (process.env.HULLS) console.log(`${name} reach: low ${(-reach.low).toFixed(3)} high ${reach.high.toFixed(3)} side ${reach.side.toFixed(3)} along ${reach.along.toFixed(3)}`);
     const hull = hullOf(name), tolerance = .005;
     assert(-reach.low <= Math.max(hull.keel, hull.wing, hull.nose, hull.tail) + tolerance, `${name}: ${what} hangs ${(-reach.low).toFixed(3)} below its middle, past its hull (marine-bodies.ts)`);
     assert(reach.high <= hull.crest + tolerance, `${name}: ${what} rises ${reach.high.toFixed(3)} above its middle, past its hull (marine-bodies.ts)`);
@@ -127,10 +151,30 @@ for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES]) {
     const pose = (phase, drive) => { apply(phase, drive); return sample(0); };
     // The stroke at cruise, and in gentle turns and climbs (or a reef animal's own pose): inside its hull.
     reach.low = reach.high = reach.side = reach.along = 0;
-    for (const drive of POSES[name] ? [POSES[name][0], POSES[name][1]] : [{ effort: 1, turn: 0, curvature: 0, climb: 0 }, { effort: 1, turn: .2, curvature: .4, climb: .2 }, { effort: 1, turn: -.2, curvature: -.4, climb: -.2 }]) {
+    for (const drive of drivesOf(name, rig.spec)) {
       for (let k = 0; k < 16; k++) { apply(k / 16 * Math.PI * 2, drive); measure(); }
     }
     inside('the swimming stroke');
+    if (rig.spec.kind === 'shark' && burstOf(name)) {
+      // A burst kicks the stroke harder than cruising does: the tail (the rear of the body) sweeps farther from side to side.
+      const sweep = (drive) => {
+        const poses = Array.from({ length: 8 }, (_, k) => pose(k / 8 * Math.PI * 2, drive));
+        let back = Infinity, widest = 0;
+        for (let i = 2; i < poses[0].length; i += 3) back = Math.min(back, poses[0][i]);
+        for (let i = 0; i < poses[0].length; i += 3) {
+          if (poses[0][i + 2] > .4 * back) continue;
+          const xs = poses.map((at) => at[i]);
+          widest = Math.max(widest, Math.max(...xs) - Math.min(...xs));
+        }
+        return widest;
+      };
+      assert(sweep(burstOf(name)) > sweep({ effort: 1, turn: 0, curvature: 0, climb: 0 }) + .002, `${name}: a burst does not kick the stroke`);
+    }
+    if (rig.spec.kind === 'manta' && rig.spec.cephalic > 0) {
+      // Feeding (or slow, or turning), the cephalic lobes unfurl from their rolled horns.
+      const rolled = pose(1, { effort: 1, turn: 0, curvature: 0, climb: 0 }), open = pose(1, FEED);
+      assert(Math.max(...rolled.map((value, i) => Math.abs(value - open[i]))) > .005, `${name}: feeding does not unfurl the cephalic lobes`);
+    }
     const rest = pose(0), stroke = pose(Math.PI / 2), turning = pose(0, { effort: 1, turn: .4, curvature: .8, climb: 0 });
     assert(Math.max(...rest.map((value, i) => Math.abs(value - stroke[i]))) > .01, `${name}: procedural stroke does not deform the body`);
     assert(Math.max(...rest.map((value, i) => Math.abs(value - turning[i]))) > .005, `${name}: turning does not change the pose`);

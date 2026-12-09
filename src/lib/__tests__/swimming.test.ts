@@ -9,7 +9,7 @@ import { isVivid } from '@/lib/marine-vividness';
 import { variation } from '@/lib/steering';
 import {
   sampleSwimPath, advanceSwimTime, ageLineup, castRole, castScore, comesNext, hasSchool, islandPresence, lineupSwimmers, marineModelFor, onIslandFor, pickSwimmers, reefBound,
-  schoolSpeciesFor, noneSwim, sizeUp, speciesMarineModel, startLineup, swimmerPages, swimsInSchool, syncLineup, takeTurn, turnAfter, BODY_SHAPES, CAST, MAX_ANIMATED, TURNS,
+  schoolSpeciesFor, noneSwim, sizeUp, speciesMarineModel, startLineup, swimmerPages, swimsInSchool, syncLineup, takeTurn, turnAfter, waitingOf, eligibleSwimmers, BODY_SHAPES, CAST, MAX_ANIMATED, TURNS,
   type Lineup, type Swimmer,
 } from '@/lib/swimming';
 import { TUNA_SCHOOL } from '@/lib/tuna-school';
@@ -364,6 +364,40 @@ test('turns keep a new discovery on the island, and follow the collection: every
   // Its lane is held while it swims off, then free again.
   expect(ageLineup(withNew, TURNS.leave - 1).leaving.map((l) => l.swimmer)).toContain(out);
   expect(ageLineup(withNew, TURNS.leave).leaving.map((l) => l.swimmer)).not.toContain(out);
+});
+
+test('the island guide: on show and waiting are every species that swims at the island, each once; one called in comes on at once (the casting director picking who makes way), and stays while it is featured', () => {
+  for (const seed of [3, 8, 21]) {
+    const residents = seeded(seed, 14 + seed), eligible = eligibleSwimmers(residents);
+    expect(eligible.map((r) => r.species.id)).toEqual(eligibleOf(residents).map((r) => r.species.id));
+    let lineup = startLineup(residents);
+    for (let turn = 0; turn < 6; turn++) {
+      const waiting = waitingOf(lineup, eligible);
+      // Between them, everyone; nobody twice.
+      const all = [...ids(lineup.shown), ...waiting.map((r) => r.species.id)];
+      expect(new Set(all).size).toBe(all.length);
+      expect(new Set(all)).toEqual(new Set(eligible.map((r) => r.species.id)));
+      // Those swimming off at the end of their turn are waiting again.
+      for (const l of lineup.leaving) expect(waiting.map((r) => r.species.id)).toContain(l.swimmer.species.id);
+      lineup = takeTurn(lineup, residents);
+    }
+    // Calling one in: it is the island's featured species, on show in the next lineup, someone else leaving to make way.
+    const called = waitingOf(lineup, eligible).find((r) => !lineup.leaving.some((l) => l.swimmer.species.id === r.species.id))!.species.id;
+    const synced = syncLineup(lineup, residents, MAX_ANIMATED, [called]);
+    expect(ids(synced.shown)).toContain(called);
+    expect(synced.shown).toHaveLength(MAX_ANIMATED);
+    expect(synced.leaving).toHaveLength(lineup.leaving.length + 1);
+    expect(waitingOf(synced, eligible).map((r) => r.species.id)).not.toContain(called);
+    // While it is featured, no turn takes it off; once it is not, it takes its turn like anyone else.
+    let kept = synced;
+    for (let turn = 0; turn < 3 * eligible.length; turn++) {
+      kept = ageLineup(takeTurn(kept, residents, [called]), TURNS.leave);
+      expect(ids(kept.shown)).toContain(called);
+    }
+    let free = kept, gone = false;
+    for (let turn = 0; turn < 3 * eligible.length && !gone; turn++) { free = ageLineup(takeTurn(free, residents), TURNS.leave); gone = !ids(free.shown).includes(called); }
+    expect(gone).toBe(true);
+  }
 });
 
 test('the timing: the first turn after a minute or more on show on every island, then one every 31.5 to 52.5 s; a leaver is gone before its lane is reused', () => {

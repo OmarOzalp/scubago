@@ -27,7 +27,7 @@ import { EXPLORER_REACH } from '@/lib/seabed-bake';
 import { habitatsOf } from '@/lib/seabed-depth';
 import type { MarineModels } from './three/marine-loader';
 import { useSceneActive, useSceneVisible } from '@/hooks/use-scene-active';
-import { explorerFrameZ, lifeNear, type LifeNear, type ShownWater, type WaterReach } from '@/lib/explorer-view';
+import { createPoseBoard, explorerFrameZ, lifeNear, type LifeNear, type PoseBoard, type ShownWater, type SwimmerPose, type WaterReach } from '@/lib/explorer-view';
 import type { MarineMotion } from '@/lib/marine-motion';
 import { HOME_SHORE, type Habitat } from '@/lib/home';
 import { shapeFor, shoreDistance, shorePolygons } from '@/lib/island-outline';
@@ -37,10 +37,10 @@ import { rememberExplorerPicture, rememberHomePicture, rememberHomeScene } from 
 import { IDLE_MS } from './ocean-ahead';
 import { useIdle } from './use-idle';
 import { FrameWatch, InstantPicture, useInstantPicture } from './instant-picture';
-import { MACRO_SPECIES, macroResidents, type MacroSpecies } from '@/lib/macro-life';
+import { MACRO, MACRO_SPECIES, macroHomes, macroResidents, type MacroSpecies } from '@/lib/macro-life';
 import { cardCamera, clamp, oceanScale } from '@/lib/steering';
 import {
-  ageLineup, comesNext, hasSchool, lineupSwimmers, MAX_ANIMATED, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, turnAfter,
+  ageLineup, comesNext, hasSchool, lineupSwimmers, MAX_ANIMATED, marineModelFor, SCHOOL_SPECIES, schoolSpeciesFor, startLineup, swimsInSchool, syncLineup, takeTurn, turnAfter,
   type Lineup, type MarineModel,
 } from '@/lib/swimming';
 import type { DexEntry } from '@/lib/types';
@@ -66,6 +66,7 @@ const SHOWCASE_SWIMMERS = (['whale-shark', 'great-white-shark', 'tiger-shark', '
   .map((model, lane) => ({ model, lane }));
 /** And the reef's small life, every one, in the explorer. */
 const SHOWCASE_MACRO = Object.keys(MACRO_SPECIES) as MacroSpecies[];
+const NO_REEF: readonly { id: string; x: number; y: number; z: number; reach: number }[] = [];
 
 /**
  * A mostly overhead orthographic view gives the island an illustrated 2.5D appearance. The canvas is made with the card's own pose (cardCamera
@@ -105,16 +106,17 @@ const EXPLORER_WARM_AFTER_MS = 1000;
 const TAG = { above: 46, margin: 8, height: 24 };
 
 /**
- * Each island's lineup (see Lineup in swimming.ts): who is on it now, kept in step with the collection and the featured new species
- * (`featured`, at the first island). While `run` (the scene on show, no discovery moment playing), one species at a time takes its
- * turn on the island, each island on its own clock; a turn waits until the newcomer's model is loaded (`ready`), and the new featured
+ * Each island's lineup (see Lineup in swimming.ts): who is on it now, kept in step with the collection and each island's featured species
+ * (`featured[i]`: at the first island the new species a discovery moment brings; at any island, in the explorer, an animal met there or called in
+ * from those waiting, island-guide.tsx). While `run` (the scene on show, no discovery moment playing), one species at a time takes its
+ * turn on the island, each island on its own clock; a turn waits until the newcomer's model is loaded (`ready`), and a featured
  * species is never the one to leave.
  */
-function useLineups(places: readonly ScenePlace[], featured: readonly string[], run: boolean, ready: (model: MarineModel) => boolean) {
+function useLineups(places: readonly ScenePlace[], featured: readonly (readonly string[])[], run: boolean, ready: (model: MarineModel) => boolean) {
   const [kept, setKept] = useState<ReadonlyMap<string, Lineup>>(() => new Map());
   // In step with the collection (the same lineup when nothing changed, so this settles at once).
   const now = places.map((place, i) => {
-    const was = kept.get(place.key), keep = i === 0 ? featured : NONE;
+    const was = kept.get(place.key), keep = featured[i] ?? NONE;
     return was ? syncLineup(was, place.residents, MAX_ANIMATED, keep) : startLineup(place.residents, MAX_ANIMATED, keep);
   });
   if (places.some((place, i) => kept.get(place.key) !== now[i])) setKept(new Map(places.map((place, i) => [place.key, now[i]])));
@@ -141,7 +143,7 @@ function useLineups(places: readonly ScenePlace[], featured: readonly string[], 
         clock.shown += 1;
         let lineup = ageLineup(was, 1);
         if (clock.shown >= clock.due) {
-          const turn = takeTurn(lineup, place.residents, i === 0 ? keep : NONE);
+          const turn = takeTurn(lineup, place.residents, keep[i] ?? NONE);
           // The newcomer comes once its model is ready (it is asked for ahead of its turn); until then the turn waits.
           if (turn !== lineup && loaded(turn.shown[turn.shown.length - 1].model)) {
             lineup = turn;
@@ -293,8 +295,25 @@ function FirstFrame({ mark, episode, complete }: { mark: SceneMark; episode: Epi
   return null;
 }
 
-export function SanctuaryScene({ habitat, level, residents, islands, paused = false, loading = false, onInspect, onOpen, moments, explorer, warm, onShown }: {
+export function SanctuaryScene({ habitat, level, residents, islands, paused = false, loading = false, onInspect, onOpen, moments, explorer, warm, onShown, onMeet, poses: given, featured, onLineups }: {
   habitat: Habitat; level: number; residents: DexEntry[]; paused?: boolean; loading?: boolean; onInspect: (model: MarineModel) => void;
+  /**
+   * Meet an animal (its species, and the island it swims at, by key) rather than open its page: a tap on it, on the tuna school, on one of the
+   * reef's small creatures up close, or a tap no animal took landing near one (the tap assist: TapAnywhere). The explorer follows it with a card
+   * (meet-card.tsx); Home, with HOME_TAP 'card', shows the card over its own. Without it, a tap on an animal opens its page, as it always has,
+   * and there is no tap assist: a near miss is a tap on the water.
+   */
+  onMeet?: (speciesId: string, island: string) => void;
+  /** Where every island's animals are (explorer-view.ts createPoseBoard), for whoever follows one: the scene makes its own unless given one. */
+  poses?: PoseBoard;
+  /**
+   * Species to keep on show at an island (by its key) while they are, whatever the casting director's turns: an animal met, or one called in from
+   * those waiting (it comes on at once, one leaving to make way, and swims in from beyond the view once its model is there). Island 0's
+   * discovery moments are featured besides, as before.
+   */
+  featured?: Readonly<Record<string, readonly string[]>>;
+  /** Told each island's lineup (by its key) as who is on it changes: who is on show and who is waiting, for the island guide. */
+  onLineups?: (lineups: ReadonlyMap<string, Lineup>) => void;
   /**
    * Told which island's habitat the card shows: at once, or, on a switch to an island still to build, when the canvas lets go of the one it
    * leaves (HoldDrawing), so that what is said over the card (its title) changes with the picture rather than before it.
@@ -331,7 +350,27 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   // the school rather than as a swimmer of their own; a tap on it opens their species. A new discovery arriving has a place
   // of its own. No tuna unless one is logged (the showcase shows every animal, the school included, at the first island).
   const [models, setModels] = useState<MarineModels | null>(null);
-  const turns = useLineups(places, moments?.featured ?? NONE, active && !busy && !loading && !!models, (model) => !!models?.[model]);
+  // Each island's featured species: a discovery moment's at the first island (as ever), and any kept on show there (`featured`), each once its
+  // model is loaded (it is asked for meanwhile, below), so that it swims in rather than fading in where it is.
+  // (the tuna the school shows have no animal of their own to keep on: the school is always there)
+  const modelFor = (place: ScenePlace, id: string) => {
+    const entry = swimsInSchool(id) ? undefined : place.residents.find((r) => r.species.id === id);
+    return entry ? marineModelFor(entry.species) : null;
+  };
+  const called = places.map((place) => (featured?.[place.key] ?? NONE).filter((id) => { const model = modelFor(place, id); return !!model && !!models?.[model]; }));
+  const calledModels = places.flatMap((place) => (featured?.[place.key] ?? NONE).flatMap((id) => { const model = modelFor(place, id); return model ? [model] : []; }));
+  const keeps = places.map((_, i) => {
+    const moment = i === 0 ? moments?.featured ?? NONE : NONE;
+    return called[i].length === 0 ? moment : moment.length === 0 ? called[i] : [...moment, ...called[i].filter((id) => !moment.includes(id))];
+  });
+  const turns = useLineups(places, keeps, active && !busy && !loading && !!models, (model) => !!models?.[model]);
+  // (the island guide hears who is on each island, as that changes)
+  const toldLineups = useRef<readonly Lineup[]>([]);
+  useEffect(() => {
+    if (!onLineups || (turns.length === toldLineups.current.length && turns.every((lineup, i) => lineup === toldLineups.current[i]))) return;
+    toldLineups.current = turns;
+    onLineups(new Map(places.map((place, i) => [place.key, turns[i]])));
+  });
   const lineups = places.map((place, i) => ({
     place,
     swimmers: lineupSwimmers(turns[i]),
@@ -345,12 +384,12 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   // (each island's: its swimming works out the newcomer's water ahead too; comesNext works it out once for each lineup, not on every render)
   const comingNext = turns.map((lineup, i) => {
     if (preview) return null;
-    const next = comesNext(lineup, places[i].residents, i === 0 ? moments?.featured ?? NONE : NONE);
+    const next = comesNext(lineup, places[i].residents, keeps[i]);
     return next && { model: next.model, speciesId: next.species.id };
   });
   const upNext = comingNext.flatMap((next) => (next ? [next.model] : []));
   const shownModels = (preview ? visitors : swimmers.filter((s) => !s.leaving)).map((s) => s.model);
-  const requested = loading ? [] : [...shownModels, ...upNext];
+  const requested = loading ? [] : [...shownModels, ...upNext, ...calledModels];
   // (Home's card, and any scene but the explorer, draws its animals with lighter triangles: their models come with them, card-lod.ts)
   const loaded = useMarineModels(requested, !explorer), { failed, retry } = loaded;
   // (the turns, above, need to know which are loaded)
@@ -523,6 +562,33 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
       return lifeNear(x, z, shown, islands, here.flatMap((place, i) => animalsSeen(swimming.get(place.key), place.x, place.z, i)), factor);
     });
   }, [lookForLife, swimming]);
+  // Where every island's animals are, for a follow and the tap assist (the explorer's own board, or the scene's).
+  const [ownPoses] = useState(createPoseBoard);
+  const poses = given ?? ownPoses;
+  // A tap on an animal (or the school, or one of the reef's small creatures) meets it, or, with no way to meet it, opens its page.
+  const meet = (id: string, island: string) => { if (onMeet) onMeet(id, island); else router.push(`/species/${id}`); };
+  const islandOfSpecies = (id: string) => places.find((place) => place.residents.some((r) => r.species.id === id))?.key ?? places[0].key;
+  // The reef's small creatures (the explorer's: MacroLife) answer on the pose board too, each at home on its perch (`fixed`: the explorer eases
+  // to one met, from the island guide or a tap on it, rather than following it), as far across as its home reaches.
+  const inExplorer = !!explorer;
+  const reef = useMemo(() => (!inExplorer || preview ? NO_REEF : (islands ?? [{ key: habitat, habitat, x: 0, z: 0, residents }]).flatMap((place) => {
+    const species = macroResidents(place.residents);
+    return species.length === 0 ? [] : macroHomes(level, species, shapeFor(place.habitat))
+      .map((home) => ({ id: home.species as string, x: place.x + home.x, y: home.floor + MACRO.radius[home.kind] / 2, z: place.z + home.z, reach: MACRO.radius[home.kind] }));
+  })), [inExplorer, preview, islands, habitat, residents, level]);
+  useEffect(() => {
+    if (reef.length === 0) return;
+    return poses.join({
+      species: () => reef.map((home) => home.id),
+      pose: (id: string, out: SwimmerPose) => {
+        const home = reef.find((h) => h.id === id);
+        if (!home) return false;
+        out.x = home.x; out.y = home.y; out.z = home.z; out.heading = 0; out.length = 2 * home.reach; out.halfLength = home.reach; out.halfWidth = home.reach;
+        out.seen = true; out.arriving = false; out.kind = 'fixed';
+        return true;
+      },
+    });
+  }, [reef, poses]);
   // Without the 3D scene there is nothing to swim in: an arrival is done at once.
   const now = moments?.now ?? null, onArrived = moments?.onArrived;
   useEffect(() => {
@@ -575,13 +641,14 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
         explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }} swimming={explorer ? { all: swimming, key: place.key } : undefined}
         residents={preview
           ? (i === 0 ? visitors.map((s) => ({ ...s, id: s.model, onPress: () => onInspect(s.model) })) : [])
-          : here.map((s) => ({ ...s, id: s.species.id, onPress: () => router.push(`/species/${s.species.id}`) }))}
-        onSchoolPress={() => router.push(`/species/${schoolSpecies}`)} school={schooling} schoolSpecies={SCHOOLED} arrivals={i === 0 ? arrivals : undefined} />}
+          : here.map((s) => ({ ...s, id: s.species.id, onPress: () => meet(s.species.id, place.key) }))}
+        poses={poses} schoolIds={schooling ? place.residents.filter((r) => swimsInSchool(r.species.id)).map((r) => r.species.id) : undefined}
+        onSchoolPress={() => meet(schoolSpecies, place.key)} school={schooling} schoolSpecies={SCHOOLED} arrivals={i === 0 ? arrivals : undefined} />}
     </>,
     // The reef's small life comes last (staging.tsx).
     small: explorer && !loading && macroAt(place, i).length > 0
       ? <MacroLife level={level} species={macroAt(place, i)} shape={shapeFor(place.habitat)} zoom={explorer.zoom} tapScale={explorer.tapScale} active={active}
-        onPress={(id) => router.push(`/species/${id}`)} onFocus={(x, z, zoom) => explorer.focus(place.x + x, place.z + z, zoom)} />
+        onPress={(id) => meet(id, place.key)} onFocus={(x, z, zoom) => explorer.focus(place.x + x, place.z + z, zoom)} />
       : undefined,
   }));
 
@@ -598,7 +665,12 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
         <StagingProvider stager={stager} hidden={!visible}><SceneMarksContext.Provider value={marks}>
         {/* The view pulls back as the island levels up and its ocean widens. */}
         {!explorer && <SceneCamera scale={oceanScale(level)} />}
-        {onOpen && !explorer && <TapAnywhere onTap={onOpen} />}
+        {/* A tap no animal took: on Home's card it opens the island full screen. Where an animal is met rather than its page opened (`onMeet`: the
+            explorer, and Home's card with HOME_TAP 'card'), one that landed near an animal meets it (the tap assist, TAP_ASSIST); in the explorer
+            that is all (with nobody near, a tap there does nothing of its own). Without onMeet (Home's card as it ships) there is no assist: a tap
+            on the water opens the island, however near an animal, as it always has. */}
+        {(explorer ? !!onMeet : !!onOpen) && <TapAnywhere onTap={explorer ? undefined : onOpen} poses={poses} points={() => size.current}
+          onAnimal={preview || !onMeet ? undefined : (id) => onMeet(id, islandOfSpecies(id))} />}
         {/* The Share button's picture of the card (and the explorer's of its opening view). A paused island can still be photographed; one that is still for Reduce Motion is not. */}
         <SnapshotRegistrar name={explorer ? 'explorer' : 'home'} ready={visible && !loading && (active || paused || oceanPaused)} />
         <Wake visible={visible} />
