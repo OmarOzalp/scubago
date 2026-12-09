@@ -162,67 +162,104 @@ seamless.
   (2.6 times its cruise) beats 1.86 times its cruise a second in (it was 1.13) and covers .34
   body lengths a beat (.26 cruising; it was .56), and the rig is 90% of the way to a new pace
   in .38 s.
-- **Kick and coast.** A fish speeding up (thrust, up to 1.5) strokes harder, `KICK` (.6) of its
-  stroke more per unit: the barracuda's tail sweeps 1.55 times its cruise at the start of a
-  dash. Easing off (thrust below -.15, fully at -.5), any swimmer coasts: its stroke falls to
+- **Kick and coast.** A fish speeding up strokes harder, `KICK` (.6) of its stroke more per
+  unit of thrust up to `KICK_MOST` (1: at most 1.6 times its stroke, which every fish's hull
+  holds): the barracuda's tail sweeps 1.53 times its cruise at the start of a dash. Easing off
+  (thrust below -.15, fully at -.5), any swimmer coasts: its stroke falls to
   `COAST_HOLD` (.22) and the tail straightens (a whale or a ray glides; their strokes never
   kick). Held in place (pace under about .5) a body's stroke falls away too: at pace .2 it is
   under 30% of its cruise within a second (it was 77-82%).
-- **Turns start at the head.** The head yaws into the turn the animal is setting itself to
-  make (`HEAD_LEAD`, .35 of its intent) and the inside pectoral dips as it does, before the turn
-  comes (`FIN_LEAD`, never deeper than the turn itself would dip it). `swimDrive` bends the body
-  `BEND_LEAD` (.85) of the way toward the turn it aims for rather than the path's own curve, so
-  it bends as it sets a turn up and straightens as it sets itself straight. Each rig keeps the
-  head's curvature in a ring of 32 samples (`RING_STEP` 1/40 s); each joint takes it from as
-  long ago as the bend takes to reach it (`LEAD` .14 s per body length of distance at a body
-  length a second, at most .55 s), the body bent joint by joint from the root back (`bendAlong`,
-  so a bend that has not reached the tail leaves it straight behind it). The tail follows on a
-  damped spring (1.2 Hz, damping .5, `whip` 1.5) that keeps up with the turn and swings on
-  past where the bend stops: a little deeper into a turn as it starts, and once past straight as
-  it ends. A gap of more than .5 s in the steps (off screen, covered) starts the ring afresh.
-  On the tiger shark's turn (the turn eased in at 1.6/s for 3 s, as the motion turns it, with
-  its intent): the head reaches 63% of its turn .25 s before the tail does (they were together),
-  the tail flicks 8% past straight once, and 1.1 s after it stops wanting to turn 2% of the bend
-  is left (33% before). On a course change as the motion makes one (1.2 rad), the tail follows
-  the head by .30 s at 60, 30 and 20 fps alike.
+- **Turns start at the head.** An animal that sets its own course (a group's leader, or one on
+  its own: `steerOf`) leads its turns. Its head yaws into the turn it is setting itself to make
+  (`HEAD_LEAD`, .35 of its intent), and its inside pectoral dips before the turn comes: the fins
+  answer the larger of the turn it is making and `FIN_LEAD` (.25) of the one it is setting up,
+  or, where the two disagree (an S-turn, still turning one way and already wanting the other),
+  their sum, so the fins pass from one side to the other without a jump. `swimDrive` bends its
+  body `BEND_LEAD` (.85) of the way toward the turn it aims for rather than the path's own
+  curve, so it bends as it sets a turn up and straightens as it sets itself straight. A group's
+  follower does none of this: it turns with its leader as much as by what it wants itself, so
+  what it wants is no guide to its next turn (leading by it bent 13-16% of its turning frames
+  against the turn); it bends with its own path, and its head and fins answer the turn as it
+  comes.
+  The rig takes the path's curvature up through two eases in a row (`CURVE_EASE`, 16/s each,
+  about a sixth of a second in all), so the bend never changes speed in a jolt when the motion
+  steps at 30 or 20 Hz, or when a sharp turn meets the curvature's limit (1.5). It keeps the
+  head's curvature in a ring of 32 samples (`RING_STEP` 1/40 s), each stored as it was at its
+  own moment, and reads it back between samples (between now and the newest, for the nearest
+  joints). Each joint takes it from as long ago as the bend takes to reach it (`LEAD` .14 s per
+  body length of distance at a body length a second, at most .55 s), the body bent joint by
+  joint from the root back (`bendAlong`, so a bend that has not reached the tail leaves it
+  straight behind it). A steady tightening grows the bend by the same step every frame, at 60
+  and at 30 fps. The tail follows on a damped spring (1.2 Hz, damping .5, `whip` 1.5) that keeps
+  up with the turn and swings on past where the bend stops: a little deeper into a turn as it
+  starts, and once past straight as it ends. A gap of more than .5 s in the steps (off screen,
+  covered) starts the ring afresh. On the tiger shark's turn (the turn eased in at 1.6/s for
+  3 s, as the motion turns it, with its intent), the head reaches 63% of its turn .30 s before
+  the tail does (they were together). The tail flicks 5% past straight once, and 1.1 s after it
+  stops wanting to turn, 2% of the bend is left (33% before). On a course change as the motion
+  makes one (1.2 rad), the tail follows the head by .37 s at 60 and 30 fps, and .35 s at 20 fps.
+  A sea lion's or a seal's head leads by its turn and twice its intent, softly limited to 1.2
+  rad/s of lead (`tanh`, never a corner).
 - **Glides stay alive.** A gliding turtle looks about (`look`, `lookRate`), nods a little, trims
-  its rear flippers (`trim`) and feathers its front ones (±.04): over a 4 s glide its head
-  swings .25-.4 rad and its rear flippers .13-.2 (the head was still). A bout ray keeps 30% of
-  its tail's wave through a glide and a ±.02 ripple at its wingtips, on a clock that runs on
-  through the glide.
+  its rear flippers (`trim`) and feathers its front ones (±.04), all on its slow look clock. That
+  clock wraps once a look, so each of these turns a whole number of times a look; anything
+  else would jump as it wraps. All of it comes in and goes with a smoothstep of the glide, so
+  nothing jolts as a bout starts. Over a 4 s glide its head swings .26-.42 rad and its rear
+  flippers .14-.21 (the head was still). Over two minutes at 60 fps no frame moves a rear
+  flipper or a front flipper's feathering more than twice as far as nearly all frames do. A
+  bout ray (the bull and cownose rays, and the mantas) keeps `GLIDE_TAIL` (35%) of its tail's
+  wave at the same effort through a glide (35% of its stroking wave where its wingtips have all
+  but stopped; it was 3%), and a ±.02 ripple at its wingtips, on a clock that runs on through
+  the glide.
 - **Each its own.** The hammerhead scans the water with its head (`scan`, 7° either way at half
   its tail's rate; once a stroke in the baked loop). The reef and oceanic mantas fly in bouts
   (three to five strokes, then a glide of 1.5-3.5 s) and unfurl their cephalic lobes into a
   funnel as they slow below .75 of their cruise, turn, or feed (a pose's `moment`, as the
   feeding circle sets it). The dolphins' and whales' flukes angle deeper into each beat
-  (`fluke` .23-.26, `flukeFlex` .13-.2) and the body rocks against them (`rock` .032), so a beat
-  reads from above: the fluke tips heave 31-34% more on screen (the dolphin 2.0 to 2.7 pt on a
-  phone at level 1, the humpback 3.9 to 5.2). The dugong keeps its gentle beat.
+  (`fluke` .23-.3, `flukeFlex` .13-.2) and the body rocks against them (`rock`), so a beat reads
+  from above. The dolphin and the orca rock .032: their fluke tips heave 32-34% more on screen
+  (the dolphin 2.0 to 2.7 pt on a phone at level 1, the orca 3.0 to 4.0). The humpback and the
+  sperm whale rock .008, as much as their hulls hold (below): the humpback's flukes heave 20%
+  more (3.9 to 4.7 pt), the sperm whale's 15% (3.5 to 4.0). The dugong keeps its gentle beat.
 - **Pods of individuals.** A group's followers are drawn at .88-.98 of their species' size (the
   leader at 1) and every animal strokes at a tempo of its own (.93-1.07), both decided by its lane
-  (`memberLook`), so a pod's members differ and drift in and out of step.
+  (`memberLook`), so a pod's members differ and drift in and out of step. A follower's drive (its
+  bend in body lengths) and its guaranteed tap target use the size it is drawn at.
 - **The close-up's showreel.** `/inspect` plays a 28 s table (`showreel` in `marine-rigs.ts`): a
   cruise, a left turn with its bend, a 1.2 s burst and the coast after it, a glance either way, a
   right turn and a gentle climb as it turns back, the yaw integrated from the turns (within .6
   rad of its resting yaw, mostly on the broadside side) and back where it began as it loops.
+  The glance is the head's alone (`SwimDrive.look`): the body and the fins go straight on.
   The reef's own animals go through their states (`REEF_REEL`), the hoverers hover but for the
   burst, the turtles and the sea lion keep their bouts, and under Reduce Motion it holds its
   first beat.
-- **Bodies.** The hulls the swimming keeps above the seabed (`src/lib/marine-bodies.ts`) are
-  checked over these poses too (`npm run verify:marine`: the head-led turns, a fish's burst at
-  the top of its own dash, a manta feeding). Three grew and were re-measured: the sailfish's
-  span (its tail kicking in a dash), the humpback's crest, and the sperm whale's tail and crest.
-  These are the only places the swimming itself changes: the humpback keeps .024 deeper under
-  the surface, which reshuffles the chaotic busy-surface breach sweep (kept splashes at 6 or
-  fewer in 7 of 32 seeds, 5 of 32 before; the pinned seed keeps 12, was 10).
+- **Bodies.** The hulls the swimming keeps above the seabed and below the surface
+  (`src/lib/marine-bodies.ts`) are checked over these poses too (`npm run verify:marine`: the
+  head-led turns, a fish's burst at the top of its own dash, any fish's hardest kick at
+  `KICK_MOST`, a manta feeding). The rigs are tuned to stay inside wave 3's hulls, not the
+  other way round: a hull row that grows changes the swimming everywhere its animal swims. The
+  first cut re-measured three rows (the humpback's crest .49 to .52, the sperm whale's tail and
+  crest, the sailfish's span). That moved every cast they were in and cost the busy-surface
+  breach sweep (kept splashes at 6 or fewer in 7 of 32 seeds against 5). So the whales rock less
+  and a kick tops out at `KICK_MOST`, and the swimming is exactly wave 3's.
 
 Measured with the scratch scripts that drive the rigs as the scene does (before at f01a040,
-after on this branch). A rig's step costs about 1.8 µs a drawn animal (V8, 14 rigs, two
-alternating benches: 10% and 15% more than before), and the drive is now written into an object
-reused frame to frame rather than made anew. On the web build at 390x844 (SwiftShader, three
-alternating rounds against the wave-3 build): Home's frame 47.9 ms mean, 48.2 ms p50 (48.5 and
-49.7 before), its JavaScript 1.5 ms a frame (1.5), the same 28-30 draw calls, triangles and 19
-programs; the explorer's p50 133.4 ms (133.3).
+after on this branch). A rig's step costs about 2.5 µs a drawn animal on a loaded machine (V8,
+14 rigs, alternating benches: 10-22% more than wave 3's). An input at rest costs nothing to ease
+(`ease` returns its target once within a millionth of it), and the drive is written into an
+object reused frame to frame rather than made anew.
+
+On the web build at 390x844 (SwiftShader, governor off, Math.random seeded per round, arms
+alternating, against the wave-3 build), Home over ten rounds averaged a 66.7 ms mean frame and a
+65.9 ms p50 (64.1 and 62.8 before; the machine's load was 2-4.9). Over the seven quieter rounds
+it was 63.2 and 62.2 (62.1 and 61.1). Per frame, SwiftShader's rendering took 54.7 ms against
+54.4 and the page 4.9 ms against 4.8, with the same 24-29 draw calls, triangles and 19 programs.
+The explorer's p50 was 190.5 ms (184.2) over three rounds.
+
+The close-up and the explorer compared frame for frame on a fake clock (Playwright's, with
+Math.random seeded) draw the same scene time, cast and camera in both builds, so the swimming
+matches exactly and only the bodies differ: a fish bends into its turn, the turtle glides,
+and the sharks turn through the showreel.
 
 Tuning parameters:
 
@@ -239,8 +276,10 @@ Tuning parameters:
   `tipLag`, `analLag`, `clavus` and `rudder` for the sunfish; `flap`, `sweep`,
   `feather`, `elbow`, `bout`, `glide`, `paddle`, `look`, `lookRate` and `trim` for the
   turtle. How every rig answers the pace, a kick, a coast and a turn it is setting up:
-  `MAX_BEAT`, `KICK`, `COAST_HOLD`, `HEAD_LEAD`, `FIN_LEAD`, `LEAD` and `TAIL_SPRING` in
-  `marine-rigs.ts`, and `BEND_LEAD` in `swim-rig-driver.ts` (see "Swimming with intent").
+  `MAX_BEAT`, `KICK`, `KICK_MOST`, `COAST_HOLD`, `HEAD_LEAD`, `FIN_LEAD`, `CURVE_EASE`, `LEAD`,
+  `TAIL_SPRING` and `GLIDE_TAIL` in `marine-rigs.ts`, and `BEND_LEAD` and `steerOf` in
+  `swim-rig-driver.ts` (see "Swimming with intent"). Anything that makes a body reach farther
+  must still pass `npm run verify:marine` against the hulls as they are.
 - **Size in the scene:** `SIZE` in `src/components/home/three/animated-marine.tsx` (a group's
   followers a little smaller: `FOLLOWER_SIZE` in `swim-rig-driver.ts`).
 
