@@ -435,9 +435,20 @@ export function panLimit(frame: ExplorerFrame, zoom: number) {
  * explorer's water, waterReach, reaches far past every swimming area), so an animal at the edge of its own is still brought to the middle of
  * the screen. A finger landing then carries the view on from there, and once it lifts the view eases back inside panLimit's.
  */
-export function waterLimit(frame: ExplorerFrame, zoom: number) {
-  const sea = waterBox(frame), halfX = frame.width / (2 * zoom), halfZ = frame.height * EXPLORER.depthStretch / (2 * zoom);
-  return { x: Math.max(0, (sea.x1 - sea.x0) / 2 - halfX), z: Math.max(0, (sea.z1 - sea.z0) / 2 - halfZ), cx: (sea.x0 + sea.x1) / 2, cz: (sea.z0 + sea.z1) / 2 };
+export function waterLimit(frame: ExplorerFrame, zoom: number, out = { x: 0, z: 0, cx: 0, cz: 0 }, sea: Box = waterBox(frame)) {
+  const halfX = frame.width / (2 * zoom), halfZ = frame.height * EXPLORER.depthStretch / (2 * zoom);
+  out.x = Math.max(0, (sea.x1 - sea.x0) / 2 - halfX); out.z = Math.max(0, (sea.z1 - sea.z0) / 2 - halfZ); out.cx = (sea.x0 + sea.x1) / 2; out.cz = (sea.z0 + sea.z1) / 2;
+  return out;
+}
+/**
+ * One step of a critically damped spring at rate `w` (1/s), over `t` seconds (`decay`: e^-wt), worked out exactly, so it is the same at any
+ * frame rate: x(t) = (x + (v + w x) t) e^-wt, from `offset` and `speed` (each from its goal), written into `out` (it runs every frame a follow
+ * takes: nothing is made).
+ */
+function springStep(offset: number, speed: number, w: number, t: number, decay: number, out: { offset: number; speed: number }) {
+  const c = speed + w * offset;
+  out.offset = (offset + c * t) * decay;
+  out.speed = (speed - w * c * t) * decay;
 }
 /** How far (units, each way) a view lies past panLimit's at its zoom: 0 inside them. */
 function pastLimit(frame: ExplorerFrame, view: ExplorerView) {
@@ -492,11 +503,16 @@ export function islandView(frame: ExplorerFrame, x: number, z: number): Explorer
  * way across).
  */
 export function nearestIsland(frame: ExplorerFrame, view: Pick<ExplorerView, 'x' | 'z'>) {
-  const islands = islandsOf(frame), away = islands.map(([x, z]) => Math.hypot(x - view.x, z - view.z));
-  const order = away.map((_, i) => i).sort((a, b) => away[a] - away[b]);
-  if (order.length < 2) return 0;
-  const [first, second] = order, apart = Math.hypot(islands[first][0] - islands[second][0], islands[first][1] - islands[second][1]);
-  return away[second] - away[first] < apart * EXPLORER.between ? -1 : first;
+  const islands = islandsOf(frame);
+  if (islands.length < 2) return 0;
+  // (the nearest two, in one pass: it is asked on every frame the view moves, so nothing is made; of two as near, the first in the frame's order)
+  let first = -1, second = -1, near = Infinity, next = Infinity;
+  for (let i = 0; i < islands.length; i++) {
+    const away = Math.hypot(islands[i][0] - view.x, islands[i][1] - view.z);
+    if (away < near) { second = first; next = near; first = i; near = away; } else if (away < next) { second = i; next = away; }
+  }
+  const apart = Math.hypot(islands[first][0] - islands[second][0], islands[first][1] - islands[second][1]);
+  return next - near < apart * EXPLORER.between ? -1 : first;
 }
 
 /**
@@ -660,8 +676,16 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     head(clampView(frame, view));
     untouched = opened;
   };
+  // The zoom limits and the water's box for the frame as it is, worked out once for it (they change only with it, at a resize), not on every
+  // frame a follow takes; and the water's limit at the follow's zoom, written into one kept for it.
+  const measured = { of: null as ExplorerFrame | null, range: zoomRange(initial), sea: waterBox(initial) };
+  const measure = () => {
+    if (measured.of !== frame) { measured.of = frame; measured.range = zoomRange(frame); measured.sea = waterBox(frame); }
+    return measured;
+  };
+  const followLimit = { x: 0, z: 0, cx: 0, cz: 0 };
   /** The zoom that shows an animal `length` units long `FOLLOW.fill` of the screen's width, within the limits. */
-  const zoomFor = (length: number) => { const range = zoomRange(frame); return clamp(FOLLOW.fill * Math.max(1, frame.width) / Math.max(.05, length), range.min, range.max); };
+  const zoomFor = (length: number) => { const { range } = measure(); return clamp(FOLLOW.fill * Math.max(1, frame.width) / Math.max(.05, length), range.min, range.max); };
   // Straight to an animal (held still: no spring, no lead), its whole body in the middle.
   const jumpTo = (target: FollowTarget) => {
     const zoom = zoomFor(target.length), limit = waterLimit(frame, zoom);
@@ -703,28 +727,27 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     if (f.fresh) { f.fresh = false; f.gx = goalX; f.gz = goalZ; f.gvx = 0; f.gvz = 0; }
     const smooth = 1 - Math.exp(-8 * t);
     f.gvx += ((goalX - f.gx) / t - f.gvx) * smooth; f.gvz += ((goalZ - f.gz) / t - f.gvz) * smooth;
-    // A critically damped spring toward the goal, from where the goal was as the frame began and moving with it, worked out exactly for the
-    // frame's time, so it is the same at any rate: x(t) = (x + (v + w x) t) e^-wt, the offset from the goal and the speed relative to it
-    // (written into `sprung`: nothing is made, it runs every frame). It keeps up with an animal swimming steadily, never trailing it.
+    // A critically damped spring toward the goal (springStep), from where the goal was as the frame began and moving with it: the offset from the
+    // goal and the speed relative to it, written into `sprung`. It keeps up with an animal swimming steadily, never trailing it.
     const w = FOLLOW.omega, decay = Math.exp(-w * t);
-    const spring = (offset: number, speed: number) => { const c = speed + w * offset; sprung.offset = (offset + c * t) * decay; sprung.speed = (speed - w * c * t) * decay; };
-    spring(f.x - f.gx, f.vx - f.gvx); f.x = goalX + sprung.offset; f.vx = sprung.speed + f.gvx;
-    spring(f.z - f.gz, f.vz - f.gvz); f.z = goalZ + sprung.offset; f.vz = sprung.speed + f.gvz;
+    springStep(f.x - f.gx, f.vx - f.gvx, w, t, decay, sprung); f.x = goalX + sprung.offset; f.vx = sprung.speed + f.gvx;
+    springStep(f.z - f.gz, f.vz - f.gvz, w, t, decay, sprung); f.z = goalZ + sprung.offset; f.vz = sprung.speed + f.gvz;
     f.gx = goalX; f.gz = goalZ;
-    spring(Math.log(f.zoom) - goalLog, f.vzoom);
+    springStep(Math.log(f.zoom) - goalLog, f.vzoom, w, t, decay, sprung);
     const ol = sprung.offset;
     f.zoom = Math.exp(goalLog + ol); f.vzoom = sprung.speed;
     // (all but there, the zoom is set on its goal: a zoom still creeping by millionths would move the coast by fractions of a pixel)
     if (Math.abs(ol) < 1e-4 && Math.abs(f.vzoom) < 1e-3) { f.zoom = Math.exp(goalLog); f.vzoom = 0; }
     // Within the water (waterLimit: the view may follow past where a finger may take it, so an animal at the edge of its water still comes to the
     // middle of the screen); pressing against its edge, it stops on that side.
-    const range = zoomRange(frame);
+    const { range, sea } = measure();
     if (f.zoom < range.min || f.zoom > range.max) { f.zoom = clamp(f.zoom, range.min, range.max); f.vzoom = 0; }
-    const limit = waterLimit(frame, f.zoom);
+    const limit = waterLimit(frame, f.zoom, followLimit, sea);
     const cx = clamp(f.x, limit.cx - limit.x, limit.cx + limit.x), cz = clamp(f.z, limit.cz - limit.z, limit.cz + limit.z);
     if (cx !== f.x) { f.x = cx; f.vx = 0; }
     if (cz !== f.z) { f.z = cz; f.vz = 0; }
-    // On whole pixels of the canvas (across, and up the screen: a unit of depth is 1 / k of a unit across there).
+    // On whole pixels of the canvas (across, and up the screen: a unit of depth is 1 / k of a unit across there). (The view drawn is the one
+    // thing made each frame, as with every move the explorer makes: the scene reads it as a whole.)
     const across = f.zoom * pixels;
     view = { x: Math.round(f.x * across) / across, z: Math.round(f.z * across / k) * k / across, zoom: f.zoom };
     // (the tap targets hear the zoom once it has settled, not frame by frame: that would draw the island again)
