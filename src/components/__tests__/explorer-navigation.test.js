@@ -5,6 +5,7 @@ import { router, Stack } from 'expo-router';
 import TabLayout from '@/app/(tabs)/_layout';
 import ExploreScreen from '@/app/(tabs)/explore';
 import { forgetKeeping } from '@/components/home/explorer-keep';
+import { useGoToSection } from '@/lib/sections';
 import { renderRouter } from '@/test-support/render-router';
 
 /**
@@ -43,11 +44,14 @@ const Home = () => <>
   <Pressable accessibilityLabel="Open the Kelp Forest full screen" onPress={() => router.push({ pathname: '/explore', params: { island: 'kelp-forest' } })} />
   <Pressable accessibilityLabel="Islands" onPress={() => router.push('/rewards/islands')} />
 </>;
-const Islands = () => <>
-  <Text>islands</Text>
-  <Pressable accessibilityLabel="Visit the Kelp Forest" onPress={() => router.dismissTo({ pathname: '/explore', params: { island: 'kelp-forest', from: 'islands' } })} />
-  <Pressable accessibilityLabel="Visit Home's island" onPress={() => router.dismissTo({ pathname: '/explore', params: { from: 'islands' } })} />
-</>;
+const Islands = () => {
+  const goToSection = useGoToSection();
+  return <>
+    <Text>islands</Text>
+    <Pressable accessibilityLabel="Visit the Kelp Forest" onPress={() => goToSection({ pathname: '/explore', params: { island: 'kelp-forest', from: 'islands' } })} />
+    <Pressable accessibilityLabel="Visit Home's island" onPress={() => goToSection({ pathname: '/explore', params: { from: 'islands' } })} />
+  </>;
+};
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout,

@@ -10,6 +10,7 @@ import { WhenReady } from '@/components/when-ready';
 import { useRewards } from '@/hooks/use-rewards';
 import { ORIGIN } from '@/components/home/explorer-origin';
 import { HOME_ISLAND } from '@/lib/archipelago';
+import { useGoToSection } from '@/lib/sections';
 
 /** The archipelago's islands: which have risen, who lives there, and who to look for next. */
 export default function IslandsRoute() {
@@ -22,6 +23,7 @@ export default function IslandsRoute() {
 
 function IslandsScreen() {
   const { islands } = useRewards();
+  const goToSection = useGoToSection();
   const raised = islands.filter((i) => i.unlocked).length;
   return (
     <Screen>
@@ -34,10 +36,10 @@ function IslandsScreen() {
         </Disclosure>
       </View>
       {/* The explorer opens on the island asked for (`?island=`), as from Home's pills; Home's own island is where it opens without one. It is a tab (kept
-          mounted when closed), so this goes to that tab, over the Islands screen that is left behind, instead of a second explorer opened over them; `from` has closing put them back. */}
+          mounted when closed), so this goes to that tab, closing the Islands screen, instead of a second explorer opened over it; `from` has closing put it back. */}
       <IslandsView
         islands={islands}
-        onOpenIsland={(id) => router.dismissTo({ pathname: '/explore', params: id === HOME_ISLAND ? { from: ORIGIN.islands } : { island: id, from: ORIGIN.islands } })}
+        onOpenIsland={(id) => goToSection({ pathname: '/explore', params: id === HOME_ISLAND ? { from: ORIGIN.islands } : { island: id, from: ORIGIN.islands } })}
         onOpenSpecies={(id) => router.push(`/species/${id}`)}
       />
     </Screen>

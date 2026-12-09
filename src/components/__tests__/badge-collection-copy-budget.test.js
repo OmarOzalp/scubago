@@ -21,6 +21,9 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: ({ options }) => { mockScreenOptions = options; return null; } },
 }));
+// (going to a section is src/lib/sections.ts's, tested on expo-router's own navigators in section-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 // The pictures are drawn from code; each only needs a box here.
 jest.mock('@/components/home/island-art', () => ({ IslandArt: () => null }));

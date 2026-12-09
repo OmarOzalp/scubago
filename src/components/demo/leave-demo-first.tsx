@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/screen';
 import { Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { leave } from '@/lib/leave';
+import { useGoToSection } from '@/lib/sections';
 import { useAppStore } from '@/lib/store';
 
 type Purpose = 'sign-in' | 'log' | 'change';
@@ -38,13 +39,14 @@ const WORDS: Record<Purpose, { title: string; message: string; go: string }> = {
 export function LeaveDemoFirst({ purpose }: { purpose: Purpose }) {
   const theme = useTheme();
   const leaveDemo = useAppStore((s) => s.leaveDemo);
+  const goToSection = useGoToSection();
   const [busy, setBusy] = useState(false);
   const words = WORDS[purpose];
   const go = async () => {
     setBusy(true);
     try {
       // The screen under this one then shows itself, for the diver's own log.
-      if (purpose === 'change') await startOwnLog();
+      if (purpose === 'change') await startOwnLog(goToSection);
       else await leaveDemo();
     } finally {
       setBusy(false);
