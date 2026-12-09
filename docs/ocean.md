@@ -204,7 +204,8 @@ there on about 0.01% of pixels; the rainbow crest's picture against the calm cre
 Every change to the still that ships together needs the check once they are merged. (Wave 2's merge, with
 living-island's wind, reef fish and steam over the calm crest: a picture made fresh from it differs from the bundled one
 by more than ΔE 6 on 0.2% of pixels, and the bundled one is 1.35 mean |ΔL*| from the first live frame, so it was kept.
-Wave 3's merge, with the card's lighter animals and the carousel: again 0.2% over ΔE 6 and 1.35 mean |ΔL*|, so kept.)
+Wave 3's merge, with the card's lighter animals and the carousel: again 0.2% over ΔE 6 and 1.35 mean |ΔL*|, so kept.
+Wave 4's merge, with the bodies' new strokes, the meet card and the close-up's stage: again 0.2% over ΔE 6 and 1.35 mean |ΔL*|, so kept.)
 The darker sea also makes the top and bottom haze read as a pale band, which is for the
 owner to judge on phone captures. The zoomed explorer's crest no longer shows broad flat
 facets of colour (they came from the seabed's facet light on the saturated mottle), and its surf's white no longer stands in a staircase of flat blocks

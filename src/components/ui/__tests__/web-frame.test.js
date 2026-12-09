@@ -20,6 +20,8 @@ jest.mock('expo-router', () => {
     router: { push: jest.fn(), replace: jest.fn() },
     usePathname: () => mockPath,
     useIsFocused: () => true,
+    // (the top bar asks whether a tab is on top, to switch tabs there rather than close back to a section)
+    useSegments: () => (mockPath === '/' || ['/map', '/logbook', '/field-guide'].includes(mockPath) ? ['(tabs)'] : [mockPath.split('/')[1]]),
     // A link is its child, given the address (as expo-router's asChild does).
     Link: ({ children, href }) => R.cloneElement(children, { href }),
   };
