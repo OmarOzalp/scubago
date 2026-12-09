@@ -254,7 +254,7 @@ describe('a tap on an animal (HOME_TAP)', () => {
     expect(root.root.findAllByProps({ testID: 'meet-card' })).toHaveLength(0);
   });
 
-  test('switched to card, shows its meet card over the island without leaving Home; Follow in the water opens the explorer following it', async () => {
+  test('switched to card, shows its compact meet card over the island without leaving Home; Follow in the water opens the explorer following it', async () => {
     process.env.EXPO_PUBLIC_HOME_TAP = 'card';
     mockSightings = logged(REEF);
     mockNoneSwim = false;
@@ -262,11 +262,11 @@ describe('a tap on an animal (HOME_TAP)', () => {
     await act(async () => mockScene.onMeet('reef-manta'));
     expect(router.push).not.toHaveBeenCalled();
     const card = root.root.findByProps({ testID: 'meet-card' });
-    expect(card.findAll((n) => n.type === 'Text').map((n) => n.children.join(''))).toEqual(['Reef Manta Ray', 'Uncommon', 'Logged once', 'Follow in the water', 'Species page', 'See in 3D']);
+    // (compact over Home's island: the name, two chips, Follow and the species page as a plain link; the page has the 3D close-up)
+    expect(card.findAll((n) => n.type === 'Text').map((n) => n.children.join(''))).toEqual(['Reef Manta Ray', 'Uncommon', 'Logged once', 'Follow in the water', 'Species page']);
+    expect(buttons('See the reef manta ray in 3D')).toHaveLength(0);
     await press(buttons('Reef Manta Ray: species page')[0]);
     expect(router.push).toHaveBeenLastCalledWith('/species/reef-manta');
-    await press(buttons('See the reef manta ray in 3D')[0]);
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/inspect', params: { species: 'reef-manta' } });
     await press(buttons('Follow the reef manta ray in the water')[0]);
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/explore', params: { island: 'coral-reef', follow: 'reef-manta' } });
     expect(root.root.findAllByProps({ testID: 'meet-card' })).toHaveLength(0);

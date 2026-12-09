@@ -202,9 +202,10 @@ export default function HomeScreen() {
           {/* The explorer is one tap away, as well as a tap on the island: on a website a labelled button, on a phone a small expand chip. It steps
               aside while a level-up banner plays across the top of the island (its title reaches under the chip on a narrow phone). */}
           {swimming && !screenReader && !moments.banner ? <ExploreButton onPress={explore} compact={!desktop} /> : null}
-          {meeting && <MeetCard entry={meeting} style={styles.meet} onClose={() => setMet(null)}
-            onPage={() => router.push(`/species/${meeting.species.id}`)} onFollow={() => followInWater(meeting.species.id)}
-            onInspect={() => router.push({ pathname: '/inspect', params: { species: meeting.species.id } })} />}
+          {/* (compact, over the island it is about: following it in the water, or its page, which has the 3D close-up for an animal with a model
+              of its own; no 3D button here, so none is offered for a school's tuna, which has none) */}
+          {meeting && <MeetCard entry={meeting} compact style={styles.meet} onClose={() => setMet(null)}
+            onPage={() => router.push(`/species/${meeting.species.id}`)} onFollow={() => followInWater(meeting.species.id)} />}
         </View>
         <View style={styles.heroFooter}>
           {/* How to look around, said once over the island's water, where the animals are (it takes no room of its own). */}
