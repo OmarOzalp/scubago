@@ -155,7 +155,7 @@ The root stack's `screenLayout` wraps every route on the web (`WebFrame`). At me
   guide, a site to Sites, a dive to the Logbook. The explorer has no bar: it is the whole window.
 - **Pushed pages**: no stack header. `Screen kind="pushed"` starts its column with "‹ Back" (or, opened from a
   link, the section it belongs to) and whatever the page put in `headerRight` on a phone.
-- **Dialogs**: the modal routes (`DIALOG_ROUTES`: log a dive, sign in, add a site, buddy code, dive edit, sign
+- **Dialogs**: the modal routes (`DIALOG_ROUTES`, `src/lib/dialog-routes.ts`: log a dive, sign in, add a site, buddy code, dive edit, sign
   and count, the 3D viewer) are `transparentModal` and drawn as a centred card (`Radius.xl`, raised) over a
   `Scrim`, with the route's title, its `headerLeft`/`headerRight` and a close button in the card's own header.
   Esc, the close button and a click on the scrim close it (a form with work in it still asks first). A dialog
