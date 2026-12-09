@@ -22,12 +22,13 @@ export type MomentKind = 'patrol' | 'circle' | 'turnabout';
  *   one each time: a kind that seldom has room must not leave the island playing another at the same beat every time), and no later
  *   than `until` seconds after the last one began, only for the kind played least so far that an animal on the island plays (a patrol
  *   or a circle has room less often than a turnabout, so without it the island would play little else), then for any;
- * - an animal plays one only while it is in sight now and stays so (its dive's opacity `opacity` or more now, halfway and at the end), and
+ * - an animal plays one only while it is in sight now and stays so (its dive's opacity `opacity` or more, looked at every `every` seconds
+ *   through the moment; a patrol, which pulls it in to the reef wall, only up in the water: no deeper than `sunk` of a dive), and
  *   inside its clear view (`inside` of it, CLEAR_VIEW: 1 at its edge, where the card's haze is all but clear; the biggest bodies' lanes run
  *   along it); the one that played one longest ago first (of those, the biggest), and no kind twice in a row while another could play
  *   (MOMENT_ORDERS).
  */
-export const MOMENTS = { first: [10, 20] as const, gap: [25, 35] as const, look: .5, patience: [5, 12] as const, until: 40, opacity: .85, inside: 1 };
+export const MOMENTS = { first: [10, 20] as const, gap: [25, 35] as const, look: .5, patience: [5, 12] as const, until: 40, opacity: .85, sunk: .05, every: 2, inside: 1 };
 
 /**
  * A patrol: for `seconds` (a range, by variation) its lane is pinned to its line, `off` units outside the nearest its lane may be to the

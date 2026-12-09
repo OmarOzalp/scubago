@@ -2157,6 +2157,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * it ease off from as from anyone slow ahead of them: left out, they closed in on it, and as it swam on it came out among them).
    */
   const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0 && a.moment?.kind !== 'turnabout';
+  /** Whether a leader is on a deep pass drawn nearer the island than it swims (across the far side): `side` gives it the outside. */
+  const sunkInward = (a: Animal) => a.now.depth > MOMENTS.sunk && a.shift * a.z < 0;
   /** How far behind a leader its group reaches (units): its own half length, or its last follower's tail. */
   const tailOf = (a: Animal) => {
     let tail = a.base.halfLength;
@@ -2258,6 +2260,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (animals[j].moment?.kind === 'patrol') return 1;
       const key = pairKey(i, j), [first, second] = animals[i].lane < animals[j].lane ? [i, j] : [j, i];
       let kept = encounters.get(key);
+      // (one on a deep pass that is drawn nearer the island than it swims, across the far side, takes the outside from one that is not:
+      // squeezed onto the inside lane, it was drawn over the reef's crest; met head on by one turned about, `direct`, swim-depth.test)
+      if (kept === undefined && sunkInward(animals[first]) !== sunkInward(animals[second])) kept = sunkInward(animals[first]) ? 1 : -1;
       if (kept === undefined) {
         const f = snapshot[first], g = snapshot[second], heavy = f.heft >= g.heft;
         const moved = (out: number) => { const l = split(first, second, out); return heavy ? Math.abs(l.mine - f.band) : Math.abs(l.theirs - g.band); };
@@ -2644,8 +2649,20 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const M = a.moment;
     return M?.kind === 'patrol' ? smoothstep(0, PATROL.ease, M.since) * (1 - smoothstep(M.length - PATROL.ease, M.length, M.since)) : 0;
   }
-  /** Whether it stays in sight (its dive) through the next `seconds`: now, halfway and at the end, MOMENTS.opacity or more. */
-  const seenThrough = (a: Animal, seconds: number) => diveOf(a, time + seconds / 2).opacity >= MOMENTS.opacity && diveOf(a, time + seconds).opacity >= MOMENTS.opacity;
+  /**
+   * Whether it stays in sight through the next `seconds` (its dive, now and every MOMENTS.every seconds to the end: MOMENTS.opacity or
+   * more), and for a patrol (`up`) up in the water all the while (no deeper than MOMENTS.sunk of a dive: a deep pass is drawn shifted
+   * toward the viewer, which its own steering allows for, but a patrol's pull in to the reef wall during one drew a grey reef shark over
+   * the crest, swim-depth.test).
+   */
+  function seenThrough(a: Animal, seconds: number, up: boolean) {
+    const looks = Math.ceil(seconds / MOMENTS.every);
+    for (let k = 0; k <= looks; k++) {
+      const dive = k ? diveOf(a, time + seconds * k / looks) : a.now;
+      if (dive.opacity < MOMENTS.opacity || (up && dive.depth > MOMENTS.sunk)) return false;
+    }
+    return true;
+  }
   /** Whether all of its body is in the explorer's view (it has one: `options.view`); on the card, its clear view is what the camera shows. */
   function inSight(a: Animal) {
     if (!options.view) return true;
@@ -2831,7 +2848,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       for (const a of candidates) {
         if (!plays(a, kind)) continue;
         const length = momentLength(a, kind);
-        if (!seenThrough(a, length)) continue;
+        if (!seenThrough(a, length, kind === 'patrol')) continue;
         const side = roomFor(a, kind, length);
         if (!side) continue;
         begin(a, kind, length, side);
