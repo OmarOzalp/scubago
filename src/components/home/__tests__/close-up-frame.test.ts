@@ -21,8 +21,9 @@ type Found = { models: Record<string, { canvases: Record<string, Extent>; rest: 
 /**
  * For each animal: its frame (frameCloseUp, from its model as loaded), and its body's reach on the screen (-1 to 1 each way, the canvas's
  * edges) on a phone (390 x 650 points: 844 less the caption), a tablet and a desktop, over the close-up's turns (CLOSE_UP_POSE: its yaw, .6
- * either way: side on and past it, and toward the viewer), tilted .15 either way (a climb, a bank) and through its strokes, a hard turn each
- * way with a climb or a dive, and a burst; and on the phone at rest (its yaw, untilted, at a plain stroke).
+ * either way: side on and past it, and toward the viewer), tilted .15 either way (a climb, a bank) and through its strokes (DRIVES: hard
+ * turns with a climb or a dive, its body bent as far as a rig bends it, a burst, a glance); and on the phone at rest (its yaw, untilted, at
+ * a plain stroke).
  */
 const { models: found, pose, showreel }: Found = probe(`
 import { readFileSync } from 'node:fs';
@@ -34,7 +35,12 @@ import { attachSwimRig } from '@/components/home/three/swim-rig-driver';
 import { MARINE_ART } from '@/lib/marine-art';
 import * as rigs from '@/lib/marine-rigs';
 const CANVASES = [[390, 650], [768, 700], [1280, 600]];
-const DRIVES = [{ effort: 1, turn: 0, curvature: 0, climb: 0 }, { effort: 1.6, turn: .25, curvature: .8, climb: .5 }, { effort: 1.6, turn: -.25, curvature: -.8, climb: -.5 }];
+// (a cruise first, then hard turns, a turn bent as far as a rig bends a body each way, a burst, and a glance each way with the head alone:
+// swim-with-intent's showreel kicks and glances, and turns a moray or a cuttlefish that hard; a rig that knows nothing of a kick or a
+// glance reads the rest of the drive)
+const DRIVES = [{ effort: 1, turn: 0, curvature: 0, climb: 0 }, { effort: 1.6, turn: .25, curvature: .8, climb: .5 }, { effort: 1.6, turn: -.25, curvature: -.8, climb: -.5 },
+  { effort: 1, turn: .3, curvature: 1.5, climb: 0 }, { effort: 1, turn: -.3, curvature: -1.5, climb: 0 }, { effort: 1.6, turn: 0, curvature: 0, climb: 0, thrust: 1.6 },
+  { effort: 1, turn: 0, curvature: 0, climb: 0, look: .6 }, { effort: 1, turn: 0, curvature: 0, climb: 0, look: -.6 }];
 const YAWS = [-.6, -.52, -.35, -.2, 0, .2, .4, .6].map((t) => CLOSE_UP_POSE.yaw + t);
 const TILTS = [[0, 0], [.15, .15], [-.15, -.15], [.15, -.15], [-.15, .15]];
 (async () => {

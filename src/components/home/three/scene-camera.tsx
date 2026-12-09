@@ -2,8 +2,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { Mesh, OrthographicCamera, Vector3, type Object3D } from 'three';
 import { hullOf } from '@/lib/marine-bodies';
-import { cardCamera, OCEAN_GROWTH, VIEW_SPAN } from '@/lib/steering';
+import { SWIM_RIGS, type SwimDrive, type SwimRigModel } from '@/lib/marine-rigs';
+import { cardCamera, OCEAN_GROWTH, TAU, VIEW_SPAN } from '@/lib/steering';
 import type { MarineModel } from '@/lib/swimming';
+import { attachSwimRig } from './swim-rig-driver';
 import { MARINE_SIZE } from './tap-target';
 
 /**
@@ -15,8 +17,38 @@ import { MARINE_SIZE } from './tap-target';
 export const CLOSE_UP_POSE = { y: .2, scale: 4.5, yaw: -1.05, turn: .6, tilt: .2 } as const;
 /** Where /inspect's camera stands from the point it looks at: (0, 3.6, 9), as it always has (from (0, 3.8, 9) at the animal, (0, .2, 0)). */
 const INSPECT_FROM = [0, 3.6, 9] as const;
-/** The share of the canvas's width, and of its height, the close-up's animal fills at most, at the widest it turns (CLOSE_UP_POSE). */
-export const INSPECT_FILL = .85;
+/**
+ * The share of the canvas's width, and of its height, the close-up's animal fills at most, at the widest it turns (CLOSE_UP_POSE) and
+ * strokes (CLOSE_UP_STROKES): the rest is room for what its framing does not sample (a stroke's bend still travelling down the body, a
+ * reef animal's jet).
+ */
+export const INSPECT_FILL = .9;
+/**
+ * How far from the middle of the view the close-up lets its body at rest sit, a share of the view's half-width: the camera looks at the
+ * middle of everything its animal swims through (closeUpFrame), unless that leaves the body at rest farther off than this (a turtle's
+ * flippers reach far ahead of it), when it looks back toward the body and frames a little wider.
+ */
+export const INSPECT_CENTRED = .08;
+/**
+ * The strokes the close-up's framing holds an animal with a swim rig of its own through (strokePoints), as well as its body at rest: its
+ * cruise (first: the body at rest is its cruise); a hard turn each way at its top effort with a climb or a dive, bent as far as any rig
+ * bends a body (a curvature of 1.5, the rigs' limit: swim-with-intent's showreel asks more of a moray or a cuttlefish); a burst; and a
+ * glance either way with its head alone (a rig that knows nothing of a kick or a glance, as wave 3's, reads the rest of the drive). Each is
+ * posed at `phases` points through its stroke, steadily (the rig's `sample`). A supple body curls far past its hull (marine-bodies.ts
+ * measures that over the island's gentle turns): in a hard turn a sea otter's tail reaches .4 of its model's units to the side, its hull's
+ * width .25.
+ */
+export const CLOSE_UP_STROKES = {
+  drives: [
+    { effort: 1, turn: 0, curvature: 0, climb: 0 },
+    { effort: 1.6, turn: .25, curvature: 1.5, climb: .5 }, { effort: 1.6, turn: -.25, curvature: -1.5, climb: -.5 },
+    { effort: 1.6, turn: 0, curvature: 0, climb: 0, thrust: 1.6 },
+    { effort: 1, turn: 0, curvature: 0, climb: 0, look: .6 }, { effort: 1, turn: 0, curvature: 0, climb: 0, look: -.6 },
+  ] as readonly SwimDrive[],
+  phases: 8,
+  /** The slices along the body in which the vertices that can mark its outline are found (strokePoints). */
+  slices: 32,
+};
 
 /**
  * What the close-up's camera frames (closeUpFrame): `across` units of the world across the canvas and `tall` units up it (whichever fits
@@ -63,40 +95,53 @@ export function outlineOf(points: ArrayLike<number>, reach?: { width: number; le
 }
 
 /**
- * The close-up framed to its animal, from its body at rest (`points`, its own model's units: bodyPoints and outlineOf). Every pose it turns
- * through (CLOSE_UP_POSE: its yaw, `turn` either way of it, tilted up to `tilt`), as the camera shows it, fits within INSPECT_FILL of the
- * canvas's width and height, and the camera looks at the middle of all of them, so the body sits in the middle of the view rather than
- * wherever its model's origin puts it (a shark's is two fifths of the way back from its nose, a ray's far up its tail: wave 3's close-up,
- * looking at the origin, showed a shark right of the middle, and framed 5 units across it cut off a great white's or a humpback's tail at
- * the screen's edge). Pure: no three.js.
+ * The close-up framed to its animal, from its body at rest (`points`, its own model's units: bodyPoints and outlineOf) and, for an animal
+ * with a swim rig of its own, its body over the close-up's strokes (`strokes`: strokePoints, through outlineOf; `cruise` the first of them).
+ * Every pose it turns through (CLOSE_UP_POSE: its yaw, `turn` either way of it, tilted up to `tilt`), as the camera shows it, fits within
+ * INSPECT_FILL of the canvas's width and height, and the camera looks at the middle of them all, so the animal sits in the middle of the
+ * view rather than wherever its model's origin puts it (a shark's is two fifths of the way back from its nose, a ray's far up its tail:
+ * wave 3's close-up, looking at the origin, showed a shark right of the middle, and framed 5 units across it cut off a great white's or a
+ * humpback's tail at the screen's edge). Where that would leave its body at rest (at its yaw, cruising) more than INSPECT_CENTRED of the
+ * view's half-width off the middle, the camera looks back toward it just far enough, framing a little wider. Pure: no three.js.
  */
-export function closeUpFrame(points: ArrayLike<number>): CloseUpFrame {
+export function closeUpFrame(points: ArrayLike<number>, strokes?: { all: ArrayLike<number>; cruise: ArrayLike<number> }): CloseUpFrame {
   const { y, scale, yaw, turn, tilt } = CLOSE_UP_POSE, from = Math.hypot(INSPECT_FROM[1], INSPECT_FROM[2]);
   // The camera's up, in the world: on screen, a point goes up with its height over the stage, and down as it comes toward the camera.
   const upY = INSPECT_FROM[2] / from, upZ = -INSPECT_FROM[1] / from;
-  let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   const STEPS = 24, n = Math.floor(points.length / 3);
   for (let i = 0; i < n; i++) {
     x0 = Math.min(x0, points[3 * i]); x1 = Math.max(x1, points[3 * i]); z0 = Math.min(z0, points[3 * i + 2]); z1 = Math.max(z1, points[3 * i + 2]);
   }
-  for (let k = 0; k <= STEPS; k++) {
-    const b = yaw - turn + 2 * turn * k / STEPS, cb = Math.cos(b), sb = Math.sin(b);
-    for (const a of [-tilt, 0, tilt]) for (const c of [-tilt, 0, tilt]) {
-      const ca = Math.cos(a), sa = Math.sin(a), cc = Math.cos(c), sc = Math.sin(c);
-      for (let i = 0; i < n; i++) {
-        const px = points[3 * i], py = points[3 * i + 1], pz = points[3 * i + 2];
-        // Turned as three.js turns an object (Euler XYZ: about z, then y, then x), drawn `scale` times its size.
-        const xr = px * cc - py * sc, yr = px * sc + py * cc;
-        const xt = xr * cb + pz * sb, zt = -xr * sb + pz * cb;
-        const wy = scale * (yr * ca - zt * sa), wz = scale * (yr * sa + zt * ca), side = scale * xt, up = wy * upY + wz * upZ;
-        left = Math.min(left, side); right = Math.max(right, side); low = Math.min(low, up); high = Math.max(high, up);
+  // How far `set` reaches across the view (side) and up it (up), over every turn and tilt (or, `still`, at its yaw alone), taken into `e`.
+  const sweep = (set: ArrayLike<number>, e: { left: number; right: number; low: number; high: number }, still = false) => {
+    const count = Math.floor(set.length / 3), tilts = still ? [0] : [-tilt, 0, tilt];
+    for (let k = 0; k <= (still ? 0 : STEPS); k++) {
+      const b = still ? yaw : yaw - turn + 2 * turn * k / STEPS, cb = Math.cos(b), sb = Math.sin(b);
+      for (const a of tilts) for (const c of tilts) {
+        const ca = Math.cos(a), sa = Math.sin(a), cc = Math.cos(c), sc = Math.sin(c);
+        for (let i = 0; i < count; i++) {
+          const px = set[3 * i], py = set[3 * i + 1], pz = set[3 * i + 2];
+          // Turned as three.js turns an object (Euler XYZ: about z, then y, then x), drawn `scale` times its size.
+          const xr = px * cc - py * sc, yr = px * sc + py * cc;
+          const xt = xr * cb + pz * sb, zt = -xr * sb + pz * cb;
+          const wy = scale * (yr * ca - zt * sa), wz = scale * (yr * sa + zt * ca), side = scale * xt, up = wy * upY + wz * upZ;
+          e.left = Math.min(e.left, side); e.right = Math.max(e.right, side); e.low = Math.min(e.low, up); e.high = Math.max(e.high, up);
+        }
       }
     }
-  }
-  if (!(right >= left)) return INSPECT_FRAME;
-  const middle = (left + right) / 2, lift = (low + high) / 2;
+    return e;
+  };
+  const all = sweep(points, { left: Infinity, right: -Infinity, low: Infinity, high: -Infinity });
+  if (!(all.right >= all.left)) return INSPECT_FRAME;
+  const rest = sweep(points, { left: Infinity, right: -Infinity, low: Infinity, high: -Infinity }, true);
+  if (strokes) { sweep(strokes.all, all); sweep(strokes.cruise, rest, true); }
+  // The middle of everything, moved toward the body at rest by `shift`: as far as keeps the body within INSPECT_CENTRED of the view's
+  // half-width (which grows by as much as the middle moves) of it.
+  const wide = (all.right - all.left) / 2, off = (rest.left + rest.right) / 2 - (all.left + all.right) / 2, k = INSPECT_CENTRED / INSPECT_FILL;
+  const shift = Math.sign(off) * Math.max(0, (Math.abs(off) - k * wide) / (1 + k)), middle = (all.left + all.right) / 2 + shift, lift = (all.low + all.high) / 2;
   return {
-    across: (right - left) / INSPECT_FILL, tall: (high - low) / INSPECT_FILL,
+    across: 2 * (wide + Math.abs(shift)) / INSPECT_FILL, tall: (all.high - all.low) / INSPECT_FILL,
     at: [middle, y + lift * upY, lift * upZ],
     middle: [(x0 + x1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (z1 - z0) / 2],
   };
@@ -122,14 +167,76 @@ export function bodyPoints(scene: Object3D) {
 }
 
 /**
- * The close-up framed to `model`'s animal (`scene`, its parsed model): its body at rest (bodyPoints), its outline stretched to the reach of
- * its swimming stroke (marine-bodies.ts's hull, in its model's units: the hull is measured as drawn on the card, MARINE_SIZE times its
- * model), framed by closeUpFrame.
+ * Where an animal's body reaches over each of the close-up's strokes (CLOSE_UP_STROKES, in its order), posed by its own swim rig, in its own
+ * model's units (x, y, z flat): only the vertices that can mark its outline (in each slice along its length the farthest to each side, the
+ * highest and the lowest, and its nose and its tail: a few hundred of thousands), at each point of the stroke. `rest`: `scene`'s
+ * bodyPoints. Leaves the model's bones as they were. None for a model without a rig of its own (the three family models play their
+ * clips, which their hulls are measured over), or one its rig cannot pose. Two or three milliseconds on a laptop, once.
+ */
+export function strokePoints(model: MarineModel, scene: Object3D, rest: ArrayLike<number>): number[][] {
+  if (!Object.hasOwn(SWIM_RIGS, model)) return [];
+  const { drives, phases, slices } = CLOSE_UP_STROKES;
+  let z0 = Infinity, z1 = -Infinity;
+  for (let i = 2; i < rest.length; i += 3) { z0 = Math.min(z0, rest[i]); z1 = Math.max(z1, rest[i]); }
+  // Mesh by mesh, in bodyPoints's order: in each slice, the vertex farthest to each side, the highest and the lowest (`best`: how far, by
+  // `mark`: which), and the mesh's nose and tail.
+  const marks: { mesh: Mesh; indices: number[] }[] = [];
+  let offset = 0;
+  scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const count = object.geometry.attributes.position.count, best = new Float64Array(4 * slices + 2).fill(-Infinity), mark = new Int32Array(4 * slices + 2).fill(-1);
+    const keep = (slot: number, score: number, i: number) => { if (score > best[slot]) { best[slot] = score; mark[slot] = i; } };
+    for (let i = 0; i < count; i++) {
+      const x = rest[3 * (offset + i)], y = rest[3 * (offset + i) + 1], z = rest[3 * (offset + i) + 2];
+      const slice = Math.min(slices - 1, Math.max(0, Math.floor((z - z0) / Math.max(z1 - z0, 1e-9) * slices)));
+      keep(4 * slice, -x, i); keep(4 * slice + 1, x, i); keep(4 * slice + 2, -y, i); keep(4 * slice + 3, y, i);
+      keep(4 * slices, -z, i); keep(4 * slices + 1, z, i);
+    }
+    marks.push({ mesh: object, indices: [...new Set(mark)].filter((i) => i >= 0) });
+    offset += count;
+  });
+  // Its bones as they were (the rig poses them), to put back after.
+  const kept: { object: Object3D; position: Vector3; quaternion: Object3D['quaternion']; scale: Vector3; order: Object3D['rotation']['order'] }[] = [];
+  scene.traverse((object) => { kept.push({ object, position: object.position.clone(), quaternion: object.quaternion.clone(), scale: object.scale.clone(), order: object.rotation.order }); });
+  const out: number[][] = [], vertex = new Vector3();
+  try {
+    const rig = attachSwimRig(scene, model as SwimRigModel, 0);
+    if (rig.complete) for (const drive of drives) {
+      const points: number[] = [];
+      for (let k = 0; k < phases; k++) {
+        rig.sample(TAU * k / phases, drive);
+        scene.updateMatrixWorld(true);
+        for (const { mesh, indices } of marks) for (const i of indices) {
+          mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+          points.push(vertex.x, vertex.y, vertex.z);
+        }
+      }
+      out.push(points);
+    }
+  } catch {
+    // (a rig that cannot pose this model: framed as a family model is, from its hull)
+    out.length = 0;
+  } finally {
+    for (const { object, position, quaternion, scale, order } of kept) {
+      object.position.copy(position); object.rotation.order = order; object.quaternion.copy(quaternion); object.scale.copy(scale);
+    }
+    scene.updateMatrixWorld(true);
+  }
+  return out;
+}
+
+/**
+ * The close-up framed to `model`'s animal (`scene`, its parsed model), by closeUpFrame: its body at rest (bodyPoints) and, with a swim rig
+ * of its own, its body over the close-up's strokes as the rig poses it (strokePoints); without one (a family model playing its clip), its
+ * outline at rest stretched to the reach of its stroke (marine-bodies.ts's hull, in its model's units: the hull is measured as drawn on
+ * the card, MARINE_SIZE times its model).
  */
 export function frameCloseUp(model: MarineModel, scene: Object3D) {
+  const rest = bodyPoints(scene), strokes = strokePoints(model, scene, rest);
+  if (strokes.length) return closeUpFrame(outlineOf(rest), { all: outlineOf(strokes.flat()), cruise: outlineOf(strokes[0]) });
   const hull = hullOf(model), size = MARINE_SIZE[model];
   const reach = { width: hull.width / size, length: hull.length / size, below: Math.max(hull.keel, hull.wing, hull.nose, hull.tail) / size, above: hull.crest / size };
-  return closeUpFrame(outlineOf(bodyPoints(scene), reach));
+  return closeUpFrame(outlineOf(rest, reach));
 }
 
 /**
