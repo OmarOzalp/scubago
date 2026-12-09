@@ -31,8 +31,14 @@ jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/lib/store', () => ({ useAppStore: (pick) => pick({ user: { id: 'u1', username: 'reefdiver' } }) }));
 
+// Whether a screen is under the page drawn: WebFrame follows the stack's own state for it (the page is the route keyed 'this').
+let mockUnder = true;
+jest.mock('expo-router/react-navigation', () => ({
+  useNavigationState: (select) => select({ routes: mockUnder ? [{ key: 'below' }, { key: 'this' }] : [{ key: 'this' }] }),
+}));
+
 let root;
-beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; mockDesktop = true; });
+beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; mockDesktop = true; mockUnder = true; });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
 
 const nav = (over = {}) => ({ canGoBack: () => true, goBack: jest.fn(), isFocused: () => true, ...over });
@@ -81,7 +87,7 @@ test('a pushed page on a website starts with its back link and the actions its p
   mockPath = '/species/whale-shark';
   const navigation = nav();
   await render(
-    <WebFrame route={{ name: 'species/[id]' }} navigation={navigation} options={{ headerRight: () => <Text>more</Text> }}>
+    <WebFrame route={{ key: 'this', name: 'species/[id]' }} navigation={navigation} options={{ headerRight: () => <Text>more</Text> }}>
       <Screen><Text>body</Text></Screen>
     </WebFrame>,
   );
@@ -98,7 +104,8 @@ test('a pushed page on a website starts with its back link and the actions its p
 
 test('opened from a link (nothing under it), a page goes back to its section', async () => {
   mockPath = '/site/richelieu-rock';
-  await render(<WebFrame route={{ name: 'site/[id]' }} navigation={nav({ canGoBack: () => false })} options={{}}><Screen><Text>body</Text></Screen></WebFrame>);
+  mockUnder = false;
+  await render(<WebFrame route={{ key: 'this', name: 'site/[id]' }} navigation={nav({ canGoBack: () => false })} options={{}}><Screen><Text>body</Text></Screen></WebFrame>);
   expect(texts()).toContain('Sites');
   expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Back to Sites').length).toBeGreaterThan(0);
 });

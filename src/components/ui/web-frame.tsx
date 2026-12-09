@@ -1,4 +1,5 @@
 import { router, usePathname } from 'expo-router';
+import { useNavigationState } from 'expo-router/react-navigation';
 import { createContext, use, useEffect, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -44,25 +45,30 @@ function homeOf(name: string): { label: string; href: '/' | '/map' | '/logbook' 
  * modal route as a centred dialog over the page it opened from. The screen keeps its place in the tree
  * whatever the width (only what is around it comes and goes), so a resize never starts it over.
  */
-export function WebFrame({ route, navigation, options, children }: { route: { name: string }; navigation: FrameNavigation; options: FrameOptions; children: ReactNode }) {
+export function WebFrame({ route, navigation, options, children }: { route: { key?: string; name: string }; navigation: FrameNavigation; options: FrameOptions; children: ReactNode }) {
   const { desktop } = useLayout();
+  // Whether a screen is under this one in the stack, followed as the stack changes. (Not `navigation.canGoBack()` read while
+  // drawing: a page drawn as it is pushed read the stack from before the push, and kept that answer, so a page opened in the app
+  // said "Back to Field guide" and swapped itself for a second copy of the tabs.)
+  const under = useNavigationState((state) => state.routes.findIndex((r) => r.key === route.key) > 0);
   if (isDialogRoute(route.name)) {
     return (
-      <Dialog name={route.name} navigation={navigation} options={options} desktop={desktop}>
+      <Dialog name={route.name} navigation={navigation} options={options} desktop={desktop} under={under}>
         {children}
       </Dialog>
     );
   }
   const pushed = route.name !== '(tabs)' && route.name !== '+not-found';
   const back = pushed
-    ? navigation.canGoBack()
+    ? under
       ? { label: 'Back', onPress: () => navigation.goBack() }
       : (() => {
+          // Opened from a link, with nothing under it: the page becomes its section (the tabs, the one copy).
           const home = homeOf(route.name);
           return { label: home.label, onPress: () => router.replace(home.href) };
         })()
     : null;
-  const chrome: PageChrome | null = desktop ? { back, actions: options.headerRight?.({ canGoBack: navigation.canGoBack() }) ?? null } : null;
+  const chrome: PageChrome | null = desktop ? { back, actions: options.headerRight?.({ canGoBack: under }) ?? null } : null;
   return (
     <View style={styles.fill}>
       {desktop ? <TopBar /> : null}
@@ -79,7 +85,7 @@ function close(navigation: FrameNavigation) {
   else router.replace('/');
 }
 
-function Dialog({ name, navigation, options, desktop, children }: { name: string; navigation: FrameNavigation; options: FrameOptions; desktop: boolean; children: ReactNode }) {
+function Dialog({ name, navigation, options, desktop, under, children }: { name: string; navigation: FrameNavigation; options: FrameOptions; desktop: boolean; under: boolean; children: ReactNode }) {
   const theme = useTheme();
   const surface = useSurface('raised', Radius.xl);
   const size = useWindowDimensions();
@@ -109,12 +115,12 @@ function Dialog({ name, navigation, options, desktop, children }: { name: string
         style={desktop ? [surface, styles.card, { width, maxHeight, backgroundColor: theme.background }, TALL_DIALOGS.has(name) && { height: maxHeight }] : styles.fill}>
         {desktop ? (
           <View style={[styles.header, { borderBottomColor: theme.rule }]}>
-            <View style={styles.side}>{options.headerLeft?.({ tintColor: theme.text, canGoBack: navigation.canGoBack() }) ?? null}</View>
+            <View style={styles.side}>{options.headerLeft?.({ tintColor: theme.text, canGoBack: under }) ?? null}</View>
             <Text accessibilityRole="header" numberOfLines={1} style={[TypeScale.headline, styles.title, { color: theme.text }]}>
               {title}
             </Text>
             <View style={[styles.side, styles.end]}>
-              {options.headerRight?.({ tintColor: theme.text, canGoBack: navigation.canGoBack() }) ?? null}
+              {options.headerRight?.({ tintColor: theme.text, canGoBack: under }) ?? null}
               <IconButton icon="close" on="bar" accessibilityLabel="Close" onPress={() => close(navigation)} />
             </View>
           </View>
