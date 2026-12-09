@@ -80,8 +80,11 @@ test('following an animal draws at the touch rate: every refresh with headroom, 
   expect(drawPaceOf(undefined).quick).toBe(true);
   // Not a move: the scene's `busy` (touching or moving) stays false, and the idle warm-up's next program is not held up.
   expect(explorer.moving || explorer.touching).toBe(false);
-  // Stopped (the card closed): back to resting at 30 a second.
+  // Stopped (the card closed): back to resting at 30 a second, once the view is at rest (a view the follow took past where a finger may
+  // first eases back inside the limits, at every refresh as any eased move does).
   explorer.unfollow();
+  for (let i = 0; i < 600 && explorer.moving; i++) frame();
+  expect(explorer.moving).toBe(false);
   mockInvalidate.mockClear();
   frame();
   expect(mockInvalidate).not.toHaveBeenCalled();
