@@ -7,7 +7,7 @@ import { costKey, costOff } from './cost-switches';
 import { lightenForCard } from './card-lod';
 import type { OceanUniforms } from './ocean-mesh';
 import { FLOOR_BIAS, prepareUnderwater, underwaterRimGLSL, underwaterUnveilGLSL, type ReefLook } from './underwater-material';
-import { attachSwimRig, memberLook, swimDrive } from './swim-rig-driver';
+import { attachSwimRig, memberLook, steerOf, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
 import { disposeSkeletons } from './skeleton-dispose';
 import { EXPLORER_MARKS, markOnce, SceneMarksContext, type SceneMarks } from './scene-marks';
@@ -154,11 +154,13 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   useEffect(() => () => underwater?.dispose(), [underwater]);
   // The clone's own skeletons (and their bone textures on the GPU) go with it.
   useEffect(() => () => disposeSkeletons(instance), [instance]);
-  // A follower in a group is a little smaller than its leader, and every animal strokes at a tempo of its own (memberLook).
+  // A follower in a group is a little smaller than its leader, and every animal strokes at a tempo of its own (memberLook); one that sets
+  // its own course leads its turns with its bend, head and fins (steerOf), a follower bends with its path.
   const member = useMemo(() => {
-    const swimmer = motion?.swimmers.find((one) => one.lane === lane);
-    return memberLook(lane, swimmer?.leader ?? lane, swimmer?.index ?? 0);
-  }, [motion, lane]);
+    const swimmer = motion?.swimmers.find((one) => one.lane === lane), index = swimmer?.index ?? 0;
+    const { size, tempo } = memberLook(lane, swimmer?.leader ?? lane, index);
+    return { size, tempo, drawn: SIZE[model] * size, steer: steerOf(model, index) };
+  }, [motion, lane, model]);
   // Species models swim procedurally so tail beats and wing strokes follow speed and turns;
   // family representatives play their artist-authored clip.
   const swimRig = useMemo(() => {
@@ -176,7 +178,8 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
   // a handler at all, never on which closure it is (the scene hands a new one down at every render), and on the body of the model
   // the animal was cloned from: measured once for all of them (tap-target.ts).
   const tappable = !!onPress;
-  const target = useMemo(() => (inspect || !tappable ? null : tapTarget(instance, SIZE[model], tapScale, TAP_SHAPES[model], gltf.scene)), [instance, inspect, tappable, model, tapScale, gltf.scene]);
+  // (at the size it is drawn: a follower's a little smaller, so its guaranteed target is worked out for that size)
+  const target = useMemo(() => (inspect || !tappable ? null : tapTarget(instance, member.drawn, tapScale, TAP_SHAPES[model], gltf.scene)), [instance, inspect, tappable, model, member.drawn, tapScale, gltf.scene]);
   const group = useRef<Group>(null);
   const elapsed = useRef(0);
   // Without a shared motion, pitch follows the rise and fall through the water, eased so it never snaps.
@@ -222,7 +225,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       reelPose.turn = beat.turn; reelPose.intent = Math.max(-.8, Math.min(.8, beat.ahead / m.turnEase)); reelPose.thrust = beat.thrust; reelPose.climb = beat.climb;
       reelPose.speed = reelPose.pace * m.cruise;
       const d = swimDrive(reelPose, SIZE[model], 0, m, drive.current);
-      d.intent = reelPose.intent + beat.glance;
+      d.look = beat.glance;
       if (states) {
         let state = states[0][1];
         for (const [from, value] of states) if (next % SHOWREEL_SECONDS >= from) state = value;
@@ -256,7 +259,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       freezeMatrices(instance, !drawn);
       const sink = dt > 0 && Number.isFinite(diveY.current) ? (diveY.current - dive.y) / dt : 0;
       diveY.current = dive.y;
-      if (swimRig && dt > 0 && drawn && !covered) swimRig.update(dt, swimDrive(swimming, SIZE[model], sink, MOVEMENT[model], drive.current), next);
+      if (swimRig && dt > 0 && drawn && !covered) swimRig.update(dt, swimDrive(swimming, member.drawn, sink, member.steer, drive.current), next);
       const y = pose.y + dive.y, v = vertical.current;
       // The shared motion pitches the body along its path (a leap included); on its own, from its rise and fall.
       if (swimming) v.pitch = swimming.pitch;
@@ -290,7 +293,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
 
   const pose = motion?.get(lane) ?? sampleSwimPath(0, lane);
   const dive = motion ? motion.dive(lane, 0) : sampleDive(0, lane, population);
-  return <group ref={group} position={inspect ? [0, .2, 0] : [pose.x, pose.y + dive.y, pose.z]} rotation={[0, inspect ? -1.05 : pose.heading, 0]} scale={inspect ? 4.5 : SIZE[model] * member.size} onClick={(event) => { if (onPress && event.delta <= TAP_SLOP && group.current?.visible && (motion ? motion.dive(lane) : sampleDive(elapsed.current, lane, population)).opacity > .2) { event.stopPropagation(); onPress(); } }}>
+  return <group ref={group} position={inspect ? [0, .2, 0] : [pose.x, pose.y + dive.y, pose.z]} rotation={[0, inspect ? -1.05 : pose.heading, 0]} scale={inspect ? 4.5 : member.drawn} onClick={(event) => { if (onPress && event.delta <= TAP_SLOP && group.current?.visible && (motion ? motion.dive(lane) : sampleDive(elapsed.current, lane, population)).opacity > .2) { event.stopPropagation(); onPress(); } }}>
     <primitive object={instance} dispose={null} />
     {target && <mesh visible={false} position={[target.x, target.y, target.z]} rotation={[-Math.PI / 2, 0, 0]} scale={[target.halfWidth, target.halfLength, 1]}>
       <circleGeometry args={[1, 16]} />

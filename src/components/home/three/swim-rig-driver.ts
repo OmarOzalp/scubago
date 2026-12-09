@@ -1,7 +1,8 @@
 import type { Object3D } from 'three';
-import type { MarinePose, Movement } from '@/lib/marine-motion';
+import { MOVEMENT, type MarinePose, type Movement } from '@/lib/marine-motion';
 import { createSwimRig, RIG_EULER_ORDER, type SwimDrive, type SwimRigModel } from '@/lib/marine-rigs';
 import { variation } from '@/lib/steering';
+import type { MarineModel } from '@/lib/swimming';
 
 /**
  * How much of the turn an animal is setting itself to make its body bends into ahead of the path (0 the path's own curvature, 1 the
@@ -16,11 +17,21 @@ const feeding = (moment: Moment) => {
 };
 
 /**
+ * The turning a swimmer's bend, head and fins lead with (swimDrive's `steer`): its species' own for an animal that sets its own course (a
+ * group's leader, `index` 0, or one on its own); none for a follower, whose turns are its leader's as much as the one it sets itself
+ * (marine-motion.ts turns it by both), so that what it wants is no guide to the turn it is about to make.
+ */
+export const steerOf = (model: MarineModel, index = 0): Movement | undefined => (index > 0 ? undefined : MOVEMENT[model]);
+
+/**
  * Translate a swimmer's movement into rig inputs: speed sets stroke rate, the
- * heading change bends the body along its path (in body lengths, hence `size`),
- * and rising or sinking through the water column changes stroke strength. With its
- * species' turning (`steer`), the bend leads into the turn it is setting itself to make
- * (BEND_LEAD). Written into `out` (a drive of the caller's own, reused frame to frame) when given.
+ * heading change bends the body along its path (in body lengths, hence `size`: as it
+ * is drawn), and rising or sinking through the water column changes stroke strength.
+ * With its species' turning (`steer`, steerOf), the bend leads into the turn it is
+ * setting itself to make (BEND_LEAD) and its head and inside fin lead into it too
+ * (`intent`); without (a group's follower), it bends with its path and its head and
+ * fins answer the turn as it comes. Written into `out` (a drive of the caller's own,
+ * reused frame to frame) when given.
  */
 export function swimDrive(
   pose: Pick<MarinePose, 'pace' | 'turn' | 'speed' | 'climb'> & Partial<Pick<MarinePose, 'air' | 'rest' | 'jet' | 'ground' | 'sail' | 'thrust' | 'intent'>> & { moment?: Moment } | undefined,
@@ -38,8 +49,11 @@ export function swimDrive(
   out.rest = pose?.rest; out.jet = pose?.jet; out.ground = pose?.ground;
   // A sailfish raises its sail to display and folds it for a dash (marine-motion.ts).
   out.sail = pose?.sail;
-  // Speeding up it kicks, easing off it coasts; its head leads into the turn it sets itself; a bend runs down it at its speed.
-  out.thrust = pose?.thrust; out.intent = intent; out.speed = speed / size;
+  // Speeding up it kicks, easing off it coasts; its head leads into the turn it sets itself (setting its own course); a bend runs down it
+  // at its speed.
+  out.thrust = pose?.thrust; out.intent = steer ? intent : undefined; out.speed = speed / size;
+  // (a glance aside is the close-up's alone: AnimatedMarine)
+  out.look = undefined;
   out.feed = feeding(pose?.moment);
   return out;
 }

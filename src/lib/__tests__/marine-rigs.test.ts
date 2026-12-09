@@ -1,6 +1,7 @@
 import { expect, test } from '@jest/globals';
 import { createSwimRig, CRUISE, CUTTLEFISH_FINS, MAX_BEAT, OCTOPUS_ARMS, octopusArmBone, OCTOPUS_SEGMENTS, RIG_EULER_ORDER, rigBones, showreel, SHOWREEL_SECONDS, SHOWREEL_YAW, strokeFrequency, SWIM_RIGS, type SharkRig, type SwimDrive, type SwimRigModel } from '../marine-rigs';
-import { FOLLOWER_SIZE, memberLook, TEMPO } from '@/components/home/three/swim-rig-driver';
+import { FOLLOWER_SIZE, memberLook, steerOf, swimDrive, TEMPO } from '@/components/home/three/swim-rig-driver';
+import { createMarineMotion } from '../marine-motion';
 
 const SHARKS = ['tiger-shark', 'whale-shark', 'great-white-shark', 'scalloped-hammerhead'] as const;
 const REEF = ['day-octopus', 'giant-cuttlefish', 'giant-moray'] as const;
@@ -492,6 +493,37 @@ test('a bend grows evenly as a turn tightens, frame by frame, at 60 and at 30 fr
       }
     }
   }
+});
+
+test("a group's leader bends ahead into the turn it sets itself; its followers, turning with it, bend with their own paths", () => {
+  // A pod of dolphins and a school of hammerheads swimming the island (marine-motion.ts), each driven as AnimatedMarine drives it
+  // (steerOf): a follower's bend always takes its path's side of a turn, its head and fins answering the turn as it comes; the leaders
+  // lead into theirs.
+  const motion = createMarineMotion([{ model: 'bottlenose-dolphin', lane: 0, group: 3 }, { model: 'scalloped-hammerhead', lane: 1, group: 3 }], 1, { seed: .37 });
+  const drive: SwimDrive = { ...CRUISE };
+  let followers = 0, along = 0, leaders = 0, ahead = 0;
+  for (let f = 1; f <= 180 * 30; f++) {
+    motion.step(1 / 30, true);
+    if (f < 20 * 30) continue;
+    for (const swimmer of motion.swimmers) {
+      const pose = motion.get(swimmer.lane);
+      if (!pose || Math.abs(pose.turn) < .1) continue;
+      // (any body length: the curvature is in body lengths, the same scale for the path's and the drive's)
+      const size = 1.5, path = pose.turn / Math.max(pose.speed, .05) * size;
+      swimDrive(pose, size, 0, steerOf(swimmer.model, swimmer.index), drive);
+      if (swimmer.index > 0) {
+        followers++;
+        if (drive.curvature * path > 0) along++;
+        expect(drive.intent).toBeUndefined();
+      } else {
+        leaders++;
+        if (Math.abs(drive.curvature - path) > .05 * Math.abs(path)) ahead++;
+      }
+    }
+  }
+  expect(followers).toBeGreaterThan(500);
+  expect(along / followers).toBeGreaterThanOrEqual(.97);
+  expect(ahead / leaders).toBeGreaterThan(.2);
 });
 
 test('gliding never freezes: a turtle looks about and trims its flippers, a bout ray keeps a slow wave in its tail and a ripple at its wingtips', () => {
