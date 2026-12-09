@@ -317,6 +317,9 @@ describe('a way to a section from a dialog with unsaved work', () => {
     expect(path()).toBe('/map');
     expect(app.getParams()).toEqual({ show: 'dived' });
     expect(stack()).toEqual(['(tabs)']);
+    await press('to Home');
+    expect(path()).toBe('/');
+    expect(mockAsked).toHaveLength(1);
   });
 
   test('over a page opened from a link: Cancel leaves both; Discard opens the section over the page', async () => {
@@ -328,6 +331,9 @@ describe('a way to a section from a dialog with unsaved work', () => {
     mockAnswer = true;
     await press('to Sites');
     expect(path()).toBe('/map');
+    expect(stack()).toEqual(['species/[id]', '(tabs)']);
+    await press('to Home');
+    expect(path()).toBe('/');
     expect(stack()).toEqual(['species/[id]', '(tabs)']);
   });
 
