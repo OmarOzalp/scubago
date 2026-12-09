@@ -158,7 +158,8 @@ The root stack's `screenLayout` wraps every route on the web (`WebFrame`). At me
 - **Dialogs**: the modal routes (`DIALOG_ROUTES`, `src/lib/dialog-routes.ts`: log a dive, sign in, add a site, buddy code, dive edit, sign
   and count, the 3D viewer) are `transparentModal` and drawn as a centred card (`Radius.xl`, raised) over a
   `Scrim`, with the route's title, its `headerLeft`/`headerRight` and a close button in the card's own header.
-  Esc, the close button and a click on the scrim close it (a form with work in it still asks first). A dialog
+  Esc, the close button and a click on the scrim close it (a form with work in it still asks first, and so does a
+  section link in the top bar under the scrim: Cancel leaves the dialog as it was, Discard closes it on that section). A dialog
   fits what it holds up to the window's height less 48 each side; the Log flow and 3D viewer take that height.
 - **Page titles**: every route names itself in the browser tab (`documentTitle`: "Whale Shark · ScubaGo"),
   from its stack `title`, through `expo-router/head`, so the pre-rendered HTML carries it too.

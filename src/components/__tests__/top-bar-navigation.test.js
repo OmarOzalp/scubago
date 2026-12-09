@@ -3,6 +3,10 @@
 // is aimed at the tab navigator, which has no POP_TO, so it did nothing: every section link and the logo were dead on the website
 // whenever a tab was on screen (and the diver lands on a tab after every section link). These run the app's real TabLayout and
 // TopBar in expo-router's own navigators. Each journey ends on a tab, where the old links were dead.
+//
+// A dialog with unsaved work (a Log or an edit: useDiscardGuard) asks before it closes. The website's dialog does not hold the
+// keyboard, so Tab reaches the top bar under its scrim: a section link pressed there must ask once, leave everything as it was
+// on Cancel, and close back to the section on Discard (round 1's helper stacked the tabs over the open dialog instead).
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
 import { act } from 'react';
 import { Platform, Text, View } from 'react-native';
@@ -11,10 +15,20 @@ import { router, Stack } from 'expo-router';
 import TabLayout from '@/app/(tabs)/_layout';
 import { isPlainClick } from '@/components/ui/press';
 import { TopBar } from '@/components/ui/top-bar';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { renderRouter } from '@/test-support/render-router';
 
 jest.mock('@/components/icon', () => ({ Icon: () => null }));
 jest.mock('@/lib/store', () => ({ useAppStore: (select) => select({ ready: true, user: null }) }));
+// The guard's question, answered as the test says: true is Discard, false is Cancel.
+let mockAnswer = false;
+const mockAsked = [];
+jest.mock('@/lib/confirm', () => ({
+  confirmAction: async ({ title }) => {
+    mockAsked.push(title);
+    return mockAnswer;
+  },
+}));
 
 const Tab = (name) =>
   function TabScreen() {
@@ -31,12 +45,18 @@ const Page = () => (
     <Text>page</Text>
   </View>
 );
+/** An edit with unsaved work in it, as a website's dialog: no bar of its own (the page's is under its scrim), and it asks before it closes. */
+function Editing() {
+  useDiscardGuard(true);
+  return <Text>edit (unsaved)</Text>;
+}
 
 const routes = {
   _layout: () => (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="log/new" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="dive/edit" options={{ presentation: 'modal' }} />
     </Stack>
   ),
   '(tabs)/_layout': TabLayout,
@@ -47,6 +67,7 @@ const routes = {
   '(tabs)/explore': () => <Text>explore</Text>,
   'species/[id]': Page,
   'log/new': Page,
+  'dive/edit': Editing,
   you: () => <Text>you</Text>,
 };
 
@@ -54,6 +75,8 @@ let app;
 afterEach(async () => {
   if (app) await app.unmount();
   app = null;
+  mockAnswer = false;
+  mockAsked.length = 0;
   // (on the web a Back is history.go, which settles a moment later: let it, so the next test's app does not hear it)
   if (Platform.OS === 'web') await act(async () => new Promise((resolve) => setTimeout(resolve, 200)));
 });
@@ -248,6 +271,73 @@ describe('the top bar over the tabs', () => {
     expect(path()).toBe('/');
     expect(stack()).toEqual(['(tabs)']);
     expect(where()).toBe('__root*[(tabs)*[logbook,index*]]');
+    await press('Logbook');
+    expect(path()).toBe('/logbook');
+    expect(tabsCopies()).toBe(1);
+  });
+});
+
+describe('the top bar under a dialog with unsaved work (the keyboard reaches the bar under the scrim)', () => {
+  test('Cancel leaves the dialog open as it was, with one copy of the tabs; asked again, Discard closes it on the section; the sections go on', async () => {
+    await start('/map');
+    await open('/dive/edit');
+    const before = app.getRootState();
+    await press('Logbook');
+    expect(mockAsked).toEqual(['Discard this entry?']);
+    // (round 1: the tabs were stacked over the open dialog, at /logbook, and Back led back into the dialog)
+    expect(path()).toBe('/dive/edit');
+    expect(stack()).toEqual(['(tabs)', 'dive/edit']);
+    expect(app.getRootState()).toBe(before);
+    mockAnswer = true;
+    await press('Logbook');
+    expect(mockAsked).toHaveLength(2);
+    expect(path()).toBe('/logbook');
+    expect(stack()).toEqual(['(tabs)']);
+    await press('Field guide');
+    expect(path()).toBe('/field-guide');
+    expect(tabsCopies()).toBe(1);
+    expect(mockAsked).toHaveLength(2);
+  });
+
+  test('Discard at once closes the dialog on the section the diver pressed, not the tab under it', async () => {
+    mockAnswer = true;
+    await start('/map');
+    await open('/dive/edit');
+    await press('Field guide');
+    expect(mockAsked).toEqual(['Discard this entry?']);
+    // (round 1: Discard took the tabs it had just stacked away, and left the diver on the dialog)
+    expect(path()).toBe('/field-guide');
+    expect(stack()).toEqual(['(tabs)']);
+    await press('Sites');
+    expect(path()).toBe('/map');
+    expect(tabsCopies()).toBe(1);
+  });
+
+  test('the logo, under a dialog with unsaved work over a page over a tab: Discard closes both, back to Home', async () => {
+    mockAnswer = true;
+    await start('/logbook');
+    await open('/species/x');
+    await open('/dive/edit');
+    await press('ScubaGo, home');
+    expect(mockAsked).toHaveLength(1);
+    expect(path()).toBe('/');
+    expect(stack()).toEqual(['(tabs)']);
+    await press('Sites');
+    expect(path()).toBe('/map');
+    expect(tabsCopies()).toBe(1);
+  });
+
+  test('under a dialog with unsaved work over a page opened from a link: Cancel leaves both; Discard opens the section over the page', async () => {
+    await start('/species/x');
+    await open('/dive/edit');
+    await press('Sites');
+    expect(mockAsked).toHaveLength(1);
+    expect(path()).toBe('/dive/edit');
+    expect(stack()).toEqual(['species/[id]', 'dive/edit']);
+    mockAnswer = true;
+    await press('Sites');
+    expect(path()).toBe('/map');
+    expect(stack()).toEqual(['species/[id]', '(tabs)']);
     await press('Logbook');
     expect(path()).toBe('/logbook');
     expect(tabsCopies()).toBe(1);
