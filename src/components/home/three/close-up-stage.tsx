@@ -1,16 +1,17 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CircleGeometry, Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
+import { CircleGeometry, Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4, type Object3D } from 'three';
 import { animalKeyInView, CLOSE_UP, closeUpUniforms, STAGE_CAUSTICS_GLSL } from './animal-shading';
+import { CLOSE_UP_POSE, INSPECT_FRAME, type CloseUpFrame } from './scene-camera';
 
 /**
- * The close-up's floor (/inspect, CloseUpStage): a disc of sand `radius` units across the middle, `y` (world) below the animal (which swims
- * at .2), fading out from `fade` of its radius to its edge; the animal's soft shadow on it, an ellipse `shadow` units (along its body, across
- * it) under it, thrown a little away from the key light (`slant`, x and z), and as dark as `shade` at its middle.
+ * The close-up's floor (/inspect, CloseUpStage): a disc of sand `radius` units across (in a frame `span` units across, and in proportion to
+ * its animal's frame otherwise, so every animal's stage looks the same on the screen), `y` (world) below the animal (which swims at .2),
+ * under the middle of its body as it lies at rest, fading out from `fade` of its radius to its edge; the animal's soft shadow on it, an
+ * ellipse under its body as it turns (`shadow` of its half length along it and of its half width across it, `least` units at the least),
+ * thrown a little away from the key light (`slant`, x and z), and as dark as `shade` at its middle.
  */
-export const CLOSE_UP_FLOOR = { y: -1.25, radius: 2.7, fade: .42, shadow: [1.5, .8] as const, slant: [.22, .3] as const, shade: .38 };
-/** The animal's heading in the close-up (animated-marine.tsx turns it about this): its shadow is laid along it. */
-const CLOSE_UP_YAW = -1.05;
+export const CLOSE_UP_FLOOR = { y: -1.25, radius: 2.7, span: 5.3, fade: .42, shadow: [.65, .7] as const, least: .3, slant: [.22, .3] as const, shade: .38 };
 
 const BACKDROP_VERTEX = /* glsl */ `
 varying vec2 vScreen;
@@ -34,21 +35,22 @@ void main() {
   gl_FragColor.rgb += ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - .5 ) / 255.0;
 }`;
 const FLOOR_VERTEX = /* glsl */ `
-varying vec2 vFloor;
+varying vec2 vFloor; varying vec2 vDisc;
 void main() {
   vFloor = ( modelMatrix * vec4( position, 1.0 ) ).xz;
+  vDisc = position.xy;
   gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 }`;
 const FLOOR_FRAGMENT = /* glsl */ `
 uniform vec3 uSand; uniform float uStageTime; uniform vec4 uShadow; uniform vec2 uShadowAxis; uniform vec2 uFade;
-varying vec2 vFloor;
+varying vec2 vFloor; varying vec2 vDisc;
 ${STAGE_CAUSTICS_GLSL}
 void main() {
   // The sand, under the stage's slow caustics (the animal's own: animal-shading.ts), with the animal's soft shadow on it, fading out to its edge.
   vec3 c = uSand * ( 1.0 + uStageCaustics.x * 1.3 * stageCaustics( vFloor, uStageTime ) );
-  vec2 d = vFloor - uShadow.xy, q = vec2( dot( d, uShadowAxis ), dot( d, vec2( -uShadowAxis.y, uShadowAxis.x ) ) ) / uShadow.zw;
+  vec2 d = vFloor - uShadow.xy, q = vec2( dot( d, vec2( uShadowAxis.y, -uShadowAxis.x ) ), dot( d, uShadowAxis ) ) / uShadow.zw;
   c *= 1.0 - ${CLOSE_UP_FLOOR.shade.toFixed(2)} * exp( -2.0 * dot( q, q ) );
-  gl_FragColor = vec4( c, 1.0 - smoothstep( uFade.x, uFade.y, length( vFloor ) ) );
+  gl_FragColor = vec4( c, 1.0 - smoothstep( uFade.x, uFade.y, length( vDisc ) ) );
   #include <colorspace_fragment>
 }`;
 
@@ -62,37 +64,63 @@ function makeCloseUpStage() {
   backdrop.name = 'close-up-water';
   backdrop.renderOrder = -1;
   backdrop.frustumCulled = false;
-  const { y, radius, fade, shadow, slant } = CLOSE_UP_FLOOR;
+  const { y, radius, fade } = CLOSE_UP_FLOOR;
+  const shadow = new Vector4(), axis = new Vector2();
   const floor = new Mesh(new CircleGeometry(radius, 48), new ShaderMaterial({
     vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT, transparent: true, depthWrite: false,
     uniforms: {
       uSand: { value: new Color(CLOSE_UP.sand) }, uStageTime: stage.uStageTime, uStageCaustics: stage.uStageCaustics,
-      uShadow: { value: new Vector4(slant[0], slant[1], shadow[0], shadow[1]) }, uShadowAxis: { value: new Vector2(Math.sin(CLOSE_UP_YAW), Math.cos(CLOSE_UP_YAW)) },
-      uFade: { value: new Vector2(fade * radius, radius) },
+      uShadow: { value: shadow }, uShadowAxis: { value: axis }, uFade: { value: new Vector2(fade * radius, radius) },
     },
   }));
   floor.name = 'close-up-sand';
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = y;
   for (const mesh of [backdrop, floor]) mesh.raycast = () => {};
-  return { backdrop, floor };
+  return { backdrop, floor, shadow, axis };
+}
+
+/** Where the middle of the animal's body (`frame`, scene-camera.tsx) is over the floor, turned `yaw` and drawn `scale` times its size: x, z. */
+function middleAt(frame: CloseUpFrame, yaw: number, scale: number, out: Vector2) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), [mx, mz] = frame.middle;
+  return out.set(scale * (mx * c + mz * s), scale * (-mx * s + mz * c));
+}
+
+/**
+ * Lay the animal's shadow under its body (`frame`: its middle and size at rest, scene-camera.tsx) as it is turned now (`yaw`, `scale`): its
+ * middle where the turn puts it, thrown a little away from the key light, along its heading. No allocation: it runs every frame.
+ */
+export function layShadow(frame: CloseUpFrame, yaw: number, scale: number, shadow: Vector4, axis: Vector2) {
+  const { slant, shadow: share, least } = CLOSE_UP_FLOOR, middle = middleAt(frame, yaw, scale, axis);
+  shadow.set(middle.x + slant[0], middle.y + slant[1], Math.max(least, share[1] * scale * frame.half[0]), Math.max(least, share[0] * scale * frame.half[1]));
+  axis.set(Math.sin(yaw), Math.cos(yaw));
 }
 
 /**
  * The close-up's stage (/inspect: CLOSE_UP, animal-shading.ts): sunlit water fading to deep blue behind the animal, and a disc of sand under
  * it with its soft shadow, under the same slow caustics as its body. Moves the stage's clock on while the scene is active (still under
- * Reduced Motion, and with it the caustics), and keeps the close-up's key light in view space for its camera. /inspect draws it inside its
- * canvas, beside SanctuaryEnvironment's lights (its water quad covers the scene's background colour).
+ * Reduced Motion, and with it the caustics), keeps the close-up's key light in view space for its camera, and lays the shadow along the animal
+ * as it turns (`subject`: what holds AnimatedMarine, whose own group, its first child, the close-up turns; `frame`: its body, closeUpFrame).
+ * /inspect draws it inside its canvas, after its animal, beside SanctuaryEnvironment's lights (its water covers the scene's background colour).
  */
-export function CloseUpStage({ active }: { active: boolean }) {
-  const { backdrop, floor } = useMemo(() => makeCloseUpStage(), []);
+export function CloseUpStage({ active, frame = INSPECT_FRAME, subject }: { active: boolean; frame?: CloseUpFrame; subject?: RefObject<Object3D | null> }) {
+  const { backdrop, floor, shadow, axis } = useMemo(() => makeCloseUpStage(), []);
   useEffect(() => () => {
     for (const mesh of [backdrop, floor]) { mesh.geometry.dispose(); (mesh.material as ShaderMaterial).dispose(); }
   }, [backdrop, floor]);
+  // The sand under the middle of the animal's body as it lies at rest (which the camera frames in the middle of the view: closeUpFrame), as
+  // big as its frame.
+  useLayoutEffect(() => {
+    const middle = middleAt(frame, CLOSE_UP_POSE.yaw, CLOSE_UP_POSE.scale, new Vector2());
+    floor.position.set(middle.x, CLOSE_UP_FLOOR.y, middle.y);
+    floor.scale.setScalar(frame.across / CLOSE_UP_FLOOR.span);
+  }, [floor, frame]);
   useFrame(({ camera }, delta) => {
     const stage = closeUpUniforms();
     if (active) stage.uStageTime.value += Math.min(Math.max(delta, 0), .1);
     animalKeyInView(camera.matrixWorldInverse, stage.uStageKey.value);
+    const body = subject?.current?.children[0];
+    layShadow(frame, body ? body.rotation.y : CLOSE_UP_POSE.yaw, body ? body.scale.x : CLOSE_UP_POSE.scale, shadow, axis);
   });
   return <>
     <primitive object={backdrop} />
