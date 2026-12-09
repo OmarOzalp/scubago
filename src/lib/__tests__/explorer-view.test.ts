@@ -2,7 +2,7 @@ import { expect, test } from '@jest/globals';
 import { ISLAND_PLACES } from '../archipelago';
 import {
   blankPose, clampView, createExplorer, createPoseBoard, EXPLORER, explorerFrameZ, FOLLOW, islandShown, islandView, lifeNear, nearestIsland, nearestTapped, overview, panBy, panLimit, seenAt, shownWater, stretchZoom,
-  TAP_ASSIST, waterLimit, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger, type FollowTarget,
+  TAP_ASSIST, tapBody, waterLimit, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger, type FollowTarget,
 } from '../explorer-view';
 import { CARD_FOCUS_Z, oceanScale, WORLD } from '../steering';
 
@@ -953,4 +953,20 @@ test('the pose board answers for every island\'s animals, and a tap that no anim
   expect(nearestTapped(animals, 300, 300 - 90 - 20)).toBe('whale-shark');
   expect(nearestTapped(animals, 20, 400)).toBeNull();
   expect(nearestTapped([], 0, 0)).toBeNull();
+  // A long body is a capsule along its length, as wide as it is (tapBody), not a circle as wide as it is long: a whale shark 112 points long
+  // and 48 wide, swimming across the screen, reaches 22 points past its flank, not 54.
+  const shark = tapBody('whale-shark', 0, 0, 56, 0, 0, 24);
+  expect(shark).toEqual({ id: 'whale-shark', x: 0, y: 0, r: 24, ux: 32, uy: 0 });
+  expect(nearestTapped([shark], 0, 24 + 21)).toBe('whale-shark');
+  expect(nearestTapped([shark], 30, 24 + 21)).toBe('whale-shark');
+  expect(nearestTapped([shark], 0, 24 + 23)).toBeNull();
+  expect(nearestTapped([shark], 0, 56)).toBeNull();
+  // Ahead of its nose, as far as beside its flank.
+  expect(nearestTapped([shark], 56 + 21, 0)).toBe('whale-shark');
+  expect(nearestTapped([shark], 56 + 23, 0)).toBeNull();
+  // Wider than it is long (a manta, across its wings): the capsule lies across it.
+  expect(tapBody('reef-manta', 10, 10, 0, -20, 40, 0)).toEqual({ id: 'reef-manta', x: 10, y: 10, r: 20, ux: 20, uy: 0 });
+  // Round (or a point): a circle.
+  expect(tapBody('clownfish', 0, 0, 6, 0, 0, 6)).toEqual({ id: 'clownfish', x: 0, y: 0, r: 6, ux: 0, uy: 0 });
+  expect(nearestTapped([tapBody('dot', 0, 0, 0, 0, 0, 0)], 0, 22)).toBe('dot');
 });

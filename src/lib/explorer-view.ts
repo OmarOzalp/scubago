@@ -212,14 +212,24 @@ export function lifeNear(x: number, z: number, shown: ShownWater, islands: reado
 }
 
 /**
+ * What answers for a species on the pose board: one of the island's animals (`swimmer`), the tuna school (`school`: its pose is the school's
+ * tap area, which already covers its whole spread), or one of the reef's small creatures at home on its perch (`fixed`: met by easing the view
+ * to it once, not followed; its own tap target is the only one, and it is drawn only up close).
+ */
+export type PoseKind = 'swimmer' | 'school' | 'fixed';
+/**
  * Where one of the scene's animals is now, as the explorer follows it and a tap near it meets it (each island's swimming publishes its own:
  * marine-swimmers.tsx): its middle in the ocean (world x, y and z, its island's place added), its heading (rad: its nose points along
- * (sin, cos) of it in x and z), how long its body is (units), whether it is in sight (`seen`: not deep on a dive, sounding out, nor faded
- * out of the water), and whether it is still swimming in at the start of its turn (`arriving`).
+ * (sin, cos) of it in x and z), how long its body is at its longest (`length`, units: the explorer's zoom on it) and how far it reaches from
+ * its middle along its heading and across it (`halfLength`, `halfWidth`: its body on screen, for the tap assist), whether it is in sight
+ * (`seen`: not deep on a dive, sounding out, nor faded out of the water), whether it is still swimming in at the start of its turn
+ * (`arriving`), and what it is (`kind`).
  */
-export type SwimmerPose = { x: number; y: number; z: number; heading: number; length: number; seen: boolean; arriving: boolean };
+export type SwimmerPose = {
+  x: number; y: number; z: number; heading: number; length: number; halfLength: number; halfWidth: number; seen: boolean; arriving: boolean; kind: PoseKind;
+};
 /** A pose to write into. */
-export const blankPose = (): SwimmerPose => ({ x: 0, y: 0, z: 0, heading: 0, length: 1, seen: false, arriving: false });
+export const blankPose = (): SwimmerPose => ({ x: 0, y: 0, z: 0, heading: 0, length: 1, halfLength: .5, halfWidth: .5, seen: false, arriving: false, kind: 'swimmer' });
 /**
  * One island's animals as its swimming answers for them: the pose of a species on it (written into `out`; false when it is not on the
  * island), and the species on it now.
@@ -260,13 +270,31 @@ export type PoseBoard = ReturnType<typeof createPoseBoard>;
  */
 export const TAP_ASSIST = 22;
 /**
- * The animal a tap that no animal took meets: of those on screen (`animals`: each where its middle is seen, points, and how far its body
- * reaches round it there, `r`), the one whose body is nearest the tap at (x, y), if that is within `reach` points of it; else null.
+ * An animal's body as a tap sees it on screen (points; down the screen is +y): a capsule, the line from (x - ux, y - uy) to (x + ux, y + uy)
+ * through its middle rounded by `r` (a long fish: along its length, as wide as it is; a manta: across its wings). No line (ux, uy 0): a circle.
  */
-export function nearestTapped(animals: readonly { id: string; x: number; y: number; r: number }[], x: number, y: number, reach = TAP_ASSIST): string | null {
+export type TapBody = { id: string; x: number; y: number; r: number; ux?: number; uy?: number };
+/**
+ * An animal's body on screen as a capsule (TapBody), from where its middle is seen (cx, cy) and where the tip of its nose (ax, ay) and the
+ * edge of its flank (bx, by) are, each from its middle (points): the longer of the two through its middle, rounded by the shorter.
+ */
+export function tapBody(id: string, cx: number, cy: number, ax: number, ay: number, bx: number, by: number): TapBody {
+  const a = Math.hypot(ax, ay), b = Math.hypot(bx, by);
+  if (a >= b) { const k = a > 0 ? 1 - b / a : 0; return { id, x: cx, y: cy, r: b, ux: ax * k, uy: ay * k }; }
+  const k = 1 - a / b;
+  return { id, x: cx, y: cy, r: a, ux: bx * k, uy: by * k };
+}
+/**
+ * The animal a tap that no animal took meets: of those on screen (`animals`: each body as a capsule, TapBody), the one whose body is nearest
+ * the tap at (x, y), if that is within `reach` points of its edge; else null.
+ */
+export function nearestTapped(animals: readonly TapBody[], x: number, y: number, reach = TAP_ASSIST): string | null {
   let pick: string | null = null, best = Infinity;
   for (const a of animals) {
-    const gap = Math.max(0, Math.hypot(a.x - x, a.y - y) - a.r);
+    const ux = a.ux ?? 0, uy = a.uy ?? 0, along = ux * ux + uy * uy, dx = x - a.x, dy = y - a.y;
+    // (the nearest point of its line, then out to the edge of its body)
+    const t = along > 0 ? clamp((dx * ux + dy * uy) / along, -1, 1) : 0;
+    const gap = Math.max(0, Math.hypot(dx - t * ux, dy - t * uy) - a.r);
     if (gap <= reach && gap < best) { best = gap; pick = a.id; }
   }
   return pick;
@@ -276,7 +304,10 @@ export function nearestTapped(animals: readonly { id: string; x: number; y: numb
  * What the explorer follows (createExplorer's `follow`): where the animal is seen now (world x, and z at the water's level: seenAt), its heading,
  * how long it is (units), whether it is in sight and whether it is still swimming in (as SwimmerPose). Null: it has gone.
  */
-export type FollowTarget = Pick<SwimmerPose, 'x' | 'z' | 'heading' | 'length' | 'seen' | 'arriving'>;
+export type FollowTarget = Pick<SwimmerPose, 'x' | 'z' | 'heading' | 'length' | 'seen' | 'arriving'> & {
+  /** It stays where it is (one of the reef's small creatures, at home): the view eases to it once, an eased move, rather than following it. */
+  fixed?: boolean;
+};
 /**
  * Following an animal round its island (an animal met in the explorer):
  * - the view springs toward it, critically damped (`omega`, 1/s: from anywhere on screen it is within 11% of the way in 1.5 s, never

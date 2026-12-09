@@ -370,7 +370,9 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
         if (schooling && swim.school && tuna.includes(id)) {
           const hit = swim.school.hitArea;
           out.x = middle.x + hit.x; out.y = middle.y + hit.y; out.z = middle.z + hit.z; out.heading = hit.heading;
-          out.length = SCHOOL_LENGTH; out.seen = true; out.arriving = swim.school.arriving !== null;
+          // (its tap area's oval: as far along it and across it as the oval reaches from its middle)
+          out.length = SCHOOL_LENGTH; out.halfLength = hit.along; out.halfWidth = hit.across; out.kind = 'school';
+          out.seen = true; out.arriving = swim.school.arriving !== null;
           return true;
         }
         let at = -1;
@@ -380,7 +382,8 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
         if (!pose) return false;
         const dive = swim.dive(lane), arrival = swim.arrival(lane), m = MOVEMENT[model];
         out.x = middle.x + pose.x; out.y = middle.y + pose.y + dive.y; out.z = middle.z + pose.z; out.heading = pose.heading;
-        out.length = m ? 2 * Math.max(m.halfLength, m.halfWidth) : 1;
+        out.halfLength = m ? m.halfLength : .5; out.halfWidth = m ? m.halfWidth : .5; out.kind = 'swimmer';
+        out.length = 2 * Math.max(out.halfLength, out.halfWidth);
         // (in sight: not faded into the deep, as one sounding out is, nor still out of sight waiting to come)
         out.seen = dive.opacity >= .5 && arrival?.stage !== 'offstage';
         out.arriving = !!arrival && arrival.stage !== 'arrived';

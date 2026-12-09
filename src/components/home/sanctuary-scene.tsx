@@ -297,9 +297,10 @@ function FirstFrame({ mark, episode, complete }: { mark: SceneMark; episode: Epi
 export function SanctuaryScene({ habitat, level, residents, islands, paused = false, loading = false, onInspect, onOpen, moments, explorer, warm, onShown, onMeet, poses: given, featured, onLineups }: {
   habitat: Habitat; level: number; residents: DexEntry[]; paused?: boolean; loading?: boolean; onInspect: (model: MarineModel) => void;
   /**
-   * Meet an animal (its species, and the island it swims at, by key) rather than open its page: a tap on it, on the tuna school, or a tap no
-   * animal took landing near one (the tap assist: TapAnywhere). The explorer follows it with a card (meet-card.tsx); Home, with HOME_TAP 'card',
-   * shows the card over its own. Without it, a tap on an animal opens its page, as it always has, and so does a near miss.
+   * Meet an animal (its species, and the island it swims at, by key) rather than open its page: a tap on it, on the tuna school, on one of the
+   * reef's small creatures up close, or a tap no animal took landing near one (the tap assist: TapAnywhere). The explorer follows it with a card
+   * (meet-card.tsx); Home, with HOME_TAP 'card', shows the card over its own. Without it, a tap on an animal opens its page, as it always has,
+   * and there is no tap assist: a near miss is a tap on the water.
    */
   onMeet?: (speciesId: string, island: string) => void;
   /** Where every island's animals are (explorer-view.ts createPoseBoard), for whoever follows one: the scene makes its own unless given one. */
@@ -563,7 +564,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   // Where every island's animals are, for a follow and the tap assist (the explorer's own board, or the scene's).
   const [ownPoses] = useState(createPoseBoard);
   const poses = given ?? ownPoses;
-  // A tap on an animal (or the school) meets it, or opens its page; a tap no animal took near one (TapAnywhere's assist) does the same.
+  // A tap on an animal (or the school, or one of the reef's small creatures) meets it, or, with no way to meet it, opens its page.
   const meet = (id: string, island: string) => { if (onMeet) onMeet(id, island); else router.push(`/species/${id}`); };
   const islandOfSpecies = (id: string) => places.find((place) => place.residents.some((r) => r.species.id === id))?.key ?? places[0].key;
   // Without the 3D scene there is nothing to swim in: an arrival is done at once.
@@ -642,10 +643,12 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
         <StagingProvider stager={stager} hidden={!visible}><SceneMarksContext.Provider value={marks}>
         {/* The view pulls back as the island levels up and its ocean widens. */}
         {!explorer && <SceneCamera scale={oceanScale(level)} />}
-        {/* A tap no animal took: on Home's card it opens the island full screen, unless it landed near an animal (TAP_ASSIST), which it meets; in the
-            explorer, only that (with nobody to meet, a tap there does nothing of its own). */}
+        {/* A tap no animal took: on Home's card it opens the island full screen. Where an animal is met rather than its page opened (`onMeet`: the
+            explorer, and Home's card with HOME_TAP 'card'), one that landed near an animal meets it (the tap assist, TAP_ASSIST); in the explorer
+            that is all (with nobody near, a tap there does nothing of its own). Without onMeet (Home's card as it ships) there is no assist: a tap
+            on the water opens the island, however near an animal, as it always has. */}
         {(explorer ? !!onMeet : !!onOpen) && <TapAnywhere onTap={explorer ? undefined : onOpen} poses={poses} points={() => size.current}
-          onAnimal={preview ? undefined : (id) => meet(id, islandOfSpecies(id))} />}
+          onAnimal={preview || !onMeet ? undefined : (id) => onMeet(id, islandOfSpecies(id))} />}
         {/* The Share button's picture of the card (and the explorer's of its opening view). A paused island can still be photographed; one that is still for Reduce Motion is not. */}
         <SnapshotRegistrar name={explorer ? 'explorer' : 'home'} ready={visible && !loading && (active || paused || oceanPaused)} />
         <Wake visible={visible} />
