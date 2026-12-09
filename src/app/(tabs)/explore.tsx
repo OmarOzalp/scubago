@@ -162,12 +162,17 @@ export default function ExploreScreen() {
     return () => clearInterval(timer);
   }, [coming, explorer]);
   // Opened to follow an animal (`?follow=`, from Home's meet card): it is called in at its island (kept on show), and followed as it comes into
-  // view. (After the open itself, above, which starts the view afresh.)
+  // view. (After the open itself, above, which starts the view afresh.) The ask is taken once, by the open it came with: it is cleared from the
+  // route as it is taken, so coming back to the explorer from a page opened over it (the animal's page, the 3D close-up, an area's set) does
+  // not call the animal in again, nor bring back a card that was closed, nor take the place of another animal met since.
   const followAsked = useRef(params.follow);
   useEffect(() => { followAsked.current = params.follow; });
   useFocusEffect(useCallback(() => {
     const follow = followAsked.current, species = follow ? CATALOG_BY_ID.get(follow) : undefined;
-    if (follow && species && (marineModelFor(species) || swimsInSchool(follow))) meet(follow, islandOf(follow), true);
+    if (!follow) return;
+    followAsked.current = undefined;
+    router.setParams({ follow: undefined });
+    if (species && (marineModelFor(species) || swimsInSchool(follow))) meet(follow, islandOf(follow), true);
   }, [meet]));
   const featured = useMemo(() => (meeting?.keep ? { [meeting.island]: [meeting.id] } : undefined), [meeting]);
   const met = meeting ? home.residents.find((r) => r.species.id === meeting.id) : undefined;

@@ -29,7 +29,8 @@ let mockFocused = true, mockParams = {};
 jest.mock('expo-router', () => {
   const { useEffect } = require('react');
   return {
-    router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismiss: jest.fn(), canGoBack: () => true },
+    // (setParams changes the route's params, as the router does: the screen reads them as it draws next)
+    router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismiss: jest.fn(), canGoBack: () => true, setParams: jest.fn((changed) => { mockParams = { ...mockParams, ...changed }; }) },
     useLocalSearchParams: () => mockParams,
     useIsFocused: () => mockFocused,
     useFocusEffect: (callback) => { const focused = mockFocused; useEffect(() => (focused ? callback() : undefined), [callback, focused]); },
@@ -373,4 +374,36 @@ test('opened to follow an animal (Home’s meet card: ?follow=), it is called in
   mockParams = { follow: 'not-a-species' };
   await open();
   expect(scene().featured).toBeUndefined();
+});
+
+test('?follow= is taken once, by the open it came with: back from a page opened over the explorer, a closed card stays closed and another animal met is not replaced', async () => {
+  demoSightings();
+  mockParams = { island: 'coral-reef', follow: 'reef-manta' };
+  await open();
+  expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
+  // (cleared from the route as it is taken)
+  expect(router.setParams).toHaveBeenLastCalledWith({ follow: undefined });
+  expect(mockParams).toEqual({ island: 'coral-reef', follow: undefined });
+  const refocus = async () => {
+    mockFocused = false; await act(async () => root.update(<ExploreScreen />));
+    mockFocused = true; await act(async () => root.update(<ExploreScreen />));
+  };
+  const explorer = scene().explorer.camera.props.explorer;
+  // The card closed, then a page opened over the explorer and closed again: no card, nobody called in.
+  await pressLabel('Close');
+  await refocus();
+  expect(root.root.findAllByProps({ testID: 'meet-card' })).toHaveLength(0);
+  expect(scene().featured).toBeUndefined();
+  expect(explorer.awaiting).toBe(false);
+  // Another animal met since, and its page opened over the explorer: back, the manta is not called in in its place.
+  answerFor();
+  await act(async () => scene().onMeet('whale-shark', 'coral-reef'));
+  await refocus();
+  expect(scene().featured).toBeUndefined();
+  expect(explorer.awaiting).toBe(false);
+  // A new open from Home's meet card asks again, and is taken.
+  mockParams = { island: 'coral-reef', follow: 'reef-manta' };
+  await refocus();
+  expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
+  expect(explorer.awaiting).toBe(true);
 });
