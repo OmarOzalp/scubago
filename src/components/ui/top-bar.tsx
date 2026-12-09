@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Link, router, useIsFocused, usePathname, type Href } from 'expo-router';
+import { Link, router, useIsFocused, usePathname, useSegments, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -47,13 +47,16 @@ export function TopBar() {
   const focused = useIsFocused();
   const [pathname, setPathname] = useState(address);
   if (focused && pathname !== address) setPathname(address);
+  // On a tab, a section link is a plain tab switch. dismissTo there would be aimed at the tab navigator, which has no
+  // POP_TO, so the click would do nothing (expo-router 58). Over a page or a dialog it closes back to the section.
+  const onTabs = (useSegments() as readonly string[])[0] === '(tabs)';
   const { gutter, maxWidth, wide } = useLayout();
   if (pathname === '/explore') return null;
   const current = sectionOf(pathname);
   return (
     <View role="banner" style={[styles.bar, { backgroundColor: theme.backgroundElement, borderBottomColor: theme.rule }]}>
       <View style={[styles.inner, { maxWidth: maxWidth + 2 * gutter, paddingHorizontal: gutter }]}>
-        <Link href="/" dismissTo asChild>
+        <Link href="/" dismissTo={!onTabs} asChild>
           <Pressable accessibilityLabel="ScubaGo, home" style={styles.brand}>
             <Image source={LOGO} style={styles.logo} accessibilityIgnoresInvertColors />
             {wide ? <Text style={[TypeScale.title, { color: theme.text }]}>ScubaGo</Text> : null}
@@ -61,7 +64,7 @@ export function TopBar() {
         </Link>
         <View role="navigation" aria-label="Sections" style={styles.links}>
           {SECTIONS.map((s) => (
-            <SectionLink key={s.href} href={s.href} label={s.label} current={current === s.href} />
+            <SectionLink key={s.href} href={s.href} label={s.label} current={current === s.href} dismiss={!onTabs} />
           ))}
         </View>
         <View style={styles.end}>
@@ -74,13 +77,13 @@ export function TopBar() {
 }
 
 /**
- * A section of the site: a real link (it opens in a new tab with a middle or Cmd click), which goes back to
- * that section rather than stacking a second copy of it over the page.
+ * A section of the site: a real link (it opens in a new tab with a middle or Cmd click). On a tab it switches tabs;
+ * over a page or a dialog (`dismiss`) it goes back to that section rather than stacking a second copy of it over the page.
  */
-function SectionLink({ href, label, current }: { href: Href & string; label: string; current: boolean }) {
+function SectionLink({ href, label, current, dismiss }: { href: Href & string; label: string; current: boolean; dismiss: boolean }) {
   const theme = useTheme();
   return (
-    <Link href={href} dismissTo asChild>
+    <Link href={href} dismissTo={dismiss} asChild>
       <Pressable aria-current={current ? 'page' : undefined} accessibilityLabel={label} style={styles.link}>
         {(state) => {
           const hover = isHovered(state);
