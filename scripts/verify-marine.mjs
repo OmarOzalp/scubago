@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { AnimationMixer, Box3, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { createSwimRig, RIG_EULER_ORDER } from '../src/lib/marine-rigs.ts';
+import { createSwimRig, KICK_MOST, RIG_EULER_ORDER } from '../src/lib/marine-rigs.ts';
 import { hullOf } from '../src/lib/marine-bodies.ts';
 import { MOVEMENT } from '../src/lib/marine-motion.ts';
 import { MARINE_SIZE } from '../src/components/home/three/tap-target.ts';
@@ -48,9 +48,11 @@ const POSES = {
 /**
  * The procedural rig's poses each body must stay inside its hull over: its cruise, and gentle turns and climbs with its head leading into
  * the turn it is setting itself to make (or a reef animal's own pose); a fish's burst, kicking hard at the top of the dash it makes
- * (its pause's, marine-motion.ts: as fast as it dashes, thrust 2 at most) or of a surge; a manta feeding with its cephalic lobes unfurled.
+ * (its pause's, marine-motion.ts: as fast as it dashes, thrust 2 at most) or of a surge; any fish's hardest kick (the rig's own cap,
+ * KICK_MOST: the motion speeds every swimmer up, not only those that dash); a manta feeding with its cephalic lobes unfurled.
  */
 const BURST = { effort: 2.6, turn: 0, curvature: 0, climb: 0, thrust: 2 };
+const KICK = { effort: 1.3, turn: 0, curvature: 0, climb: 0, thrust: KICK_MOST };
 const FEED = { effort: .6, turn: 0, curvature: 0, climb: 0, feed: 1 };
 const burstOf = (name) => {
   const { pause, surge } = MOVEMENT[name];
@@ -61,6 +63,7 @@ function drivesOf(name, spec) {
   const drives = POSES[name] ? [POSES[name][0], POSES[name][1]]
     : [{ effort: 1, turn: 0, curvature: 0, climb: 0 }, { effort: 1, turn: .2, curvature: .4, climb: .2, intent: .8 }, { effort: 1, turn: -.2, curvature: -.4, climb: -.2, intent: -.8 }];
   if (spec.kind === 'shark' && burstOf(name)) drives.push(burstOf(name));
+  if (spec.kind === 'shark') drives.push(KICK);
   if (spec.kind === 'manta' && spec.cephalic > 0) drives.push(FEED);
   return drives;
 }

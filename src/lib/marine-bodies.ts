@@ -12,8 +12,9 @@ import type { MarineModel } from './swimming';
  * nose; negative is above the middle), how far above it reaches (a back or dorsal fin), and half its
  * span and half its length. The swimming keeps all of this above the seabed (marine-motion.ts).
  * The stroke measured is the rig's cruise, its gentle turns and climbs with the head leading into them,
- * a fish's burst at the top of its dash and a manta feeding (verify-marine's drives): the sailfish's
- * span is its tail kicking as it dashes, the whales' flukes heave a third higher than they did.
+ * a fish's burst at the top of its dash and its hardest kick, and a manta feeding (verify-marine's
+ * drives). The rigs are tuned to stay inside these (the kick's cap, the whales' rock), so the swimming
+ * itself never changes with how a body strokes.
  */
 export type Hull = { keel: number; wing: number; nose: number; tail: number; crest: number; width: number; length: number };
 const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, number, number, number]> = {
@@ -32,15 +33,15 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'bottlenose-dolphin': [.13, .2, .06, .14, .28, .34, .87],
   'great-barracuda': [.11, .16, .06, .16, .17, .24, .9],
   // (Its crest is its sail raised, as it shows it off.)
-  sailfish: [.25, .27, .03, .27, .45, .29, 1.1],
+  sailfish: [.25, .27, .03, .27, .45, .27, 1.1],
   'california-sea-lion': [.28, .34, .06, .07, .14, .51, .72],
   'spotted-eagle-ray': [.12, .31, 0, .1, .29, .71, 1.66],
   'bull-shark': [.21, .28, .09, .23, .62, .72, 1.38],
   'bull-ray': [.13, .28, 0, .1, .27, .63, 1.5],
   'cownose-ray': [.12, .26, 0, .1, .26, .58, 1.28],
   'golden-jellyfish': [.28, .07, .09, .15, .22, .25, .25],
-  'humpback-whale': [.43, .64, .21, .29, .52, 1.41, 1.91],
-  'sperm-whale': [.3, .29, .12, .31, .36, .55, 1.83],
+  'humpback-whale': [.43, .64, .21, .29, .49, 1.41, 1.91],
+  'sperm-whale': [.3, .29, .12, .23, .31, .55, 1.83],
   'oceanic-whitetip': [.18, .26, .05, .22, .52, .76, 1.41],
   'leatherback-turtle': [.52, .6, .1, .25, .59, 1.36, .79],
   'oceanic-manta': [.15, .42, 0, .09, .41, 1.31, 1.29],

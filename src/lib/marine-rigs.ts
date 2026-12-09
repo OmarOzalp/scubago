@@ -530,14 +530,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   'humpback-whale': {
     kind: 'cetacean', joints: [.32, .5, .64, .76, .87], frequency: .3, wavelength: 1.4,
     tailAmplitude: .062, rootAmplitude: .002, headAmplitude: .002, envelope: 3.1,
-    fluke: .26, flukeLag: 1.2, flukeFlex: .2, pectoral: { flap: .05, turn: .45, climb: .25 }, heave: .003, rock: .032, bend: .6,
+    fluke: .3, flukeLag: 1.2, flukeFlex: .2, pectoral: { flap: .05, turn: .45, climb: .25 }, heave: .003, rock: .008, bend: .6,
   },
   // The great square head is held steady while the rear third of the body drives slow, deep strokes of
   // the triangular flukes; the stubby flippers barely move.
   'sperm-whale': {
     kind: 'cetacean', joints: [.38, .55, .67, .78, .875], frequency: .26, wavelength: 1.5,
     tailAmplitude: .06, rootAmplitude: .0015, headAmplitude: .0015, envelope: 3.4,
-    fluke: .24, flukeLag: 1.2, flukeFlex: .13, pectoral: { flap: .03, turn: .3, climb: .2 }, heave: .002, rock: .032, bend: .5,
+    fluke: .24, flukeLag: 1.2, flukeFlex: .13, pectoral: { flap: .03, turn: .3, climb: .2 }, heave: .002, rock: .008, bend: .5,
   },
   // A crawler, not a swimmer: eight arms each with its own rhythm, reaching and pulling over the reef,
   // a slow wave running out along each; at rest they coil and the mantle settles and breathes; a jet
@@ -894,12 +894,13 @@ const leading = (s: { turn: number; intent: number }) => {
 };
 /** `x` held within ±`most` by a soft limit (the same as `x` while small, never a corner as it reaches the limit). */
 const soft = (x: number, most: number) => most * Math.tanh(x / most);
-/** A coast (easing off: thrust below -.15, fully at -.5) leaves this share of the stroke; a kick adds KICK of it per unit of thrust. */
 /**
  * A coast (easing off: thrust below -.15, fully at -.5) leaves this share of the stroke. A fish kicks harder speeding up, KICK of its
- * stroke more per unit of thrust up to KICK_MOST (a burst); a whale or a ray powers up through its pace alone.
+ * stroke more per unit of thrust up to KICK_MOST (a burst: 1.6 times its stroke at most, which every body's hull holds, verify-marine);
+ * a whale or a ray powers up through its pace alone.
  */
-const COAST_HOLD = .22, KICK = .6, KICK_MOST = 1.5;
+const COAST_HOLD = .22, KICK = .6;
+export const KICK_MOST = 1;
 
 /**
  * One swimmer's rig state. `rotation` holds Z·X·Y Euler angles (x, y, z per
