@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AnimatedMarine } from '@/components/home/three/animated-marine';
 import { CLOSE_UP } from '@/components/home/three/animal-shading';
+import { CloseUpStage } from '@/components/home/three/close-up-stage';
 import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environment';
 import { useMarineModels } from '@/components/home/three/use-marine-models';
 import { OnWater, Radius, Space } from '@/constants/theme';
@@ -41,6 +42,7 @@ export default function InspectScreen() {
         onCreated={({ camera }) => camera.lookAt(0, .2, 0)} style={styles.canvas}>
         <SceneCamera inspect />
         <SanctuaryEnvironment habitat="lagoon" level={1} active={active} inspect />
+        <CloseUpStage active={active} />
         <AnimatedMarine model={model} gltf={models[model]!} lane={0} active={active} inspect />
       </Canvas></View></SceneBoundary> : failed
         ? <SceneUnavailable onRetry={retry} />

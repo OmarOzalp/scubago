@@ -59,7 +59,8 @@ test('/inspect keeps its own pose', () => {
   const { camera } = pose(true, 400, 400, 1, [0, 3.8, 9]);
   expect([camera.position.x, camera.position.y, camera.position.z]).toEqual([0, 3.8, 9]);
   expect(camera.looked).toEqual([0, .2, 0]);
-  expect(camera.zoom).toBeCloseTo(400 / 6, 9);
+  // (the close-up's stage fits INSPECT_SPAN, 5 units, across the shorter side: framed larger than its first 6, showpieces plan item)
+  expect(camera.zoom).toBeCloseTo(400 / 5, 9);
 });
 
 test('viewHeight and viewBounds say where the card shows a point', () => {
