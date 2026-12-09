@@ -13,8 +13,10 @@ export const useFrameRate = () => useContext(FrameRateContext);
 /**
  * Draws a canvas that is on demand (frameloop 'demand') `fps` times a second for as long as it is mounted: each frame asks, a
  * little before it is due, for the next one `1000 / fps` ms after its own start. A frame drawn for another reason (the
- * explorer asks for one every refresh while fingers are down or the view eases) puts the next paced one back, so those run
- * at the display's rate for as long as they last and the scene falls back to `fps` as soon as they stop. A device too slow
+ * explorer asks for one every refresh while fingers are down, the view eases, or it follows an animal met in the water)
+ * puts the next paced one back, so those run at the display's rate for as long as they last and the scene falls back to
+ * `fps` as soon as they stop; on the quality governor's "steady 30" rung the explorer asks for none, and a follow pans on
+ * these paced frames alone (explorer-camera.tsx). A device too slow
  * for `fps` just draws as fast as it can: the next is asked for the moment the last is done. Everything the scene does is
  * worked out from the time between frames, so its speed is the same at any rate.
  */

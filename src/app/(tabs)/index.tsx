@@ -5,6 +5,7 @@ import { DemoOffer } from '@/components/demo/demo-offer';
 import { HomeEditor } from '@/components/home/home-editor';
 import { rememberCardEntry } from '@/components/home/explorer-origin';
 import { homeColumns } from '@/components/home/home-layout';
+import { MeetCard } from '@/components/home/meet-card';
 import { useOceanAhead } from '@/components/home/ocean-ahead';
 import { useTip } from '@/components/home/use-tip';
 import { SanctuaryScene } from '@/components/home/sanctuary-scene';
@@ -54,6 +55,16 @@ const HOME_TIP_KEY = 'scubago.homeTipSeen.v1';
 const HOME_TIP_MS = 10000;
 /** What it says: both ways in, an animal's page and the island full screen (a tap on the water opens it). */
 const HOME_TIP = 'Tap an animal to meet it, or the water to dive in.';
+/**
+ * What a tap on an animal on Home's card does. 'page': its species page, one tap away, as it always has been (and the explorer, the heaviest
+ * scene in the app, is never opened by a tap on an animal; a tap on the water still opens it). 'card': its meet card over the card, without
+ * leaving Home (meet-card.tsx: its page, following it in the water, which opens the explorer following it, and the 3D close-up). 'page' ships;
+ * the owner decides from captures of both. EXPO_PUBLIC_HOME_TAP=card (or page) builds the other way for those (restart Metro with --clear;
+ * read as Home renders, so the tests switch it).
+ */
+export const HOME_TAP: 'page' | 'card' = 'page';
+const homeTap = (): 'page' | 'card' => (process.env.EXPO_PUBLIC_HOME_TAP === 'card' ? 'card' : process.env.EXPO_PUBLIC_HOME_TAP === 'page' ? 'page' : HOME_TAP);
+
 /** How many of the newest animals Home shows (the field guide has them all). */
 const NEWEST = 8;
 /** A newest animal's card: three and a bit across a phone, so the row says it scrolls. */
@@ -121,6 +132,17 @@ export default function HomeScreen() {
     rememberCardEntry(cardOnScreen(card.current, moments.level));
     router.push(island === HOME_ISLAND ? '/explore' : { pathname: '/explore', params: { island } });
   };
+  // With HOME_TAP 'card', a tap on an animal (or a near miss) shows its meet card over the island instead of opening its page; it goes with the
+  // island it was met on, and while the island is being renamed.
+  const cardMode = homeTap() === 'card';
+  const [met, setMet] = useState<{ id: string; island: IslandId } | null>(null);
+  const meeting = met && met.island === island && !editing ? here.find((r) => r.species.id === met.id) : undefined;
+  const meetOnHome = (id: string) => { tip.dismiss(); setMet({ id, island }); };
+  const followInWater = (id: string) => {
+    setMet(null);
+    rememberCardEntry(cardOnScreen(card.current, moments.level));
+    router.push({ pathname: '/explore', params: { island, follow: id } });
+  };
   // A first run (no page, no animal yet): the hero holds the way in, and says the ocean is empty once.
   const first = !loading && pages === 0 && count === 0;
   // One short line under the island's name, only where the island needs explaining: nothing lives here yet, or what lives here can't be seen from here.
@@ -173,12 +195,17 @@ export default function HomeScreen() {
       <View style={[styles.hero, { backgroundColor: WATER[habitat] }, desktop && [styles.heroCard, { width: columns.hero }, !columns.beside && styles.centred]]}>
         <View ref={card}>
           <SanctuaryScene habitat={habitat} level={moments.level} residents={here} loading={loading} paused={editing || loading} onInspect={inspect} onOpen={swimming ? explore : undefined} warm={shores} onShown={setDrawn}
+            onMeet={cardMode ? meetOnHome : undefined}
             moments={{ featured: moments.featured, waiting: moments.waiting, now: moments.now, onArrived: moments.onArrived, tag: moments.tag, banner: moments.banner, note: moments.note, busy: moments.busy }} />
           {/* A screen reader can't tap the picture of the island: the whole island is one button for it. */}
           {swimming && screenReader && <Pressable accessibilityRole="button" accessibilityLabel="Explore your islands" onPress={explore} style={StyleSheet.absoluteFill} />}
           {/* The explorer is one tap away, as well as a tap on the island: on a website a labelled button, on a phone a small expand chip. It steps
               aside while a level-up banner plays across the top of the island (its title reaches under the chip on a narrow phone). */}
           {swimming && !screenReader && !moments.banner ? <ExploreButton onPress={explore} compact={!desktop} /> : null}
+          {/* (compact, over the island it is about: following it in the water, or its page, which has the 3D close-up for an animal with a model
+              of its own; no 3D button here, so none is offered for a school's tuna, which has none) */}
+          {meeting && <MeetCard entry={meeting} compact style={styles.meet} onClose={() => setMet(null)}
+            onPage={() => router.push(`/species/${meeting.species.id}`)} onFollow={() => followInWater(meeting.species.id)} />}
         </View>
         <View style={styles.heroFooter}>
           {/* How to look around, said once over the island's water, where the animals are (it takes no room of its own). */}
@@ -328,6 +355,8 @@ const styles = StyleSheet.create({
   exploreChipHit: { position: 'absolute', top: Space.s3, right: Space.s3 },
   exploreChip: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.panel, alignItems: 'center', justifyContent: 'center' },
   exploreText: { ...TypeScale.subheadStrong, color: OnWater.ink },
+  // A meet card (HOME_TAP 'card') over the foot of the island.
+  meet: { position: 'absolute', left: Space.s3, right: Space.s3, bottom: Space.s3 },
   flex: { flex: 1 },
   // The pencil belongs to the title: 44 to hit, drawn small and quiet beside it.
   pencil: { width: Size.hit, height: Size.hit, alignItems: 'center', justifyContent: 'center', marginVertical: -4 },
