@@ -1050,7 +1050,8 @@ does not unmount it: the scene is **kept, mounted and asleep**, and opening it a
   is on show lets the scene go when it is closed.
 - **Going back** (`explorer-origin.ts`). The route's `from` param says where it was opened from and the close button, the Android back button and a link with nothing
   before it all go there: Home opens it with none and closing goes back to Home (Home too from a deep link); Rewards -> Islands goes to the one explorer with
-  `router.dismissTo(... from: 'islands')` (a second explorer over that screen would be a second canvas) and closing puts the Rewards and Islands screens back
+  `goToSection({ pathname: '/explore', params: { ..., from: 'islands' } })` (`src/lib/sections.ts`: it closes the Islands screen and switches to the explorer's
+  tab; a second explorer over that screen would be a second canvas) and closing puts the Rewards and Islands screens back
   (back from the explorer's tab, then Rewards, then Islands); another tab would pass its own path (`from=/logbook`) and closing goes to that tab. The tabs' own back
   behaviour is not touched. There was never an iOS back swipe on the explorer (it was a full-screen modal), and it has none now. `/explore` and `/explore?island=...`
   still open it. The bar draws nothing while the explorer is on show.

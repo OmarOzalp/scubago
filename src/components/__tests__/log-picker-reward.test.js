@@ -16,10 +16,15 @@ let mockState = null;
 const mockScrollTo = jest.fn();
 let mockKeyboard = { open: false, overlap: 0 };
 
+// (going to a section is src/lib/sections.ts's, tested on expo-router's own navigators in section-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), canGoBack: jest.fn(() => true) },
+  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: () => mockParams,
   useNavigation: () => mockNavigation,
+  // (the discard guard tells the way to a section which screen asks: src/lib/sections.ts)
+  useRoute: () => ({ key: 'screen-1' }),
   Stack: { Screen: ({ options }) => { mockOptions = { ...mockOptions, ...options }; return null; } },
 }));
 jest.mock('expo-router/react-navigation', () => ({

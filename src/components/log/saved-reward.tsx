@@ -18,6 +18,7 @@ import { leave } from '@/lib/leave';
 import { islandGrowth, rarityFind } from '@/lib/log-reward';
 import { RARITY_TEXT } from '@/lib/rarity';
 import type { BadgeResult } from '@/lib/rewards';
+import { useGoToSection } from '@/lib/sections';
 import type { Species } from '@/lib/types';
 
 /** What a save did: how many sightings went in, the species that were new to the diver, and the page. */
@@ -57,6 +58,7 @@ export function SavedReward({
 }) {
   const theme = useTheme();
   const scheme = useSchemeName();
+  const goToSection = useGoToSection();
   const { animals, newSpecies, count, siteName, dive, dexNumber } = result;
   const milestone = dive?.written ? milestoneAt(dive.number) : null;
   const growth = islandGrowth(dexNumber - newSpecies.length, dexNumber);
@@ -129,7 +131,8 @@ export function SavedReward({
       </ScrollView>
       <BottomBar maxWidth={440}>
         <Button title="Done" onPress={done} />
-        <Button title="See your island" variant="secondary" icon="home" onPress={() => router.dismissTo('/(tabs)')} />
+        {/* Home, with this dialog and whatever page it was opened over closed. */}
+        <Button title="See your island" variant="secondary" icon="home" onPress={() => goToSection('/')} />
         {onLogMore ? (
           <Pressable onPress={onLogMore} accessibilityRole="button" accessibilityLabel="Log another dive" style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}>
             <Text style={[TypeScale.bodyStrong, { color: theme.tint }]}>Log another dive</Text>

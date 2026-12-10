@@ -1,4 +1,4 @@
-import { router, type ErrorBoundaryProps } from 'expo-router';
+import { router, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { IconTile } from '@/components/ui/list';
 import { Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { TABS_ROUTE, useGoToSection } from '@/lib/sections';
 
 /**
  * The page shown when the app cannot draw itself (a failed screen, a log that cannot be opened): the page
@@ -54,7 +55,7 @@ export function ErrorScreen({ error, retry, whole = false }: ErrorBoundaryProps 
         message={`Your log is safe: nothing has been lost. Try again${whole ? ', or close and reopen the app' : ', or head back to your home'}.`}>
         <View style={styles.actions}>
           <Button title="Try again" icon="sync" onPress={() => void retry()} />
-          {whole ? null : <Button title="Back to my home" variant="secondary" icon="home" onPress={() => router.replace('/')} />}
+          {whole ? null : <BackHome />}
         </View>
         {__DEV__ && detail ? (
           <ThemedText type="footnote" themeColor="textSecondary" selectable style={styles.center}>
@@ -64,6 +65,17 @@ export function ErrorScreen({ error, retry, whole = false }: ErrorBoundaryProps 
       </ProblemPanel>
     </ScrollView>
   );
+}
+
+/**
+ * "Back to my home", from a screen that failed (inside the navigator). On a tab it is a replace with Home, as it always was:
+ * that works even when the tabs' own layout is what failed. A page or a dialog that failed is closed, with whatever else is
+ * over the tabs, back to Home (goToSection), rather than a second copy of the tabs stacked over it.
+ */
+function BackHome() {
+  const onTabs = (useSegments() as readonly string[])[0] === TABS_ROUTE;
+  const goToSection = useGoToSection();
+  return <Button title="Back to my home" variant="secondary" icon="home" onPress={() => (onTabs ? router.replace('/') : goToSection('/'))} />;
 }
 
 /** For a route's `ErrorBoundary`: one screen failed, the navigator (and its back arrow) carries on. */

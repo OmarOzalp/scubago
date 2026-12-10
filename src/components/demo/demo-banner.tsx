@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
+import { useGoToSection } from '@/lib/sections';
 import { useAppStore } from '@/lib/store';
 
 /**
@@ -42,16 +43,20 @@ export function DemoFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** Leaves the demo (nothing from it is kept) and goes to Home, where the diver's own empty log is. */
-export async function startOwnLog(): Promise<void> {
+/**
+ * Leaves the demo (nothing from it is kept) and goes to Home, where the diver's own empty log is: `goToSection` is the caller's
+ * useGoToSection(), which closes the page or dialog this was pressed on rather than stacking Home over it.
+ */
+export async function startOwnLog(goToSection: (href: Href) => void): Promise<void> {
   await useAppStore.getState().leaveDemo();
   announce('Demo closed. This is your own log.');
-  router.navigate('/');
+  goToSection('/');
 }
 
 /** "You're exploring a demo log", with the way out and the way to sign in, calm and always there. */
 export function DemoBanner({ top = 0, onLayout }: { top?: number; onLayout?: (event: LayoutChangeEvent) => void }) {
   const theme = useTheme();
+  const goToSection = useGoToSection();
   return (
     <View
       testID="demo-banner"
@@ -65,7 +70,7 @@ export function DemoBanner({ top = 0, onLayout }: { top?: number; onLayout?: (ev
         </View>
         <View style={styles.actions}>
           <Button title="Sign in" variant="plain" size="md" onPress={() => router.push('/auth')} accessibilityHint="Asks to leave the demo first" style={styles.action} />
-          <Button title="Start your own log" variant="primary" size="md" onPress={() => void startOwnLog()} accessibilityHint="Closes the demo. Nothing from it is kept" style={styles.action} />
+          <Button title="Start your own log" variant="primary" size="md" onPress={() => void startOwnLog(goToSection)} accessibilityHint="Closes the demo. Nothing from it is kept" style={styles.action} />
         </View>
       </View>
     </View>

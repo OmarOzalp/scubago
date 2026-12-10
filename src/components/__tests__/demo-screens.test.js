@@ -20,6 +20,9 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaInsetsContext: createContext({ top: 20, bottom: 0, left: 0, right: 0 }), useSafeAreaInsets: () => ({ top: 20, bottom: 0, left: 0, right: 0 }) };
 });
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => false } }));
+// (going to a section is src/lib/sections.ts's, tested on expo-router's own navigators in section-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('@/components/home/sanctuary-scene', () => ({ SanctuaryScene: () => null }));
 jest.mock('@/components/home/home-editor', () => ({ HomeEditor: () => null }));
 jest.mock('@/components/home/three/sanctuary-environment', () => ({ WATER: { island: '#88ccc4', kelp: '#88ccc4', volcanic: '#88ccc4', mangrove: '#88ccc4', wreck: '#88ccc4' } }));
@@ -53,7 +56,7 @@ beforeEach(async () => {
   mockDives = [];
   mockState = { ready: true, backendEnabled: true, user: null, demo: false, enterDemo: jest.fn(async () => undefined), leaveDemo: jest.fn(async () => undefined) };
   router.push.mockClear();
-  router.navigate.mockClear();
+  mockGoToSection.mockClear();
   await AsyncStorage.clear();
 });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
@@ -97,7 +100,7 @@ describe('the banner', () => {
     expect(texts()).toEqual(['You’re exploring a demo log', 'Sign in', 'Start your own log', 'a screen']);
     await press(byTitle('Start your own log'));
     expect(mockState.leaveDemo).toHaveBeenCalledTimes(1);
-    expect(router.navigate).toHaveBeenCalledWith('/');
+    expect(mockGoToSection).toHaveBeenCalledWith('/');
     await press(byTitle('Sign in'));
     expect(router.push).toHaveBeenCalledWith('/auth');
   });

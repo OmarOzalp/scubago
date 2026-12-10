@@ -11,7 +11,10 @@ import { evaluateRewards } from '@/lib/rewards';
 
 // The theme module imports the web stylesheet, which Jest can't parse.
 jest.mock('@/global.css', () => ({}));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), dismissTo: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+// (going to a section is src/lib/sections.ts's, tested on expo-router's own navigators in section-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 // The pictures are drawn from code; each only needs a box here.
 jest.mock('@/components/home/island-art', () => ({ IslandArt: () => null }));
@@ -45,7 +48,7 @@ const island = (id) => rewards.islands.find((i) => i.id === id);
 let root;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  router.push.mockClear(); router.dismissTo.mockClear();
+  router.push.mockClear(); mockGoToSection.mockClear();
   mockRewards = rewards;
 });
 afterEach(async () => {
@@ -90,10 +93,10 @@ test('on the Islands page Home’s island opens the explorer, and another opens 
   await act(async () => { root = create(<IslandsRoute />); });
   expect(textOf()).toContain('Kelp Forest');
   await act(async () => head('Coral Reef').props.onPress());
-  // (to the one explorer, a tab kept under Home, over the Rewards screens: not a second explorer opened over this one)
-  expect(router.dismissTo).toHaveBeenLastCalledWith({ pathname: '/explore', params: { from: 'islands' } });
+  // (to the one explorer, a tab kept under Home, closing this page: not a second explorer opened over it)
+  expect(mockGoToSection).toHaveBeenLastCalledWith({ pathname: '/explore', params: { from: 'islands' } });
   await act(async () => head('Kelp Forest').props.onPress());
-  expect(router.dismissTo).toHaveBeenLastCalledWith({ pathname: '/explore', params: { island: 'kelp-forest', from: 'islands' } });
+  expect(mockGoToSection).toHaveBeenLastCalledWith({ pathname: '/explore', params: { island: 'kelp-forest', from: 'islands' } });
   // Islands still to rise have no explorer to open.
   expect(head('Shipwreck')).toBeUndefined();
   expect(head('Mangroves & Seagrass')).toBeUndefined();

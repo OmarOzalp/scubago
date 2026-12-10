@@ -49,6 +49,15 @@ export function isHovered(state: { pressed: boolean; hovered?: boolean }): boole
   return Platform.OS === 'web' && !!state.hovered;
 }
 
+/**
+ * Whether a press on a link is the app's to follow: a tap, or a plain left click. A click with Cmd, Ctrl, Shift or Alt held, or
+ * with another button, is the browser's (a new tab or window, a download), as expo-router's own Link leaves it.
+ */
+export function isPlainClick(e: { nativeEvent?: unknown }): boolean {
+  const m = (e.nativeEvent ?? e) as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number };
+  return !(m.metaKey || m.ctrlKey || m.shiftKey || m.altKey || (m.button ?? 0) !== 0);
+}
+
 /** Web only: background colour eases on press (rows); elsewhere it changes at once. */
 export const pressColorTransition: ViewStyle =
   Platform.OS === 'web' ? ({ transitionProperty: 'background-color', transitionDuration: `${Motion.press}ms`, transitionTimingFunction: EASE } as ViewStyle) : {};

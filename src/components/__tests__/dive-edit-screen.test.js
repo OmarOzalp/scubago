@@ -16,6 +16,8 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: () => ({ id: 'd-26' }),
   useNavigation: () => mockNavigation,
+  // (the discard guard tells the way to a section which screen asks: src/lib/sections.ts)
+  useRoute: () => ({ key: 'screen-1' }),
   Stack: { Screen: ({ options }) => { mockOptions = { ...mockOptions, ...options }; return null; } },
 }));
 jest.mock('expo-router/react-navigation', () => ({

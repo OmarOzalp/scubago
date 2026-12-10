@@ -1,14 +1,15 @@
 import { Image } from 'expo-image';
-import { Link, router, useIsFocused, usePathname, useSegments, type Href } from 'expo-router';
-import { useState } from 'react';
+import { Link, router, useIsFocused, usePathname, type Href } from 'expo-router';
+import { useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
-import { isHovered } from '@/components/ui/press';
+import { isHovered, isPlainClick } from '@/components/ui/press';
 import { OnFill, Radius, Size, Space, TopBarHeight, TypeScale } from '@/constants/theme';
 import { useLayout } from '@/hooks/use-layout';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
+import { useGoToSection } from '@/lib/sections';
 import { useAppStore } from '@/lib/store';
 
 /** The four sections of the site, in the order the phone's tab bar has them. */
@@ -47,24 +48,21 @@ export function TopBar() {
   const focused = useIsFocused();
   const [pathname, setPathname] = useState(address);
   if (focused && pathname !== address) setPathname(address);
-  // On a tab, a section link is a plain tab switch. dismissTo there would be aimed at the tab navigator, which has no
-  // POP_TO, so the click would do nothing (expo-router 58). Over a page or a dialog it closes back to the section.
-  const onTabs = (useSegments() as readonly string[])[0] === '(tabs)';
   const { gutter, maxWidth, wide } = useLayout();
   if (pathname === '/explore') return null;
   const current = sectionOf(pathname);
   return (
     <View role="banner" style={[styles.bar, { backgroundColor: theme.backgroundElement, borderBottomColor: theme.rule }]}>
       <View style={[styles.inner, { maxWidth: maxWidth + 2 * gutter, paddingHorizontal: gutter }]}>
-        <Link href="/" dismissTo={!onTabs} asChild>
+        <LinkToSection href="/">
           <Pressable accessibilityLabel="ScubaGo, home" style={styles.brand}>
             <Image source={LOGO} style={styles.logo} accessibilityIgnoresInvertColors />
             {wide ? <Text style={[TypeScale.title, { color: theme.text }]}>ScubaGo</Text> : null}
           </Pressable>
-        </Link>
+        </LinkToSection>
         <View role="navigation" aria-label="Sections" style={styles.links}>
           {SECTIONS.map((s) => (
-            <SectionLink key={s.href} href={s.href} label={s.label} current={current === s.href} dismiss={!onTabs} />
+            <SectionLink key={s.href} href={s.href} label={s.label} current={current === s.href} />
           ))}
         </View>
         <View style={styles.end}>
@@ -77,13 +75,31 @@ export function TopBar() {
 }
 
 /**
- * A section of the site: a real link (it opens in a new tab with a middle or Cmd click). On a tab it switches tabs;
- * over a page or a dialog (`dismiss`) it goes back to that section rather than stacking a second copy of it over the page.
+ * A link to a section, around its one Pressable: a real link on the web (an `<a href>`, so a Cmd, Ctrl, Shift or middle click
+ * is the browser's: a new tab or window), and a plain click or a tap goes there in the app (goToSection). That switches tab on
+ * a tab, and over a page or a dialog it goes back to the section rather than stacking a second copy of it over the page.
  */
-function SectionLink({ href, label, current, dismiss }: { href: Href & string; label: string; current: boolean; dismiss: boolean }) {
+function LinkToSection({ href, children }: { href: Href & string; children: ReactElement }) {
+  const goToSection = useGoToSection();
+  const onPress = (e: { preventDefault: () => void; nativeEvent?: unknown }) => {
+    if (!isPlainClick(e)) return;
+    // Taken. In a browser the click reaches this handler alone (react-native-web's Pressable answers it), and preventDefault keeps
+    // the browser from loading the address; on a phone, the Link's own handler then stands aside.
+    e.preventDefault();
+    goToSection(href);
+  };
+  return (
+    <Link href={href} asChild onPress={onPress}>
+      {children}
+    </Link>
+  );
+}
+
+/** A section of the site in the bar: its name, in tint and underlined when it is the current one. */
+function SectionLink({ href, label, current }: { href: Href & string; label: string; current: boolean }) {
   const theme = useTheme();
   return (
-    <Link href={href} dismissTo={dismiss} asChild>
+    <LinkToSection href={href}>
       <Pressable aria-current={current ? 'page' : undefined} accessibilityLabel={label} style={styles.link}>
         {(state) => {
           const hover = isHovered(state);
@@ -99,7 +115,7 @@ function SectionLink({ href, label, current, dismiss }: { href: Href & string; l
           );
         }}
       </Pressable>
-    </Link>
+    </LinkToSection>
   );
 }
 
@@ -111,8 +127,7 @@ function AccountButton({ current }: { current: boolean }) {
   const initial = user?.username?.trim().charAt(0).toUpperCase();
   const onPress = (e: { preventDefault: () => void; nativeEvent?: unknown }) => {
     // A plain click opens the page here (a second click on it doesn't stack it twice); a Cmd or middle click is the browser's.
-    const m = (e.nativeEvent ?? e) as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; button?: number };
-    if (m.metaKey || m.ctrlKey || m.shiftKey || (m.button ?? 0) !== 0) return;
+    if (!isPlainClick(e)) return;
     e.preventDefault();
     if (!current) router.push('/you');
   };

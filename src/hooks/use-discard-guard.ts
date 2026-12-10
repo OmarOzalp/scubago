@@ -1,8 +1,10 @@
+import { useRoute } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform } from 'react-native';
 
 import { confirmAction } from '@/lib/confirm';
+import { askBeforeClosing } from '@/lib/sections';
 
 /**
  * A screen with work in it asks before it closes. It covers every way out: the header's back
@@ -19,7 +21,11 @@ export function useDiscardGuard(
   // Once the screen is on its way out (saved, or the diver chose Discard) it stops asking. The
   // navigator keeps a close blocked until the block is lifted, so it is lifted before the close.
   const [released, setReleased] = useState(false);
-  const disablePrevention = usePreventRemove(dirty && !released, ({ repeat }) => {
+  const asking = dirty && !released;
+  // A way to a section (src/lib/sections.ts) closes this screen in one action while it asks, so that a Discard can run it again whole.
+  const { key } = useRoute();
+  useEffect(() => (asking ? askBeforeClosing(key) : undefined), [asking, key]);
+  const disablePrevention = usePreventRemove(asking, ({ repeat }) => {
     void (async () => {
       if (await confirmAction({ title, message, confirmLabel: 'Discard', destructive: true })) {
         setReleased(true);

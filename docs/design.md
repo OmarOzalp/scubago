@@ -154,11 +154,14 @@ The root stack's `screenLayout` wraps every route on the web (`WebFrame`). At me
   lagoon once signed in). A page belongs to a section by its address (`sectionOf`): a species to the Field
   guide, a site to Sites, a dive to the Logbook. The explorer has no bar: it is the whole window.
 - **Pushed pages**: no stack header. `Screen kind="pushed"` starts its column with "‹ Back" (or, opened from a
-  link, the section it belongs to) and whatever the page put in `headerRight` on a phone.
-- **Dialogs**: the modal routes (`DIALOG_ROUTES`: log a dive, sign in, add a site, buddy code, dive edit, sign
+  link with nothing under it, the section it belongs to, which then takes its place) and whatever the page put in
+  `headerRight` on a phone. Which one follows the stack as it is (`useNavigationState`), not as it was when the
+  page was first drawn.
+- **Dialogs**: the modal routes (`DIALOG_ROUTES`, `src/lib/dialog-routes.ts`: log a dive, sign in, add a site, buddy code, dive edit, sign
   and count, the 3D viewer) are `transparentModal` and drawn as a centred card (`Radius.xl`, raised) over a
   `Scrim`, with the route's title, its `headerLeft`/`headerRight` and a close button in the card's own header.
-  Esc, the close button and a click on the scrim close it (a form with work in it still asks first). A dialog
+  Esc, the close button and a click on the scrim close it (a form with work in it still asks first, and so does a
+  section link in the top bar under the scrim: Cancel leaves the dialog as it was, Discard closes it on that section). A dialog
   fits what it holds up to the window's height less 48 each side; the Log flow and 3D viewer take that height.
 - **Page titles**: every route names itself in the browser tab (`documentTitle`: "Whale Shark · ScubaGo"),
   from its stack `title`, through `expo-router/head`, so the pre-rendered HTML carries it too.

@@ -14,6 +14,7 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   useNavigation: () => ({ dispatch: jest.fn(), setOptions: jest.fn() }),
+  useRoute: () => ({ key: 'screen-1' }),
   Stack: { Screen: () => null },
   useFocusEffect: (callback) => require('react').useEffect(callback, [callback]),
 }));

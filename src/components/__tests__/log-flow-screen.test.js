@@ -20,15 +20,20 @@ const mockScrollTo = jest.fn();
 let mockKeyboard = { open: false, overlap: 0 };
 
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), canGoBack: jest.fn(() => true) },
+  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: () => mockParams,
   useNavigation: () => mockNavigation,
+  // (the discard guard tells the way to a section which screen asks: src/lib/sections.ts)
+  useRoute: () => ({ key: 'screen-1' }),
   Stack: { Screen: ({ options }) => { mockOptions = { ...mockOptions, ...options }; return null; } },
 }));
 jest.mock('expo-router/react-navigation', () => ({
   // As in expo-router: the hook hands back the way to lift the block, and `repeat` lifts it and sends the action again.
   usePreventRemove: (preventRemove, callback) => { mockGuard = { preventRemove, callback }; return mockDisable; },
 }));
+// (going to a section is src/lib/sections.ts's, tested on expo-router's own navigators in section-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('@/global.css', () => ({}));
 jest.mock('@/components/external-link', () => ({ ExternalLink: () => null }));
 jest.mock('expo-image-picker', () => ({}));
@@ -295,7 +300,7 @@ describe('the saved page', () => {
     expect(said).toMatch(/Your island grew/);
     expect(titles()).toEqual(['Done', 'See your island']);
     await press(byTitle('See your island'));
-    expect(router.dismissTo).toHaveBeenCalledWith('/(tabs)');
+    expect(mockGoToSection).toHaveBeenCalledWith('/');
   });
 
   test('"Log another dive" is a small link under the two buttons and starts a page afresh; signing is on the dive’s page', async () => {

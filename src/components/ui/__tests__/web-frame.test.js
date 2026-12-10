@@ -20,18 +20,25 @@ jest.mock('expo-router', () => {
     router: { push: jest.fn(), replace: jest.fn() },
     usePathname: () => mockPath,
     useIsFocused: () => true,
-    // (the top bar asks whether a tab is on top, to switch tabs there rather than close back to a section)
-    useSegments: () => (mockPath === '/' || ['/map', '/logbook', '/field-guide'].includes(mockPath) ? ['(tabs)'] : [mockPath.split('/')[1]]),
     // A link is its child, given the address (as expo-router's asChild does).
     Link: ({ children, href }) => R.cloneElement(children, { href }),
   };
 });
+// (where a section link goes is src/lib/sections.ts's, tested on expo-router's own navigators in top-bar-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/lib/store', () => ({ useAppStore: (pick) => pick({ user: { id: 'u1', username: 'reefdiver' } }) }));
 
+// Whether a screen is under the page drawn: WebFrame follows the stack's own state for it (the page is the route keyed 'this').
+let mockUnder = true;
+jest.mock('expo-router/react-navigation', () => ({
+  useNavigationState: (select) => select({ routes: mockUnder ? [{ key: 'below' }, { key: 'this' }] : [{ key: 'this' }] }),
+}));
+
 let root;
-beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; mockDesktop = true; });
+beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; mockDesktop = true; mockUnder = true; });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
 
 const nav = (over = {}) => ({ canGoBack: () => true, goBack: jest.fn(), isFocused: () => true, ...over });
@@ -80,7 +87,7 @@ test('a pushed page on a website starts with its back link and the actions its p
   mockPath = '/species/whale-shark';
   const navigation = nav();
   await render(
-    <WebFrame route={{ name: 'species/[id]' }} navigation={navigation} options={{ headerRight: () => <Text>more</Text> }}>
+    <WebFrame route={{ key: 'this', name: 'species/[id]' }} navigation={navigation} options={{ headerRight: () => <Text>more</Text> }}>
       <Screen><Text>body</Text></Screen>
     </WebFrame>,
   );
@@ -97,7 +104,8 @@ test('a pushed page on a website starts with its back link and the actions its p
 
 test('opened from a link (nothing under it), a page goes back to its section', async () => {
   mockPath = '/site/richelieu-rock';
-  await render(<WebFrame route={{ name: 'site/[id]' }} navigation={nav({ canGoBack: () => false })} options={{}}><Screen><Text>body</Text></Screen></WebFrame>);
+  mockUnder = false;
+  await render(<WebFrame route={{ key: 'this', name: 'site/[id]' }} navigation={nav({ canGoBack: () => false })} options={{}}><Screen><Text>body</Text></Screen></WebFrame>);
   expect(texts()).toContain('Sites');
   expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Back to Sites').length).toBeGreaterThan(0);
 });

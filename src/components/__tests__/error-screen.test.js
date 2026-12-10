@@ -6,7 +6,12 @@ import { Try } from 'expo-router/build/views/Try';
 
 import { AppError, ErrorScreen, ScreenError } from '@/components/error-screen';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+// Where the failed screen is: a tab (the default here) or a page over the tabs.
+let mockSegments = ['(tabs)'];
+jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, useSegments: () => mockSegments }));
+// (going to a section is src/lib/sections.ts's, tested on expo-router's own navigators in section-navigation.test.js)
+const mockGoToSection = jest.fn();
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('@/global.css', () => ({}));
 // The root layout, loaded for its exports only: what it pulls in at start-up is stood in for.
 jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(async () => undefined), hideAsync: jest.fn(async () => undefined) }));
@@ -20,6 +25,7 @@ let consoleError;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   jest.clearAllMocks();
+  mockSegments = ['(tabs)'];
   // React and the screen itself report the error; the test only looks at what is drawn.
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -43,6 +49,16 @@ describe('the error screen', () => {
     expect(retry).toHaveBeenCalledTimes(1);
     await act(async () => button('Back to my home').props.onPress());
     expect(router.replace).toHaveBeenCalledWith('/');
+    expect(mockGoToSection).not.toHaveBeenCalled();
+  });
+
+  // A replace here swapped the page for a second copy of the tabs, stacked over the ones under it.
+  test('on a page over the tabs, the way home closes the page back to Home rather than stacking the tabs again', async () => {
+    mockSegments = ['species', '[id]'];
+    await act(async () => { root = create(<ScreenError error={new Error('boom')} retry={jest.fn(async () => undefined)} />); });
+    await act(async () => button('Back to my home').props.onPress());
+    expect(mockGoToSection).toHaveBeenCalledWith('/');
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   test('in a release build the error’s own words are not shown to the diver', async () => {
