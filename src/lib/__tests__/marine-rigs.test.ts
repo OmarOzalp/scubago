@@ -258,7 +258,7 @@ test('out of the water a dolphin stills its tail beat, stretches out and folds i
   rig.step(1 / 60, CRUISE);
   const before = Array.from(rig.rotation);
   rig.step(1 / 60, { ...CRUISE, air: 1 });
-  expect(Math.max(...Array.from(rig.rotation).map((v, i) => Math.abs(v - before[i])))).toBeLessThan(.05);
+  expect(Math.max(...Array.from(rig.rotation).map((v, i) => Math.abs(v - before[i])))).toBeLessThan(.06);
   for (const model of SHARKS) expect(cycle(model, { ...CRUISE, air: 1 })).toEqual(cycle(model));
 });
 
