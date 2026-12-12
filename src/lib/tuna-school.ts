@@ -122,6 +122,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'bull-ray': { threat: 0, gap: .22 },
   'cownose-ray': { threat: 0, gap: .2 },
   'loggerhead-turtle': { threat: 0, gap: .32 },
+  'olive-ridley-turtle': { threat: 0, gap: .3 },
   'goliath-grouper': { threat: .35, gap: .34 },
   // The carpet sharks lie on the bottom and take little notice of a school above them.
   'nurse-shark': { threat: .15, gap: .3 },

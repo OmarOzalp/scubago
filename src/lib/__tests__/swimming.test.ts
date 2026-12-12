@@ -507,9 +507,9 @@ test("the Open Ocean's whales, whitetip, leatherback and oceanic manta swim as t
   }
   expect(noneSwim([entry('humpback-whale', 'mammal')])).toBe(false);
   expect(pickSwimmers(ocean).map((s) => s.model)).toEqual(['humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'leatherback-turtle', 'oceanic-manta']);
-  // The olive ridley swims as its fellow loggerhead (other turtles still have none); the reef manta is not the oceanic's.
-  expect(marineModelFor(entry('olive-ridley-turtle', 'turtle').species)).toBe('loggerhead-turtle');
-  expect(speciesMarineModel('olive-ridley-turtle')).toBeNull();
+  // The olive ridley has its own model (other turtles still have none); the reef manta is not the oceanic's.
+  expect(marineModelFor(entry('olive-ridley-turtle', 'turtle').species)).toBe('olive-ridley-turtle');
+  expect(speciesMarineModel('olive-ridley-turtle')).toBe('olive-ridley-turtle');
   expect(marineModelFor(entry('unknown-turtle', 'turtle').species)).toBeNull();
   expect(marineModelFor(entry('reef-manta', 'ray').species)).toBe('reef-manta');
 });

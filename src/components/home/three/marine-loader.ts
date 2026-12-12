@@ -70,6 +70,7 @@ const modules: Record<MarineModel, number> = {
   'great-hammerhead': require('@/assets/models/marine/great-hammerhead.glb'),
   'shortfin-mako': require('@/assets/models/marine/shortfin-mako.glb'),
   'silvertip-shark': require('@/assets/models/marine/silvertip-shark.glb'),
+  'olive-ridley-turtle': require('@/assets/models/marine/olive-ridley-turtle.glb'),
   orca: require('@/assets/models/marine/orca.glb'),
   shark: require('@/assets/models/marine/shark.glb'),
   manta: require('@/assets/models/marine/manta.glb'),

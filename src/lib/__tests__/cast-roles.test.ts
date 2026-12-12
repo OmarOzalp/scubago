@@ -51,7 +51,7 @@ test('the role table: every model has exactly one role, generic first, then hero
     'napoleon-wrasse': 'character', 'bumphead-parrotfish': 'hero',
     'sand-tiger-shark': 'hero', 'loggerhead-turtle': 'hero', 'goliath-grouper': 'character', lionfish: 'character', batfish: 'character',
     'bull-shark': 'hero', 'bull-ray': 'character', 'cownose-ray': 'hero',
-    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero',
+    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero',
   };
   expect(Object.keys(table).sort()).toEqual([...MARINE_MODELS].sort());
   for (const model of MARINE_MODELS) {
@@ -75,8 +75,8 @@ test('every catalogue species drawn with a family model is generic, whatever its
   expect(castRole('reef-fish', 'raccoon-butterflyfish')).toBe('generic');
 });
 
-test('the four turtles are heroes (the olive ridley with them), and a species in a group is a hero on a borrowed model', () => {
-  expect([...TURTLE_MODELS].sort()).toEqual(['green-turtle', 'hawksbill-turtle', 'leatherback-turtle', 'loggerhead-turtle']);
+test('the five turtles are heroes, and a species in a group is a hero on a borrowed model', () => {
+  expect([...TURTLE_MODELS].sort()).toEqual(['green-turtle', 'hawksbill-turtle', 'leatherback-turtle', 'loggerhead-turtle', 'olive-ridley-turtle']);
   for (const id of ['green-turtle', 'hawksbill-turtle', 'loggerhead-turtle', 'leatherback-turtle', 'olive-ridley-turtle']) {
     expect(castRole(marineModelFor({ id, category: 'turtle' })!, id)).toBe('hero');
   }

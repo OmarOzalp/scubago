@@ -535,6 +535,14 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: .04, bob: .06, bobPeriod: 17,
     breathe: { every: 60, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .6, sounds: true,
   },
+  // A small turtle of the open ocean: it flies steadily in long, drifting arcs well off the reef and comes up to breathe
+  // a little more often than the loggerhead.
+  'olive-ridley-turtle': {
+    cruise: .34, swing: .1, swingPeriod: 22, surge: 0, turnRate: .38, turnEase: .5, bank: .55, bankMax: .14, bankEase: 1.3, lazyRoll: 0, tilt: 0,
+    halfLength: .56, halfWidth: .66, personalSpace: .2, avoidance: 1, islandClearance: .9, roam: [.2, .9], roamPeriod: 50, patrol: 0,
+    depth: .02, bob: .06, bobPeriod: 16,
+    breathe: { every: 50, rise: 3, hold: 2.4, clearance: .12 }, pitch: .6, sounds: true,
+  },
   // Hangs by the wreck, barely moving, and turns slowly to watch.
   'goliath-grouper': {
     cruise: .14, swing: .1, swingPeriod: 20, surge: 0, turnRate: .3, turnEase: .4, bank: .2, bankMax: .08, bankEase: 1, lazyRoll: 0, tilt: 0,
@@ -599,7 +607,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

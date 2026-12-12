@@ -16,7 +16,7 @@ export type SpeciesMarineModel = 'whale-shark' | 'tiger-shark' | 'great-white-sh
   | 'sand-tiger-shark' | 'loggerhead-turtle' | 'goliath-grouper' | 'lionfish' | 'batfish'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle';
 export type MarineModel = 'shark' | 'manta' | 'reef-fish' | SpeciesMarineModel;
 const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
   'day-octopus', 'giant-cuttlefish', 'giant-moray',
@@ -29,7 +29,7 @@ const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-
   'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish',
   'bull-shark', 'bull-ray', 'cownose-ray',
   'nurse-shark', 'zebra-shark', 'tasselled-wobbegong',
-  'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark'] satisfies SpeciesMarineModel[];
+  'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark', 'olive-ridley-turtle'] satisfies SpeciesMarineModel[];
 /**
  * Species drawn with a close relative's model: the nearest body plan in the set, like a family
  * representative (so not offered as their own 3D model), and far closer than the generic one.
@@ -49,7 +49,6 @@ const RELATIVES: Readonly<Record<string, SpeciesMarineModel>> = {
   'potato-cod': 'goliath-grouper',
   'giant-sea-bass': 'goliath-grouper',
   'circular-batfish': 'batfish',
-  'olive-ridley-turtle': 'loggerhead-turtle',
   // Rays: the bat ray flies like the spotted eagle ray (the bull and cownose rays have their own models); the flat bowmouth guitarfish and angelshark lie on the sand like the southern stingray.
   'bat-ray': 'spotted-eagle-ray',
   'bowmouth-guitarfish': 'southern-stingray',
@@ -93,8 +92,8 @@ export const BIG_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>([
   'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'oceanic-manta', 'orca', 'galapagos-shark', 'thresher-shark', 'silvertip-shark', 'shortfin-mako', 'great-hammerhead', 'basking-shark', 'short-finned-pilot-whale', 'common-minke-whale', 'blue-shark',
   'sawfish', 'lemon-shark', 'sand-tiger-shark', 'bull-shark', 'nurse-shark', 'zebra-shark',
 ]);
-/** The four sea turtles with models of their own (the olive ridley borrows the loggerhead's): heroes, whatever their size. */
-export const TURTLE_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['green-turtle', 'hawksbill-turtle', 'loggerhead-turtle', 'leatherback-turtle']);
+/** The five sea turtles with models of their own: heroes, whatever their size. */
+export const TURTLE_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['green-turtle', 'hawksbill-turtle', 'loggerhead-turtle', 'leatherback-turtle', 'olive-ridley-turtle']);
 const FAMILY_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['shark', 'manta', 'reef-fish']);
 /** A species' role on the island, drawn with `model`: generic first, then hero, then character. */
 export function castRole(model: MarineModel, speciesId: string): CastRole {
@@ -129,7 +128,7 @@ export const BODY_SHAPES: Readonly<Record<MarineModel, BodyShape>> = {
   'napoleon-wrasse': 'fish', 'bumphead-parrotfish': 'fish',
   'sand-tiger-shark': 'shark', 'loggerhead-turtle': 'turtle', 'goliath-grouper': 'fish', lionfish: 'fish', batfish: 'fish',
   'bull-shark': 'shark', 'bull-ray': 'ray', 'cownose-ray': 'ray',
-  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark', 'blue-shark': 'shark', 'common-minke-whale': 'mammal', 'short-finned-pilot-whale': 'mammal', 'west-indian-manatee': 'mammal', 'common-dolphin': 'mammal', 'basking-shark': 'shark', 'spinner-dolphin': 'mammal', 'great-hammerhead': 'shark', 'shortfin-mako': 'shark', 'silvertip-shark': 'shark',
+  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark', 'blue-shark': 'shark', 'common-minke-whale': 'mammal', 'short-finned-pilot-whale': 'mammal', 'west-indian-manatee': 'mammal', 'common-dolphin': 'mammal', 'basking-shark': 'shark', 'spinner-dolphin': 'mammal', 'great-hammerhead': 'shark', 'shortfin-mako': 'shark', 'silvertip-shark': 'shark', 'olive-ridley-turtle': 'turtle',
 };
 
 /**

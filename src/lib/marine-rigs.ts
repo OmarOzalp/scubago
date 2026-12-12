@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -564,6 +564,13 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'turtle', frequency: .37, flap: .62, sweep: .4, feather: .5, elbow: .3, offset: .12,
     glideSweep: .64, glideDroop: .11, bout: [2, 3], glide: [3, 6],
     pitch: .034, bob: .005, head: .045, rudder: .5, paddle: .12, look: .18, lookRate: .13, trim: .06,
+  },
+  // The smallest sea turtle: the loggerhead's flight in a lighter body, its fore-flippers beating a little quicker and
+  // gliding a little shorter.
+  'olive-ridley-turtle': {
+    kind: 'turtle', frequency: .42, flap: .62, sweep: .42, feather: .5, elbow: .3, offset: .12,
+    glideSweep: .64, glideDroop: .1, bout: [2, 4], glide: [2.5, 5],
+    pitch: .034, bob: .005, head: .05, rudder: .5, paddle: .12, look: .2, lookRate: .14, trim: .06,
   },
   // Up-and-down propulsion: the tail stock heaves the horizontal flukes, which angle into every beat,
   // while the head and front body stay steady. Quicker beats than any shark.

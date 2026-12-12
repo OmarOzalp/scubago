@@ -23,13 +23,13 @@ const SPECIES = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-h
   'grey-reef-shark', 'blacktip-reef-shark', 'whitetip-reef-shark', 'hawksbill-turtle', 'napoleon-wrasse', 'bumphead-parrotfish',
   'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish',
   'bull-shark', 'bull-ray', 'cownose-ray',
-  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong', 'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark'];
+  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong', 'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark', 'olive-ridley-turtle'];
 /**
  * Budgets per model: 5,000 triangles and 220 KB unless a species has its own (the newest six, which are drawn in more
  * detail: add a species here with its own limits and a reason).
  */
 const BUDGETS = {
-  'nurse-shark': { triangles: 8000, bytes: 340000 }, 'zebra-shark': { triangles: 8000, bytes: 340000 }, 'tasselled-wobbegong': { triangles: 8000, bytes: 340000 }, 'blue-shark': { triangles: 8000, bytes: 340000 }, 'common-minke-whale': { triangles: 8000, bytes: 340000 }, 'short-finned-pilot-whale': { triangles: 8000, bytes: 340000 }, 'west-indian-manatee': { triangles: 8000, bytes: 340000 }, 'common-dolphin': { triangles: 8000, bytes: 340000 }, 'basking-shark': { triangles: 8000, bytes: 340000 }, 'spinner-dolphin': { triangles: 8000, bytes: 340000 }, 'great-hammerhead': { triangles: 8000, bytes: 340000 }, 'shortfin-mako': { triangles: 8000, bytes: 340000 }, 'silvertip-shark': { triangles: 8000, bytes: 340000 },
+  'nurse-shark': { triangles: 8000, bytes: 340000 }, 'zebra-shark': { triangles: 8000, bytes: 340000 }, 'tasselled-wobbegong': { triangles: 8000, bytes: 340000 }, 'blue-shark': { triangles: 8000, bytes: 340000 }, 'common-minke-whale': { triangles: 8000, bytes: 340000 }, 'short-finned-pilot-whale': { triangles: 8000, bytes: 340000 }, 'west-indian-manatee': { triangles: 8000, bytes: 340000 }, 'common-dolphin': { triangles: 8000, bytes: 340000 }, 'basking-shark': { triangles: 8000, bytes: 340000 }, 'spinner-dolphin': { triangles: 8000, bytes: 340000 }, 'great-hammerhead': { triangles: 8000, bytes: 340000 }, 'shortfin-mako': { triangles: 8000, bytes: 340000 }, 'silvertip-shark': { triangles: 8000, bytes: 340000 }, 'olive-ridley-turtle': { triangles: 8000, bytes: 340000 },
   'bull-shark': { triangles: 8000, bytes: 340000 }, 'bull-ray': { triangles: 8000, bytes: 340000 }, 'cownose-ray': { triangles: 8000, bytes: 340000 },
 };
 const budgetOf = (name) => BUDGETS[name] ?? { triangles: 5000, bytes: 220000 };

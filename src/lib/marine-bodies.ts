@@ -78,6 +78,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'bumphead-parrotfish': [.2, .14, .1, .14, .22, .28, .69],
   'sand-tiger-shark': [.28, .24, .08, .15, .54, .53, 1.5],
   'loggerhead-turtle': [.18, .24, .1, .07, .18, .68, .68],
+  'olive-ridley-turtle': [.16, .27, .09, .07, .23, .75, .61],
   'goliath-grouper': [.3, .2, .14, .22, .29, .38, 1.05],
   // The carpet sharks: low, broad bodies that lie on the bottom.
   'nurse-shark': [.23, .31, .15, .16, .42, .66, 1.38],
@@ -317,7 +318,7 @@ export const STANCES: Record<MarineModel, Stance> = {
   // Big open-water animals: deep and off the reef.
   'whale-shark': open(.3), 'great-white-shark': open(.45), 'basking-shark': open(.6), 'shortfin-mako': open(.6), 'tiger-shark': open(.4), 'scalloped-hammerhead': open(.45), 'great-hammerhead': open(.35), 'reef-manta': open(.55), 'mola-mola': open(.5),
   'humpback-whale': open(.35), 'short-finned-pilot-whale': open(.45), 'common-minke-whale': open(.4), 'sperm-whale': open(.3), 'oceanic-whitetip': open(.7), 'blue-shark': open(.7), 'oceanic-manta': open(.5), orca: open(.45), 'thresher-shark': open(.4), 'galapagos-shark': open(.4),
-  sailfish: open(.75), 'bottlenose-dolphin': open(.75), 'common-dolphin': open(.75), 'spinner-dolphin': open(.75), 'leatherback-turtle': open(.45), shark: open(.45), manta: open(.5),
+  sailfish: open(.75), 'bottlenose-dolphin': open(.75), 'common-dolphin': open(.75), 'spinner-dolphin': open(.75), 'leatherback-turtle': open(.45), 'olive-ridley-turtle': open(.55), shark: open(.45), manta: open(.5),
   // Reef animals: mid-depth over and around the reef.
   'green-turtle': reef(.35), 'hawksbill-turtle': reef(.35), 'loggerhead-turtle': reef(.4), 'great-barracuda': reef(.55), 'california-sea-lion': reef(.7), 'spotted-eagle-ray': reef(.5),
   'golden-jellyfish': reef(.9), 'harbor-seal': reef(.6), 'sea-otter': reef(.9), garibaldi: reef(.35), 'marine-iguana': reef(1), 'giant-trevally': reef(.55), 'king-angelfish': reef(.35),

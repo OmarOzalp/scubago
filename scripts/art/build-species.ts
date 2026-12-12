@@ -78,6 +78,7 @@ import { buildSpinnerDolphin } from './species/spinner-dolphin';
 import { buildGreatHammerhead } from './species/great-hammerhead';
 import { buildShortfinMako } from './species/shortfin-mako';
 import { buildSilvertipShark } from './species/silvertip-shark';
+import { buildOliveRidleyTurtle } from './species/olive-ridley-turtle';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -142,6 +143,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'great-hammerhead': { build: buildGreatHammerhead, scientificName: "Sphyrna mokarran", reference: "https://www.fisheries.noaa.gov/species/great-hammerhead-shark" },
   'shortfin-mako': { build: buildShortfinMako, scientificName: "Isurus oxyrinchus", reference: "https://www.fisheries.noaa.gov/species/shortfin-mako-shark" },
   'silvertip-shark': { build: buildSilvertipShark, scientificName: "Carcharhinus albimarginatus", reference: "https://www.fishbase.se/summary/Carcharhinus-albimarginatus.html" },
+  'olive-ridley-turtle': { build: buildOliveRidleyTurtle, scientificName: "Lepidochelys olivacea", reference: "https://www.fisheries.noaa.gov/species/olive-ridley-turtle" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },

@@ -1022,5 +1022,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "olive-ridley-turtle": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 77556,
+    "triangles": 2852,
+    "source": "Original procedural geometry and rig",
+    "bones": 9,
+    "clip": "Swim",
+    "loopSeconds": 2.381,
+    "scientificName": "Lepidochelys olivacea",
+    "reference": "https://www.fisheries.noaa.gov/species/olive-ridley-turtle",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
