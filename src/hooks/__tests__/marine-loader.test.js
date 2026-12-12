@@ -72,6 +72,7 @@ jest.mock('@/assets/models/marine/common-dolphin.glb', () => 1054, { virtual: tr
 jest.mock('@/assets/models/marine/basking-shark.glb', () => 1055, { virtual: true });
 jest.mock('@/assets/models/marine/spinner-dolphin.glb', () => 1056, { virtual: true });
 jest.mock('@/assets/models/marine/great-hammerhead.glb', () => 1057, { virtual: true });
+jest.mock('@/assets/models/marine/shortfin-mako.glb', () => 1058, { virtual: true });
 jest.mock('@/assets/models/marine/loggerhead-turtle.glb', () => 48, { virtual: true });
 jest.mock('@/assets/models/marine/goliath-grouper.glb', () => 49, { virtual: true });
 jest.mock('@/assets/models/marine/lionfish.glb', () => 50, { virtual: true });

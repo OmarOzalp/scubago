@@ -81,7 +81,7 @@ export const groupOf = (model: MarineModel) => { const style = GROUP_STYLES[mode
  */
 export type SwimScene = { models: MarineModel[]; species: (string | undefined)[] };
 const FAMILY_SPECIES: readonly (readonly [MarineModel, string])[] = [
-  ['shark', 'nurse-shark'], ['shark', 'tasselled-wobbegong'], ['shark', 'shortfin-mako'], ['manta', 'giant-guitarfish'], ['manta', 'munks-devil-ray'],
+  ['shark', 'nurse-shark'], ['shark', 'tasselled-wobbegong'], ['shark', 'silky-shark'], ['manta', 'giant-guitarfish'], ['manta', 'munks-devil-ray'],
   ['reef-fish', 'stonefish'], ['reef-fish', 'common-seahorse'], ['reef-fish', 'porcupinefish'],
 ];
 export function swimScenes(): SwimScene[] {

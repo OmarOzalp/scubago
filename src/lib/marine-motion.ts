@@ -147,6 +147,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: 1.15, halfWidth: .45, personalSpace: .3, avoidance: .9, islandClearance: .95, roam: [.4, 1.1], roamPeriod: 45, patrol: .85,
     depth: -.08, bob: .03, bobPeriod: 21,
   },
+  // The fastest shark: it cruises fast through open water in long, straight runs, with sudden bursts of speed, banking
+  // hard into quick turns.
+  'shortfin-mako': {
+    cruise: .62, swing: .06, swingPeriod: 24, surge: .3, turnRate: .6, turnEase: .75, bank: .5, bankMax: .26, bankEase: 2.4, lazyRoll: 0, tilt: 0,
+    halfLength: 1.15, halfWidth: .4, personalSpace: .3, avoidance: .9, islandClearance: .95, roam: [.45, 1.15], roamPeriod: 40, patrol: .85,
+    depth: -.06, bob: .03, bobPeriod: 19,
+  },
   // A gentle giant cruising slowly near the surface, mouth agape to sieve the plankton, in long, lazy straight runs and
   // wide, slow turns.
   'basking-shark': {
@@ -585,7 +592,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

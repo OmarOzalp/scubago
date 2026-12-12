@@ -25,6 +25,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'whale-shark': [.27, .34, .12, .32, .54, .9, 1.8],
   'tiger-shark': [.18, .29, .09, .2, .44, .62, 1.42],
   'great-white-shark': [.2, .28, .04, .32, .53, .65, 1.5],
+  'shortfin-mako': [.17, .24, .04, .28, .42, .53, 1.45],
   'basking-shark': [.2, .31, .04, .32, .59, .69, 1.57],
   'scalloped-hammerhead': [.15, .22, .05, .16, .45, .5, 1.28],
   'great-hammerhead': [.16, .25, .05, .17, .57, .56, 1.37],
@@ -313,7 +314,7 @@ const reef = (band: number): Stance => ({ kind: 'reef', band });
 const open = (band: number): Stance => ({ kind: 'open', band });
 export const STANCES: Record<MarineModel, Stance> = {
   // Big open-water animals: deep and off the reef.
-  'whale-shark': open(.3), 'great-white-shark': open(.45), 'basking-shark': open(.6), 'tiger-shark': open(.4), 'scalloped-hammerhead': open(.45), 'great-hammerhead': open(.35), 'reef-manta': open(.55), 'mola-mola': open(.5),
+  'whale-shark': open(.3), 'great-white-shark': open(.45), 'basking-shark': open(.6), 'shortfin-mako': open(.6), 'tiger-shark': open(.4), 'scalloped-hammerhead': open(.45), 'great-hammerhead': open(.35), 'reef-manta': open(.55), 'mola-mola': open(.5),
   'humpback-whale': open(.35), 'short-finned-pilot-whale': open(.45), 'common-minke-whale': open(.4), 'sperm-whale': open(.3), 'oceanic-whitetip': open(.7), 'blue-shark': open(.7), 'oceanic-manta': open(.5), orca: open(.45), 'thresher-shark': open(.4), 'galapagos-shark': open(.4),
   sailfish: open(.75), 'bottlenose-dolphin': open(.75), 'common-dolphin': open(.75), 'spinner-dolphin': open(.75), 'leatherback-turtle': open(.45), shark: open(.45), manta: open(.5),
   // Reef animals: mid-depth over and around the reef.
@@ -330,11 +331,11 @@ export const STANCES: Record<MarineModel, Stance> = {
 };
 /**
  * Species drawn with a family's model that live differently from it: the wobbegong, zebra and nurse
- * sharks and the bottom-living rays and fish rest on or hover over the bottom; the mako, silky and
+ * sharks and the bottom-living rays and fish rest on or hover over the bottom; the silky shark and
  * devil rays are open-water animals.
  */
 const SPECIES_STANCES: Readonly<Record<string, Stance>> = {
-  'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), 'nurse-shark': bottom(.02), 'shortfin-mako': open(.6), 'silky-shark': open(.6),
+  'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), 'nurse-shark': bottom(.02), 'silky-shark': open(.6),
   'munks-devil-ray': open(.55), 'marbled-ray': bottom(.04), 'bluespotted-ribbontail-ray': bottom(.04), 'giant-guitarfish': bottom(.04), 'marbled-electric-ray': bottom(.04),
   stonefish: bottom(.03), 'leaf-scorpionfish': bottom(.03), 'giant-frogfish': bottom(.03), 'ribbon-eel': bottom(.03), 'garden-eel': bottom(.03), mandarinfish: bottom(.05), crocodilefish: bottom(.03),
   'flying-gurnard': bottom(.04), 'yellowhead-jawfish': bottom(.04), lingcod: bottom(.06), 'common-seahorse': bottom(.1), porcupinefish: reef(.3),
