@@ -51,6 +51,7 @@ export const TUNA_SCHOOL = {
  */
 export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number; startle?: number; hunts?: boolean }> = {
   'great-white-shark': { threat: 1, gap: .4, hunts: true },
+  'basking-shark': { threat: 0, gap: .4 },
   // A predator the school watches closely, tightening and turning away, and a close pass scatters the
   // nearest fish; but it does not hunt the school (yet): `hunts: true` would give it the great white's charges.
   'scalloped-hammerhead': { threat: .75, gap: .4, startle: .55 },

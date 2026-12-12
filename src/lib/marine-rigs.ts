@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -390,6 +390,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: .6, wavelength: 1.32, tailAmplitude: .088, rootAmplitude: .0025, headAmplitude: .004, envelope: 3.3,
     lobes: { upper: .07, lower: .05, upperAngle: .85, lowerAngle: .85, lag: .8 },
     dorsal: .025, pectoral: { flap: .02, pitch: .025, turn: .6, climb: .3 }, roll: .022, bend: .7,
+  },
+  // A slow filter-feeder's stroke: long, lazy sweeps of the crescent tail, the big head swinging a little with each one,
+  // the tall first dorsal flopping slightly, the long pectorals held out steady.
+  'basking-shark': {
+    kind: 'shark', joints: [.28, .45, .59, .7, .8], dorsalParent: 'Spine1', dorsalAt: .38,
+    frequency: .36, wavelength: 1.3, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .006, envelope: 3,
+    lobes: { upper: .07, lower: .05, upperAngle: .85, lowerAngle: .85, lag: .8 },
+    dorsal: .035, pectoral: { flap: .015, pitch: .025, turn: .5, climb: .3 }, roll: .015, bend: .65,
   },
   // A slow, deliberate cruiser of the open ocean: lazy beats of the tail, the long paddle pectorals held
   // out wide like wings and steering in turns.

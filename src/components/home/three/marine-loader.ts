@@ -65,6 +65,7 @@ const modules: Record<MarineModel, number> = {
   'short-finned-pilot-whale': require('@/assets/models/marine/short-finned-pilot-whale.glb'),
   'west-indian-manatee': require('@/assets/models/marine/west-indian-manatee.glb'),
   'common-dolphin': require('@/assets/models/marine/common-dolphin.glb'),
+  'basking-shark': require('@/assets/models/marine/basking-shark.glb'),
   orca: require('@/assets/models/marine/orca.glb'),
   shark: require('@/assets/models/marine/shark.glb'),
   manta: require('@/assets/models/marine/manta.glb'),

@@ -25,6 +25,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'whale-shark': [.27, .34, .12, .32, .54, .9, 1.8],
   'tiger-shark': [.18, .29, .09, .2, .44, .62, 1.42],
   'great-white-shark': [.2, .28, .04, .32, .53, .65, 1.5],
+  'basking-shark': [.2, .31, .04, .32, .59, .69, 1.57],
   'scalloped-hammerhead': [.15, .22, .05, .16, .45, .5, 1.28],
   'reef-manta': [.13, .36, 0, .08, .35, 1.11, 1.1],
   // Upright in its model (its fins are its height); swimming rolls it onto its side.
@@ -310,7 +311,7 @@ const reef = (band: number): Stance => ({ kind: 'reef', band });
 const open = (band: number): Stance => ({ kind: 'open', band });
 export const STANCES: Record<MarineModel, Stance> = {
   // Big open-water animals: deep and off the reef.
-  'whale-shark': open(.3), 'great-white-shark': open(.45), 'tiger-shark': open(.4), 'scalloped-hammerhead': open(.45), 'reef-manta': open(.55), 'mola-mola': open(.5),
+  'whale-shark': open(.3), 'great-white-shark': open(.45), 'basking-shark': open(.6), 'tiger-shark': open(.4), 'scalloped-hammerhead': open(.45), 'reef-manta': open(.55), 'mola-mola': open(.5),
   'humpback-whale': open(.35), 'short-finned-pilot-whale': open(.45), 'common-minke-whale': open(.4), 'sperm-whale': open(.3), 'oceanic-whitetip': open(.7), 'blue-shark': open(.7), 'oceanic-manta': open(.5), orca: open(.45), 'thresher-shark': open(.4), 'galapagos-shark': open(.4),
   sailfish: open(.75), 'bottlenose-dolphin': open(.75), 'common-dolphin': open(.75), 'leatherback-turtle': open(.45), shark: open(.45), manta: open(.5),
   // Reef animals: mid-depth over and around the reef.
@@ -331,7 +332,7 @@ export const STANCES: Record<MarineModel, Stance> = {
  * devil rays are open-water animals.
  */
 const SPECIES_STANCES: Readonly<Record<string, Stance>> = {
-  'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), 'nurse-shark': bottom(.02), 'shortfin-mako': open(.6), 'silky-shark': open(.6), 'basking-shark': open(.5),
+  'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), 'nurse-shark': bottom(.02), 'shortfin-mako': open(.6), 'silky-shark': open(.6),
   'munks-devil-ray': open(.55), 'marbled-ray': bottom(.04), 'bluespotted-ribbontail-ray': bottom(.04), 'giant-guitarfish': bottom(.04), 'marbled-electric-ray': bottom(.04),
   stonefish: bottom(.03), 'leaf-scorpionfish': bottom(.03), 'giant-frogfish': bottom(.03), 'ribbon-eel': bottom(.03), 'garden-eel': bottom(.03), mandarinfish: bottom(.05), crocodilefish: bottom(.03),
   'flying-gurnard': bottom(.04), 'yellowhead-jawfish': bottom(.04), lingcod: bottom(.06), 'common-seahorse': bottom(.1), porcupinefish: reef(.3),

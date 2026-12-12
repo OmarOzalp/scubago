@@ -73,6 +73,7 @@ import { buildCommonMinkeWhale } from './species/common-minke-whale';
 import { buildShortFinnedPilotWhale } from './species/short-finned-pilot-whale';
 import { buildWestIndianManatee } from './species/west-indian-manatee';
 import { buildCommonDolphin } from './species/common-dolphin';
+import { buildBaskingShark } from './species/basking-shark';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -132,6 +133,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'short-finned-pilot-whale': { build: buildShortFinnedPilotWhale, scientificName: "Globicephala macrorhynchus", reference: "https://www.fisheries.noaa.gov/species/short-finned-pilot-whale" },
   'west-indian-manatee': { build: buildWestIndianManatee, scientificName: "Trichechus manatus", reference: "https://www.fisheries.noaa.gov/species/west-indian-manatee" },
   'common-dolphin': { build: buildCommonDolphin, scientificName: "Delphinus delphis", reference: "https://www.fisheries.noaa.gov/species/short-beaked-common-dolphin" },
+  'basking-shark': { build: buildBaskingShark, scientificName: "Cetorhinus maximus", reference: "https://www.fisheries.noaa.gov/species/basking-shark" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },
