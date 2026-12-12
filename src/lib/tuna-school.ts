@@ -55,6 +55,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   // A predator the school watches closely, tightening and turning away, and a close pass scatters the
   // nearest fish; but it does not hunt the school (yet): `hunts: true` would give it the great white's charges.
   'scalloped-hammerhead': { threat: .75, gap: .4, startle: .55 },
+  'great-hammerhead': { threat: .75, gap: .42, startle: .55 },
   'tiger-shark': { threat: .6, gap: .38 },
   shark: { threat: .5, gap: .35 },
   'whale-shark': { threat: 0, gap: .3 },

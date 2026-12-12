@@ -15,7 +15,7 @@ test('species that swim together come in small groups, within a budget of extra 
   expect(sizes('spinner-dolphin', 'spinner-dolphin')).toEqual(new Set([2, 3]));
   // Scalloped hammerheads school, two or three at the pinnacle; the great hammerhead is solitary.
   expect(sizes('scalloped-hammerhead', 'scalloped-hammerhead')).toEqual(new Set([2, 3]));
-  expect(sizes('great-hammerhead', 'scalloped-hammerhead')).toEqual(new Set([1]));
+  expect(sizes('great-hammerhead', 'great-hammerhead')).toEqual(new Set([1]));
   expect(sizes('chevron-barracuda', 'reef-fish')).toEqual(new Set([3, 4, 5]));
   expect(sizes('raccoon-butterflyfish', 'reef-fish')).toEqual(new Set([2]));
   // Everything else swims alone, including a schooling species drawn with a model that has no group style.

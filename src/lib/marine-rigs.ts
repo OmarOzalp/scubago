@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -422,6 +422,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: .52, wavelength: .92, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .0015, envelope: 1.75, headSteady: .4,
     lobes: { upper: .14, lower: .06, upperAngle: .6, lowerAngle: 1, lag: 1 },
     dorsal: .045, pectoral: { flap: .03, pitch: .03, turn: .55, climb: .25 }, roll: .012, bend: .95, scan: .12,
+  },
+  // The scalloped hammerhead's stroke, slower and stronger in the bigger body: wide sweeps of the long-lobed tail, the
+  // hammer swinging side to side as it scans the bottom, the immense dorsal flexing a little.
+  'great-hammerhead': {
+    kind: 'shark', joints: [.26, .42, .56, .665, .74], dorsalParent: 'Spine1', dorsalAt: .35,
+    frequency: .45, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .0015, envelope: 1.8, headSteady: .4,
+    lobes: { upper: .14, lower: .06, upperAngle: .6, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .03, pitch: .03, turn: .6, climb: .25 }, roll: .012, bend: .95, scan: .15,
   },
   // Underwater flight: a flexible sheet with a wave running outward and backward across each wing.
   'reef-manta': {

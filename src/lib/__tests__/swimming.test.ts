@@ -482,21 +482,20 @@ test('with the school left out, tuna swim as fish again', () => {
   }
 });
 
-test('hammerheads and dolphins swim as their own models; the great hammerhead borrows the scalloped one without claiming it', () => {
+test('hammerheads and dolphins swim as their own models, the great hammerhead and the spinner dolphin included', () => {
   expect(marineModelFor(entry('scalloped-hammerhead', 'shark').species)).toBe('scalloped-hammerhead');
   expect(marineModelFor(entry('bottlenose-dolphin', 'mammal').species)).toBe('bottlenose-dolphin');
-  // The great hammerhead swims as the scalloped hammerhead, not the generic shark, and is not offered as its own 3D model;
-  // the spinner dolphin has a model of its own.
-  expect(marineModelFor(entry('great-hammerhead', 'shark').species)).toBe('scalloped-hammerhead');
+  // The great hammerhead and the spinner dolphin have models of their own, no longer their relatives'.
+  expect(marineModelFor(entry('great-hammerhead', 'shark').species)).toBe('great-hammerhead');
   expect(marineModelFor(entry('spinner-dolphin', 'mammal').species)).toBe('spinner-dolphin');
-  expect(speciesMarineModel('great-hammerhead')).toBeNull();
+  expect(speciesMarineModel('great-hammerhead')).toBe('great-hammerhead');
   expect(speciesMarineModel('spinner-dolphin')).toBe('spinner-dolphin');
   expect(speciesMarineModel('scalloped-hammerhead')).toBe('scalloped-hammerhead');
   // Squid still have no model, so a collection of squid alone leaves the ocean empty.
   expect(marineModelFor(entry('bigfin-reef-squid', 'cephalopod').species)).toBeNull();
   expect(noneSwim([entry('bigfin-reef-squid', 'cephalopod')])).toBe(true);
   expect(pickSwimmers([entry('bigfin-reef-squid', 'cephalopod'), entry('spinner-dolphin', 'mammal'), entry('great-hammerhead', 'shark')]).map((s) => s.model))
-    .toEqual(['spinner-dolphin', 'scalloped-hammerhead']);
+    .toEqual(['spinner-dolphin', 'great-hammerhead']);
 });
 
 test("the Open Ocean's whales, whitetip, leatherback and oceanic manta swim as their own models", () => {

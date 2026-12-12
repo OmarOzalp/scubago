@@ -180,6 +180,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: 1.05, halfWidth: .36, personalSpace: .25, avoidance: .85, islandClearance: 1, roam: [.25, 1], roamPeriod: 36, patrol: 0,
     depth: -.1, bob: .05, bobPeriod: 16, weave: .26, weavePeriod: 13,
   },
+  // A solitary hunter low over the sand: it cruises in long sweeps, swinging its hammer to scan the bottom for rays,
+  // and turns tight and sudden when it finds one.
+  'great-hammerhead': {
+    cruise: .4, swing: .14, swingPeriod: 22, surge: .1, turnRate: .58, turnEase: .85, bank: .65, bankMax: .28, bankEase: 1.8, lazyRoll: 0, tilt: 0,
+    halfLength: 1.15, halfWidth: .4, personalSpace: .3, avoidance: .85, islandClearance: 1, roam: [.25, 1.05], roamPeriod: 40, patrol: .4,
+    depth: -.16, bob: .04, bobPeriod: 18, weave: .3, weavePeriod: 12,
+  },
   // Playful and athletic: medium-fast with short bursts, the most agile turns, gentle banks, swimming
   // highest and rising and falling the most, and coming up to breathe now and then.
   'bottlenose-dolphin': {
@@ -578,7 +585,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from
