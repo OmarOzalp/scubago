@@ -110,6 +110,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   // the hawksbill and the parrotfish are only big. The Shipwreck's: the sand tiger and the grouper
   // hunt fish, the lionfish only small ones; the loggerhead and the batfish are no danger.
   'grey-reef-shark': { threat: .6, gap: .38, startle: .55 },
+  'silvertip-shark': { threat: .7, gap: .4, startle: .55 },
   'blacktip-reef-shark': { threat: .5, gap: .34, startle: .5 },
   'whitetip-reef-shark': { threat: .45, gap: .34 },
   'hawksbill-turtle': { threat: 0, gap: .3 },

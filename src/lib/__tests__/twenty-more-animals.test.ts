@@ -83,7 +83,6 @@ describe('the twenty new animals', () => {
     const expected: Record<string, string> = {
       'bat-ray': 'spotted-eagle-ray', 'bowmouth-guitarfish': 'southern-stingray',
       angelshark: 'southern-stingray', 'epaulette-shark': 'whitetip-reef-shark', 'brownbanded-bamboo-shark': 'whitetip-reef-shark',
-      'silvertip-shark': 'grey-reef-shark',
     };
     for (const [id, model] of Object.entries(expected)) {
       expect({ id, model: marineModelFor(SPECIES_BY_ID.get(id)!) }).toEqual({ id, model });

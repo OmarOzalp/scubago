@@ -12,7 +12,7 @@ export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
   'bull-shark': '#81827c', 'whale-shark': '#c2cbc8', 'tiger-shark': '#61645b', 'oceanic-whitetip': '#94938a',
   'giant-trevally': '#6a7474', 'scalloped-hammerhead': '#6e6c61', 'great-hammerhead': '#696c69', 'great-white-shark': '#6c767d', 'shortfin-mako': '#404e7b', 'basking-shark': '#686562', dugong: '#7a6e68', 'west-indian-manatee': '#76746d',
   'king-angelfish': '#ada59b', 'great-barracuda': '#606c72', 'whitetip-reef-shark': '#857e73', 'bumphead-parrotfish': '#778875',
-  'galapagos-shark': '#746f61', 'grey-reef-shark': '#7e8891', 'mola-mola': '#748087', 'bottlenose-dolphin': '#59646d', 'common-dolphin': '#2c313b', 'spinner-dolphin': '#393f46',
+  'galapagos-shark': '#746f61', 'grey-reef-shark': '#7e8891', 'silvertip-shark': '#909496', 'mola-mola': '#748087', 'bottlenose-dolphin': '#59646d', 'common-dolphin': '#2c313b', 'spinner-dolphin': '#393f46',
   tarpon: '#607074', 'sea-otter': '#7e7366', 'bull-ray': '#8a8770', batfish: '#a39f88', 'nurse-shark': '#665c4b',
   sawfish: '#8e8871', 'goliath-grouper': '#746e56', 'napoleon-wrasse': '#6e8e74', 'blacktip-reef-shark': '#897e69',
   'southern-stingray': '#766a54', 'giant-moray': '#7b6d54', lionfish: '#c4a49a', 'zebra-shark': '#705c3e',

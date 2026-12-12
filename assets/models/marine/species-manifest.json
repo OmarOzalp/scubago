@@ -1006,5 +1006,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "silvertip-shark": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 103508,
+    "triangles": 4286,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 1.818,
+    "scientificName": "Carcharhinus albimarginatus",
+    "reference": "https://www.fishbase.se/summary/Carcharhinus-albimarginatus.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
