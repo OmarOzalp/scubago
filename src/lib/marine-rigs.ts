@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -511,6 +511,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: 1.4, wavelength: 1.4, tailAmplitude: .03, rootAmplitude: .004, headAmplitude: .006, envelope: 1.2,
     lobes: { upper: .02, lower: .02, upperAngle: .6, lowerAngle: .6, lag: 1 },
     dorsal: .25, pectoral: { flap: .3, pitch: .1, turn: .3, climb: .2, row: .4 }, roll: .02, bend: .5, hover: .6,
+  },
+  // The leafy seadragon's hover, a touch livelier in the slimmer body: the see-through fins buzzing, the long body
+  // almost still but for a slow sway of the curled tail.
+  'weedy-seadragon': {
+    kind: 'shark', joints: [.22, .4, .56, .7, .84], dorsalParent: 'Spine2', dorsalAt: .5,
+    frequency: 1.5, wavelength: 1.4, tailAmplitude: .035, rootAmplitude: .004, headAmplitude: .006, envelope: 1.2,
+    lobes: { upper: .02, lower: .02, upperAngle: .6, lowerAngle: .6, lag: 1 },
+    dorsal: .25, pectoral: { flap: .3, pitch: .1, turn: .3, climb: .2, row: .4 }, roll: .02, bend: .55, hover: .6,
   },
   // The dolphin's stroke, stronger and slower in the much bigger body: powerful beats of the broad
   // flukes, the tall dorsal fin steady, the paddle flippers trimming it through turns.

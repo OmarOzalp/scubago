@@ -547,15 +547,14 @@ test('the six newer species swim as their own models; chevron barracuda borrow t
   expect(islandPresence(entry('moon-jellyfish', 'other').species)).toBeNull();
 });
 
-test("the Kelp Forest's seal, otter, garibaldi, seadragon and orca swim as their own models; their relatives borrow two", () => {
-  for (const [id, category] of [['harbor-seal', 'mammal'], ['sea-otter', 'mammal'], ['garibaldi', 'fish'], ['leafy-seadragon', 'fish'], ['orca', 'mammal']] as const) {
+test("the Kelp Forest's seal, otter, garibaldi, seadragons and orca swim as their own models; their relatives borrow one", () => {
+  for (const [id, category] of [['harbor-seal', 'mammal'], ['sea-otter', 'mammal'], ['garibaldi', 'fish'], ['leafy-seadragon', 'fish'], ['weedy-seadragon', 'fish'], ['orca', 'mammal']] as const) {
     expect(marineModelFor(entry(id, category).species)).toBe(id);
     expect(speciesMarineModel(id)).toBe(id);
   }
-  // The weedy seadragon swims as the leafy one, the wolf eel as the giant moray: borrowed, never claimed.
-  expect(marineModelFor(entry('weedy-seadragon', 'fish').species)).toBe('leafy-seadragon');
+  // The wolf eel swims as the giant moray: borrowed, never claimed.
   expect(marineModelFor(entry('wolf-eel', 'fish').species)).toBe('giant-moray');
-  expect(speciesMarineModel('weedy-seadragon')).toBeNull();
+  expect(speciesMarineModel('wolf-eel')).toBeNull();
   // The giant sea bass swims as the goliath grouper, its fellow giant; the lingcod keeps the fish family's model.
   expect(marineModelFor(entry('giant-sea-bass', 'fish').species)).toBe('goliath-grouper');
   expect(marineModelFor(entry('lingcod', 'fish').species)).toBe('reef-fish');

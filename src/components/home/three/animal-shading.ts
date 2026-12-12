@@ -45,7 +45,7 @@ const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
   'giant-trevally': [.55, 30], tarpon: [.6, 32], 'great-barracuda': [.5, 30], sailfish: [.45, 30],
   'green-turtle': [.3, 26], 'hawksbill-turtle': [.32, 26], 'loggerhead-turtle': [.3, 26], 'olive-ridley-turtle': [.3, 26], 'leatherback-turtle': [.35, 22],
   'golden-jellyfish': [.4, 30], 'marine-iguana': [.2, 20],
-  'day-octopus': [.08, 10], 'giant-cuttlefish': [.1, 12], 'giant-moray': [.3, 24], 'leafy-seadragon': [.06, 10],
+  'day-octopus': [.08, 10], 'giant-cuttlefish': [.1, 12], 'giant-moray': [.3, 24], 'leafy-seadragon': [.06, 10], 'weedy-seadragon': [.06, 10],
   shark: [.12, 16], 'whale-shark': [.12, 14], 'tiger-shark': [.12, 16], 'great-white-shark': [.14, 16], 'basking-shark': [.12, 14], 'silvertip-shark': [.12, 16], 'shortfin-mako': [.3, 30], 'great-hammerhead': [.12, 16], 'scalloped-hammerhead': [.12, 16],
 };
 
@@ -77,7 +77,7 @@ const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
   manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,
   garibaldi: BRIGHT(1.15), clownfish: BRIGHT(1.2), 'king-angelfish': BRIGHT(1.25), lionfish: BRIGHT(1.2), 'reef-fish': BRIGHT(1.2),
   'napoleon-wrasse': BRIGHT(1.2), 'bumphead-parrotfish': BRIGHT(1.2), batfish: BRIGHT(1.15), 'golden-jellyfish': BRIGHT(1.15),
-  'leafy-seadragon': BRIGHT(1.2), sailfish: BRIGHT(1.2), 'giant-trevally': BRIGHT(1.15, 1.1, 1.04), tarpon: BRIGHT(1.15, 1.1, 1.04),
+  'leafy-seadragon': BRIGHT(1.2), 'weedy-seadragon': BRIGHT(1.2), sailfish: BRIGHT(1.2), 'giant-trevally': BRIGHT(1.15, 1.1, 1.04), tarpon: BRIGHT(1.15, 1.1, 1.04),
   'green-turtle': BRIGHT(1.2), 'hawksbill-turtle': BRIGHT(1.2), 'loggerhead-turtle': BRIGHT(1.2), 'olive-ridley-turtle': BRIGHT(1.2), 'leatherback-turtle': BRIGHT(1.15, 1.15, 1.04),
 };
 

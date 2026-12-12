@@ -825,6 +825,7 @@ swimming rig. References only, nothing traced or copied.
 | Shortfin mako | The fastest shark: a slender spindle with a long, sharply pointed conical snout; big black eyes; long gill slits; a first dorsal with a rounded apex just behind the pectorals; pectorals shorter than the head; tiny second dorsal and anal fins; a strongly keeled tail stock and a lunate tail. Metallic indigo-blue above, white below, split by a crisp line | A stiff, tuna-like stroke (0.78 beats/s): the body barely bends, the keeled tail beats quick and short, the head held almost still; fast straight runs in open water with sudden bursts | 3,580 | 88,460 |
 | Silvertip shark | A big, powerful reef-wall requiem shark on the grey reef shark's plan but slimmer: a moderately long, broadly rounded snout; a large, broadly triangular first dorsal; a ridge along the back to the small second dorsal; long, narrow, sickle-shaped pectorals; a long upper tail lobe. Dark bronze-grey above, white below; brilliant white tips and rear margins on the first dorsal, the pectorals, the pelvics and both tail lobes | The grey reef shark's `shark` rig in a heavier body (0.55 beats/s); patrols the outer reef's drop-offs at mid-depth in long, confident passes | 4,286 | 103,508 |
 | Olive ridley turtle | The smallest sea turtle: a nearly round, flat-topped carapace as wide as it is long, olive to grey-green, with six pairs of costal scutes; a medium, broadly triangular grey-olive head with pale scale margins; long, fairly slender front flippers with two claws; a pale cream plastron | The loggerhead's `turtle` flight in a lighter body (0.42 beats/s, shorter glides); flies steadily in long arcs in open water and comes up to breathe a little more often | 2,852 | 77,556 |
+| Weedy seadragon | The leafy seadragon's slimmer, brighter cousin: a long S-shaped body in bony rings, a long tube snout, a deep-chested trunk and a long, thin, curled tail; only a few small oval leaves, each on a long thin stalk (a pair on the head, more on the back, belly and tail). Red to orange peppered with yellow spots, violet-blue bars across the chest; dark purple leaves with pale tips | The leafy seadragon's hover (see-through fins buzzing at 1.5 beats/s); drifts through the weed like a stray frond, barely moving | 4,108 | 100,472 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -883,3 +884,8 @@ Olive ridley turtle: derived from the loggerhead's file and checked against phot
 the side, and on the nesting beach. The shell became round and flatter with a sixth pair of costals, the head smaller and
 triangular, the colours olive; the front flippers were lengthened after the first side-by-side. It joins the turtles that
 are always heroes. It borrowed the loggerhead's model before.
+
+Weedy seadragon: derived from the leafy seadragon's file and checked against aquarium and wild photos from the side and a
+close view of the head. The first draft's trunk was too thin and its leaves were the leafy's stubby fronds; the trunk was
+deepened and each leaf became one oval paddle on a long thin stalk, as the photos show. Its red back counts as vivid. It
+borrowed the leafy seadragon's model before.
