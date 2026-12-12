@@ -110,8 +110,8 @@ export const EXPLORER_WATERS = { hold: 1.13, apart: 12.4, sea: 1 };
  * half-height; its width is the level's): the level's own frame, which their clear view then fills edge to edge (the explorer has no haze to
  * squeeze it), but never so tall that two neighbours' animals could share water. Held out to 1.13 of it at most, two neighbours' animals
  * leave a unit of open sea between them up to (12.4 - 1) / 2.26 = 5.04 (EXPLORER_WATERS): the first two levels' own frames (4.73, 4.87),
- * and from the third the frame stops growing up and down there. A level's own frame from the fourth on would bring the held water onto
- * the bank's shallow saddle between two islands, where big bodies clipped the bottom (verify-swim's explorer mode; explorer-frame.test.ts).
+ * and from the third the frame stops growing up and down there. (A level's own frame from the fourth on would share water with a
+ * neighbour's at the last resort; explorer-frame.test.ts.)
  */
 export function explorerFrameZ(level: number) {
   const { hold, apart, sea } = EXPLORER_WATERS;

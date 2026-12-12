@@ -2,6 +2,7 @@ import { expect, test } from '@jest/globals';
 import { ISLAND_PLACES, ISLANDS, type IslandId } from '../archipelago';
 import { createShoreField, islandScale, islets, shapeFor, type IslandShape, type ShoreSample } from '../island-outline';
 import { OCEAN } from '../ocean';
+import { bankDepth } from '../banks';
 import { avoidShallows, createSeabed, createSeabedField, HABITATS, type OceanIsland } from '../seabed';
 import { coralHeads } from '../reef-coast';
 import { worldFor } from '../steering';
@@ -83,7 +84,7 @@ test('at the Coral Reef\'s last levels the wall runs on round the islets\' reefs
   }
 });
 
-test('with several islands in one ocean the bank and the open sea between them shape the bottom under each island\'s animals, as drawn', () => {
+test('with several islands in one ocean the bottom under each island\'s animals is as drawn, and the bank\'s cays keep out of its water', () => {
   const islands: OceanIsland[] = (Object.keys(ISLAND_PLACES) as IslandId[]).map((id) => ({ x: ISLAND_PLACES[id][0], z: ISLAND_PLACES[id][1], habitat: ISLANDS[id] }));
   for (const level of [1]) {
     expect(createSeabedField(level, islands).bank).not.toBeNull();
@@ -93,11 +94,9 @@ test('with several islands in one ocean the bank and the open sea between them s
       expect(count).toBeGreaterThan(400);
       expect(under).toBeLessThan(.02);
       expect(median).toBeLessThan(.12);
-      // The bank only ever raises the bottom: between the islands it is not deeper than the island's own would be, and it is shallower somewhere.
-      const alone = createSeabed(level, shape), among = createSeabed(level, shape, { islands, index, reach });
-      let shallower = 0;
-      for (const [x, z] of frameSamples(level)) if (among.ground(x, z) > alone.ground(x, z) + .05) shallower++;
-      expect(shallower).toBeGreaterThan(0);
+      // The bank (its cays and rocks, out on the flanks between the islands: banks.ts) never reaches the water an island's animals swim in.
+      const bank = createSeabedField(level, islands).bank!;
+      for (const [x, z] of frameSamples(level)) expect(bankDepth(bank, island.x + x, island.z + z)).toBe(Infinity);
     });
   }
   // The water the explorer shows reaches farther across a wide screen: the open sea's floor under the animals follows.
