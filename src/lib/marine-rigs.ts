@@ -500,11 +500,12 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     pitch: .04, bob: .006, head: .07, rudder: .55, paddle: .14, look: .22, lookRate: .16, trim: .08,
   },
   // The green turtle's stroke on the leatherback's enormous front flippers: deeper, slower and more
-  // wing-like, with long glides; an ocean traveller rather than a reef grazer.
+  // wing-like; an ocean traveller rather than a reef grazer, it strokes on almost without pause (long
+  // bouts, short glides), its head held still.
   'leatherback-turtle': {
     kind: 'turtle', frequency: .34, flap: .7, sweep: .45, feather: .6, elbow: .3, offset: .12,
-    glideSweep: .66, glideDroop: .12, bout: [2, 4], glide: [3, 6],
-    pitch: .035, bob: .006, head: .05, rudder: .5, paddle: .12, look: .15, lookRate: .12, trim: .07,
+    glideSweep: .66, glideDroop: .12, bout: [4, 7], glide: [1.5, 3.5],
+    pitch: .035, bob: .006, head: .03, rudder: .5, paddle: .12, look: .15, lookRate: .12, trim: .07,
   },
   // The green turtle's stroke a little quicker and tighter on the hawksbill's slim flippers: a reef
   // forager that darts about, with short glides and a lively head and rear flippers.
@@ -595,8 +596,8 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // lobe sweeps in a wide arc behind, bending along its length as it trails each stroke.
   'thresher-shark': {
     kind: 'shark', joints: [.17, .28, .38, .46, .52], dorsalParent: 'Spine1', dorsalAt: .3,
-    frequency: .5, wavelength: 1.9, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 1.7,
-    lobes: { upper: .03, lower: .05, upperAngle: .32, lowerAngle: .85, lag: .6 },
+    frequency: .5, wavelength: 1.4, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 1.55,
+    lobes: { upper: .14, lower: .05, upperAngle: .32, lowerAngle: .85, lag: 1.3 },
     dorsal: .03, pectoral: { flap: .02, pitch: .025, turn: .45, climb: .25 }, roll: .016, bend: .85,
   },
   // A stiff-bodied jack: quick, strong beats packed into the narrow tail stock and the deeply forked
@@ -674,7 +675,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // and sinuous, the stout body swaying along its length behind a steady head, the pectorals held low.
   'nurse-shark': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .48,
-    frequency: .4, wavelength: 1, tailAmplitude: .11, rootAmplitude: .004, headAmplitude: .005, envelope: 2, headSteady: .5,
+    frequency: .4, wavelength: .8, tailAmplitude: .11, rootAmplitude: .01, headAmplitude: .005, envelope: 1.4, headSteady: .5,
     lobes: { upper: .1, lower: .02, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .5, climb: .25 }, roll: .015, bend: .8, hover: .06,
     lie: { sink: .08, fins: .5, pump: .02 },
@@ -683,7 +684,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // the great tail swing in one slow, wide wave (the tail is half its length), the head steady in front.
   'zebra-shark': {
     kind: 'shark', joints: [.24, .35, .47, .61, .82], dorsalParent: 'Spine1', dorsalAt: .335,
-    frequency: .36, wavelength: 1.15, tailAmplitude: .12, rootAmplitude: .004, headAmplitude: .005, envelope: 1.8, headSteady: .5,
+    frequency: .36, wavelength: .95, tailAmplitude: .12, rootAmplitude: .008, headAmplitude: .005, envelope: 1.5, headSteady: .5,
     lobes: { upper: .09, lower: .04, upperAngle: .6, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .03, pitch: .03, turn: .5, climb: .25 }, roll: .018, bend: .85, hover: .05,
     lie: { sink: .062, fins: .3, pump: .015 },
