@@ -815,9 +815,16 @@ swimming rig. References only, nothing traced or copied.
 | Species | Model | Motion | Triangles | GLB bytes |
 | --- | --- | --- | ---: | ---: |
 | Blue shark | The slimmest requiem shark: a long, slender body, deepest over the pectorals, behind a long, narrow, conical snout with big round eyes set well back from its tip; very long, narrow, scythe-shaped pectorals swept back along a curving line; a modest first dorsal set well back (behind the pectorals' free tips, nearer the pelvics); small second dorsal and anal fins facing each other far back; a long, narrow upper tail lobe rising at a low angle almost on the line of the back, notched near its tip, over a short, pointed lower lobe. Deep indigo above, brilliant blue on the flanks, a crisp white belly low down | A slow, sinuous wave that starts well forward and runs down the slender body (1.05 body lengths) to the long upper lobe, the head swinging a little with it, the pectorals held out still; cruises in long, meandering sweeps high in the water with now and then a short burst. 0.5 beats/s | 3,924 | 94,736 |
+| Minke whale | The smallest rorqual, sleek and spindle-shaped: a sharply pointed, flat-topped head (a narrow V from above) with a single ridge down the rostrum ending at twin blowholes; a near-straight mouth line to below the eye; short pleats under the throat ending behind the flippers; short, slim, pointed flippers, dark at the root and tip and crossed by the minke's bright white band; a tall, hooked dorsal fin two thirds of the way back; a deep, narrow tail stock; broad flukes with pointed tips, a smooth trailing edge and a notch at the middle. Dark slate above, white below, the white reaching high on the flanks in two pale grey swaths, one behind the head and a higher one behind a dark patch over the flippers | The `cetacean` rig, brisker than the humpback's and driven from the slim tail stock, the head held level and the flippers all but still; travels alone in long, gently curving lines and surfaces briefly, rolling through without lifting its flukes. 0.42 beats/s | 3,624 | 90,248 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
 along the flank; laid beside a straight side photo, the tail became a long, low blade with a small lower lobe, the snout
 longer with the eye farther back, the dorsal smaller and farther back, the pelvic, second dorsal and anal fins moved back,
 and the white kept to the underside. From above (against a top-down photo) the pectorals sweep back more than the whitetip's.
+
+Minke whale: built against a side-profile plate and underwater photos (the white flipper band and the pale flank swaths
+show best from below). The first draft was too stout (as deep as a humpback for its length), its flippers tiny and thin,
+and its white kept low; the body was slimmed by about a sixth, the flippers made longer and broader and hung back, the band
+kept to their middle (dark root and tip, as in the photos), the white raised up the flanks to the plate's pattern, and the
+flukes made less hooked.

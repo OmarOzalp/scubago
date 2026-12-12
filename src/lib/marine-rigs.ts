@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark';
+  | 'blue-shark' | 'common-minke-whale';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -540,6 +540,13 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'cetacean', joints: [.32, .5, .64, .76, .87], frequency: .3, wavelength: 1.4,
     tailAmplitude: .062, rootAmplitude: .002, headAmplitude: .002, envelope: 3.1,
     fluke: .3, flukeLag: 1.2, flukeFlex: .2, pectoral: { flap: .05, turn: .45, climb: .25 }, heave: .003, rock: .008, bend: .6,
+  },
+  // The smallest rorqual, sleek and quick: brisker strokes than the humpback's, driven from the slim, deep tail stock, the
+  // pointed head held level and the short flippers all but still.
+  'common-minke-whale': {
+    kind: 'cetacean', joints: [.32, .5, .64, .76, .87], frequency: .42, wavelength: 1.35,
+    tailAmplitude: .064, rootAmplitude: .002, headAmplitude: .0015, envelope: 3.1,
+    fluke: .3, flukeLag: 1.1, flukeFlex: .18, pectoral: { flap: .025, turn: .4, climb: .25 }, heave: .003, rock: .006, bend: .55,
   },
   // The great square head is held steady while the rear third of the body drives slow, deep strokes of
   // the triangular flukes; the stubby flippers barely move.

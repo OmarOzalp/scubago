@@ -69,6 +69,7 @@ import { buildNurseShark } from './species/nurse-shark';
 import { buildZebraShark } from './species/zebra-shark';
 import { buildTasselledWobbegong } from './species/tasselled-wobbegong';
 import { buildBlueShark } from './species/blue-shark';
+import { buildCommonMinkeWhale } from './species/common-minke-whale';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -124,6 +125,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'zebra-shark': { build: buildZebraShark, scientificName: 'Stegostoma tigrinum', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/stegostoma-tigrinum/' },
   'tasselled-wobbegong': { build: buildTasselledWobbegong, scientificName: 'Eucrossorhinus dasypogon', reference: 'https://www.fishbase.se/summary/Eucrossorhinus-dasypogon.html' },
   'blue-shark': { build: buildBlueShark, scientificName: "Prionace glauca", reference: "https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/prionace-glauca/" },
+  'common-minke-whale': { build: buildCommonMinkeWhale, scientificName: "Balaenoptera acutorostrata", reference: "https://www.fisheries.noaa.gov/species/minke-whale" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },

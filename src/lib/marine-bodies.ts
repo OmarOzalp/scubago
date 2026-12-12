@@ -41,6 +41,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'cownose-ray': [.12, .26, 0, .1, .26, .58, 1.28],
   'golden-jellyfish': [.28, .07, .09, .15, .22, .25, .25],
   'humpback-whale': [.43, .64, .21, .29, .49, 1.41, 1.91],
+  'common-minke-whale': [.25, .42, .1, .3, .35, .58, 1.58],
   'sperm-whale': [.3, .29, .12, .23, .31, .55, 1.83],
   'oceanic-whitetip': [.18, .26, .05, .22, .52, .76, 1.41],
   'blue-shark': [.14, .3, .04, .18, .29, .74, 1.36],
@@ -307,7 +308,7 @@ const open = (band: number): Stance => ({ kind: 'open', band });
 export const STANCES: Record<MarineModel, Stance> = {
   // Big open-water animals: deep and off the reef.
   'whale-shark': open(.3), 'great-white-shark': open(.45), 'tiger-shark': open(.4), 'scalloped-hammerhead': open(.45), 'reef-manta': open(.55), 'mola-mola': open(.5),
-  'humpback-whale': open(.35), 'sperm-whale': open(.3), 'oceanic-whitetip': open(.7), 'blue-shark': open(.7), 'oceanic-manta': open(.5), orca: open(.45), 'thresher-shark': open(.4), 'galapagos-shark': open(.4),
+  'humpback-whale': open(.35), 'common-minke-whale': open(.4), 'sperm-whale': open(.3), 'oceanic-whitetip': open(.7), 'blue-shark': open(.7), 'oceanic-manta': open(.5), orca: open(.45), 'thresher-shark': open(.4), 'galapagos-shark': open(.4),
   sailfish: open(.75), 'bottlenose-dolphin': open(.75), 'leatherback-turtle': open(.45), shark: open(.45), manta: open(.5),
   // Reef animals: mid-depth over and around the reef.
   'green-turtle': reef(.35), 'hawksbill-turtle': reef(.35), 'loggerhead-turtle': reef(.4), 'great-barracuda': reef(.55), 'california-sea-lion': reef(.7), 'spotted-eagle-ray': reef(.5),

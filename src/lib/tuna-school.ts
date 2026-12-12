@@ -75,6 +75,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'blue-shark': { threat: .5, gap: .36, startle: .4 },
   // The whales and the oceanic manta are no danger to tuna, only very large: the school flows wide around them.
   'humpback-whale': { threat: 0, gap: .45 },
+  'common-minke-whale': { threat: .35, gap: .45, startle: .3 },
   'sperm-whale': { threat: 0, gap: .45 },
   'oceanic-manta': { threat: 0, gap: .25 },
   'leatherback-turtle': { threat: 0, gap: .18 },

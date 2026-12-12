@@ -7,7 +7,7 @@ import type { MarineModel } from './swimming';
  * colours: none is vivid. Listed from the greyest to the most colourful.
  */
 export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
-  'sperm-whale': '#515152', 'humpback-whale': '#8e9090', 'oceanic-manta': '#6c6f6e', 'spotted-eagle-ray': '#c0c2bf',
+  'sperm-whale': '#515152', 'humpback-whale': '#8e9090', 'common-minke-whale': '#4b4f52', 'oceanic-manta': '#6c6f6e', 'spotted-eagle-ray': '#c0c2bf',
   'leatherback-turtle': '#adb0ad', 'marine-iguana': '#686763', orca: '#222427', 'reef-manta': '#4f5454', 'harbor-seal': '#5f6365',
   'bull-shark': '#81827c', 'whale-shark': '#c2cbc8', 'tiger-shark': '#61645b', 'oceanic-whitetip': '#94938a',
   'giant-trevally': '#6a7474', 'scalloped-hammerhead': '#6e6c61', 'great-white-shark': '#6c767d', dugong: '#7a6e68',
