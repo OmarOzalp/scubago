@@ -862,5 +862,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "blue-shark": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 94736,
+    "triangles": 3924,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 2,
+    "scientificName": "Prionace glauca",
+    "reference": "https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/prionace-glauca/",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }

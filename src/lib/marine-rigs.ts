@@ -22,7 +22,8 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'grey-reef-shark' | 'blacktip-reef-shark' | 'whitetip-reef-shark' | 'sand-tiger-shark'
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
-  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong';
+  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
+  | 'blue-shark';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -397,6 +398,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: .46, wavelength: 1.3, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .004, envelope: 3.1,
     lobes: { upper: .07, lower: .05, upperAngle: .85, lowerAngle: .85, lag: .8 },
     dorsal: .025, pectoral: { flap: .03, pitch: .03, turn: .7, climb: .35 }, roll: .028, bend: .75,
+  },
+  // Long and supple: the slimmest requiem shark swims with a slow, sinuous wave that starts well forward and runs down its slender
+  // body to the long upper lobe, the head swinging a little with it, the long pectorals held out still.
+  'blue-shark': {
+    kind: 'shark', joints: [.27, .44, .57, .665, .75], dorsalParent: 'Spine1', dorsalAt: .42,
+    frequency: .5, wavelength: 1.05, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .006, envelope: 2.3,
+    lobes: { upper: .1, lower: .05, upperAngle: .7, lowerAngle: .9, lag: .9 },
+    dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .7, climb: .35 }, roll: .02, bend: .85,
   },
   // Agile and a little serpentine: the wave starts earlier in the body than the great white's and swells
   // toward the long upper lobe, while the wide head (the cephalofoil) stays almost still.

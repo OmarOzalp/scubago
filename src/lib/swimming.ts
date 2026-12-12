@@ -15,7 +15,8 @@ export type SpeciesMarineModel = 'whale-shark' | 'tiger-shark' | 'great-white-sh
   | 'grey-reef-shark' | 'blacktip-reef-shark' | 'whitetip-reef-shark' | 'hawksbill-turtle' | 'napoleon-wrasse' | 'bumphead-parrotfish'
   | 'sand-tiger-shark' | 'loggerhead-turtle' | 'goliath-grouper' | 'lionfish' | 'batfish'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
-  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong';
+  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
+  | 'blue-shark';
 export type MarineModel = 'shark' | 'manta' | 'reef-fish' | SpeciesMarineModel;
 const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
   'day-octopus', 'giant-cuttlefish', 'giant-moray',
@@ -27,7 +28,8 @@ const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-
   'grey-reef-shark', 'blacktip-reef-shark', 'whitetip-reef-shark', 'hawksbill-turtle', 'napoleon-wrasse', 'bumphead-parrotfish',
   'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish',
   'bull-shark', 'bull-ray', 'cownose-ray',
-  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong'] satisfies SpeciesMarineModel[];
+  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong',
+  'blue-shark'] satisfies SpeciesMarineModel[];
 /**
  * Species drawn with a close relative's model: the nearest body plan in the set, like a family
  * representative (so not offered as their own 3D model), and far closer than the generic one.
@@ -55,11 +57,10 @@ const RELATIVES: Readonly<Record<string, SpeciesMarineModel>> = {
   'bat-ray': 'spotted-eagle-ray',
   'bowmouth-guitarfish': 'southern-stingray',
   angelshark: 'southern-stingray',
-  // Sharks by body shape: the small slim bottom sharks like a whitetip reef shark, the silvertip like a grey reef shark, the blue shark with long wings like an oceanic whitetip.
+  // Sharks by body shape: the small slim bottom sharks like a whitetip reef shark, the silvertip like a grey reef shark (the blue shark has its own model).
   'epaulette-shark': 'whitetip-reef-shark',
   'brownbanded-bamboo-shark': 'whitetip-reef-shark',
   'silvertip-shark': 'grey-reef-shark',
-  'blue-shark': 'oceanic-whitetip',
   // Mammals: the pilot whale is drawn as a dark, blunt-headed orca, the minke as a small humpback, the common dolphin as a bottlenose.
   'short-finned-pilot-whale': 'orca',
   'common-minke-whale': 'humpback-whale',
@@ -97,7 +98,7 @@ export type CastRole = 'generic' | 'hero' | 'character';
  */
 export const BIG_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>([
   'shark', 'manta', 'whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'sailfish',
-  'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'oceanic-manta', 'orca', 'galapagos-shark', 'thresher-shark',
+  'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'oceanic-manta', 'orca', 'galapagos-shark', 'thresher-shark', 'blue-shark',
   'sawfish', 'lemon-shark', 'sand-tiger-shark', 'bull-shark', 'nurse-shark', 'zebra-shark',
 ]);
 /** The four sea turtles with models of their own (the olive ridley borrows the loggerhead's): heroes, whatever their size. */
@@ -136,7 +137,7 @@ export const BODY_SHAPES: Readonly<Record<MarineModel, BodyShape>> = {
   'napoleon-wrasse': 'fish', 'bumphead-parrotfish': 'fish',
   'sand-tiger-shark': 'shark', 'loggerhead-turtle': 'turtle', 'goliath-grouper': 'fish', lionfish: 'fish', batfish: 'fish',
   'bull-shark': 'shark', 'bull-ray': 'ray', 'cownose-ray': 'ray',
-  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark',
+  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark', 'blue-shark': 'shark',
 };
 
 /**

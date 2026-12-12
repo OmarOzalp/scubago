@@ -802,3 +802,22 @@ views of the swimming pose) and `island-carpet-sharks.png`.
 References: [Florida Museum: nurse shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/ginglymostoma-cirratum/),
 [Florida Museum: zebra shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/stegostoma-tigrinum/),
 [FishBase: tasselled wobbegong](https://www.fishbase.se/summary/Eucrossorhinus-dasypogon.html).
+
+## Batch v11: open-ocean icons
+
+Big, well-known animals that until now borrowed a relative's model (`RELATIVES` in `src/lib/swimming.ts`), each now its own
+design file in `scripts/art/species/` on the lofting kits the others use. Each was built against high-resolution photos from
+Wikimedia Commons, several angles of each (side, top, three-quarter, below), and read against them in two ways: a studio page
+that renders the built GLB straight from fixed cameras (side, top, three-quarter and below, orthographic, so a profile can be
+laid beside a photo taken from the side), and the app's own close-up (`/inspect?model=`), with the app's lighting and the
+swimming rig. References only, nothing traced or copied.
+
+| Species | Model | Motion | Triangles | GLB bytes |
+| --- | --- | --- | ---: | ---: |
+| Blue shark | The slimmest requiem shark: a long, slender body, deepest over the pectorals, behind a long, narrow, conical snout with big round eyes set well back from its tip; very long, narrow, scythe-shaped pectorals swept back along a curving line; a modest first dorsal set well back (behind the pectorals' free tips, nearer the pelvics); small second dorsal and anal fins facing each other far back; a long, narrow upper tail lobe rising at a low angle almost on the line of the back, notched near its tip, over a short, pointed lower lobe. Deep indigo above, brilliant blue on the flanks, a crisp white belly low down | A slow, sinuous wave that starts well forward and runs down the slender body (1.05 body lengths) to the long upper lobe, the head swinging a little with it, the pectorals held out still; cruises in long, meandering sweeps high in the water with now and then a short burst. 0.5 beats/s | 3,924 | 94,736 |
+
+Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
+lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
+along the flank; laid beside a straight side photo, the tail became a long, low blade with a small lower lobe, the snout
+longer with the eye farther back, the dorsal smaller and farther back, the pelvic, second dorsal and anal fins moved back,
+and the white kept to the underside. From above (against a top-down photo) the pectorals sweep back more than the whitetip's.

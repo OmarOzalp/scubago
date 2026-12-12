@@ -17,7 +17,7 @@ export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
   sawfish: '#8e8871', 'goliath-grouper': '#746e56', 'napoleon-wrasse': '#6e8e74', 'blacktip-reef-shark': '#897e69',
   'southern-stingray': '#766a54', 'giant-moray': '#7b6d54', lionfish: '#c4a49a', 'zebra-shark': '#705c3e',
   'green-turtle': '#7b6d48', 'sand-tiger-shark': '#977f62', sailfish: '#5a7a93', 'california-sea-lion': '#845e47',
-  'cownose-ray': '#89704a', 'thresher-shark': '#303e71', 'tasselled-wobbegong': '#b29e72', 'giant-cuttlefish': '#b7976f',
+  'cownose-ray': '#89704a', 'thresher-shark': '#303e71', 'blue-shark': '#47639d', 'tasselled-wobbegong': '#b29e72', 'giant-cuttlefish': '#b7976f',
   'day-octopus': '#935f4a', 'loggerhead-turtle': '#9b6443', 'lemon-shark': '#bda761', 'leafy-seadragon': '#b9a152',
   'hawksbill-turtle': '#b38c47', clownfish: '#e38562', 'golden-jellyfish': '#de8f2a', garibaldi: '#f47e1c',
 };

@@ -244,6 +244,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: 1.05, halfWidth: .55, personalSpace: .3, avoidance: .75, islandClearance: 1.15, roam: [.4, 1.15], roamPeriod: 50, patrol: .3,
     depth: .06, bob: .035, bobPeriod: 20, weave: .16, weavePeriod: 17,
   },
+  // A slender, graceful wanderer of the open ocean: it cruises slowly in long, meandering sweeps high in the water, far out,
+  // its long pectorals held out like wings, now and then putting on a little burst of speed.
+  'blue-shark': {
+    cruise: .36, swing: .1, swingPeriod: 24, surge: .12, turnRate: .4, turnEase: .48, bank: .5, bankMax: .18, bankEase: 1.2, lazyRoll: .04, tilt: 0,
+    halfLength: 1.05, halfWidth: .5, personalSpace: .3, avoidance: .75, islandClearance: 1.15, roam: [.4, 1.15], roamPeriod: 46, patrol: .3,
+    depth: .08, bob: .035, bobPeriod: 20, weave: .2, weavePeriod: 15,
+  },
   // An ocean wanderer: powerful, steady strokes of its long front flippers carry it in long, gently
   // curving lines well offshore, deeper than the green turtle and much less inclined to turn.
   'leatherback-turtle': {
@@ -524,7 +531,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

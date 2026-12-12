@@ -72,6 +72,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'golden-jellyfish': { threat: 0, gap: .1 },
   // The oceanic whitetip shadows tuna schools in the open ocean: the fish watch it closely and keep well clear.
   'oceanic-whitetip': { threat: .55, gap: .38, startle: .4 },
+  'blue-shark': { threat: .5, gap: .36, startle: .4 },
   // The whales and the oceanic manta are no danger to tuna, only very large: the school flows wide around them.
   'humpback-whale': { threat: 0, gap: .45 },
   'sperm-whale': { threat: 0, gap: .45 },
