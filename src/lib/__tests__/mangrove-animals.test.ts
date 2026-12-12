@@ -17,8 +17,8 @@ test('the Mangroves & Seagrass has an island of its own; its new animals have th
     expect(islandOf(id)).toBe('mangroves');
   }
   for (const id of NEW) expect(marineModelFor({ id, category: 'fish' })).toBe(id);
-  // The manatee swims as its fellow sea cow.
-  expect(marineModelFor({ id: 'west-indian-manatee', category: 'mammal' })).toBe('dugong');
+  // The manatee has a model of its own, no longer its fellow sea cow's.
+  expect(marineModelFor({ id: 'west-indian-manatee', category: 'mammal' })).toBe('west-indian-manatee');
 });
 
 test('the seagrass grows in meadows on the shelf around the island, every blade under the surface, the same every time', () => {

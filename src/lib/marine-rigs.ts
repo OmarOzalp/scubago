@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -650,6 +650,13 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'cetacean', joints: [.24, .42, .58, .72, .84], frequency: .42, wavelength: 1.3,
     tailAmplitude: .075, rootAmplitude: .002, headAmplitude: .004, envelope: 2.6,
     fluke: .16, flukeLag: 1.1, flukeFlex: .08, pectoral: { flap: .07, turn: .5, climb: .3 }, heave: .004, bend: .75,
+  },
+  // The manatee's slow, lazy stroke: unhurried up-and-down beats of the great round paddle, the heavy body hardly heaving,
+  // the long flippers steering, sculling and touching down on the bottom.
+  'west-indian-manatee': {
+    kind: 'cetacean', joints: [.24, .42, .58, .7, .8], frequency: .34, wavelength: 1.3,
+    tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .004, envelope: 2.4,
+    fluke: .12, flukeLag: 1.05, flukeFlex: .05, pectoral: { flap: .08, turn: .55, climb: .3 }, heave: .004, bend: .7,
   },
   // A ray built like a shark: slow, sinuous sweeps of the big tail, the long saw held steady out in
   // front (swung only in turns), the broad pectorals trimming it close over the bottom.

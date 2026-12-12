@@ -10,7 +10,7 @@ export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
   'sperm-whale': '#515152', 'humpback-whale': '#8e9090', 'common-minke-whale': '#4b4f52', 'short-finned-pilot-whale': '#222528', 'oceanic-manta': '#6c6f6e', 'spotted-eagle-ray': '#c0c2bf',
   'leatherback-turtle': '#adb0ad', 'marine-iguana': '#686763', orca: '#222427', 'reef-manta': '#4f5454', 'harbor-seal': '#5f6365',
   'bull-shark': '#81827c', 'whale-shark': '#c2cbc8', 'tiger-shark': '#61645b', 'oceanic-whitetip': '#94938a',
-  'giant-trevally': '#6a7474', 'scalloped-hammerhead': '#6e6c61', 'great-white-shark': '#6c767d', dugong: '#7a6e68',
+  'giant-trevally': '#6a7474', 'scalloped-hammerhead': '#6e6c61', 'great-white-shark': '#6c767d', dugong: '#7a6e68', 'west-indian-manatee': '#76746d',
   'king-angelfish': '#ada59b', 'great-barracuda': '#606c72', 'whitetip-reef-shark': '#857e73', 'bumphead-parrotfish': '#778875',
   'galapagos-shark': '#746f61', 'grey-reef-shark': '#7e8891', 'mola-mola': '#748087', 'bottlenose-dolphin': '#59646d',
   tarpon: '#607074', 'sea-otter': '#7e7366', 'bull-ray': '#8a8770', batfish: '#a39f88', 'nurse-shark': '#665c4b',

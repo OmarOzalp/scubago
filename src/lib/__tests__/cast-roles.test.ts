@@ -51,7 +51,7 @@ test('the role table: every model has exactly one role, generic first, then hero
     'napoleon-wrasse': 'character', 'bumphead-parrotfish': 'hero',
     'sand-tiger-shark': 'hero', 'loggerhead-turtle': 'hero', 'goliath-grouper': 'character', lionfish: 'character', batfish: 'character',
     'bull-shark': 'hero', 'bull-ray': 'character', 'cownose-ray': 'hero',
-    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero',
+    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character',
   };
   expect(Object.keys(table).sort()).toEqual([...MARINE_MODELS].sort());
   for (const model of MARINE_MODELS) {

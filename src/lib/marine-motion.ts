@@ -373,6 +373,15 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     breathe: { every: 42, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .55, sounds: true,
     pause: { every: 20, hold: 8, slow: .12, burst: 1.2, dash: 1 },
   },
+  // Slower still than the dugong, a gentle giant of the warm shallows: it drifts along, stops to graze or rest for long
+  // spells near the bottom, and rises now and then to put just its nostrils out for a breath.
+  'west-indian-manatee': {
+    cruise: .16, swing: .15, swingPeriod: 20, surge: 0, turnRate: .3, turnEase: .4, bank: .3, bankMax: .12, bankEase: 1, lazyRoll: .05, tilt: 0,
+    halfLength: .78, halfWidth: .36, personalSpace: .25, avoidance: .9, islandClearance: .75, roam: [0, .5], roamPeriod: 55, patrol: 0,
+    depth: -.08, bob: .03, bobPeriod: 18, weave: .2, weavePeriod: 16,
+    breathe: { every: 46, rise: 3.6, hold: 2.4, clearance: .1 }, pitch: .5, sounds: true,
+    pause: { every: 18, hold: 11, slow: .1, burst: 1.1, dash: 1 },
+  },
   // Slow and stately, low over the bottom: long sinuous sweeps of the tail, the saw held out in front;
   // now and then it settles and lies still a while.
   sawfish: {
@@ -547,7 +556,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

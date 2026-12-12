@@ -910,5 +910,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "west-indian-manatee": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 120812,
+    "triangles": 4862,
+    "source": "Original procedural geometry and rig",
+    "bones": 11,
+    "clip": "Swim",
+    "loopSeconds": 2.941,
+    "scientificName": "Trichechus manatus",
+    "reference": "https://www.fisheries.noaa.gov/species/west-indian-manatee",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }

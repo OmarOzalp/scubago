@@ -41,7 +41,7 @@ export const PROP_LOOK: AnimalLook = [0, 0, 1, 0];
  */
 const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
   'bottlenose-dolphin': [.5, 36], orca: [.55, 40], 'short-finned-pilot-whale': [.55, 40], 'humpback-whale': [.38, 28], 'common-minke-whale': [.42, 30], 'sperm-whale': [.38, 28],
-  'california-sea-lion': [.45, 32], 'harbor-seal': [.45, 32], dugong: [.3, 24], 'sea-otter': [.08, 10],
+  'california-sea-lion': [.45, 32], 'harbor-seal': [.45, 32], dugong: [.3, 24], 'west-indian-manatee': [.28, 22], 'sea-otter': [.08, 10],
   'giant-trevally': [.55, 30], tarpon: [.6, 32], 'great-barracuda': [.5, 30], sailfish: [.45, 30],
   'green-turtle': [.3, 26], 'hawksbill-turtle': [.32, 26], 'loggerhead-turtle': [.3, 26], 'leatherback-turtle': [.35, 22],
   'golden-jellyfish': [.4, 30], 'marine-iguana': [.2, 20],
