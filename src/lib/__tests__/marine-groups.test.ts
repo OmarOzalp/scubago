@@ -12,7 +12,7 @@ test('species that swim together come in small groups, within a budget of extra 
   const seeds = Array.from({ length: 40 }, (_, i) => i / 40);
   const sizes = (id: string, model: MarineModel) => new Set(seeds.map((seed) => groupSizes([species(id, model)], 99, seed)[0]));
   expect(sizes('bottlenose-dolphin', 'bottlenose-dolphin')).toEqual(new Set([2, 3]));
-  expect(sizes('spinner-dolphin', 'bottlenose-dolphin')).toEqual(new Set([2, 3]));
+  expect(sizes('spinner-dolphin', 'spinner-dolphin')).toEqual(new Set([2, 3]));
   // Scalloped hammerheads school, two or three at the pinnacle; the great hammerhead is solitary.
   expect(sizes('scalloped-hammerhead', 'scalloped-hammerhead')).toEqual(new Set([2, 3]));
   expect(sizes('great-hammerhead', 'scalloped-hammerhead')).toEqual(new Set([1]));

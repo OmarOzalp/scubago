@@ -83,6 +83,10 @@ export const GROUP_STYLES: Partial<Record<MarineModel, GroupStyle>> = {
   'golden-jellyfish': {
     places: [[.5, .25], [-.42, .45], [.18, .85], [-.6, 1.0], [.55, 1.2]], wander: .2, wanderPeriod: 11, swapEvery: 0, swapTime: 6, dip: .08, depthSpread: .1, stagger: 0, skip: 0,
   },
+  // A resting pod of spinners: close, in step and abreast, now and then one slipping under another.
+  'spinner-dolphin': {
+    places: [[.4, .3], [-.38, .5]], wander: .12, wanderPeriod: 11, swapEvery: 34, swapTime: 4, dip: .22, depthSpread: .06, stagger: 1.4, skip: .3,
+  },
   // A racing pod of common dolphins: tight, fast and abreast, now and then one slipping under another.
   'common-dolphin': {
     places: [[.45, .35], [-.42, .55]], wander: .14, wanderPeriod: 9, swapEvery: 30, swapTime: 3.5, dip: .25, depthSpread: .07, stagger: 1.2, skip: .25,
@@ -144,7 +148,7 @@ export const GROUP_BUDGET = { full: 4, lite: 3 };
  * then a jellyfish swarm (alone, a jellyfish is hardly one), then hammerheads, eagle rays and shoals.
  */
 const PRIORITY: Partial<Record<MarineModel, number>> = {
-  'bottlenose-dolphin': 0, 'common-dolphin': 0, 'california-sea-lion': 1, orca: 1, 'short-finned-pilot-whale': 1, 'sea-otter': 2, 'golden-jellyfish': 2, 'scalloped-hammerhead': 3, 'spotted-eagle-ray': 4, 'cownose-ray': 4, 'giant-trevally': 4, 'lemon-shark': 3, tarpon: 4, 'great-barracuda': 5, 'reef-fish': 6, 'bumphead-parrotfish': 4, 'grey-reef-shark': 5, batfish: 4,
+  'bottlenose-dolphin': 0, 'common-dolphin': 0, 'spinner-dolphin': 0, 'california-sea-lion': 1, orca: 1, 'short-finned-pilot-whale': 1, 'sea-otter': 2, 'golden-jellyfish': 2, 'scalloped-hammerhead': 3, 'spotted-eagle-ray': 4, 'cownose-ray': 4, 'giant-trevally': 4, 'lemon-shark': 3, tarpon: 4, 'great-barracuda': 5, 'reef-fish': 6, 'bumphead-parrotfish': 4, 'grey-reef-shark': 5, batfish: 4,
 };
 
 const hash = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 100003; return h; };

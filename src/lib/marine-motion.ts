@@ -195,6 +195,14 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: .14, bob: .1, bobPeriod: 9, weave: .2, weavePeriod: 8,
     breathe: { every: 20, rise: 3, hold: 1.4, clearance: .2 }, pitch: 1.4, breach: DOLPHIN_BREACH, sounds: true,
   },
+  // A pod resting by day in a sheltered bay: they swim slowly together, close and in step, rolling over now and then
+  // (the spin they are named for, made underwater), and leap clear as they wake.
+  'spinner-dolphin': {
+    cruise: .42, swing: .14, swingPeriod: 13, surge: .25, turnRate: .62, turnEase: .9, bank: .75, bankMax: .3, bankEase: 1.6, lazyRoll: .06, tilt: 0,
+    halfLength: .74, halfWidth: .22, personalSpace: .2, avoidance: 1, islandClearance: .85, roam: [.1, .9], roamPeriod: 28, patrol: 0,
+    depth: .15, bob: .09, bobPeriod: 10, weave: .2, weavePeriod: 9,
+    breathe: { every: 22, rise: 3, hold: 1.5, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH, barrel: { every: 22, time: 1.2 }, sounds: true,
+  },
   // A lurker: hangs almost motionless in mid-water for long spells (only its fins scull), then shoots
   // off in a short, fast dash before settling into an easy cruise. Alone, slender and silver.
   'great-barracuda': {
@@ -570,7 +578,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from
