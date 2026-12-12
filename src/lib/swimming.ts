@@ -16,7 +16,7 @@ export type SpeciesMarineModel = 'whale-shark' | 'tiger-shark' | 'great-white-sh
   | 'sand-tiger-shark' | 'loggerhead-turtle' | 'goliath-grouper' | 'lionfish' | 'batfish'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin';
 export type MarineModel = 'shark' | 'manta' | 'reef-fish' | SpeciesMarineModel;
 const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
   'day-octopus', 'giant-cuttlefish', 'giant-moray',
@@ -29,7 +29,7 @@ const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-
   'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish',
   'bull-shark', 'bull-ray', 'cownose-ray',
   'nurse-shark', 'zebra-shark', 'tasselled-wobbegong',
-  'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee'] satisfies SpeciesMarineModel[];
+  'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin'] satisfies SpeciesMarineModel[];
 /**
  * Species drawn with a close relative's model: the nearest body plan in the set, like a family
  * representative (so not offered as their own 3D model), and far closer than the generic one.
@@ -60,8 +60,6 @@ const RELATIVES: Readonly<Record<string, SpeciesMarineModel>> = {
   'epaulette-shark': 'whitetip-reef-shark',
   'brownbanded-bamboo-shark': 'whitetip-reef-shark',
   'silvertip-shark': 'grey-reef-shark',
-  // Mammals: the common dolphin is drawn as a bottlenose (the minke whale and the pilot whale have their own models).
-  'common-dolphin': 'bottlenose-dolphin',
 };
 const SPECIES_MODEL_SET: ReadonlySet<string> = new Set(SPECIES_MODELS);
 export function speciesMarineModel(id: string): SpeciesMarineModel | null {
@@ -134,7 +132,7 @@ export const BODY_SHAPES: Readonly<Record<MarineModel, BodyShape>> = {
   'napoleon-wrasse': 'fish', 'bumphead-parrotfish': 'fish',
   'sand-tiger-shark': 'shark', 'loggerhead-turtle': 'turtle', 'goliath-grouper': 'fish', lionfish: 'fish', batfish: 'fish',
   'bull-shark': 'shark', 'bull-ray': 'ray', 'cownose-ray': 'ray',
-  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark', 'blue-shark': 'shark', 'common-minke-whale': 'mammal', 'short-finned-pilot-whale': 'mammal', 'west-indian-manatee': 'mammal',
+  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark', 'blue-shark': 'shark', 'common-minke-whale': 'mammal', 'short-finned-pilot-whale': 'mammal', 'west-indian-manatee': 'mammal', 'common-dolphin': 'mammal',
 };
 
 /**

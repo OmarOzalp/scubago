@@ -926,5 +926,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "common-dolphin": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 86764,
+    "triangles": 3694,
+    "source": "Original procedural geometry and rig",
+    "bones": 11,
+    "clip": "Swim",
+    "loopSeconds": 1.111,
+    "scientificName": "Delphinus delphis",
+    "reference": "https://www.fisheries.noaa.gov/species/short-beaked-common-dolphin",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }

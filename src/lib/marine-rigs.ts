@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -540,6 +540,13 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: .78, wavelength: 1.25,
     tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .004, envelope: 2.9,
     fluke: .24, flukeLag: 1.2, flukeFlex: .16, pectoral: { flap: .04, turn: .5, climb: .3 }, heave: .004, rock: .032, bend: .85,
+  },
+  // The bottlenose's stroke, quicker in the slimmer body: fast, strong beats of the flukes, the long beak held level,
+  // the slim flippers trimming its sharp turns.
+  'common-dolphin': {
+    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: .9, wavelength: 1.25,
+    tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .003, envelope: 2.9,
+    fluke: .25, flukeLag: 1.2, flukeFlex: .16, pectoral: { flap: .035, turn: .55, climb: .3 }, heave: .004, rock: .03, bend: .9,
   },
   // The dolphin's stroke, slowed to a whale's: long, unhurried beats of the broad flukes, the huge
   // body barely heaving; the long flippers trim and bank it through turns like wings.

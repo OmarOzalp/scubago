@@ -181,6 +181,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: .16, bob: .1, bobPeriod: 11, weave: .2, weavePeriod: 9,
     breathe: { every: 26, rise: 3.2, hold: 1.8, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH, sounds: true,
   },
+  // Fast and restless, racing in a tight pod: quick, short breaths at the surface, sharp turns and leaps, never still.
+  'common-dolphin': {
+    cruise: .55, swing: .16, swingPeriod: 12, surge: .35, turnRate: .7, turnEase: 1, bank: .8, bankMax: .32, bankEase: 1.8, lazyRoll: .08, tilt: 0,
+    halfLength: .78, halfWidth: .24, personalSpace: .22, avoidance: 1, islandClearance: .85, roam: [.15, .95], roamPeriod: 26, patrol: 0,
+    depth: .14, bob: .1, bobPeriod: 9, weave: .2, weavePeriod: 8,
+    breathe: { every: 20, rise: 3, hold: 1.4, clearance: .2 }, pitch: 1.4, breach: DOLPHIN_BREACH, sounds: true,
+  },
   // A lurker: hangs almost motionless in mid-water for long spells (only its fins scull), then shoots
   // off in a short, fast dash before settling into an easy cruise. Alone, slender and silver.
   'great-barracuda': {
@@ -556,7 +563,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

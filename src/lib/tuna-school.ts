@@ -63,6 +63,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'green-turtle': { threat: 0, gap: .15 },
   // Not a threat to the school: the fish make room and flow around it.
   'bottlenose-dolphin': { threat: 0, gap: .28 },
+  'common-dolphin': { threat: .55, gap: .3, startle: .45 },
   'reef-fish': { threat: 0, gap: .08 },
   // Fish-eaters the school keeps an eye on and gives room to, without being hunted.
   sailfish: { threat: .45, gap: .35 },
