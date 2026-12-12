@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -487,6 +487,13 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: .48, wavelength: 1.3,
     tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .003, envelope: 3,
     fluke: .23, flukeLag: 1.2, flukeFlex: .16, pectoral: { flap: .035, turn: .5, climb: .3 }, heave: .004, rock: .032, bend: .8,
+  },
+  // A big, blunt-headed oceanic dolphin: steady, strong beats of the small flukes from the deep, keeled tail stock, the round head
+  // level, the long sickle flippers trimming the turns.
+  'short-finned-pilot-whale': {
+    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: .55, wavelength: 1.3,
+    tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .002, envelope: 3,
+    fluke: .28, flukeLag: 1.15, flukeFlex: .18, pectoral: { flap: .04, turn: .5, climb: .3 }, heave: .004, rock: .012, bend: .7,
   },
   // Rows with its bell: a quick squeeze and a slower relaxation, the frilly oral arms swinging behind
   // each pulse; it drifts bell-first, tilted into its path, turning slowly about its axis.

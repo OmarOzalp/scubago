@@ -315,6 +315,14 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.06, bob: .06, bobPeriod: 16,
     breathe: { every: 30, rise: 3.2, hold: 2.2, clearance: .2 }, pitch: .8, sounds: true,
   },
+  // A family pod far offshore: they travel steadily side by side, come up together and lie at the surface a while (logging),
+  // their round heads and hooked fins showing, then dive deep for squid.
+  'short-finned-pilot-whale': {
+    cruise: .36, swing: .08, swingPeriod: 30, surge: .05, turnRate: .32, turnEase: .42, bank: .5, bankMax: .18, bankEase: .9, lazyRoll: .06, tilt: 0,
+    halfLength: 1.05, halfWidth: .5, personalSpace: .25, avoidance: .5, islandClearance: 1.2, roam: [.4, 1.1], roamPeriod: 70, patrol: 0,
+    depth: -.06, bob: .05, bobPeriod: 22,
+    breathe: { every: 26, rise: 3.2, hold: 2.8, clearance: .2 }, pitch: .7, sounds: true,
+  },
   // The Volcanic Pinnacle's animals (they live at its island; docs/volcanic-pinnacle.md).
   // Swims at the surface close to the shore, head held high, sweeping its tail; dives briefly, comes
   // back up and lingers there, and now and then hangs still, drifting with the swell.
@@ -539,7 +547,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

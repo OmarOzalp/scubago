@@ -894,5 +894,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "short-finned-pilot-whale": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 84444,
+    "triangles": 3594,
+    "source": "Original procedural geometry and rig",
+    "bones": 11,
+    "clip": "Swim",
+    "loopSeconds": 1.818,
+    "scientificName": "Globicephala macrorhynchus",
+    "reference": "https://www.fisheries.noaa.gov/species/short-finned-pilot-whale",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
