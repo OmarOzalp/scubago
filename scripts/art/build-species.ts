@@ -87,6 +87,7 @@ import { buildAngelshark } from './species/angelshark';
 import { buildQueenAngelfish } from './species/queen-angelfish';
 import { buildEmperorAngelfish } from './species/emperor-angelfish';
 import { buildMoorishIdol } from './species/moorish-idol';
+import { buildFrenchAngelfish } from './species/french-angelfish';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -160,6 +161,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'queen-angelfish': { build: buildQueenAngelfish, scientificName: "Holacanthus ciliaris", reference: "https://www.fishbase.se/summary/Holacanthus-ciliaris.html" },
   'emperor-angelfish': { build: buildEmperorAngelfish, scientificName: "Pomacanthus imperator", reference: "https://www.fishbase.se/summary/Pomacanthus-imperator.html" },
   'moorish-idol': { build: buildMoorishIdol, scientificName: "Zanclus cornutus", reference: "https://www.fishbase.se/summary/Zanclus-cornutus.html" },
+  'french-angelfish': { build: buildFrenchAngelfish, scientificName: "Pomacanthus paru", reference: "https://www.fishbase.se/summary/Pomacanthus-paru.html" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },
