@@ -271,9 +271,9 @@ Every island found so far lies in one ocean, at its own place (`ISLAND_PLACES` i
 `src/lib/archipelago.ts`), in a chain running north to south: the Kelp Forest 23 units north of
 Home's Coral Reef, the Volcanic Pinnacle 11.5 north of it, between them, the Mangroves &
 Seagrass 12 to the south and the Shipwreck 24 to the south, each a little to one side of the last. They are far enough apart that each
-island's swimming area (at the last level) has water of its own, and they stand together on one
-shallow bank, with sandbars and small cays between them and the deep blue off its edges
-([The bank between the islands](archipelago.md#the-bank-between-the-islands)). A chain suits a phone
+island's swimming area (at the last level) has water of its own, with nothing in it but the island,
+its reef and its islets, and small cays and rocks stand on shoals out on the chain's flanks
+([The cays between the islands](archipelago.md#the-cays-between-the-islands)). A chain suits a phone
 held upright: all the way out it shows every island larger than a cluster would. Each island's animals swim around it as on Home (each island runs its own
 simulation, in its own frame), and the water around each is its own: tropical turquoise
 around the reef, cold green around the kelp, clear cobalt around the volcano, warm teal
@@ -476,9 +476,10 @@ Each island's animals swim as on Home, with three things of the explorer's own
   third on (the level's own would come within a unit from the third and share 0.43 units of
   water at the last, as the explorer did before). A taller frame (the last level's height at
   every level, first built) shared 0.43 units at every level and took the biggest bodies over
-  the bank's shallow saddle between two islands, where they clipped it. Every cay and rock of the
-  bank lies outside every frame (`explorer-frame.test.ts`). The clear view the animals keep to
-  is the frame's own oval (no haze to squeeze it:
+  the shallow saddle the bank then ran between two islands, where they clipped it. Every cay and
+  rock of the bank lies outside every frame (`explorer-frame.test.ts`), and since the bank lost
+  its platform and saddles, nothing of it lies in any island's water at all (below). The clear
+  view the animals keep to is the frame's own oval (no haze to squeeze it:
   [The clear view](marine-navigation.md#the-clear-view)).
 - **Centred on the island** (`focus` 0), as its camera is, rather than where the card's camera
   shows the swimming.
@@ -492,33 +493,36 @@ Each island's animals swim as on Home, with three things of the explorer's own
 
 How much of their visible time the animals spend along the frame's straight top and bottom
 edges, and in its outer tenth (a copy of the review's `camera/edge.ts`, 240 s, the Coral Reef
-among the archipelago's other islands, their bank under the water), six big bodies and eight
+among the archipelago's other islands, measured with the bank's old platform and saddles under
+the water), six big bodies and eight
 reef animals: at level 1, 37% and 64%, 29% and 56% (40%/67% and 32%/57% for the explorer as it
 was at `0423ec4`); at level 5, 51% and 73%, 36% and 55% (41%/64%, 17%/36%); at level 6, 47% and
 83%, 42% and 74% (33%/75%, 27%/58%). At 30 steps a second, 35%/61% and 30%/56% at level 1,
 45%/72% and 36%/55% at level 5. From level 3 the frame is lower than the level's (5.04 against
 5.49 at level 5), and the share near it grows with that; the level's own frame passed as the
 explorer's (40%/70% and 23%/41% at level 5, 45%/81% and 33%/60% at 6) keeps nearer the old
-figures, but clips the bank's saddle 20 times as often (below). The plan's 10% and 25% are not
-met by any frame: the steering decides it (`marine-motion.ts`), and the deep water the big
-bodies keep to lies near the frame's sides and corners, cut off up and down the chain by the
-bank.
+figures, but clipped the bank's old saddle 20 times as often (below). The plan's 10% and 25% are
+not met by any frame: the steering decides it (`marine-motion.ts`), and the deep water the big
+bodies kept to lay near the frame's sides and corners, cut off up and down the chain by the
+bank's old saddles (not measured again since they went).
 
 **Clearance among the islands** (`SWIM_SCENE=explorer npm run verify:swim`): each island
 among the other four, over their bank and open sea's floor, with the explorer's frame, focus
 and a phone's opening view; the other islands' land and the bank's cays and rocks count as
-land. It does not come out quite clean: bodies held at the frame's sides reach the bank's
-rocks past its corners (a mola mola or a humpback round the Mangroves and the volcano), and two
-bodies placed at the start of a level-6 sweep begin past the frame, over the saddle. The full
-sweep (120 s of every model, about 1.1 million samples) finds 2 samples clipped (both in the
-first second) and 90 on land at 60 steps a second, 4 and 88 at 30, 4 and 96 at 20. The bank's
-shallow saddle runs up and down the chain from each island's platform (0.2 to 1.3 units deep
-from 5 units out): the taller frame first built held the biggest bodies over it, 92 clipped and
-139 on land at 60 (84/140 at 30, 81/156 at 20); the explorer as it was at `0423ec4`, 46 and 137;
-the level's own frame passed as the explorer's, about 40 clipped (from level 4 on the reef,
-where the held water reaches 5.9 units and more). The rest is the steering's to fix (the bank's
-rocks are not in what it steers round, and a body held at its frame's bound rides over shallow
-water, `HOLD_GIVE`); see Known limitations.
+land. The bank used to run a shallow platform round each island and a saddle up and down the
+chain between them (0.2 to 1.3 units deep from 5 units out), inside every island's water: its
+animals swam into it as into a wall, stranded on it for a fifth to a third of their time (a
+whale shark 21%, a bull shark 31%), and the full sweep found clipped and on-land samples at
+every rate (2 and 90 at 60 steps a second over 120 s of every model; the taller frame first
+built, 92 and 139). Now the bank is only its cays and their rocks, each on a shoal of its own
+out on the flanks between two islands, wholly outside every island's water as far as its
+animals are ever held at the last level (`banks.ts`, `banks.test.ts`): each island's animals
+roam water that holds nothing but their island, its reef and its islets. Over 90 s at levels
+1, 3 and 6, every island comes out with nothing clipped and nothing on land at 60, 30 and 20
+steps a second; the only bodies grazing the bottom are a nurse shark on the wreck at 60, and a
+mola mola rolled on its side at the frame's edges at 30 and 20 (within half its margin). The
+only stranded readings left are on the Coral Reef, in its own lagoon and over its crest; see
+Known limitations.
 
 ### Under the demo banner
 
@@ -805,11 +809,13 @@ water a wide screen draws stays within 16-bit indices, and
   afresh from the open sea (its lane is still its own: `syncLineup`).
 - An animal met while swimming off is followed but not kept: it swims away, and the follow ends
   once it has gone.
-- Among the archipelago's islands a body held at the frame's side can pass through one of
-  the bank's rocks past the frame's corners (`SWIM_SCENE=explorer npm run verify:swim`). The
-  steering's to fix (`marine-motion.ts`): the rocks are not in what it steers round, and a body
+- The bank's cays and rocks are kept out of every island's water rather than steered round
+  (`banks.ts`): the rocks are not in what the steering avoids (`marine-motion.ts`), and a body
   held at its frame's bound rides over water too shallow for it (`HOLD_GIVE`, meant for an
   islet's shelf at the card's edge), which is why the frame stops growing up and down at 5.04.
+  A bank shoal placed nearer an island would need both.
+- On the Coral Reef some bodies still spend part of their time over water too shallow for them,
+  in the reef's own lagoon and over its crest (`SWIM_SCENE=explorer npm run verify:swim`).
 - The animals still spend more of their time along the frame's top and bottom than the
   plan's 10% (29–51% among the islands, more from level 5, where the frame is lower than the
   level's): see [Its animals](#its-animals).

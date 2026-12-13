@@ -89,7 +89,7 @@ export const isIsland = (id: string): id is IslandId => Object.hasOwn(ISLANDS, i
  * cluster): the Kelp Forest farthest north, in colder water; then the Volcanic Pinnacle, in the clear
  * blue of the currents; Home's reef; the Mangroves & Seagrass to the south, in warm, shallow
  * green; and the Shipwreck at the chain's southern end, in gin-clear water over white sand, each a
- * little to one side of the last. Between them lies the bank they stand on (banks.ts).
+ * little to one side of the last. Cays and rocks stand out on the chain's flanks, clear of every island's water (banks.ts).
  * The explorer shows them all together (src/app/explore.tsx); Home's card one at a time.
  * (Each is a little farther from the next than their swimming areas are deep at the last level, `WORLD` in steering.ts, so
  * the farther out the view, the farther apart.)

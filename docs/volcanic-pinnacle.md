@@ -64,7 +64,7 @@ drop along its walls, and scatter for an open-water animal swimming through (doc
 bends round a stone (the streamlines of flow past a circle), dashes of foam drifting downstream
 along them. They ride the waves (the same `oceanWave` as the water, flat in lite quality), run on
 the island's water clock and fade toward the view's hazy edges. In the one ocean, the water blends from
-the reef's turquoise to this cobalt across the bank between them (`docs/ocean.md`).
+the reef's turquoise to this cobalt across the sea between them (`docs/ocean.md`).
 
 ## Its animals
 

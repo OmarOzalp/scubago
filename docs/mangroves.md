@@ -67,7 +67,7 @@ The Mangroves & Seagrass palette (`OCEAN.palettes.mangrove` in `src/lib/ocean.ts
 green: bright turquoise-green shallows over pale sand, deepening to teal, the seabed's patches the
 dark green of seagrass. It is a little clearer than the reef's (`clarity`), so the meadows show
 through. The card behind the scene is a pale sea-green to match (`WATER.mangrove`). In the one
-ocean, the water blends from the reef's turquoise to this teal across the bank between them
+ocean, the water blends from the reef's turquoise to this teal across the sea between them
 (`docs/ocean.md`).
 
 ## Its animals

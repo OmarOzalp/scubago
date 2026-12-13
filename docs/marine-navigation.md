@@ -306,7 +306,7 @@ steering keeps them to places with room for them, is in `src/lib/seabed.ts` (the
 seabed are drawn from (`ocean-mesh.ts` asks it) and for the animals above it, so what they swim over is
 what is drawn. `createSeabed(level, shape, world)` bakes it for one island's animals once per island and
 level: a grid every .1 unit with the beach, shelf, the Coral Reef's lagoon and crest (`seabedProfile`), the
-bank between the islands in the explorer (`world`: all the islands and which this is), and the things standing
+cays' shoals out on the chain's flanks in the explorer (`world`: all the islands and which this is; none reaches its water), and the things standing
 on it, as domes (the Coral Reef's coral heads, showpiece corals, reef rock, dens and anemones; the Shipwreck's
 steamer). `floor()` is everything; `ground()` is the bare seabed, which the reef's own animals (octopus, cuttlefish,
 moray, clownfish) live in and against. Looking a height up is a bilinear read of the grid, never a profile.

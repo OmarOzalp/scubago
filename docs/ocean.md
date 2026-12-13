@@ -235,12 +235,12 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   crest and each bommie's rubble, painted on the seabed in a mottle of coral colours) and where
   the swell breaks on the crest (`oceanSurf`: sets of white water rolling along it, never quite
   clearing; the lite map bakes a still line of it). All of it is in `docs/coral-reef.md`.
-- **The bank.** With several islands, they stand on one shallow bank (`archipelagoBank` in
-  `src/lib/banks.ts`; `docs/archipelago.md#the-bank-between-the-islands`): wherever its depth
-  (`bankDepth`) is shallower than an island's own seabed there, the map takes it, so the open
-  sea between neighbours is clear turquoise over pale sand, with sandbars almost at the surface
-  and small cays breaking it, and the deep blue only off the bank's edges. The field keeps the
-  bank (`field.bank`) for the scene to draw its cays and rocks.
+- **The cays.** With several islands, small cays and rocks stand out on the flanks of the chain, each
+  on a turquoise shoal of its own (`archipelagoBank` in `src/lib/banks.ts`;
+  `docs/archipelago.md#the-cays-between-the-islands`): wherever a shoal's depth (`bankDepth`) is
+  shallower than an island's own seabed there, the map takes it. None reaches into any island's
+  animals' water, where the seabed is the island's own. The field keeps them (`field.bank`) for the
+  scene to draw the cays and rocks.
 - **Whose water.** Two more maps beside it (the region maps, four channels each) hold each
   texel's share of up to eight waters (`OCEAN_REGIONS`, one channel each, in the order of
   `field.habitats`): an island's own palette around it, giving way to the next across the sea
@@ -254,7 +254,7 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   Forest's cold green and a manta into the reef's turquoise.
 - **Seabed and water.** Around one island alone, as before. With several, each island's
   radial terrain stops halfway to its neighbour (less its own size) and a coarse grid of deep
-  floor lies under the sea between them (finer over the bank, whose sand shows through the clear
+  floor lies under the sea between them (finer over the cays' shoals, whose sand shows through the clear
   water); the surface lattice covers the box `reach` units past every island (farther across on a
   wide screen: `waterReach` in explorer-view.ts). With the two islands in the explorer, the water
   is about 14,900 vertices and the seabed 9,200; with all five, about 22,300 and 16,000, and on the
@@ -262,7 +262,7 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
 - **From high above.** `uOceanCalm` (0 to 1, set by the explorer's camera as it pulls back over
   several islands) sees the sea as from high above: the facets soften, the sun's glints gather
   into broad wind patches drifting across the water (`oceanWind`) instead of repeating along every
-  wave, and small whitecaps fleck the deep water off the bank (`oceanWhitecap`). The lite tier
+  wave, and small whitecaps fleck the deep water (`oceanWhitecap`). The lite tier
   gathers its glints the same way. At 0 (the card, and close up) the water is exactly as before.
 
 With one island the maps, meshes and pixels are exactly as they were.

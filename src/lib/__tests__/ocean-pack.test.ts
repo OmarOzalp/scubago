@@ -32,9 +32,10 @@ const open = (files: Map<string, Uint8Array>, name: string) => {
 
 test('the files of two sets give back the ocean the computation gives, with the region maps shipped or worked out', () => {
   const { sources, files } = packFiles(LEVEL, [RV, RM]);
-  // (the two sets share Home's island, whose heights the tables settle on once: the other set's differing vertices are the pack's own)
+  // (the two sets share Home's island, whose heights the tables settle on once: a set's differing vertices would be its pack's own, but the
+  // bank keeps out of every island's water (banks.ts), so an island's heights are the same in every set and neither pack has any)
   const over = sources.map((source) => open(files, oceanPackName(LEVEL, source.islands, PACK_REACH)!).pack.header.blocks.reduce((sum, b) => sum + b.over, 0));
-  expect(Math.max(...over)).toBeGreaterThan(0);
+  expect(Math.max(...over)).toBe(0);
   for (const [ids, name] of [[RV, 'vr-1'], [RM, 'rm-1']] as const) {
     const islands = ids.map(place), { pack, tables } = open(files, name);
     expect(oceanPackName(LEVEL, islands, PACK_REACH)).toBe(name);
