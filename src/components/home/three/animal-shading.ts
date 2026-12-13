@@ -71,7 +71,7 @@ const COLOURFUL_WATER = .7;
 const BRIGHT = (saturation: number, contrast = 1, brightness = 1): AnimalGrade => [saturation, contrast, brightness, COLOURFUL_WATER];
 const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
   shark: GREY, 'grey-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'lemon-shark': GREY, 'sand-tiger-shark': GREY, 'thresher-shark': GREY,
-  'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE, 'blue-shark': SLATE, 'basking-shark': SLATE, 'great-hammerhead': SLATE, 'silvertip-shark': GREY, 'silky-shark': SLATE, 'queen-angelfish': BRIGHT(1.25),
+  'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE, 'blue-shark': SLATE, 'basking-shark': SLATE, 'great-hammerhead': SLATE, 'silvertip-shark': GREY, 'silky-shark': SLATE, 'queen-angelfish': BRIGHT(1.25), 'emperor-angelfish': BRIGHT(1.25),
   'scalloped-hammerhead': SLATE, 'tiger-shark': SLATE, 'nurse-shark': SLATE, sawfish: SLATE,
   'whale-shark': WHALE_SHARK, 'humpback-whale': GREY, 'common-minke-whale': GREY, orca: GREY, 'short-finned-pilot-whale': GREY, 'sperm-whale': DARK,
   manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,

@@ -85,6 +85,7 @@ import { buildBatRay } from './species/bat-ray';
 import { buildSilkyShark } from './species/silky-shark';
 import { buildAngelshark } from './species/angelshark';
 import { buildQueenAngelfish } from './species/queen-angelfish';
+import { buildEmperorAngelfish } from './species/emperor-angelfish';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -156,6 +157,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'silky-shark': { build: buildSilkyShark, scientificName: "Carcharhinus falciformis", reference: "https://www.fishbase.se/summary/Carcharhinus-falciformis.html" },
   'angelshark': { build: buildAngelshark, scientificName: "Squatina squatina", reference: "https://www.fishbase.se/summary/Squatina-squatina.html" },
   'queen-angelfish': { build: buildQueenAngelfish, scientificName: "Holacanthus ciliaris", reference: "https://www.fishbase.se/summary/Holacanthus-ciliaris.html" },
+  'emperor-angelfish': { build: buildEmperorAngelfish, scientificName: "Pomacanthus imperator", reference: "https://www.fishbase.se/summary/Pomacanthus-imperator.html" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },

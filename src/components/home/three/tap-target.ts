@@ -17,7 +17,7 @@ export const MARINE_SIZE = {
   'grey-reef-shark': 1.95, 'blacktip-reef-shark': 1.65, 'whitetip-reef-shark': 1.8, 'hawksbill-turtle': 1.15, 'napoleon-wrasse': 1.45, 'bumphead-parrotfish': 1.15,
   'sand-tiger-shark': 2.5, 'loggerhead-turtle': 1.35, 'goliath-grouper': 1.75, lionfish: .5, batfish: .62,
   'bull-shark': 2.3, 'bull-ray': 1.2, 'cownose-ray': 1.05,
-  'nurse-shark': 2.3, 'zebra-shark': 2.3, 'tasselled-wobbegong': 1.7, 'blue-shark': 2.3, 'common-minke-whale': 2.8, 'short-finned-pilot-whale': 2.4, 'west-indian-manatee': 1.8, 'common-dolphin': 1.5, 'basking-shark': 2.6, 'spinner-dolphin': 1.4, 'great-hammerhead': 2.4, 'shortfin-mako': 2.4, 'silvertip-shark': 2.3, 'olive-ridley-turtle': 1.2, 'weedy-seadragon': .6, 'giant-sea-bass': 1.75, 'bat-ray': 1.3, 'silky-shark': 2.3, 'angelshark': 1.7, 'queen-angelfish': .5,
+  'nurse-shark': 2.3, 'zebra-shark': 2.3, 'tasselled-wobbegong': 1.7, 'blue-shark': 2.3, 'common-minke-whale': 2.8, 'short-finned-pilot-whale': 2.4, 'west-indian-manatee': 1.8, 'common-dolphin': 1.5, 'basking-shark': 2.6, 'spinner-dolphin': 1.4, 'great-hammerhead': 2.4, 'shortfin-mako': 2.4, 'silvertip-shark': 2.3, 'olive-ridley-turtle': 1.2, 'weedy-seadragon': .6, 'giant-sea-bass': 1.75, 'bat-ray': 1.3, 'silky-shark': 2.3, 'angelshark': 1.7, 'queen-angelfish': .5, 'emperor-angelfish': .5,
   ...REEF_SIZE,
 } as const;
 
