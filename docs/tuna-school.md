@@ -93,6 +93,13 @@ come close to the frame), the school slims into a stream along the middle and le
   safety net that starts turning it away early and never lets it into the beach. Fish may come
   closer to shore than the whale shark (their center 0.5 from the dry sand, `fishClearance`) and
   pass islets a little closer still.
+- **The wall.** The school's water lets its inner fish come right up to where the bottom is too
+  shallow for them (`SCHOOL_SLACK`), which is where the shelf's wall rises at their depth. So each
+  fish also turns off that water from 0.6 units away, harder the nearer (`KEEP_OFF_WALL`), and is
+  pushed back only at 0.2 (`KEEP_OUT_EDGE`). Round the sandy reef island the fish were within 0.4
+  units of the wall 10–20% of the time and pressed against it now and then; now it is 1–4%, and
+  about one sample in ten thousand within 0.2 (`tuna-school.test.ts`). Moving the whole school
+  out instead (a larger `fishClearance`, or less `SCHOOL_SLACK`) narrowed its band and split it.
 - **Frame.** It stays inside the frame, which grows with the level along with the large animals'
   (the school reads the shared ocean area live, so a level change widens its room gradually too).
 - **Stragglers.** A fish cut off from the school, by an islet or a crowd of animals, hurries back:
@@ -157,7 +164,10 @@ exit → normal.
 (`encounterRadius`, plus the school's spread) after having been away. "Away" means beyond
 4.8 units (`releaseRadius`) or deep on a dive. The shark must be in sight and not about to dive,
 and it must not be resting after a charge. Nothing can start or re-roll an encounter until the
-shark has left.
+shark has left, or until a pass (not a charge) has gone on for 30 s with the shark still alongside
+the school (`encounterLongest`): going round the island together, it then decides again, a new
+encounter with a new roll. No special move (its breach or its bursts, see `docs/marine-navigation.md`) starts while it
+hunts, and no encounter starts while it is making one.
 
 **The 20%.** When an encounter begins, it is decided once whether it will become a charge:
 `attackRoll(lane, seed, encounter) < attackProbability` (0.2). The roll is deterministic for the

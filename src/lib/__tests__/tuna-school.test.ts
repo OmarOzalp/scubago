@@ -4,7 +4,10 @@ import { createShoreField, shoreDistance, shorePolygons } from '../island-outlin
 import { createMarineMotion, MOVEMENT, WORLD, type MarineMotion } from '../marine-motion';
 import { apparentShift, worldFor, type World } from '../steering';
 import type { MarineModel } from '../swimming';
-import { attackRoll, createTunaSchool, GREAT_WHITE_HUNT, TUNA_SCHOOL, type TunaSchool } from '../tuna-school';
+import { attackRoll, createTunaSchool, GREAT_WHITE_HUNT, TUNA_HULL, TUNA_SCHOOL, type TunaSchool } from '../tuna-school';
+import { archipelago, drawnSeabed } from '../../test-support/swim-clearance';
+
+const TAU = Math.PI * 2;
 
 const frameEdge = (x: number, z: number, world: World = WORLD) => ((x / world.x) ** 6 + (z / world.z) ** 6) ** (1 / 6);
 const probability = GREAT_WHITE_HUNT.attackProbability;
@@ -75,6 +78,32 @@ test('the school holds together, in view, off the island and islets, and below t
       expect(top).toBeLessThan(-.45);
       expect(whole / samples).toBeGreaterThan(.95);
     }
+  }
+});
+
+test('the school keeps off the island\'s underwater wall, at home and in the explorer, as the island grows', () => {
+  // How far (units, sideways) a fish is from where the bottom as drawn rises to its belly: the reef's island (the sandy shores'), whose
+  // shelf the school roams closest to, at a small, a middling and a grown island, alone (Home) and among the others (the explorer).
+  const RINGS = [.1, .2, .3, .4], AROUND = 16;
+  for (const explorer of [false, true]) for (const level of [1, 3, 6]) {
+    const world = explorer ? archipelago('reef') : undefined, drawn = drawnSeabed(level, 'reef', world);
+    const gap = (x: number, z: number, belly: number) => {
+      for (const r of RINGS) for (let k = 0; k < AROUND; k++) if (drawn(x + r * Math.cos(TAU * k / AROUND), z + r * Math.sin(TAU * k / AROUND)) > belly) return r;
+      return Infinity;
+    };
+    const motion = createMarineMotion([{ model: 'great-white-shark', lane: 0 }, { model: 'bottlenose-dolphin', lane: 1 }], level, { shape: 'reef', seed: 0, school: true, world });
+    let samples = 0, near = 0, against = 0;
+    for (let frame = 1; frame <= 300 * 60; frame++) {
+      motion.step(1 / 60, true);
+      if (frame < 600 || frame % 30) continue;
+      const { pose, size } = motion.school!;
+      for (let i = 0; i < size; i++) {
+        const g = gap(pose.x[i], pose.z[i], pose.y[i] - TUNA_HULL.keel);
+        samples++; if (g <= .4) near++; if (g <= .2) against++;
+      }
+    }
+    // (it was within .4 of it 10 to 20% of the time, and within .2, its nose at the slope, one sample in 200)
+    expect([explorer, level, near / samples < .08, against / samples < .0005]).toEqual([explorer, level, true, true]);
   }
 });
 

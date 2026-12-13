@@ -34,7 +34,7 @@ export const steerOf = (model: MarineModel, index = 0): Movement | undefined => 
  * reused frame to frame) when given.
  */
 export function swimDrive(
-  pose: Pick<MarinePose, 'pace' | 'turn' | 'speed' | 'climb'> & Partial<Pick<MarinePose, 'air' | 'rest' | 'jet' | 'ground' | 'sail' | 'thrust' | 'intent'>> & { moment?: Moment } | undefined,
+  pose: Pick<MarinePose, 'pace' | 'turn' | 'speed' | 'climb'> & Partial<Pick<MarinePose, 'air' | 'rest' | 'jet' | 'ground' | 'sail' | 'thrust' | 'intent' | 'arch' | 'pec' | 'lobtail' | 'whip' | 'feed'>> & { moment?: Moment } | undefined,
   size: number, sink = 0, steer?: Pick<Movement, 'turnEase' | 'turnRate'>, out: SwimDrive = { effort: 1, turn: 0, curvature: 0, climb: 0 },
 ): SwimDrive {
   const turn = pose?.turn ?? 0, speed = Math.max(pose?.speed ?? .3, .05), intent = pose?.intent;
@@ -54,7 +54,10 @@ export function swimDrive(
   out.thrust = pose?.thrust; out.intent = steer ? intent : undefined; out.speed = speed / size;
   // (a glance aside is the close-up's alone: AnimatedMarine)
   out.look = undefined;
-  out.feed = feeding(pose?.moment);
+  // A special move's rig inputs (marine-motion.ts): a whale's arch and slaps, a thresher's tail-whip, a manta feeding as it somersaults.
+  out.arch = pose?.arch; out.pec = pose?.pec; out.lobtail = pose?.lobtail; out.whip = pose?.whip;
+  const fed = feeding(pose?.moment);
+  out.feed = pose?.feed ? Math.max(fed, pose.feed) : fed;
   return out;
 }
 

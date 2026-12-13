@@ -141,7 +141,8 @@ passes `bankMax`; the whole change in a step, the spring's and the hold at `bank
 also where the room to the bottom shrinks and the bank comes back within it. Leaps, a floater's roll onto its back and a sailfish's
 display roll as before. Two intended changes came with it: a passing pair parts in depth a little sooner (the squeeze reads from
 half a unit wider apart), and whether a barrel roll has room is judged with the body level, whatever its bank then, since the roll
-turns it through every angle. On the Coral Reef at level 3 the grey reef shark leans 6–7° half the time (3° before), the great white
+turns it through every angle. On the Coral Reef at level 3 the grey reef shark leans 6–7° half the time (3° before; about 5.5° once the great white
+cruised faster, as the carousel spaces them differently), the great white
 about 7° (3°) and the whale shark about 4° (1°), at 60, 30 and 20 steps a second.
 
 ## The card's framing
@@ -777,6 +778,61 @@ is `DOLPHIN_BREACH` in `src/lib/breach.ts`.
 
 To see leaps without waiting, set `EXPO_PUBLIC_DOLPHIN_LEAPS=1` (restart Metro with
 `--clear`): every breath with room for one becomes a leap (the cooldown still holds).
+
+## Special moves
+
+Now and then a big animal does something special. Each species' leader makes its first move
+soon after it is in the scene (`SCHEDULE.first`, 20–45 s, then waiting for its moment: a
+breach for a breath), so a scene shows one within about a minute of opening (16 of 20 test
+scenes within 60 s, all within 90 s; until it has, a move that finds no room tries again in
+8–16 s, `SCHEDULE.retryFirst`). After that each is due one every 1.5–3 minutes
+(`SCHEDULE.every`, 90–180 s). Only one animal in a scene makes one at a time, at least 30 s
+after the last started (`SCHEDULE.gap`). The leader's whole group waits while it is under way.
+
+| Move | Who | When | What it does |
+| --- | --- | --- | --- |
+| Breach | humpback (a third of its moves) | as a breath begins | rises steeply, two-thirds clear of the water, rolls onto its side and crashes down |
+| Breach | orca (a quarter of its moves) | as a breath begins | a smaller, quicker side breach |
+| Tail slap (lobtailing) | humpback | at the top of a breath | head down, it raises its flukes and slaps them down three times |
+| Pectoral slap | humpback | at the top of a breath | rolls onto its side and slaps a long flipper on the water three times |
+| Flukes up | humpback, sperm whale | the breath before a sound-out | arches and lifts its flukes clear as it goes down |
+| Spy-hop | orca | at the top of a breath | rises vertically, head out of the water, holds and looks round, sinks back |
+| Porpoising | bottlenose, common and spinner dolphins | from where the pod swims | the pod speeds up in low, quick leaps, 3 to 6 each, each straight into the next |
+| Breach | great white | from depth | rockets up nearly vertically, clears the water and falls back on its side |
+| Tail whip | thresher shark | at depth | stops, then cracks its long upper tail lobe over its head |
+| Somersault | reef and oceanic mantas | at depth | slows nearly to a stop, lobes unfurled to feed, and loops backward three times |
+| Leap | reef and oceanic mantas, Munk's devil ray | from depth | leaps clear and comes down flat on its belly |
+
+- **Files.** `src/lib/special-moves.ts` holds the in-place acts (each a pose over time:
+  lift, pitch, roll, speed and the rig's arch, flipper, lobtail, whip and feeding), who does
+  what (`SPECIAL_MOVES`), how often (`SCHEDULE`, `WEIGHT`) and which move comes next (seeded,
+  like the rest of the motion). The leaps' settings are in `src/lib/breach.ts`
+  (`HUMPBACK_BREACH`, `ORCA_BREACH`, `GREAT_WHITE_BREACH`, `MANTA_LEAP`, `PORPOISE`), run by
+  the same leap stages as the dolphins' breaths. `marine-motion.ts` picks the move, waits for
+  its moment and room, and runs it; `marine-rigs.ts` bends the body for it.
+- **Room.** Like a leap, a move needs room for all of it: off the island by its clearance,
+  inside its frame and the clear middle of the view, deep enough water, no other animal in
+  the way and no dive while it lasts (`MOVE_ROOM`, and each act's own `room`). If there is
+  none in a few seconds (a surface move and a whale's breach wait up to two breaths), it gives
+  up and tries again later. A move never forces its way. A pod's own members are judged where
+  they are, keeping station round it. A leap's whole run-up keeps over the bottom (a great
+  white's deep dip needs deep water); where a plunge or a body tipping up out of the water
+  meets the bottom anyway, it rounds off along it rather than turning a corner. A leap whose
+  plunge would meet a steep bottom (a shelf's wall or a cleft, rising or falling more than 1.5
+  units a unit where the plunge comes down to it: `plungeSmooth`) is not made there: it would
+  ride down the wall and snap up at its foot. A manta's
+  somersault may show a wingtip or its head above the water at the top of a loop, as a
+  feeding manta's does.
+- **What wins.** A dive, an arrival or a departure, and the great white's hunt: no move
+  starts while any of these is under way or due. The stall watchdog leaves a move alone,
+  however little it travels.
+- **Splashes.** A larger body throws a bigger splash: a whale's landing about twice a
+  dolphin's (`splashSize`, the ring and the spray both scaled).
+
+To see the moves without waiting, set `EXPO_PUBLIC_SPECIAL_MOVES` to a list of move ids
+(`humpback-breach,tail-slap`) or `all` (restart Metro with `--clear`): those moves come
+twenty times as often, still one at a time and only with room for them. Pair it with
+`EXPO_PUBLIC_ISLAND_SHOWCASE=1` to bring every species.
 
 ## A growing ocean
 

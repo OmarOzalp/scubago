@@ -166,8 +166,10 @@ export const GREAT_WHITE_HUNT = {
   encounterRadius: 3,
   /** ...which ends once the shark is this far away again, so the next approach is a new encounter. */
   releaseRadius: 4.8,
+  /** A pass (not a charge) that has gone on this long with the shark still alongside the school ends too (s): loitering by it, it decides again. */
+  encounterLongest: 30,
   /** The charge: top speed (× cruise), turn rate (× usual), and its longest duration (s). */
-  chargeSpeed: 2.1, chargeTurn: 1.3, chargeDuration: 7,
+  chargeSpeed: 2.1, chargeTurn: 1.4, chargeDuration: 7,
   /** Seconds after a charge before another encounter can become one. */
   cooldown: 50,
 };
@@ -220,6 +222,8 @@ export const SCHOOL_DEPTH = 1.1;
 export const SCHOOL_SLACK = .3;
 /** How fast (units/s) a fish is put back out of water too shallow for it (about a few times its pace), and how far in from the edge of such water it is kept (about its length: its nose or tail then is not over the slope). */
 const KEEP_OUT_PUSH = 1.5, KEEP_OUT_EDGE = .2;
+/** How far from the water too shallow for it (units) a fish starts turning off it, so it never swims pressed against the wall it rises to there. */
+const KEEP_OFF_WALL = .6;
 export const SCHOOL_WATER: Hull = { ...TUNA_HULL, keel: SCHOOL_DEPTH - TUNA_MARGIN, crest: 0 };
 /** How far out the school's lead starts at most (its ocean's edge: 1), and how far beyond the fishes' clearance from the shore. */
 const START_EDGE = .96, START_CLEAR = .6;
@@ -862,6 +866,17 @@ export function createTunaSchool(initialField: ShoreField, options: {
         const inward = dx * shoreNX[i] + dz * shoreNZ[i], firm = smoothstep(0, .3, margin);
         if (inward < 0) { dx -= inward * shoreNX[i] * firm; dz -= inward * shoreNZ[i] * firm; }
         dx += shoreNX[i] * margin * 5; dz += shoreNZ[i] * margin * 5;
+      }
+      // Shallows: the school's field lets its inner fish come up to the water too shallow for them (SCHOOL_SLACK), where its wall rises at
+      // their depth; each fish turns off it from KEEP_OFF_WALL away, harder the nearer, so none swims pressed against the wall.
+      if (keepOut) {
+        const wall = KEEP_OFF_WALL - keepOut(x[i], z[i]);
+        if (wall > 0) {
+          keepOut.sample(x[i], z[i], away);
+          const inward = -(dx * away.nx + dz * away.nz), firm = smoothstep(0, .3, wall);
+          if (inward > 0) { dx += inward * away.nx * firm; dz += inward * away.nz * firm; }
+          dx += away.nx * wall * 5; dz += away.nz * wall * 5;
+        }
       }
       // Frame: back into view. Depth: within the school's band, well below the surface.
       const w = ocean.world, ez = z[i] + apparentShift(y[i] - LEVEL), fu = x[i] * x[i] / (w.x * w.x), fv = ez * ez / (w.z * w.z);

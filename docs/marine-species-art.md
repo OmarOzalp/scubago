@@ -199,7 +199,10 @@ seamless.
   stops wanting to turn, 2% of the bend is left (33% before). On a course change as the motion
   makes one (1.2 rad), the tail follows the head by .37 s at 60 and 30 fps, and .35 s at 20 fps.
   A sea lion's or a seal's head leads by its turn and twice its intent, softly limited to 1.2
-  rad/s of lead (`tanh`, never a corner).
+  rad/s of lead (`tanh`, never a corner). However hard the turn, no head bends more than about
+  5° against the bone behind it (`HEAD_KINK`, a soft limit on the lead, the curve and the stroke
+  together): the turn reads as the whole body's curve, never a kink at the neck (it was up to
+  20-46° in a tight turn). A hammerhead's scan and a resting animal's look about stay on top.
 - **Glides stay alive.** A gliding turtle looks about (`look`, `lookRate`), nods a little, trims
   its rear flippers (`trim`) and feathers its front ones (±.04), all on its slow look clock. That
   clock wraps once a look, so each of these turns a whole number of times a look; anything
@@ -276,7 +279,7 @@ Tuning parameters:
   `tipLag`, `analLag`, `clavus` and `rudder` for the sunfish; `flap`, `sweep`,
   `feather`, `elbow`, `bout`, `glide`, `paddle`, `look`, `lookRate` and `trim` for the
   turtle. How every rig answers the pace, a kick, a coast and a turn it is setting up:
-  `MAX_BEAT`, `KICK`, `KICK_MOST`, `COAST_HOLD`, `HEAD_LEAD`, `FIN_LEAD`, `CURVE_EASE`, `LEAD`,
+  `MAX_BEAT`, `KICK`, `KICK_MOST`, `COAST_HOLD`, `HEAD_LEAD`, `HEAD_KINK`, `FIN_LEAD`, `CURVE_EASE`, `LEAD`,
   `TAIL_SPRING` and `GLIDE_TAIL` in `marine-rigs.ts`, and `BEND_LEAD` and `steerOf` in
   `swim-rig-driver.ts` (see "Swimming with intent"). Anything that makes a body reach farther
   must still pass `npm run verify:marine` against the hulls as they are.

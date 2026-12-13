@@ -407,27 +407,31 @@ test('turns start at the head: the bend runs down the body to the tail, which fl
   const pairs = phases.map((phase) => [createSwimRig('tiger-shark', phase), createSwimRig('tiger-shark', phase)]);
   const head = (rig: ReturnType<typeof createSwimRig>) => rig.rotation[rig.bones.indexOf('Head') * 3 + 1];
   const tail = (rig: ReturnType<typeof createSwimRig>) => SPINE.reduce((sum, bone) => sum - rig.rotation[rig.bones.indexOf(bone) * 3 + 1], 0);
-  const heads: number[] = [], tails: number[] = [];
+  const front = (rig: ReturnType<typeof createSwimRig>) => -rig.rotation[rig.bones.indexOf('Spine1') * 3 + 1];
+  const heads: number[] = [], tails: number[] = [], fronts: number[] = [];
   // It sets itself to turn left (intent) a moment before the curve comes; the curve eases in over .3 s, holds, and eases out as it
   // straightens (as swimDrive bends it ahead of the path); against a twin swimming straight, averaged over four stroke phases.
   for (let k = 1; k <= 6 * 60; k++) {
     const t = k * DT, curve = t < .5 ? 0 : t < .8 ? (t - .5) / .3 : t < 3 ? 1 : t < 3.3 ? 1 - (t - 3) / .3 : 0;
     const drive = { effort: 1, turn: .3 * curve, curvature: curve, climb: 0, intent: t > .3 && t < 2.8 ? .6 : 0, speed: .17 };
-    let h = 0, b = 0;
+    let h = 0, b = 0, f = 0;
     for (const [turning, straight] of pairs) {
       turning.step(DT, drive);
       straight.step(DT, { ...CRUISE, speed: .17 });
       h += (head(turning) - head(straight)) / 4;
       b += (tail(turning) - tail(straight)) / 4;
+      f += (front(turning) - front(straight)) / 4;
     }
     heads.push(h);
     tails.push(b);
+    fronts.push(f);
   }
   const when = (values: number[], share: number) => (values.findIndex((v) => v >= share * Math.max(...values.slice(0, 180))) + 1) * DT;
-  // The head leads the tail into the turn by at least .15 s, and the tail is at 63% of its bend within .5 s of the head.
-  const head63 = when(heads, .63), tail63 = when(tails, .63);
+  // The head leads the tail into the turn by at least .15 s, and the tail is at 63% of its bend within .5 s of the front of the body (the
+  // head's own turn is only its small lead: HEAD_KINK).
+  const head63 = when(heads, .63), tail63 = when(tails, .63), front63 = when(fronts, .63);
   expect(tail63 - head63).toBeGreaterThanOrEqual(.15);
-  expect(tail63 - head63).toBeLessThanOrEqual(.5);
+  expect(tail63 - front63).toBeLessThanOrEqual(.5);
   // As the turn ends the tail flicks past straight once (more than 3% of its bend, and never back again) and settles: 1.1 s after the
   // curve is gone, no more than 10% of the bend is left.
   const plateau = Math.max(...tails.slice(0, 180)), after = tails.slice(Math.round(3.3 / DT));
@@ -493,6 +497,32 @@ test('a bend grows evenly as a turn tightens, frame by frame, at 60 and at 30 fr
       }
     }
   }
+});
+
+test('however hard it turns, no swimmer\'s head bends more than about 5° against the body behind it: the turn is the whole body\'s curve', () => {
+  const DT = 1 / 60, MOST = 5 * Math.PI / 180;
+  // (the bone behind the head: none for a turtle's or cuttlefish's, whose head sits on the body itself)
+  const behind = (rig: ReturnType<typeof createSwimRig>) => ['Spine1', 'Body1'].map((bone) => rig.bones.indexOf(bone)).find((i) => i >= 0);
+  const kink = (rig: ReturnType<typeof createSwimRig>) => {
+    const b = behind(rig);
+    return rig.rotation[rig.bones.indexOf('Head') * 3 + 1] - (b === undefined ? 0 : rig.rotation[b * 3 + 1]);
+  };
+  const bent: string[] = [];
+  for (const model of ALL) {
+    if (!rigBones(model).includes('Head')) continue;
+    // Through a hard turn each way, set up ahead (intent) and slow (a tight curve), then a glance aside, its head bends no more than 5°
+    // beyond the most it does swimming straight (its stroke, a hammerhead's scan, a resting look about: those stay).
+    const turning = createSwimRig(model), straight = createSwimRig(model);
+    let worst = 0, usual = 0;
+    for (let k = 1; k <= 8 * 60; k++) {
+      const t = k * DT, side = t < 3 ? 1 : -1, glance = t > 6.5 ? .8 : 0;
+      turning.step(DT, { effort: .6, turn: t < 6.5 ? 1.2 * side : 0, curvature: t < 6.5 ? 1.5 * side : 0, climb: 0, intent: .8 * side, look: glance, speed: .1 });
+      straight.step(DT, { ...CRUISE, effort: .6, speed: .1 });
+      worst = Math.max(worst, Math.abs(kink(turning))); usual = Math.max(usual, Math.abs(kink(straight)));
+    }
+    if (worst > usual + MOST * 1.05) bent.push(`${model} ${(worst * 180 / Math.PI).toFixed(1)}° (straight ${(usual * 180 / Math.PI).toFixed(1)}°)`);
+  }
+  expect(bent).toEqual([]);
 });
 
 test("a group's leader bends ahead into the turn it sets itself; its followers, turning with it, bend with their own paths", () => {
@@ -641,4 +671,46 @@ test('the close-up showreel: turns either way with their bend, a burst and a coa
     expect(Math.abs(beats[i].yaw)).toBeLessThanOrEqual(SHOWREEL_YAW);
   }
   expect(showreel(SHOWREEL_SECONDS - 1e-9).yaw).toBeCloseTo(0, 6);
+});
+
+/** A rig's rotations keyed by bone. */
+const posed = (rig: ReturnType<typeof createSwimRig>) => Object.fromEntries(rig.bones.map((bone, b) => [bone, [rig.rotation[b * 3], rig.rotation[b * 3 + 1], rig.rotation[b * 3 + 2]]]));
+/** Steps a fresh rig at cruise with `extra` inputs for `seconds`, at 60 fps. */
+const held = (model: SwimRigModel, extra: Partial<SwimDrive>, seconds: number, rig = createSwimRig(model)) => {
+  for (let i = 0; i < seconds * 60; i++) rig.step(1 / 60, { ...CRUISE, ...extra });
+  return rig;
+};
+
+test('with none of the move inputs set, every rig poses exactly as before', () => {
+  const NONE = { arch: 0, pec: 0, lobtail: 0, whip: 0 };
+  for (const model of ALL) {
+    expect(cycle(model, { ...CRUISE, ...NONE }, 16)).toEqual(cycle(model, CRUISE, 16));
+    expect(Array.from(held(model, NONE, 2).rotation)).toEqual(Array.from(held(model, {}, 2).rotation));
+  }
+});
+
+test('a whale arches its flukes up, raises a flipper and slaps its flukes', () => {
+  const cruise = posed(held('humpback-whale', {}, 2));
+  expect(segmentPitch(posed(held('humpback-whale', { arch: 1 }, 2)))[4]).toBeGreaterThan(.8);
+  const left = posed(held('humpback-whale', { pec: 1 }, 2)), right = posed(held('humpback-whale', { pec: -1 }, 2));
+  expect(Math.abs(left.PectoralL[2])).toBeGreaterThan(1.2);
+  expect(Math.abs(left.PectoralR[2] - cruise.PectoralR[2])).toBeLessThan(.05);
+  expect(Math.abs(right.PectoralR[2])).toBeGreaterThan(1.2);
+  expect(Math.abs(right.PectoralL[2] - cruise.PectoralL[2])).toBeLessThan(.05);
+  const stock = (pose: Record<string, number[]>) => pose.TailBase[0] + pose.Tail[0];
+  const rig = held('humpback-whale', { lobtail: -1 }, 2), down = stock(posed(rig));
+  expect(stock(posed(held('humpback-whale', { lobtail: 1 }, 2, rig))) - down).toBeGreaterThan(1.2);
+});
+
+test('a thresher whips its tail over its back', () => {
+  const pose = posed(held('thresher-shark', { whip: 1 }, 1.5));
+  expect(pose.TailBase[0] + pose.Tail[0] + pose.TailUpper[0]).toBeGreaterThan(1.8);
+});
+
+test('move inputs ease in', () => {
+  for (const [model, input] of [['humpback-whale', 'arch'], ['humpback-whale', 'pec'], ['humpback-whale', 'lobtail'], ['thresher-shark', 'whip']] as const) {
+    const rig = held(model, {}, 1), before = Array.from(rig.rotation);
+    rig.step(1 / 60, { ...CRUISE, [input]: 1 });
+    Array.from(rig.rotation).forEach((value, i) => expect(Math.abs(value - before[i])).toBeLessThan(.25));
+  }
 });

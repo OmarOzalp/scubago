@@ -133,7 +133,8 @@ export function MarineSplashes({ motion, lite = false }: { motion: MarineMotion;
         for (let i = 0; i < pool; i++) {
           const splash = motion.splashes[i], age = (now - splash.time) / SPLASH.life;
           if (!(age >= 0 && age < 1)) continue;
-          const y = surfaceAt(splash.x, splash.z, time) + .004, size = SPLASH.radius * (.65 + .35 * splash.strength);
+          // (a larger body's splash spreads wider and throws its spray higher: its size)
+          const y = surfaceAt(splash.x, splash.z, time) + .004, size = SPLASH.radius * (.65 + .35 * splash.strength) * splash.size;
           matrix.makeScale(size, 1, size).setPosition(splash.x, y, splash.z);
           rings.setMatrixAt(ring, matrix);
           state.setXY(ring, age, splash.strength);
@@ -142,8 +143,8 @@ export function MarineSplashes({ motion, lite = false }: { motion: MarineMotion;
           // Droplets fly up and out on their own arcs and shrink away; none are drawn once back in the water.
           const t = age * SPLASH.life;
           for (let k = 0; k < SPLASH.droplets; k++) {
-            const angle = (k + .37 * i) / SPLASH.droplets * Math.PI * 2, reach = (.35 + .3 * ((k * 7 + i * 3) % 5) / 4) * splash.strength;
-            const height = SPLASH.lift * splash.strength * (.7 + .3 * ((k * 3 + i) % 4) / 3) * t - SPLASH.gravity * t * t / 2;
+            const angle = (k + .37 * i) / SPLASH.droplets * Math.PI * 2, reach = (.35 + .3 * ((k * 7 + i * 3) % 5) / 4) * splash.strength * splash.size;
+            const height = SPLASH.lift * splash.strength * splash.size * (.7 + .3 * ((k * 3 + i) % 4) / 3) * t - SPLASH.gravity * t * t / 2;
             if (height < 0 && t > .05) continue;
             const scale = .035 * (.8 + .4 * splash.strength) * (1 - .6 * age);
             matrix.makeScale(scale, scale, scale).setPosition(splash.x + Math.cos(angle) * reach * t * 1.6, y + Math.max(0, height), splash.z + Math.sin(angle) * reach * t * 1.6);
