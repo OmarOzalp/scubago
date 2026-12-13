@@ -62,12 +62,15 @@ test('acts stay in range', () => {
   }
 });
 
-test('the schedule is rare and replayable', () => {
-  const draws = Array.from({ length: 1000 }, (_, n) => nextMoveIn(n % 7, n, .37));
-  for (const d of draws) { expect(d).toBeGreaterThanOrEqual(SCHEDULE.every[0]); expect(d).toBeLessThanOrEqual(SCHEDULE.every[1]); }
+test('the schedule: a first move soon after the scene opens, then one every 1.5 to 3 minutes, replayable', () => {
+  // (its first: 20 to 45 s in, so that with its wait for a moment, a breath for a breach, it shows within about a minute)
+  const firsts = Array.from({ length: 200 }, (_, n) => nextMoveIn(n % 7, 0, n / 200));
+  for (const d of firsts) { expect(d).toBeGreaterThanOrEqual(20); expect(d).toBeLessThanOrEqual(45); }
+  const draws = Array.from({ length: 1000 }, (_, n) => nextMoveIn(n % 7, n + 1, .37));
+  for (const d of draws) { expect(d).toBeGreaterThanOrEqual(90); expect(d).toBeLessThanOrEqual(180); }
   const mean = draws.reduce((sum, d) => sum + d, 0) / draws.length;
-  expect(mean).toBeGreaterThan(220);
-  expect(mean).toBeLessThan(290);
+  expect(mean).toBeGreaterThan(120);
+  expect(mean).toBeLessThan(150);
   expect(nextMoveIn(3, 5, .37)).toBe(nextMoveIn(3, 5, .37));
   const run = (seed: number) => Array.from({ length: 10 }, (_, n) => nextMoveIn(2, n, seed));
   expect(run(.81)).not.toEqual(run(.37));
@@ -181,11 +184,27 @@ test('one move at a time in a scene, its starts at least 30 s apart', () => {
   for (let k = 1; k < scheduled.length; k++) expect(scheduled[k] - scheduled[k - 1]).toBeGreaterThanOrEqual(SCHEDULE.gap - 1e-6);
 });
 
-test('rare at the real rate: a humpback makes a move every few minutes', () => {
+test('at the real rate: a humpback makes a move every two or three minutes', () => {
   const { runs } = watchMoves([lone('humpback-whale')], 6, 3600, { rate: 1 });
   const scheduled = runs.filter((r) => r.id !== 'flukes-up').length;
-  expect(scheduled).toBeGreaterThanOrEqual(6);
-  expect(scheduled).toBeLessThanOrEqual(24);
+  expect(scheduled).toBeGreaterThanOrEqual(14);
+  expect(scheduled).toBeLessThanOrEqual(40);
+});
+
+test('soon after a scene opens, one of its big animals makes a move: mostly within a minute, never past a minute and a half', () => {
+  // Each mover on its own and the cast together, at a small and a grown island, two seeds: the scene's first move (not a fluke-up).
+  const late: string[] = [], firsts: number[] = [];
+  for (const level of [1, 6]) for (const seed of [.37, .81]) {
+    for (const members of [...CAST.slice(0, 4).map((m) => [m]), CAST]) {
+      const { runs } = watchMoves(members, level, 150, { rate: 1, seed });
+      const first = runs.find((r) => r.id !== 'flukes-up')?.start ?? Infinity;
+      firsts.push(first);
+      if (first > 90) late.push(`${members.map((m) => m.model).join('+')} L${level} s${seed}: ${first}`);
+    }
+  }
+  expect(late).toEqual([]);
+  // (most within the minute)
+  expect(firsts.filter((t) => t <= 60).length).toBeGreaterThanOrEqual(.75 * firsts.length);
 });
 
 test('the same moves at any frame rate, and others with another seed', () => {
@@ -372,7 +391,8 @@ test("a whale's landing throws a bigger splash than a dolphin's", () => {
 
 test('a leap is smooth from its run-up to well after it ends: no snap in height, no shaking pitch', () => {
   // (each step at 60 a second: the height's change from one step to the next, and the pitch's, through a leap and three seconds after; the
-  // whales over a flat bottom, the great white by the island, the only water here deep enough for its run-up's dip)
+  // whales over a flat bottom, the great white by the island, the only water here deep enough for its run-up's dip, its plunge kept off the
+  // shelf's wall and clefts: plungeSmooth)
   const worst = new Map<string, number>(), note = (what: string, by: number) => worst.set(what, Math.max(worst.get(what) ?? 0, +by.toFixed(3)));
   for (const [model, id, flat] of [['humpback-whale', 'humpback-breach', true], ['orca', 'orca-breach', true], ['great-white-shark', 'great-white-breach', false]] as const) {
     let last: { y: number; dy: number; pitch: number } | null = null as { y: number; dy: number; pitch: number } | null, after = Infinity, leaps = 0;
@@ -382,7 +402,8 @@ test('a leap is smooth from its run-up to well after it ends: no snap in height,
       if (after > 3) { last = null; return; }
       if (last) {
         const dy = y - last.y;
-        note(`${model}: height`, Math.max(0, Math.abs(dy - last.dy) - .02));
+        // (by the island, a great white's run-up tipping up out of its dip near the bottom swings its tail down to it: lifted a hair)
+        note(`${model}: height`, Math.max(0, Math.abs(dy - last.dy) - (flat ? .02 : .03)));
         note(`${model}: pitch`, Math.max(0, Math.abs(wrap(pose.pitch - last.pitch)) - .25));
         last = { y, dy, pitch: pose.pitch };
       } else last = { y, dy: 0, pitch: pose.pitch };

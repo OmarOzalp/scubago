@@ -2078,7 +2078,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (into) { into.exitX = ex; into.exitZ = ez; into.landX = ex + hx * c.length; into.landZ = ez + hz * c.length; }
     // Starting out, its whole run-up (a great white's dips deep) keeps over the bottom under it (judged level: tipping up out of the
     // water it is held up a little and smoothly, where a bottom rising under it or met at its dip would jerk it up).
-    if (deciding && !runUpClear(a, c, hx, hz, into?.start)) return false;
+    if (deciding && (!runUpClear(a, c, hx, hz, into?.start) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
     // Deciding asks for a little more room than the last check, as the run-up may drift a little.
     const margin = c.islandMargin + (deciding ? .1 : 0), edge = c.frameEdge + (deciding ? -.03 : .02), view = c.view + (deciding ? 0 : .04);
     const { rise, gravity } = breachFlight(c), scale = ocean.world.x / WORLD.x;
@@ -2219,7 +2219,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /** Whether this scene allows a special move (options.moves.only). */
   const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
   /** How far over the bottom a leap's run-up keeps at its lowest (units, on top of what its body needs there). */
-  const LEAP_FLOOR = .05;
+  const LEAP_FLOOR = .05, PLUNGE_STEEP = 1.5;
   /** Whether a run-up along (hx, hz) from here keeps over the bottom (by `LEAP_FLOOR`), sampled through it. */
   function runUpClear(a: Animal, c: BreachConfig, hx: number, hz: number, start = { y: a.y, speed: (a.y - a.previous.y) / STEP }) {
     const { speed } = breachFlight(c);
@@ -2229,6 +2229,24 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const height = breachHeight('build', t, a.level, SURFACE, c, start)[0], x = a.x + hx * along, z = a.z + hz * along;
       const floor = lowestMiddle(seabed, a.hull, a.margin, x, z, Math.atan2(hx, hz), 0, 0) - SWIM_LEVEL;
       if (height < floor + LEAP_FLOOR) return false;
+    }
+    return true;
+  }
+  /**
+   * Whether a leap's plunge, from where it lands (lx, lz) along (hx, hz), meets only a gentle bottom: where its dip comes down to the bottom
+   * (within FLOOR_ROUND, judged level) it rounds off along it (settleHeight), but over a shelf's wall or a cleft it would ride down and snap
+   * up again. The bottom there rises or falls no more than PLUNGE_STEEP (units a unit) from one sample to the next.
+   */
+  function plungeSmooth(a: Animal, c: BreachConfig, lx: number, lz: number, hx: number, hz: number) {
+    const { speed } = breachFlight(c), heading = Math.atan2(hx, hz);
+    let last = NaN, lastAlong = 0;
+    for (let k = 0; k <= 24; k++) {
+      // (its speed over the ground eases from the leap's to its own through the plunge)
+      const t = c.reentry * k / 24, along = speed * t - (speed - a.speed) * t * t / (2 * c.reentry);
+      const floor = lowestMiddle(seabed, a.hull, a.margin, lx + hx * along, lz + hz * along, heading, 0, 0) - SWIM_LEVEL;
+      const near = breachHeight('reentry', t, a.level, SURFACE, c)[0] < floor + FLOOR_ROUND;
+      if (near && k > 0 && Math.abs(floor - last) > PLUNGE_STEEP * Math.max(along - lastAlong, 1e-3)) return false;
+      last = floor; lastAlong = along;
     }
     return true;
   }
@@ -2295,8 +2313,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     for (const id of SPECIAL_MOVES[a.model] ?? []) if (allowed(id)) return id;
     return null;
   }
-  /** Seconds before trying again when a move found no moment or room (SCHEDULE.retry). */
-  const retryIn = (a: Animal) => (SCHEDULE.retry[0] + (SCHEDULE.retry[1] - SCHEDULE.retry[0]) * variation(a.lane * 2.3 + seed * 61, a.moveCount)) / moveRate;
+  /** Seconds before trying again when a move found no moment or room (SCHEDULE.retry; sooner while the scene has shown none yet). */
+  const retryIn = (a: Animal) => {
+    const [least, most] = lastMoveStart === -Infinity ? SCHEDULE.retryFirst : SCHEDULE.retry;
+    return (least + (most - least) * variation(a.lane * 2.3 + seed * 61, a.moveCount)) / moveRate;
+  };
   /**
    * The special moves' schedule, for a group's leader: a sounder lifts its flukes as a sound-out begins (fluke); otherwise, its next move
    * due, it draws which (nextOf) and waits for its moment (a surface act for the top of a breath, two breaths at most; others SCHEDULE.window)

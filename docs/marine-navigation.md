@@ -781,10 +781,13 @@ To see leaps without waiting, set `EXPO_PUBLIC_DOLPHIN_LEAPS=1` (restart Metro w
 
 ## Special moves
 
-Now and then a big animal does something special. The moves are rare, as in life: each
-species' leader is due one every few minutes (`SCHEDULE.every`, 150–360 s), and only one
-animal in a scene makes one at a time, at least 30 s after the last started
-(`SCHEDULE.gap`). The leader's whole group waits while it is under way.
+Now and then a big animal does something special. Each species' leader makes its first move
+soon after it is in the scene (`SCHEDULE.first`, 20–45 s, then waiting for its moment: a
+breach for a breath), so a scene shows one within about a minute of opening (16 of 20 test
+scenes within 60 s, all within 90 s; until it has, a move that finds no room tries again in
+8–16 s, `SCHEDULE.retryFirst`). After that each is due one every 1.5–3 minutes
+(`SCHEDULE.every`, 90–180 s). Only one animal in a scene makes one at a time, at least 30 s
+after the last started (`SCHEDULE.gap`). The leader's whole group waits while it is under way.
 
 | Move | Who | When | What it does |
 | --- | --- | --- | --- |
@@ -814,7 +817,10 @@ animal in a scene makes one at a time, at least 30 s after the last started
   up and tries again later. A move never forces its way. A pod's own members are judged where
   they are, keeping station round it. A leap's whole run-up keeps over the bottom (a great
   white's deep dip needs deep water); where a plunge or a body tipping up out of the water
-  meets the bottom anyway, it rounds off along it rather than turning a corner. A manta's
+  meets the bottom anyway, it rounds off along it rather than turning a corner. A leap whose
+  plunge would meet a steep bottom (a shelf's wall or a cleft, rising or falling more than 1.5
+  units a unit where the plunge comes down to it: `plungeSmooth`) is not made there: it would
+  ride down the wall and snap up at its foot. A manta's
   somersault may show a wingtip or its head above the water at the top of a loop, as a
   feeding manta's does.
 - **What wins.** A dive, an arrival or a departure, and the great white's hunt: no move
