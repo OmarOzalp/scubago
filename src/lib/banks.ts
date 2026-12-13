@@ -86,6 +86,19 @@ export function archipelagoBank(islands: readonly { x: number; z: number }[]): B
 }
 
 /**
+ * The box (x0, z0, x1, z1) every shoal of the bank lies in, to where it makes the water shallower than the open ocean (the depth map's
+ * area reaches past it: its edge texels are carried on forever, so a shoal on the edge would run off the map as a band).
+ */
+export function bankBox(bank: Bank) {
+  const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+  for (const [s, reach] of [...bank.cays.map((c) => [c, cayReach(c)] as const), ...bank.rocks.map((r) => [r, rockReach(r)] as const)]) {
+    box.x0 = Math.min(box.x0, s.x - reach); box.x1 = Math.max(box.x1, s.x + reach);
+    box.z0 = Math.min(box.z0, s.z - reach); box.z1 = Math.max(box.z1, s.z + reach);
+  }
+  return box;
+}
+
+/**
  * The water depth the bank holds the seabed to at (x, z) (units; negative where a cay's sand is dry),
  * or Infinity off the bank, where the ocean's own depth goes on. Shapes that cannot change the answer are not worked out (`pruned`;
  * without it every one is, for the tests to check the two give the same).

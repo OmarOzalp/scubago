@@ -524,6 +524,12 @@ mola mola rolled on its side at the frame's edges at 30 and 20 (within half its 
 only stranded readings left are on the Coral Reef, in its own lagoon and over its crest; see
 Known limitations.
 
+The depth map (`depthGrid`, `seabed-depth.ts`) reaches past the whole bank (`bankBox`), not only 9 units
+past the islands' middles: the water shader carries the map's edge texels on forever, so a cay's
+shoal lying across that edge ran off the map as a straight pale band to the edge of the screen when
+zoomed out (the cays are 11 to 15 units out). The map's edge is now open ocean for every set of islands
+(`banks.test.ts`).
+
 ### Under the demo banner
 
 The explorer is the window's size, not laid out by what is around it, so that its scene is
