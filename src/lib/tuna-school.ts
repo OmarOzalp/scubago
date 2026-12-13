@@ -122,6 +122,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'bull-shark': { threat: .65, gap: .4, startle: .5 },
   'bull-ray': { threat: 0, gap: .22 },
   'cownose-ray': { threat: 0, gap: .2 },
+  'bat-ray': { threat: 0, gap: .22 },
   'loggerhead-turtle': { threat: 0, gap: .32 },
   'olive-ridley-turtle': { threat: 0, gap: .3 },
   'goliath-grouper': { threat: .35, gap: .34 },

@@ -14,7 +14,7 @@ export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
   'king-angelfish': '#ada59b', 'great-barracuda': '#606c72', 'whitetip-reef-shark': '#857e73', 'bumphead-parrotfish': '#778875',
   'galapagos-shark': '#746f61', 'grey-reef-shark': '#7e8891', 'silvertip-shark': '#929698', 'mola-mola': '#748087', 'bottlenose-dolphin': '#59646d', 'common-dolphin': '#2c313b', 'spinner-dolphin': '#393f46',
   tarpon: '#607074', 'sea-otter': '#7e7366', 'bull-ray': '#8a8770', batfish: '#a39f88', 'nurse-shark': '#665c4b',
-  sawfish: '#8e8871', 'goliath-grouper': '#746e56', 'giant-sea-bass': '#5f6262', 'napoleon-wrasse': '#6e8e74', 'blacktip-reef-shark': '#897e69',
+  sawfish: '#8e8871', 'goliath-grouper': '#746e56', 'giant-sea-bass': '#5f6262', 'bat-ray': '#47443f', 'napoleon-wrasse': '#6e8e74', 'blacktip-reef-shark': '#897e69',
   'southern-stingray': '#766a54', 'giant-moray': '#7b6d54', lionfish: '#c4a49a', 'zebra-shark': '#705c3e',
   'green-turtle': '#7b6d48', 'sand-tiger-shark': '#977f62', sailfish: '#5a7a93', 'california-sea-lion': '#845e47',
   'cownose-ray': '#89704a', 'thresher-shark': '#303e71', 'blue-shark': '#47639d', 'tasselled-wobbegong': '#b29e72', 'giant-cuttlefish': '#b7976f',

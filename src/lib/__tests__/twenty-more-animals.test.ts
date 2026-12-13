@@ -81,7 +81,7 @@ describe('the twenty new animals', () => {
 
   it('swim on the island with their family’s model: every shark, ray and mammal, none borrowed as a 3D model of its own', () => {
     const expected: Record<string, string> = {
-      'bat-ray': 'spotted-eagle-ray', 'bowmouth-guitarfish': 'southern-stingray',
+      'bowmouth-guitarfish': 'southern-stingray',
       angelshark: 'southern-stingray', 'epaulette-shark': 'whitetip-reef-shark', 'brownbanded-bamboo-shark': 'whitetip-reef-shark',
     };
     for (const [id, model] of Object.entries(expected)) {

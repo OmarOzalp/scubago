@@ -43,6 +43,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'spotted-eagle-ray': [.12, .31, 0, .1, .29, .71, 1.66],
   'bull-shark': [.21, .28, .09, .23, .62, .72, 1.38],
   'bull-ray': [.13, .28, 0, .1, .27, .63, 1.5],
+  'bat-ray': [.12, .3, 0, .1, .28, .67, 1.26],
   'cownose-ray': [.12, .26, 0, .1, .26, .58, 1.28],
   'golden-jellyfish': [.28, .07, .09, .15, .22, .25, .25],
   'humpback-whale': [.43, .64, .21, .29, .49, 1.41, 1.91],
@@ -326,7 +327,7 @@ export const STANCES: Record<MarineModel, Stance> = {
   'golden-jellyfish': reef(.9), 'harbor-seal': reef(.6), 'sea-otter': reef(.9), garibaldi: reef(.35), 'marine-iguana': reef(1), 'giant-trevally': reef(.55), 'king-angelfish': reef(.35),
   'lemon-shark': reef(.3), tarpon: reef(.6), 'grey-reef-shark': reef(.45), 'silvertip-shark': reef(.5), 'blacktip-reef-shark': reef(.7), 'napoleon-wrasse': reef(.45), 'bumphead-parrotfish': reef(.35),
   'sand-tiger-shark': reef(.35), 'reef-fish': reef(.5),
-  'bull-shark': reef(.35), 'bull-ray': reef(.45), 'cownose-ray': reef(.5), 'giant-sea-bass': reef(.35),
+  'bull-shark': reef(.35), 'bull-ray': reef(.45), 'bat-ray': reef(.45), 'cownose-ray': reef(.5), 'giant-sea-bass': reef(.35),
   // Bottom-dwellers: close above the seabed, following it.
   'southern-stingray': bottom(.04), sawfish: bottom(.06), 'whitetip-reef-shark': bottom(.05), 'goliath-grouper': bottom(.08), 'nurse-shark': bottom(.02), 'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), lionfish: bottom(.06), batfish: bottom(.08),
   'leafy-seadragon': bottom(.12), 'weedy-seadragon': bottom(.12), dugong: bottom(.08), 'west-indian-manatee': bottom(.08),
