@@ -57,14 +57,16 @@ test('animals stay in view and clear of the island and islets, at every level an
 
 test('turns build and settle smoothly at simulator frame rates', () => {
   const members = school(SPECIES);
-  const motion = createMarineMotion(members, 1);
+  const motion = createMarineMotion(members, 1), leapt = new Map<number, number>();
   for (let frame = 0; frame < 2400; frame++) {
     const before = members.map(({ lane }) => ({ ...motion.get(lane)! }));
     motion.step(.05, true);
     before.forEach((p, i) => {
       const next = motion.get(members[i].lane)!, m = MOVEMENT[members[i].model];
-      // A leap has its own speed (breach.test.ts covers it).
-      if (motion.inspect(members[i].lane)!.leap) return;
+      // A leap has its own speed (breach.test.ts covers it), which eases back to its cruise over a few seconds after it (a special move's
+      // leap comes within a minute: special-moves.ts, SCHEDULE.first).
+      if (motion.inspect(members[i].lane)!.leap) leapt.set(i, frame);
+      if (frame - (leapt.get(i) ?? -Infinity) < 4 / .05) return;
       // Never faster than the species' top turn rate, and turning speeds up or eases off gradually.
       expect(Math.abs(Math.atan2(Math.sin(next.heading - p.heading), Math.cos(next.heading - p.heading)))).toBeLessThanOrEqual(m.turnRate * .05 + 1e-6);
       expect(Math.abs(next.turn - p.turn)).toBeLessThan(m.turnRate * .5);

@@ -160,14 +160,18 @@ const WEIGHT: Partial<Record<MoveId, number>> = { 'orca-breach': 1 / 3, 'manta-l
 export const FLUKES_UP: readonly MarineModel[] = ['humpback-whale', 'sperm-whale'];
 
 /**
- * The schedule: each animal makes a move every `every` seconds (a range: about four minutes on average), one at a time in a scene,
- * `gap` seconds at least between the starts of any two. A move waits up to `window` seconds for room, and is otherwise put off by `retry`.
+ * The schedule: each animal makes its first move `first` seconds after it is in the scene (so one shows soon after the scene opens), then
+ * one every `every` seconds (a range: two and a quarter minutes on average), one at a time in a scene, `gap` seconds at least between the
+ * starts of any two. A move waits up to `window` seconds for room, and is otherwise put off by `retry` (`retryFirst` until the scene's
+ * first move has shown).
  */
-export const SCHEDULE = { every: [150, 360] as const, gap: 30, window: 6, retry: [30, 60] as const };
+export const SCHEDULE = { first: [20, 45] as const, every: [90, 180] as const, gap: 30, window: 6, retry: [30, 60] as const, retryFirst: [8, 16] as const };
 
-/** Seconds until an animal's next move (its `count`-th), within SCHEDULE.every: varied, and the same for the same lane and seed. */
-export const nextMoveIn = (lane: number, count: number, seed: number) =>
-  SCHEDULE.every[0] + (SCHEDULE.every[1] - SCHEDULE.every[0]) * variation(lane * 5.3 + seed * 211 + 17, count);
+/** Seconds until an animal's next move (its `count`-th; the first, 0, within SCHEDULE.first, the rest SCHEDULE.every): varied, and the same for the same lane and seed. */
+export const nextMoveIn = (lane: number, count: number, seed: number) => {
+  const [least, most] = count ? SCHEDULE.every : SCHEDULE.first;
+  return least + (most - least) * variation(lane * 5.3 + seed * 211 + 17, count);
+};
 /** Which of its species' moves an animal's `count`-th one is (null for a species without any): weighted, the same for the same lane and seed. */
 export function pickMove(model: MarineModel, lane: number, count: number, seed: number): MoveId | null {
   const moves = SPECIAL_MOVES[model];
