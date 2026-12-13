@@ -845,6 +845,7 @@ swimming rig. References only, nothing traced or copied.
 | Queen triggerfish | A deep diamond-oval compressed body, the eye high and far back, a small mouth at the tip of a longish snout, a stout trigger spine; the second dorsal and anal fins far back, each drawn out in front into a long swept-back lobe; a lunate tail with long streamers. Olive-yellow above shading to violet-blue below, a yellow-orange face with two bright blue curved stripes, dark lines radiating from the eye, a blue band round the tail base, the fins edged bright blue | Balistiform, like the clown triggerfish (2 beats/s); glides over reef and sand, stopping to turn over the bottom | 6,104 | 138,832 |
 | Masked butterflyfish | A tall, very thin oval disc with a short pointed snout; the soft dorsal and anal fins round off the outline behind; a short rounded tail. Golden yellow, crossed by thin orange-red vertical lines; a blue-grey teardrop mask round the eye; the dorsal, anal and tail fins with a dark line near the edge and a pale rim | Rows on its pectorals with short sculls of the tail (1.4 beats/s); drifts in and out of the shade under the coral, turning neatly on the spot | 6,420 | 149,640 |
 | Sea goldie | The lyretail anthias drawn as the orange female of a shoal: a small, slender, compressed oval with a short pointed snout and terminal mouth, a big eye, one long dorsal fin, a rounded anal fin, long pelvic fins and a deeply forked lyre tail. Orange-gold, golden on the flank, the head pinker; a violet stripe from below the eye to the pectoral; a violet ring round the eye; the fins orange-yellow, the tail lobes and pelvic tips edged magenta | Quick tail beats (2.2/s); hovers off the reef face, darting up after plankton | 4,976 | 135,888 |
+| Yellowhead jawfish | A small, elongated burrow-dweller: a blunt, rounded head with a big eye set far forward and a large mouth; a long body of nearly even depth; one long, low dorsal fin and a long anal fin reaching almost to a big rounded tail; slender pelvic fins under the throat. A golden head, a pearly pale blue-white body going lilac toward the tail, the fins translucent pale blue edged deeper blue | Rippling fins and quick sculls of the tail (1.8 beats/s); hovers just over its burrow and never strays far | 4,060 | 95,320 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -1023,3 +1024,9 @@ first body was too long and tubular, with a thick tail stock; it was deepened ab
 stock, and the dorsal fin's front edge made to rise all the way to its tip (where it ran level, the fin folded over and
 showed a black edge). The male's long third dorsal spine is left out, as the female is drawn. It was drawn with the
 generic reef fish before.
+
+Yellowhead jawfish: built on the sea goldie's file and checked against two side plates and a hovering shot. The first
+body tapered into a thin tube with a pointed, dolphin-like snout and small fins; the body was made nearly even in
+depth to a deep tail stock, the head blunted with the mouth tucked under it, and the dorsal, anal and tail fins
+enlarged until they almost meet, as in the photos. Its pause runs every 10 s (the pause test needs hold + dash + 2 s
+to fit inside it). It was drawn with the generic reef fish before.

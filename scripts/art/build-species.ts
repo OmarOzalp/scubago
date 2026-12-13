@@ -99,6 +99,7 @@ import { buildStarPuffer } from './species/star-puffer';
 import { buildQueenTriggerfish } from './species/queen-triggerfish';
 import { buildMaskedButterflyfish } from './species/masked-butterflyfish';
 import { buildSeaGoldie } from './species/sea-goldie';
+import { buildYellowheadJawfish } from './species/yellowhead-jawfish';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -184,6 +185,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'queen-triggerfish': { build: buildQueenTriggerfish, scientificName: "Balistes vetula", reference: "https://www.fishbase.se/summary/Balistes-vetula.html" },
   'masked-butterflyfish': { build: buildMaskedButterflyfish, scientificName: "Chaetodon semilarvatus", reference: "https://www.fishbase.se/summary/Chaetodon-semilarvatus.html" },
   'sea-goldie': { build: buildSeaGoldie, scientificName: "Pseudanthias squamipinnis", reference: "https://www.fishbase.se/summary/Pseudanthias-squamipinnis.html" },
+  'yellowhead-jawfish': { build: buildYellowheadJawfish, scientificName: "Opistognathus aurifrons", reference: "https://www.fishbase.se/summary/Opistognathus-aurifrons.html" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },
