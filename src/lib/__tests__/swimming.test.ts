@@ -432,7 +432,7 @@ test('exact species receive distinct art before family fallbacks', () => {
 });
 
 test('logged tuna swim in the school, never also as a generic reef fish; other fish keep the family model', () => {
-  const residents = [entry('clown-triggerfish', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
+  const residents = [entry('titan-triggerfish', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
   expect(pickSwimmers(residents)).toEqual([
     { species: residents[0].species, model: 'reef-fish', lane: 0 },
     { species: residents[2].species, model: 'whale-shark', lane: 1 },
@@ -440,7 +440,7 @@ test('logged tuna swim in the school, never also as a generic reef fish; other f
   ]);
   expect(swimsInSchool('yellowfin-tuna')).toBe(true);
   expect(swimsInSchool('dogtooth-tuna')).toBe(true);
-  expect(swimsInSchool('clown-triggerfish')).toBe(false);
+  expect(swimsInSchool('titan-triggerfish')).toBe(false);
   // The family fallback itself is untouched.
   expect(marineModelFor(residents[1].species)).toBe('reef-fish');
   expect(marineModelFor('fish')).toBe('reef-fish');
