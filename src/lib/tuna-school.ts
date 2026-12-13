@@ -111,6 +111,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'porcupinefish': { threat: 0, gap: .08 },
   'stoplight-parrotfish': { threat: 0, gap: .08 },
   'oriental-sweetlips': { threat: 0, gap: .08 },
+  'star-puffer': { threat: 0, gap: .08 },
   'marine-iguana': { threat: 0, gap: .12 },
   // The Mangroves & Seagrass': the lemon shark and the tarpon hunt fish, the sawfish slashes at them
   // with its saw; the dugong and the stingray are no danger, only big.

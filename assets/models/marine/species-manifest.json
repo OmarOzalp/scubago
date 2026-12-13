@@ -1294,5 +1294,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "star-puffer": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 223460,
+    "triangles": 7410,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 0.5,
+    "scientificName": "Arothron stellatus",
+    "reference": "https://www.fishbase.se/summary/Arothron-stellatus.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
