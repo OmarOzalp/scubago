@@ -828,6 +828,7 @@ swimming rig. References only, nothing traced or copied.
 | Weedy seadragon | The leafy seadragon's slimmer, brighter cousin: a long S-shaped body in bony rings, a long tube snout, a deep-chested trunk and a long, thin, curled tail; only a few small oval leaves, each on a long thin stalk (a pair on the head, more on the back, belly and tail). Red to orange peppered with yellow spots, violet-blue bars across the chest; dark purple leaves with pale tips | The leafy seadragon's hover (see-through fins buzzing at 1.5 beats/s); drifts through the weed like a stray frond, barely moving | 4,108 | 100,472 |
 | Giant sea bass | The giant of California's kelp: a deep, heavy, bass-shaped body narrower than the goliath grouper's, a big head with a large mouth, a low spiny front dorsal whose spines stand proud, a rounded soft dorsal and anal fin, rounded pectorals, a broad tail with a nearly straight, slightly concave edge. Dark grey, paler below, scattered with irregular black spots; dusky fins | The goliath's slow sweeps with the pectorals sculling (0.42 beats/s); hangs among the kelp stalks at mid-depth, then drifts on | 4,200 | 106,700 |
 | Bat ray | California's eagle ray: a disc of broad, pointed, swept-back wings with blunter tips and a straighter rear edge than the spotted eagle ray's; a short, broad head raised well above the disc with bulging eyes and a blunt, fleshy snout (no duck bill); a long whip of a tail with a small dorsal fin at its base. Plain dark brown above, white below | The eagle ray's flight: bouts of two to four easy, rolling strokes, then a glide (0.42 beats/s); low over the sand and through the kelp | 2,928 | 77,408 |
+| Silky shark | The slim, sleek requiem shark of the open ocean: a long, narrowly rounded snout, a smallish first dorsal with a rounded tip set well back, behind the pectorals' free rear tips; very long, narrow sickle pectorals; a tiny second dorsal with a long free rear tip and an interdorsal ridge; a long upper tail lobe. Metallic grey above, a faint pale flank band, white below | Quick, easy beats on a supple body (0.62 beats/s); long, sweeping passes out in the blue that swing in close and out again | 4,208 | 100,888 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -901,3 +902,8 @@ Bat ray: derived from the spotted eagle ray's file and checked against photos fr
 The wing tips were brought forward and the trailing edge straightened, so the disc reads broader and less swept than
 the spotted eagle ray's; the duck bill became a short, rounded, raised head; the spots went. It borrowed the spotted
 eagle ray's model before.
+
+Silky shark: derived from the Galápagos shark's file and checked against a cut-out side view and open-water photos.
+The first draft's dorsal stood too tall, too pointed and too far forward; it was lowered, rounded and moved behind the
+pectorals' rear tips, the pectorals lengthened, the tail's lower lobe shortened and the back darkened. It was drawn
+with the generic shark before, the last species that was.

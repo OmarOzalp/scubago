@@ -74,6 +74,7 @@ const modules: Record<MarineModel, number> = {
   'weedy-seadragon': require('@/assets/models/marine/weedy-seadragon.glb'),
   'giant-sea-bass': require('@/assets/models/marine/giant-sea-bass.glb'),
   'bat-ray': require('@/assets/models/marine/bat-ray.glb'),
+  'silky-shark': require('@/assets/models/marine/silky-shark.glb'),
   orca: require('@/assets/models/marine/orca.glb'),
   shark: require('@/assets/models/marine/shark.glb'),
   manta: require('@/assets/models/marine/manta.glb'),

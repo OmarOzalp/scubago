@@ -96,6 +96,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   // The Volcanic Pinnacle's: the thresher stuns schooling fish with its tail, the Galápagos shark and
   // the trevally hunt them; the angelfish and the iguana are no danger.
   'galapagos-shark': { threat: .65, gap: .4, startle: .5 },
+  'silky-shark': { threat: .65, gap: .4, startle: .5 },
   'thresher-shark': { threat: .7, gap: .45, startle: .55 },
   'giant-trevally': { threat: .55, gap: .3, startle: .5 },
   'king-angelfish': { threat: 0, gap: .08 },

@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -847,6 +847,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     twist: [0, .04, .08, .12, .15], glideDihedral: [.02, .025, .03, .035, .04],
     turnAsymmetry: .5, climbGain: .5, bob: .014, pitch: .025, cephalic: 0, tail: [.04, .06, .09],
     bout: [2, 4], glide: [2, 5],
+  },
+  // The silky shark: a slim ocean requiem shark on quick, easy beats of the tail, the long pectorals held out to
+  // trim it, the body supple and the head steady.
+  'silky-shark': {
+    kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .4,
+    frequency: .62, wavelength: 1.15, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .005, envelope: 2.8,
+    lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
+    dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .55, climb: .28 }, roll: .02, bend: .85,
   },
   // A hovering lionfish: it hangs in the water almost still, the tail barely stirring, while the great fans
   // of its pectorals breathe slowly (opening and closing a little) and the mane of its spines sways.
