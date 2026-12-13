@@ -21,7 +21,10 @@ of them decide from the same snapshot:
 
 - **Going round (the base path).** Every animal circles the whole island, all the
   way round and on round again, in a lane of its own: its own distance offshore,
-  following the coast's shape there (the shore-distance field's line it is on), never
+  following the coast's shape there (the shore-distance field's line it is on, the way
+  to the shore taken over half its turning circle either way rather than at the one spot
+  it is at: the field's grid bends that line a little from cell to cell, and held to it
+  at every step a big body's turn wobbled every couple of seconds), never
   turning back. Some go round one way and some the other (`direction`, by lane: about
   two in three one way). Its lane is a share of the way across its
   species' range (`islandClearance + roam`, the outer end farther out as the ocean
@@ -95,7 +98,12 @@ of them decide from the same snapshot:
   dolphin rises for 3.2 s at a shallow angle, stays up for 1.8 s with its middle 0.2 below the calm
   surface (its dorsal fin breaks the surface and its back just stays under), then sinks back for
   3.2 s. Breaths keep time with the dive cycle, and one is skipped unless the animal stays up in the
-  water for all of it, so it never rises next to a dive. Each breath leaves a ring on the water. The
+  water for all of it, so it never rises next to a dive. Each breath leaves a ring on the water, and a
+  whale's or a dolphin's also sends up its blow (`blow`, drawn by `marine-splashes.tsx`): a column of
+  soft puffs of spray shot up from the blowhole, forward of its middle, spreading into a bushy cloud
+  as it hangs for 2.4 s and thins away. The humpback's rises tallest (0.95 units) and bushiest, the
+  sperm whale's is low and leans 43° forward and to its left (its one blowhole is at the front left
+  of its head), the orca's is a short, narrow column and a dolphin's only a small puff. The
   rise is smooth (no jumps), and `pitch` tips its body up and down with it. Now and then a breath
   becomes a leap clear of the water (see [Leaps](#leaps)).
 - **Groups.** Dolphins come as pods, and a few other species in pairs or small shoals
@@ -514,7 +522,9 @@ along it while the two pass through each other.
   eases its pace toward the middle of the free water between the one ahead of it and the one behind (nose to tail along the way
   round, a group's tail its last follower's): up to 39% slower, or up to 25% quicker but never past the top of its own cruising
   pace (its swing and surge), in full where the free water on one side is one and a half times the other's, eased over half a
-  second. Those going the other way round pass through quickly and are left out, and everyone keeps the pace they have while a
+  second. A big body gathers and sheds that pace slowly (past a dolphin's half length of 0.8, as much more slowly as it is
+  longer: a humpback in about twice the time), so a whale never lurches; a surge past its cruising pace, a hunt and a pause keep
+  their own quickness. Those going the other way round pass through quickly and are left out, and everyone keeps the pace they have while a
   leap is under way (its room was judged with them going on as they were). One still swimming in to its place counts already.
   Its strength was chosen against the tests that pin how the swimming looks as well (the grey reef shark's lean, the dolphins'
   leaps clear of every other body, their leaps on a busy surface, the tuna school's tap target stretched by the great white's
@@ -670,7 +680,15 @@ clear of the island and the frame as one. (The tuna school sees each member on i
 beside and behind the leader (`places`): it swims the leader's course, turning as the
 leader turns plus a correction toward its place, and catches up or drops back by pace.
 It keeps its own clearance from the island, islets and frame, and room from its group
-and the other animals at its depth, sidestepping rather than turning back. Places
+and the other animals at its depth, sidestepping rather than turning back. Its room
+from its own group is a gentle lean (it begins 0.3 units short of touching, at most 0.6
+of the push another species gets, leaning by how far to one side the other is and fading
+out over the depth between them), and it turns toward its place only a little faster
+than a leader turns toward its way (its want eases at 2 a second, as a leader's): before,
+two members flank to flank shoved each other back and forth, a push snapping on and off
+as one rose or sank past the other, and a pod's followers turned back and forth about
+25 times a minute (now about 18, and their wobble 40% to 50% less). The island only
+pushes a follower that strays in past its clearance (its place is kept that far off already). Places
 wander a little (`wander`, over `wanderPeriod`), so no two members move alike; each
 member has its own tail phase and depth (`depthSpread`).
 
