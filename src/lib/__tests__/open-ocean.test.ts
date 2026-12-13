@@ -79,8 +79,9 @@ test('the whales come up to breathe now and then, the sperm whale resting longes
   const surfaceTime: Partial<Record<MarineModel, number>> = {};
   for (const model of ['humpback-whale', 'sperm-whale'] as const) {
     const top = OCEAN.surfaceLevel - MOVEMENT[model].breathe!.clearance;
-    // (over a flat bottom: the breathing, not the shelf's shallows, which keep a whale's back near the surface)
-    const motion = createMarineMotion([{ model, lane: 0 }], 1, { seabed: flatSeabed() });
+    // (over a flat bottom: the breathing, not the shelf's shallows, which keep a whale's back near the surface; and without the special
+    // moves, whose slaps and breaches lift a whale higher on purpose)
+    const motion = createMarineMotion([{ model, lane: 0 }], 1, { seabed: flatSeabed(), moves: { rate: 0 } });
     let breaths = 0, up = false, highest = -Infinity, near = 0;
     for (let frame = 0; frame < 12000; frame++) {
       motion.step(.05, true);

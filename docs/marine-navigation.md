@@ -810,8 +810,13 @@ animal in a scene makes one at a time, at least 30 s after the last started
 - **Room.** Like a leap, a move needs room for all of it: off the island by its clearance,
   inside its frame and the clear middle of the view, deep enough water, no other animal in
   the way and no dive while it lasts (`MOVE_ROOM`, and each act's own `room`). If there is
-  none in a few seconds (a surface move waits up to two breaths), it gives up and tries again
-  later. A move never forces its way.
+  none in a few seconds (a surface move and a whale's breach wait up to two breaths), it gives
+  up and tries again later. A move never forces its way. A pod's own members are judged where
+  they are, keeping station round it. A leap's whole run-up keeps over the bottom (a great
+  white's deep dip needs deep water); where a plunge or a body tipping up out of the water
+  meets the bottom anyway, it rounds off along it rather than turning a corner. A manta's
+  somersault may show a wingtip or its head above the water at the top of a loop, as a
+  feeding manta's does.
 - **What wins.** A dive, an arrival or a departure, and the great white's hunt: no move
   starts while any of these is under way or due. The stall watchdog leaves a move alone,
   however little it travels.

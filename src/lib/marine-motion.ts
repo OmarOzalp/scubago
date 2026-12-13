@@ -847,6 +847,13 @@ const KEEP_OFF_SHALLOWS = .6, SHALLOWS_SHIFT = .4;
 /** The steepest bottom (units under its body, nose to wingtip) a bottom-dweller lies along: it keeps off steeper slopes. */
 export const STEEPEST_BOTTOM = .35;
 /** How quickly (per step) the room an animal has to sink on a dive follows the bottom, and its body's pitch follows its path. */
+/** A floor with a rounded edge: `height` where it is well over `floor`, `floor` far under it, and between them (within `FLOOR_ROUND`) a
+ *  smooth bend a little above both, so a path meeting the floor runs along it without a corner. Never under `floor`. */
+const FLOOR_ROUND = .3;
+function softFloor(height: number, floor: number) {
+  const h = Math.max(FLOOR_ROUND - Math.abs(height - floor), 0) / FLOOR_ROUND;
+  return Math.max(height, floor) + h * h * FLOOR_ROUND / 4;
+}
 const ROOM_EASE = ease(2, 1 / 60), PITCH_EASE = { flying: ease(30, 1 / 60), leap: ease(9, 1 / 60), bottom: ease(4, 1 / 60), free: ease(1.6, 1 / 60) };
 /** With less room than this (units) between the lowest its middle may be and the highest, a body swimming in the water levels out (see settleHeight). */
 const LEVEL_ROOM = .3;
@@ -1123,6 +1130,8 @@ type Leap = {
   start: { y: number; speed: number };
   /** Its settings (the species' breach, or a special move's leap), and which way its twist rolls it (±1). */
   config: BreachConfig; side: number;
+  /** How fast its path climbs now (units/s): the body pitches along it, not along a height the bottom may hold up. */
+  rate: number;
 };
 /** A follower's place beside and behind its leader: across and behind (units), moving `from` one `to` another in a trade. */
 type Place = { from: readonly [number, number]; to: readonly [number, number]; since: number; dip: number };
@@ -1498,8 +1507,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function survey(a: Animal, now = false) {
     // The bottom under it is read every other step and the slope ahead of it every tenth (staggered, so they are not all in one step):
     // the bottom changes slowly under a swimmer, and what is drawn is checked against it again every frame (publish).
+    // (leaping, every step: its pitch swings fast, and a bottom read every other step would hold it up in steps)
     const tick = Math.round(time / STEP) + a.lane;
-    if (now || tick % 2 === 0) {
+    if (now || tick % 2 === 0 || (a.leap && a.leap.stage !== 'settle')) {
       const roll = a.bank + a.spin;
       a.lo = lowestMiddle(seabed, a.hull, a.margin, a.x, a.z, a.heading, a.pitch, roll) - SWIM_LEVEL;
       a.hi = SURFACE_Y - hullTop(a.hull, a.pitch, roll) - SWIM_LEVEL;
@@ -2066,6 +2076,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const rest = (1 - progress) * c.build, runUp = rest * (a.speed + speed) / 2, reach = c.length + c.runOut;
     const ex = a.x + hx * runUp, ez = a.z + hz * runUp;
     if (into) { into.exitX = ex; into.exitZ = ez; into.landX = ex + hx * c.length; into.landZ = ez + hz * c.length; }
+    // Starting out, its whole run-up (a great white's dips deep) keeps over the bottom under it (judged level: tipping up out of the
+    // water it is held up a little and smoothly, where a bottom rising under it or met at its dip would jerk it up).
+    if (deciding && !runUpClear(a, c, hx, hz, into?.start)) return false;
     // Deciding asks for a little more room than the last check, as the run-up may drift a little.
     const margin = c.islandMargin + (deciding ? .1 : 0), edge = c.frameEdge + (deciding ? -.03 : .02), view = c.view + (deciding ? 0 : .04);
     const { rise, gravity } = breachFlight(c), scale = ocean.world.x / WORLD.x;
@@ -2157,7 +2170,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function newLeap(a: Animal, config: BreachConfig): Leap {
     return {
       stage: 'build', since: 0, from: a.speed, heading: a.heading, locked: false, exitX: 0, exitZ: 0, landX: 0, landZ: 0, offset: 0,
-      start: { y: a.y, speed: (a.y - a.previous.y) / STEP }, config, side: variation(a.lane + 83, a.moveCount) < .5 ? 1 : -1,
+      start: { y: a.y, speed: (a.y - a.previous.y) / STEP }, config, side: variation(a.lane + 83, a.moveCount) < .5 ? 1 : -1, rate: 0,
     };
   }
   /** A leap on the schedule (special-moves.ts) over: its move is too. */
@@ -2205,10 +2218,24 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** Whether this scene allows a special move (options.moves.only). */
   const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
+  /** How far over the bottom a leap's run-up keeps at its lowest (units, on top of what its body needs there). */
+  const LEAP_FLOOR = .05;
+  /** Whether a run-up along (hx, hz) from here keeps over the bottom (by `LEAP_FLOOR`), sampled through it. */
+  function runUpClear(a: Animal, c: BreachConfig, hx: number, hz: number, start = { y: a.y, speed: (a.y - a.previous.y) / STEP }) {
+    const { speed } = breachFlight(c);
+    for (let k = 0; k <= 12; k++) {
+      // (its speed over the ground eases from its own to the leap's through the run-up)
+      const t = c.build * k / 12, along = a.speed * t + (speed - a.speed) * t * t / (2 * c.build);
+      const height = breachHeight('build', t, a.level, SURFACE, c, start)[0], x = a.x + hx * along, z = a.z + hz * along;
+      const floor = lowestMiddle(seabed, a.hull, a.margin, x, z, Math.atan2(hx, hz), 0, 0) - SWIM_LEVEL;
+      if (height < floor + LEAP_FLOOR) return false;
+    }
+    return true;
+  }
   /** In a porpoising bout, each pod member's first leap comes this long after the one before's (s), and is given up this long after its moment. */
   const BOUT_STAGGER = .3, BOUT_JOIN = 1.5;
   /** The room an act keeps (special-moves.ts): beyond its island clearance, inside the frame (a little past it, as a leap may), in the clear middle of the view, from its own group. */
-  const MOVE_ROOM = { margin: .2, edge: 1.06, view: .7, pod: .3 };
+  const MOVE_ROOM = { margin: .2, edge: 1.06, view: .7, pod: .1 };
   /**
    * Whether an act fits from here, along its heading as far as it goes through it (`reach`): the water it needs under it all along, clear
    * of the island and islets by its clearance and a margin, inside the frame, its highest point (world y) in the clear middle of the view;
@@ -2226,7 +2253,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     }
     for (const o of everyone) {
       if (o === a || presence(o) < .1) continue;
-      const clear = o.group === a.group ? o.base.halfWidth + a.base.halfWidth + MOVE_ROOM.pod : (o.base.halfLength + o.base.halfWidth) / 2 + a.base.halfLength * .6 + .3;
+      // (its own pod keeps station round it, slowing as it does: clear of it where they are now, side by side in their formation)
+      if (o.group === a.group) {
+        if (Math.hypot(o.x - a.x, o.z - a.z) < o.base.halfWidth + a.base.halfWidth + MOVE_ROOM.pod) return false;
+        continue;
+      }
+      const clear = (o.base.halfLength + o.base.halfWidth) / 2 + a.base.halfLength * .6 + .3;
       for (let ahead = 0; ahead <= 4; ahead += 2) {
         const ox = o.x + Math.sin(o.heading) * o.speed * ahead, oz = o.z + Math.cos(o.heading) * o.speed * ahead;
         for (let k = 0; k <= 4; k++) if (Math.hypot(ox - a.x - hx * reach * k / 4, oz - a.z - hz * reach * k / 4) < clear) return false;
@@ -2278,7 +2310,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       a.pending = nextOf(a);
       a.moveCount++;
       if (!a.pending) { a.nextMove = Infinity; return; }
-      const surface = (ACTS as Partial<Record<MoveId, Act>>)[a.pending]?.anchor === 'surface' || a.base.leaps?.[a.pending as LeapMove]?.trigger === 'breath';
+      // (a surface act, and a leap from a breath (a breach's default) as against from depth or a pod's bout, wait for one)
+      const leap = a.base.leaps?.[a.pending as LeapMove];
+      const surface = (ACTS as Partial<Record<MoveId, Act>>)[a.pending]?.anchor === 'surface' || (!!leap && leap.trigger !== 'depth' && !leap.repeat);
       a.moveWait = time + (surface ? 2 * (a.m.breathe?.every ?? 0) : 0) + SCHEDULE.window;
     }
     const act = (ACTS as Partial<Record<MoveId, Act>>)[a.pending], config = a.base.leaps?.[a.pending as LeapMove];
@@ -2307,6 +2341,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (heading === null) return;
     leap.heading = heading;
     a.leap = leap;
+    // (the breath it leaps from is spent: breathing takes up the next one after, not this one part way through)
+    if (c.trigger !== 'depth' && a.m.breathe) a.cycle = breathCycle(a).index;
     a.move = { id, since: 0, act: null, side: leap.side };
     moving = a; lastMoveStart = time; a.pending = null;
     a.nextMove = time + breachDuration(c) + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
@@ -2404,7 +2440,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (!L) return a.move?.act ? actHeight(a) : breathHeight(a);
     if (L.stage === 'settle') return breathHeight(a) + L.offset * (1 - smoothstep(0, L.config.settle, L.since));
     a.breath = 0;
-    return breachHeight(L.stage, L.since, a.level, SURFACE, L.config, L.start)[0];
+    const [height, rate] = breachHeight(L.stage, L.since, a.level, SURFACE, L.config, L.start);
+    L.rate = rate;
+    return height;
   }
   /**
    * A leap's body pitch, from the path it flies (`path`): a nose-first leap follows it; one landing on its side or flat holds its own
@@ -2420,7 +2458,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function settleHeight(a: Animal, height: number) {
     const m = a.m;
     // Whatever a breath, a leap's plunge or a dive does, no part of it goes below the bottom: the bottom is the floor of every height here.
-    const y = Math.max(height, a.lo);
+    // (a leap's plunge meeting it rounds off along it, a little above, rather than turning a corner at it: eased in and out at the leap's ends)
+    const L = a.leap, round = !L || L.stage === 'settle' ? 0 : L.stage === 'build' ? smoothstep(0, .5, L.since)
+      : L.stage === 'reentry' ? 1 - smoothstep(L.config.reentry - .5, L.config.reentry, L.since) : 1;
+    const floor = Math.max(height, a.lo), y = round ? floor + (softFloor(height, a.lo) - floor) * round : floor;
     a.climb = clamp((y - a.y) / STEP / (m.bob * TAU / m.bobPeriod + .02), -1, 1);
     a.y = y;
     // A dive may take it only as far down as the water leaves it, easing as the bottom rises under it and never more than it has.
@@ -2442,7 +2483,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const terrain = bottom ? groundPitch(a) : clamp(-Math.atan2(a.slope, Math.max(a.speed, .12)) * .6, -.3, .3);
     // (with no room left between the bottom and the surface, riding over the shallows round an islet's shelf at the edge of the view, it keeps
     // level: tipped, a long body's nose would stand out of the water or its tail dip to the bottom)
-    const target = flying ? leapPitch(a, -Math.atan2(rate, Math.max(a.speed, .05)))
+    // (leaping, along its path: were it along its height, a bottom holding up the run-up's dip would set the two shaking each other)
+    const target = flying ? leapPitch(a, -Math.atan2(a.leap!.rate, Math.max(a.speed, .05)))
       : bottom ? clamp(clamp(-(rate - a.slope) * (m.pitch ?? .35), -.1, .1) + terrain, -.4, .4)
       : clamp(clamp(-(rate - a.slope) * (m.pitch ?? .35), -.22, .22) + terrain, -.34, .34) * smoothstep(0, LEVEL_ROOM, a.hi - a.lo);
     // Leaping, the body follows its path closely (level at the apex, nose first back in); a bottom-dweller lies along the bottom quickly.
@@ -3414,6 +3456,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const gone = new Set(g.members), lanes = new Set(g.members.map((a) => a.lane));
     for (const list of [animals, followers]) for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
     for (const key of [...encounters.keys()]) if (lanes.has(Math.floor(key / 4096)) || lanes.has(key % 4096)) encounters.delete(key);
+    // (taken away mid-move, it frees the scene for the next one)
+    if (moving && gone.has(moving)) moving = null;
   }
   /** freeAngle's scratch, made once: each animal's angle round the island and its way round. */
   const joinAngles: number[] = [], joinWays: number[] = [];

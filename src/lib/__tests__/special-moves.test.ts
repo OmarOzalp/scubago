@@ -196,16 +196,20 @@ test('the same moves at any frame rate, and others with another seed', () => {
   expect(starts(20, .81)).not.toEqual(a);
 });
 
-test('the stall watchdog leaves a move alone', () => {
-  const { motion } = watchMoves(CAST.slice(0, 4), 1, 1500, {}, (m, moving) => {
+test('the stall watchdog leaves a move alone, and no move starts while it is seeing an animal out of a stall', () => {
+  const stalled: string[] = [];
+  const { runs } = watchMoves(CAST.slice(0, 4), 1, 1500, { rate: 20 }, (m, moving) => {
     const now = m.unstuck(), key = `${now.pushes}/${now.flips}`;
     for (const run of moving) {
       const r = run as Run & { stuck?: string };
-      if (r.stuck === undefined) r.stuck = key;
-      else expect(key).toBe(r.stuck);
+      if (r.stuck === undefined) {
+        r.stuck = key;
+        if (m.inspect(r.lane)!.stall.phase !== 0) stalled.push(`${r.id} at ${r.start}`);
+      } else expect(key).toBe(r.stuck);
     }
   });
-  expect(motion.unstuck()).toBeDefined();
+  expect(runs.length).toBeGreaterThan(10);
+  expect(stalled).toEqual([]);
 });
 
 test('no move by a dive, nor before an animal has arrived', () => {
@@ -243,8 +247,9 @@ function leapsOf(members: MarineMember[], level: number, seconds: number, option
 }
 
 test('each scheduled leap happens and completes', () => {
+  // (the great white by the island: the flat bottom is too shallow for its run-up's deep dip)
   for (const [model, id] of LEAPS) {
-    const { flown } = leapsOf([lone(model)], 6, 1500, { only: [id], flat: true });
+    const { flown } = leapsOf([lone(model)], 6, 1500, { only: [id], flat: model !== 'great-white-shark' });
     expect([model, flown.length >= 2]).toEqual([model, true]);
     for (const leap of flown) expect([model, leap.stages.includes('reentry')]).toEqual([model, true]);
   }
@@ -364,3 +369,66 @@ test("a whale's landing throws a bigger splash than a dolphin's", () => {
   expect(dolphin.size).toBe(1);
   expect([whale.pool, dolphin.pool]).toEqual([12, 12]);
 });
+
+test('a leap is smooth from its run-up to well after it ends: no snap in height, no shaking pitch', () => {
+  // (each step at 60 a second: the height's change from one step to the next, and the pitch's, through a leap and three seconds after; the
+  // whales over a flat bottom, the great white by the island, the only water here deep enough for its run-up's dip)
+  const worst = new Map<string, number>(), note = (what: string, by: number) => worst.set(what, Math.max(worst.get(what) ?? 0, +by.toFixed(3)));
+  for (const [model, id, flat] of [['humpback-whale', 'humpback-breach', true], ['orca', 'orca-breach', true], ['great-white-shark', 'great-white-breach', false]] as const) {
+    let last: { y: number; dy: number; pitch: number } | null = null as { y: number; dy: number; pitch: number } | null, after = Infinity, leaps = 0;
+    watchMoves([lone(model)], 6, 600, { only: [id], flat, fps: 60 }, (motion) => {
+      const L = motion.inspect(0)!.leap, pose = motion.get(0)!, y = pose.y + motion.dive(0).y;
+      if (L) { if (after !== 0) leaps++; after = 0; } else after += 1 / 60;
+      if (after > 3) { last = null; return; }
+      if (last) {
+        const dy = y - last.y;
+        note(`${model}: height`, Math.max(0, Math.abs(dy - last.dy) - .02));
+        note(`${model}: pitch`, Math.max(0, Math.abs(wrap(pose.pitch - last.pitch)) - .25));
+        last = { y, dy, pitch: pose.pitch };
+      } else last = { y, dy: 0, pitch: pose.pitch };
+    });
+    expect([model, leaps > 0]).toEqual([model, true]);
+  }
+  expect([...worst].filter(([, by]) => by > 0)).toEqual([]);
+});
+
+test('an animal taken away part way through a move leaves the scene free for the next one', () => {
+  // (a thresher whips its tail; it is taken off mid-move, as a lineup turn does; the manta still somersaults afterwards)
+  for (const take of ['remove', 'depart'] as const) {
+    const motion = createMarineMotion([lone('thresher-shark', 0), lone('reef-manta', 1)], 6, { seed: .37, moves: { rate: 8, only: ['tail-whip', 'somersault'] } });
+    let taken = -1, after = 0, was = false;
+    for (let frame = 0; frame < 1500 * 20; frame++) {
+      motion.step(.05, true);
+      if (taken < 0 && motion.inspect(0)?.move) { if (take === 'remove') motion.remove(0); else motion.depart(0, { instant: true }); taken = motion.clock(); }
+      const moving = taken >= 0 && !!motion.inspect(1)?.move;
+      if (moving && !was) after++;
+      was = moving;
+    }
+    expect([take, taken >= 0, after > 0]).toEqual([take, true, true]);
+  }
+});
+
+test('a humpback\'s breach waits up to two breaths for one to leap from, so it is about a third of what it does', () => {
+  // (two hours at the real rate, every move allowed: given only the 6 s other moves get, few picks find a breath starting, and its
+  // breach came about once an hour or less)
+  for (const seed of [.37, .61]) {
+    const motion = createMarineMotion([lone('humpback-whale')], 6, { seed, moves: { rate: 1 }, seabed: flatSeabed(6) });
+    let breaches = 0, was = false;
+    for (let frame = 0; frame < 7200 * 20; frame++) {
+      motion.step(.05, true);
+      const leaping = motion.inspect(0)!.leap?.config === HUMPBACK_BREACH;
+      if (leaping && !was) breaches++;
+      was = leaping;
+    }
+    expect(breaches).toBeGreaterThanOrEqual(6);
+  }
+});
+
+test('an orca pod\'s leader spy-hops as often as a lone orca, its pod keeping station round it', () => {
+  // (a pod of three, and one alone: the spy-hops each makes, forced frequent)
+  const count = (members: MarineMember[]) => watchMoves(members, 6, 1500, { only: ['spy-hop'] }).runs.filter((run) => run.id === 'spy-hop').length;
+  const alone = count([lone('orca')]), pod = count([{ model: 'orca', lane: 0, group: 3 }]);
+  expect(alone).toBeGreaterThan(5);
+  expect(pod).toBeGreaterThan(alone / 2);
+});
+
