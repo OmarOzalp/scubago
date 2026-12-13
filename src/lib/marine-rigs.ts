@@ -1154,6 +1154,14 @@ const leading = (s: { turn: number; intent: number }) => {
 /** `x` held within ±`most` by a soft limit (the same as `x` while small, never a corner as it reaches the limit). */
 const soft = (x: number, most: number) => most * Math.tanh(x / most);
 /**
+ * The most a head turns against the body behind it (rad, a soft limit), however hard the turn or its lead into one: about 5°, so a turn
+ * reads as the whole body's curve, never a kink at the neck. A deliberate look about (a hammerhead's scan, a resting animal's glances)
+ * is its own, on top.
+ */
+const HEAD_KINK = 5 * Math.PI / 180;
+/** A head's yaw `head` held within HEAD_KINK of `body`'s, the yaw of the bone behind it (0: the body itself), softly. */
+const neck = (head: number, body = 0) => body + soft(head - body, HEAD_KINK);
+/**
  * A coast (easing off: thrust below -.15, fully at -.5) leaves this share of the stroke. A fish kicks harder speeding up, KICK of its
  * stroke more per unit of thrust up to KICK_MOST (a burst: 1.6 times its stroke at most, which every body's hull holds, verify-marine);
  * a whale or a ray powers up through its pace alone.
@@ -1479,11 +1487,12 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   offset.y = spec.lie ? -spec.lie.sink * lying : 0;
   offset.z = 0;
   set('Root', 0, 0, spec.roll * strength * Math.sin(s.phase - k * (.75 - root)));
-  const look = HEAD_LEAD * (s.intent + s.look) + (spec.scan ? spec.scan * (.6 + .4 * still) * Math.sin(s.scan) : 0);
-  set('Head', spec.lie ? spec.lie.pump * lying * Math.sin(4 * s.phase) : 0, Math.atan2((spec.headSteady ?? 1) * (sway(0) - sway(root)) + bendAt * s.curvature * root * root, root) + look, 0);
+  const scan = spec.scan ? spec.scan * (.6 + .4 * still) * Math.sin(s.scan) : 0;
+  const head = Math.atan2((spec.headSteady ?? 1) * (sway(0) - sway(root)) + bendAt * s.curvature * root * root, root) + HEAD_LEAD * (s.intent + s.look);
   let previous = 0;
   for (let i = 0; i < 5; i++) {
     const angle = -Math.atan2(lateral(i + 1) - lateral(i), (i < 4 ? joints[i + 1] : 1) - joints[i]);
+    if (i === 0) set('Head', spec.lie ? spec.lie.pump * lying * Math.sin(4 * s.phase) : 0, neck(head, angle) + scan, 0);
     // (a tail-whip swings the tail up and forward over its back)
     set(SPINE_BONES[i], s.whip ? WHIP[i] * s.whip : 0, angle - previous, 0);
     previous = angle;
@@ -1545,7 +1554,8 @@ function poseCetacean(spec: CetaceanRig, s: RigState, set: SetBone, offset: { x:
   offset.y = vertical(root) - spec.heave * strength * Math.sin(s.phase - k * (1 - root));
   offset.z = 0;
   set('Root', (spec.rock ?? 0) * strength * Math.sin(s.phase - k * (1 - root)), 0, 0);
-  set('Head', -Math.atan2(vertical(0) - vertical(root), root), Math.atan2(bendAt * s.curvature * root * root, root) + .7 * HEAD_LEAD * (s.intent + s.look), 0);
+  const behind = -Math.atan2(lateral(1) - lateral(0), joints[1] - joints[0]);
+  set('Head', -Math.atan2(vertical(0) - vertical(root), root), neck(Math.atan2(bendAt * s.curvature * root * root, root) + .7 * HEAD_LEAD * (s.intent + s.look), behind), 0);
   // Positive pitch raises the bones behind a joint (the tail runs along -Z); positive yaw swings them toward -X.
   let pitched = 0, yawed = 0;
   for (let i = 0; i < 5; i++) {
@@ -1703,7 +1713,7 @@ function poseTurtle(spec: TurtleRig, s: RigState, set: SetBone, offset: { x: num
   offset.y = spec.bob * a * Math.sin(s.phase + .3);
   offset.z = 0;
   // Gliding, the head looks about and nods; the rear flippers trim, each in its own time.
-  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .3 * spec.look * g * Math.sin(2 * clock + .7), .25 * clamp(s.turn, -1, 1) + HEAD_LEAD * s.look + spec.look * g * Math.sin(clock), 0);
+  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .3 * spec.look * g * Math.sin(2 * clock + .7), neck(.25 * clamp(s.turn, -1, 1) + HEAD_LEAD * s.look) + spec.look * g * Math.sin(clock), 0);
   const steer = clamp(spec.rudder * s.turn, -.5, .5);
   const paddle = spec.paddle * a * Math.sin(s.phase + 2);
   set('RearL', 0, steer + paddle + spec.trim * g * Math.sin(2 * clock + .4), 0);
@@ -1742,7 +1752,7 @@ function posePinniped(spec: PinnipedRig, s: RigState, set: SetBone, offset: { x:
   // and a gentle wave runs down the spine with each stroke.
   for (let i = 0; i < 5; i++) set(SPINE_BONES[i], spec.wave * a * Math.sin(s.phase - .9 - .7 * i) * (i + 1) / 5, -.25 * spec.bend * clamp(s.curve[i], -1.5, 1.5), 0);
   // The head on its long neck leads into turns, and into the turn it is setting up.
-  set('Head', -spec.head * a * Math.sin(s.phase + 1.2), spec.lead * soft(s.turn + 2 * (s.intent + s.look), 1.2) + spec.look * (1 - a) * Math.sin(s.breath), 0);
+  set('Head', -spec.head * a * Math.sin(s.phase + 1.2), neck(spec.lead * soft(s.turn + 2 * (s.intent + s.look), 1.2), -.25 * spec.bend * clamp(s.curve[0], -1.5, 1.5)) + spec.look * (1 - a) * Math.sin(s.breath), 0);
   // The hind flippers carry on the body's curve, and part a little as each stroke drives.
   const steer = -clamp(spec.rudder * s.turn, -.5, .5);
   const part = spec.splay * a * (.5 + .5 * Math.sin(s.phase - .5));
@@ -1779,7 +1789,7 @@ function poseHindSwimmer(spec: PinnipedRig, s: RigState, set: SetBone, offset: {
   offset.z = 0;
   set('Root', spec.pitch * a * Math.sin(s.phase + .6) - .06 * s.climb, 0, 0);
   // The head steadies against the stroke, leads into turns (and the turn it is setting up) and looks about while gliding; floating, it lifts.
-  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .4 * rest, spec.lead * soft(s.turn + 2 * (s.intent + s.look), 1.2) + spec.look * (1 - a) * Math.sin(s.breath), 0);
+  set('Head', -spec.head * a * Math.sin(s.phase + 1.2) + .4 * rest, neck(spec.lead * soft(s.turn + 2 * (s.intent + s.look), 1.2), -.25 * spec.bend * clamp(s.curve[0], -1.5, 1.5)) + spec.look * (1 - a) * Math.sin(s.breath), 0);
   // Fore flippers (forepaws) tucked along the flanks, steering a little; floating, paws on the chest.
   const steer = clamp(spec.rudder * s.turn, -.5, .5);
   for (const [side, mirror] of [['L', 1], ['R', -1]] as const) {
@@ -1914,7 +1924,7 @@ function poseCuttlefish(spec: CuttlefishRig, s: RigState, set: SetBone, offset: 
   set('Root', -spec.pitch * s.climb, 0, 0);
   // Hovering, it looks about a little; turning, its head and arms lead into the turn.
   const lead = clamp(s.turn, -1, 1) * .15;
-  set('Head', .05 * hovering * Math.sin(s.breath + .9), .09 * hovering * Math.sin(s.breath) + lead, 0);
+  set('Head', .05 * hovering * Math.sin(s.breath + .9), .09 * hovering * Math.sin(s.breath) + neck(lead), 0);
   const together = clamp(jet + .6 * clamp(moving - .7, 0, 1), 0, 1) * spec.trail;
   const arms: [string, number, boolean, number][] = [['ArmLU', 1, true, 0], ['ArmRU', -1, true, 1.7], ['ArmLD', 1, false, 3.1], ['ArmRD', -1, false, 4.6]];
   for (const [name, side, upper, lag] of arms) {
@@ -1952,8 +1962,9 @@ function poseMoray(spec: MorayRig, s: RigState, set: SetBone, offset: { x: numbe
   set('Root', 0, 0, 0);
   // The head follows the body's line, and swimming, leads into the turn it is setting up; resting, it turns to look about and nods a
   // little as it breathes.
-  const look = spec.look * rest * (.65 * Math.sin(s.breath + 1.1) + .35 * Math.sin(2 * s.breath + 2.6)) + .85 * HEAD_LEAD * (s.intent + s.look) * (1 - rest);
-  set('Head', -.06 * rest * Math.sin(s.breath + .4), Math.atan2(wave(0) - wave(root) + bendAt * s.curvature * root * root, root) + look, 0);
+  const about = spec.look * rest * (.65 * Math.sin(s.breath + 1.1) + .35 * Math.sin(2 * s.breath + 2.6));
+  const head = Math.atan2(wave(0) - wave(root) + bendAt * s.curvature * root * root, root) + .85 * HEAD_LEAD * (s.intent + s.look) * (1 - rest);
+  set('Head', -.06 * rest * Math.sin(s.breath + .4), neck(head, -Math.atan2(lateral(1) - lateral(0), joints[1] - joints[0])) + about, 0);
   // The mouth: a slow gape and close with each breath, a little open while swimming.
   set('Jaw', spec.gape * (.3 + .7 * (.5 + .5 * Math.sin(s.breath))) * (.35 + .65 * rest), 0, 0);
   let previous = 0;
