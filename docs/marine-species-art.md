@@ -844,6 +844,7 @@ swimming rig. References only, nothing traced or copied.
 | Starry pufferfish | Drawn as the adult, the biggest of the puffers: a long, heavy body with a broad, blunt, dog-like face, a small gold-ringed eye, a pale beak of fused teeth; rounded dorsal and anal fins far back; a rounded tail fan; no pelvics. Grey-beige, pinker below, covered all over with small black spots, a big black blotch round each pectoral's base | Sculls slowly on its dorsal, anal and pectoral fins (2 beats/s) with the body held stiff; cruises slowly over the sand between the coral | 7,410 | 223,460 |
 | Queen triggerfish | A deep diamond-oval compressed body, the eye high and far back, a small mouth at the tip of a longish snout, a stout trigger spine; the second dorsal and anal fins far back, each drawn out in front into a long swept-back lobe; a lunate tail with long streamers. Olive-yellow above shading to violet-blue below, a yellow-orange face with two bright blue curved stripes, dark lines radiating from the eye, a blue band round the tail base, the fins edged bright blue | Balistiform, like the clown triggerfish (2 beats/s); glides over reef and sand, stopping to turn over the bottom | 6,104 | 138,832 |
 | Masked butterflyfish | A tall, very thin oval disc with a short pointed snout; the soft dorsal and anal fins round off the outline behind; a short rounded tail. Golden yellow, crossed by thin orange-red vertical lines; a blue-grey teardrop mask round the eye; the dorsal, anal and tail fins with a dark line near the edge and a pale rim | Rows on its pectorals with short sculls of the tail (1.4 beats/s); drifts in and out of the shade under the coral, turning neatly on the spot | 6,420 | 149,640 |
+| Sea goldie | The lyretail anthias drawn as the orange female of a shoal: a small, slender, compressed oval with a short pointed snout and terminal mouth, a big eye, one long dorsal fin, a rounded anal fin, long pelvic fins and a deeply forked lyre tail. Orange-gold, golden on the flank, the head pinker; a violet stripe from below the eye to the pectoral; a violet ring round the eye; the fins orange-yellow, the tail lobes and pelvic tips edged magenta | Quick tail beats (2.2/s); hovers off the reef face, darting up after plankton | 4,976 | 135,888 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -1016,3 +1017,9 @@ Masked butterflyfish: built on the Moorish idol's file and checked against two s
 The first mask was a thin slash in front of the eye; it was widened and centred on the eye, the body lines moved back
 to the middle of the flank, and the dorsal and anal fins rounded so they finish the disc. It was drawn with the
 generic reef fish before; the twenty-more-animals test now checks that it has its own model.
+
+Sea goldie: built on the stoplight parrotfish's file and checked against three side views of females and males. The
+first body was too long and tubular, with a thick tail stock; it was deepened about 25%, the tail moved up against the
+stock, and the dorsal fin's front edge made to rise all the way to its tip (where it ran level, the fin folded over and
+showed a black edge). The male's long third dorsal spine is left out, as the female is drawn. It was drawn with the
+generic reef fish before.

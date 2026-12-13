@@ -81,6 +81,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'star-puffer': [.12, .12, .06, .12, .12, .17, .36],
   'queen-triggerfish': [.2, .16, .06, .15, .21, .12, .37],
   'masked-butterflyfish': [.16, .14, .06, .15, .19, .1, .3],
+  'sea-goldie': [.16, .14, .06, .15, .19, .1, .32],
   dugong: [.19, .21, .19, .17, .19, .36, .92],
   sawfish: [.17, .17, .02, .17, .45, .46, 1.62],
   'lemon-shark': [.28, .28, .09, .2, .44, .58, 1.38],
@@ -340,7 +341,7 @@ export const STANCES: Record<MarineModel, Stance> = {
   sailfish: open(.75), 'bottlenose-dolphin': open(.75), 'common-dolphin': open(.75), 'spinner-dolphin': open(.75), 'leatherback-turtle': open(.45), 'olive-ridley-turtle': open(.55), shark: open(.45), manta: open(.5),
   // Reef animals: mid-depth over and around the reef.
   'green-turtle': reef(.35), 'hawksbill-turtle': reef(.35), 'loggerhead-turtle': reef(.4), 'great-barracuda': reef(.55), 'california-sea-lion': reef(.7), 'spotted-eagle-ray': reef(.5),
-  'golden-jellyfish': reef(.9), 'harbor-seal': reef(.6), 'sea-otter': reef(.9), garibaldi: reef(.35), 'marine-iguana': reef(1), 'giant-trevally': reef(.55), 'masked-butterflyfish': reef(.35), 'queen-triggerfish': reef(.4), 'star-puffer': reef(.3), 'oriental-sweetlips': reef(.4), 'stoplight-parrotfish': reef(.35), 'porcupinefish': reef(.35), 'clown-triggerfish': reef(.4), 'yellow-boxfish': reef(.3), 'blue-tang': reef(.4), 'french-angelfish': reef(.3), 'moorish-idol': reef(.4), 'emperor-angelfish': reef(.35), 'queen-angelfish': reef(.3), 'king-angelfish': reef(.35),
+  'golden-jellyfish': reef(.9), 'harbor-seal': reef(.6), 'sea-otter': reef(.9), garibaldi: reef(.35), 'marine-iguana': reef(1), 'giant-trevally': reef(.55), 'sea-goldie': reef(.45), 'masked-butterflyfish': reef(.35), 'queen-triggerfish': reef(.4), 'star-puffer': reef(.3), 'oriental-sweetlips': reef(.4), 'stoplight-parrotfish': reef(.35), 'porcupinefish': reef(.35), 'clown-triggerfish': reef(.4), 'yellow-boxfish': reef(.3), 'blue-tang': reef(.4), 'french-angelfish': reef(.3), 'moorish-idol': reef(.4), 'emperor-angelfish': reef(.35), 'queen-angelfish': reef(.3), 'king-angelfish': reef(.35),
   'lemon-shark': reef(.3), tarpon: reef(.6), 'grey-reef-shark': reef(.45), 'silvertip-shark': reef(.5), 'blacktip-reef-shark': reef(.7), 'napoleon-wrasse': reef(.45), 'bumphead-parrotfish': reef(.35),
   'sand-tiger-shark': reef(.35), 'reef-fish': reef(.5),
   'bull-shark': reef(.35), 'bull-ray': reef(.45), 'bat-ray': reef(.45), 'cownose-ray': reef(.5), 'giant-sea-bass': reef(.35),

@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -974,6 +974,13 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: 1.4, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
     dorsal: .08, pectoral: { flap: .12, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+  },
+  // Anthias hover over the reef face picking plankton from the current: quick beats of the tail, sharp darts and turns.
+  'sea-goldie': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: 2.2, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
+    lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .7, hover: .5,
   },
   // A hovering lionfish: it hangs in the water almost still, the tail barely stirring, while the great fans
   // of its pectorals breathe slowly (opening and closing a little) and the mane of its spines sways.

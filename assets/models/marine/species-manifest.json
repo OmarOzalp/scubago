@@ -1342,5 +1342,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "sea-goldie": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 135888,
+    "triangles": 4976,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 0.455,
+    "scientificName": "Pseudanthias squamipinnis",
+    "reference": "https://www.fishbase.se/summary/Pseudanthias-squamipinnis.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }

@@ -94,6 +94,7 @@ jest.mock('@/assets/models/marine/oriental-sweetlips.glb', () => 1076, { virtual
 jest.mock('@/assets/models/marine/star-puffer.glb', () => 1077, { virtual: true });
 jest.mock('@/assets/models/marine/queen-triggerfish.glb', () => 1078, { virtual: true });
 jest.mock('@/assets/models/marine/masked-butterflyfish.glb', () => 1079, { virtual: true });
+jest.mock('@/assets/models/marine/sea-goldie.glb', () => 1080, { virtual: true });
 jest.mock('@/assets/models/marine/loggerhead-turtle.glb', () => 48, { virtual: true });
 jest.mock('@/assets/models/marine/goliath-grouper.glb', () => 49, { virtual: true });
 jest.mock('@/assets/models/marine/lionfish.glb', () => 50, { virtual: true });
