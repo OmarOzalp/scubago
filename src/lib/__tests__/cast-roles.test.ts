@@ -51,7 +51,7 @@ test('the role table: every model has exactly one role, generic first, then hero
     'napoleon-wrasse': 'character', 'bumphead-parrotfish': 'hero',
     'sand-tiger-shark': 'hero', 'loggerhead-turtle': 'hero', 'goliath-grouper': 'character', lionfish: 'character', batfish: 'character',
     'bull-shark': 'hero', 'bull-ray': 'character', 'cownose-ray': 'hero',
-    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero', 'weedy-seadragon': 'character', 'giant-sea-bass': 'character', 'bat-ray': 'character', 'silky-shark': 'hero', 'angelshark': 'character',
+    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero', 'weedy-seadragon': 'character', 'giant-sea-bass': 'character', 'bat-ray': 'character', 'silky-shark': 'hero', 'angelshark': 'character', 'queen-angelfish': 'character',
   };
   expect(Object.keys(table).sort()).toEqual([...MARINE_MODELS].sort());
   for (const model of MARINE_MODELS) {

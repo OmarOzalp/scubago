@@ -67,6 +67,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'thresher-shark': [.21, .24, .04, -.2, .52, .58, 1.74],
   'giant-trevally': [.2, .14, .13, .14, .28, .14, .57],
   'king-angelfish': [.16, .14, .06, .15, .19, .1, .3],
+  'queen-angelfish': [.16, .14, .06, .15, .19, .1, .3],
   dugong: [.19, .21, .19, .17, .19, .36, .92],
   sawfish: [.17, .17, .02, .17, .45, .46, 1.62],
   'lemon-shark': [.28, .28, .09, .2, .44, .58, 1.38],
@@ -326,7 +327,7 @@ export const STANCES: Record<MarineModel, Stance> = {
   sailfish: open(.75), 'bottlenose-dolphin': open(.75), 'common-dolphin': open(.75), 'spinner-dolphin': open(.75), 'leatherback-turtle': open(.45), 'olive-ridley-turtle': open(.55), shark: open(.45), manta: open(.5),
   // Reef animals: mid-depth over and around the reef.
   'green-turtle': reef(.35), 'hawksbill-turtle': reef(.35), 'loggerhead-turtle': reef(.4), 'great-barracuda': reef(.55), 'california-sea-lion': reef(.7), 'spotted-eagle-ray': reef(.5),
-  'golden-jellyfish': reef(.9), 'harbor-seal': reef(.6), 'sea-otter': reef(.9), garibaldi: reef(.35), 'marine-iguana': reef(1), 'giant-trevally': reef(.55), 'king-angelfish': reef(.35),
+  'golden-jellyfish': reef(.9), 'harbor-seal': reef(.6), 'sea-otter': reef(.9), garibaldi: reef(.35), 'marine-iguana': reef(1), 'giant-trevally': reef(.55), 'queen-angelfish': reef(.3), 'king-angelfish': reef(.35),
   'lemon-shark': reef(.3), tarpon: reef(.6), 'grey-reef-shark': reef(.45), 'silvertip-shark': reef(.5), 'blacktip-reef-shark': reef(.7), 'napoleon-wrasse': reef(.45), 'bumphead-parrotfish': reef(.35),
   'sand-tiger-shark': reef(.35), 'reef-fish': reef(.5),
   'bull-shark': reef(.35), 'bull-ray': reef(.45), 'bat-ray': reef(.45), 'cownose-ray': reef(.5), 'giant-sea-bass': reef(.35),
