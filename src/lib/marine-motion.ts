@@ -2216,10 +2216,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (L.stage === 'reentry') return 1 - smoothstep(0, .3, L.since / L.config.reentry);
     return 0;
   }
+  /** The most a body may be pitched (rad) for an act to begin. */
+  const ACT_LEVEL = .1;
   /** Whether this scene allows a special move (options.moves.only). */
   const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
   /** How far over the bottom a leap's run-up keeps at its lowest (units, on top of what its body needs there). */
   const LEAP_FLOOR = .05, PLUNGE_STEEP = 1.5;
+  /** How far off its line a plunge may drift (units) as its heading is freed (leapLock): its bottom is judged that far to either side too. */
+  const PLUNGE_DRIFT = .25;
   /** Whether a run-up along (hx, hz) from here keeps over the bottom (by `LEAP_FLOOR`), sampled through it. */
   function runUpClear(a: Animal, c: BreachConfig, hx: number, hz: number, start = { y: a.y, speed: (a.y - a.previous.y) / STEP }) {
     const { speed } = breachFlight(c);
@@ -2235,18 +2239,22 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /**
    * Whether a leap's plunge, from where it lands (lx, lz) along (hx, hz), meets only a gentle bottom: where its dip comes down to the bottom
    * (within FLOOR_ROUND, judged level) it rounds off along it (settleHeight), but over a shelf's wall or a cleft it would ride down and snap
-   * up again. The bottom there rises or falls no more than PLUNGE_STEEP (units a unit) from one sample to the next.
+   * up again. The bottom there rises or falls no more than PLUNGE_STEEP (units a unit) from one sample to the next, along its line and
+   * PLUNGE_DRIFT to either side of it.
    */
   function plungeSmooth(a: Animal, c: BreachConfig, lx: number, lz: number, hx: number, hz: number) {
     const { speed } = breachFlight(c), heading = Math.atan2(hx, hz);
-    let last = NaN, lastAlong = 0;
-    for (let k = 0; k <= 24; k++) {
-      // (its speed over the ground eases from the leap's to its own through the plunge)
-      const t = c.reentry * k / 24, along = speed * t - (speed - a.speed) * t * t / (2 * c.reentry);
-      const floor = lowestMiddle(seabed, a.hull, a.margin, lx + hx * along, lz + hz * along, heading, 0, 0) - SWIM_LEVEL;
-      const near = breachHeight('reentry', t, a.level, SURFACE, c)[0] < floor + FLOOR_ROUND;
-      if (near && k > 0 && Math.abs(floor - last) > PLUNGE_STEEP * Math.max(along - lastAlong, 1e-3)) return false;
-      last = floor; lastAlong = along;
+    for (const side of [0, -PLUNGE_DRIFT, PLUNGE_DRIFT]) {
+      const sx = lx + hz * side, sz = lz - hx * side;
+      let last = NaN, lastAlong = 0;
+      for (let k = 0; k <= 24; k++) {
+        // (its speed over the ground eases from the leap's to its own through the plunge)
+        const t = c.reentry * k / 24, along = speed * t - (speed - a.speed) * t * t / (2 * c.reentry);
+        const floor = lowestMiddle(seabed, a.hull, a.margin, sx + hx * along, sz + hz * along, heading, 0, 0) - SWIM_LEVEL;
+        const near = breachHeight('reentry', t, a.level, SURFACE, c)[0] < floor + FLOOR_ROUND;
+        if (near && k > 0 && Math.abs(floor - last) > PLUNGE_STEEP * Math.max(along - lastAlong, 1e-3)) return false;
+        last = floor; lastAlong = along;
+      }
     }
     return true;
   }
@@ -2291,6 +2299,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function moveReady(a: Animal, act: Act) {
     if (moving || time - lastMoveStart < SCHEDULE.gap || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return false;
+    // (from level: an act's own pitch starts there, and one begun nose down or up would snap to it)
+    if (Math.abs(a.pitch) > ACT_LEVEL) return false;
     for (const o of a.group.members) if (o.leap || o.move) return false;
     if (below(diveOf(a, time)) || below(diveOf(a, time + act.duration / 2)) || below(diveOf(a, time + act.duration + 1))) return false;
     const { travel, lowest, highest } = profileOf(act), reach = a.base.cruise * travel + a.base.halfLength * .5;

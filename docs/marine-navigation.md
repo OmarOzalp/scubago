@@ -820,7 +820,11 @@ after the last started (`SCHEDULE.gap`). The leader's whole group waits while it
   meets the bottom anyway, it rounds off along it rather than turning a corner. A leap whose
   plunge would meet a steep bottom (a shelf's wall or a cleft, rising or falling more than 1.5
   units a unit where the plunge comes down to it: `plungeSmooth`) is not made there: it would
-  ride down the wall and snap up at its foot. A manta's
+  ride down the wall and snap up at its foot. That bottom is judged a quarter unit to either
+  side of the plunge's line as well (`PLUNGE_DRIFT`): its heading is freed as it comes back
+  up, and a great white drifting a little off its line rode up a shelf's wall. An act begins
+  only with its body near level (`ACT_LEVEL`, .1): its own pitch starts from level, and a
+  thresher begun nose down snapped level. A manta's
   somersault may show a wingtip or its head above the water at the top of a loop, as a
   feeding manta's does.
 - **What wins.** A dive, an arrival or a departure, and the great white's hunt: no move
