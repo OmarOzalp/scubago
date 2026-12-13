@@ -556,6 +556,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.18, bob: .015, bobPeriod: 18,
     pause: { every: 20, hold: 9, slow: .05, burst: 1.2, dash: .6 },
   },
+  // A gentle giant of the kelp: it hangs in the water among the stalks, curious, then drifts on a little way.
+  'giant-sea-bass': {
+    cruise: .15, swing: .12, swingPeriod: 22, surge: 0, turnRate: .3, turnEase: .4, bank: .2, bankMax: .08, bankEase: 1, lazyRoll: 0, tilt: 0,
+    halfLength: .82, halfWidth: .26, personalSpace: .26, avoidance: .9, islandClearance: .7, roam: [.1, .55], roamPeriod: 50, patrol: 0,
+    depth: -.12, bob: .02, bobPeriod: 18,
+    pause: { every: 22, hold: 10, slow: .05, burst: 1, dash: .5 },
+  },
   // Hovers by the wreck with its fins spread, edging along it now and then.
   lionfish: {
     cruise: .08, swing: .25, swingPeriod: 9, surge: 0, turnRate: .8, turnEase: .9, bank: .2, bankMax: .1, bankEase: 2, lazyRoll: 0, tilt: 0,
@@ -613,7 +620,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

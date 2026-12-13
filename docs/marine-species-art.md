@@ -826,6 +826,7 @@ swimming rig. References only, nothing traced or copied.
 | Silvertip shark | A big, powerful reef-wall requiem shark on the grey reef shark's plan but slimmer: a moderately long, broadly rounded snout; a large, broadly triangular first dorsal; a ridge along the back to the small second dorsal; long, narrow, sickle-shaped pectorals; a long upper tail lobe. Dark bronze-grey above, white below; brilliant white tips and rear margins on the first dorsal, the pectorals, the pelvics and both tail lobes | The grey reef shark's `shark` rig in a heavier body (0.55 beats/s); patrols the outer reef's drop-offs at mid-depth in long, confident passes | 4,286 | 103,508 |
 | Olive ridley turtle | The smallest sea turtle: a nearly round, flat-topped carapace as wide as it is long, olive to grey-green, with six pairs of costal scutes; a medium, broadly triangular grey-olive head with pale scale margins; long, fairly slender front flippers with two claws; a pale cream plastron | The loggerhead's `turtle` flight in a lighter body (0.42 beats/s, shorter glides); flies steadily in long arcs in open water and comes up to breathe a little more often | 2,852 | 77,556 |
 | Weedy seadragon | The leafy seadragon's slimmer, brighter cousin: a long S-shaped body in bony rings, a long tube snout, a deep-chested trunk and a long, thin, curled tail; only a few small oval leaves, each on a long thin stalk (a pair on the head, more on the back, belly and tail). Red to orange peppered with yellow spots, violet-blue bars across the chest; dark purple leaves with pale tips | The leafy seadragon's hover (see-through fins buzzing at 1.5 beats/s); drifts through the weed like a stray frond, barely moving | 4,108 | 100,472 |
+| Giant sea bass | The giant of California's kelp: a deep, heavy, bass-shaped body narrower than the goliath grouper's, a big head with a large mouth, a low spiny front dorsal whose spines stand proud, a rounded soft dorsal and anal fin, rounded pectorals, a broad tail with a nearly straight, slightly concave edge. Dark grey, paler below, scattered with irregular black spots; dusky fins | The goliath's slow sweeps with the pectorals sculling (0.42 beats/s); hangs among the kelp stalks at mid-depth, then drifts on | 4,200 | 106,700 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -889,3 +890,8 @@ Weedy seadragon: derived from the leafy seadragon's file and checked against aqu
 close view of the head. The first draft's trunk was too thin and its leaves were the leafy's stubby fronds; the trunk was
 deepened and each leaf became one oval paddle on a long thin stalk, as the photos show. Its red back counts as vivid. It
 borrowed the leafy seadragon's model before.
+
+Giant sea bass: derived from the goliath grouper's file and checked against a side-on plate and kelp-forest photos of
+both colour phases. The body was narrowed and its profile given a humped nape, the tail cut square and its stock
+slimmed, the spiny dorsal given standing spines; the first draft's spots were too many, too even and too black, and its
+soft fins too big. It borrowed the goliath grouper's model before; the giant grouper and potato cod still do.

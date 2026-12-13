@@ -555,7 +555,7 @@ test("the Kelp Forest's seal, otter, garibaldi, seadragons and orca swim as thei
   // The wolf eel swims as the giant moray: borrowed, never claimed.
   expect(marineModelFor(entry('wolf-eel', 'fish').species)).toBe('giant-moray');
   expect(speciesMarineModel('wolf-eel')).toBeNull();
-  // The giant sea bass swims as the goliath grouper, its fellow giant; the lingcod keeps the fish family's model.
-  expect(marineModelFor(entry('giant-sea-bass', 'fish').species)).toBe('goliath-grouper');
+  // The giant sea bass has its own model; the lingcod keeps the fish family's model.
+  expect(marineModelFor(entry('giant-sea-bass', 'fish').species)).toBe('giant-sea-bass');
   expect(marineModelFor(entry('lingcod', 'fish').species)).toBe('reef-fish');
 });
