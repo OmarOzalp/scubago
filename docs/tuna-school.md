@@ -157,7 +157,8 @@ exit → normal.
 (`encounterRadius`, plus the school's spread) after having been away. "Away" means beyond
 4.8 units (`releaseRadius`) or deep on a dive. The shark must be in sight and not about to dive,
 and it must not be resting after a charge. Nothing can start or re-roll an encounter until the
-shark has left.
+shark has left. No special move (its breach or its bursts, see `docs/marine-navigation.md`) starts while it
+hunts, and no encounter starts while it is making one.
 
 **The 20%.** When an encounter begins, it is decided once whether it will become a charge:
 `attackRoll(lane, seed, encounter) < attackProbability` (0.2). The roll is deterministic for the

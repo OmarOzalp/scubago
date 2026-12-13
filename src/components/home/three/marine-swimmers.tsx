@@ -5,6 +5,7 @@ import { scatters } from '@/lib/ambient-life';
 import type { IslandShape } from '@/lib/island-outline';
 import { GROUP_BUDGET, groupSizes } from '@/lib/marine-groups';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion, type ShownView } from '@/lib/marine-motion';
+import type { MoveId } from '@/lib/special-moves';
 import { islandShown, seenAt, type PoseBoard, type SeenAnimal, type ShownWater, type SwimmerPose } from '@/lib/explorer-view';
 import { runSliced } from '@/lib/slices';
 import type { OceanIsland } from '@/lib/seabed';
@@ -47,6 +48,12 @@ const SEED = Math.random();
 const FORCED_CADENCE = Number(process.env.EXPO_PUBLIC_MOTION_CADENCE) || 0;
 /** For reviewing leaps: EXPO_PUBLIC_DOLPHIN_LEAPS=1 (restart Metro with --clear) makes every breath with room for one a leap. */
 const LEAP = process.env.EXPO_PUBLIC_DOLPHIN_LEAPS === '1' ? 1 : undefined;
+/**
+ * For reviewing special moves (special-moves.ts): EXPO_PUBLIC_SPECIAL_MOVES=humpback-breach,tail-slap (restart Metro with --clear) makes
+ * only those, twenty times as often (still one at a time, each when there is room for it); `all` for every one.
+ */
+const SPECIAL = process.env.EXPO_PUBLIC_SPECIAL_MOVES;
+const MOVES = SPECIAL ? { rate: 20, only: SPECIAL === 'all' ? undefined : SPECIAL.split(',') as MoveId[] } : undefined;
 
 /** One of the island's species: on it, or `leaving` at the end of its turn (sanctuary-scene.tsx, Lineup in swimming.ts). */
 type Resident = MarineMember & { id: string; onPress: () => void; leaving?: boolean };
@@ -181,7 +188,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     const joined = new Map<string, Joined>(present.map((r, i) => [r.id, { lane: r.lane, model: r.model, group: sizes[i], leaving: false }]));
     const members = present.map((r, i): MarineMember => ({ model: r.model, lane: r.lane, group: sizes[i], speciesId: r.id }));
     const arriving = present.filter((r) => waiting.includes(r.id)).map((r) => r.lane);
-    const motion = createMarineMotion(members, level, { school, seed: SEED, leap: LEAP, arriving, shape, world, ...explorerOptions(explorer) });
+    const motion = createMarineMotion(members, level, { school, seed: SEED, leap: LEAP, moves: MOVES, arriving, shape, world, ...explorerOptions(explorer) });
     // A new tuna brings the whole school in, from out of sight (only ever before the scene is shown).
     if (holdable) motion.holdSchool(aspect);
     // Those on the island whose models are still loading (`late`), and those of them that came on show emerging (`emerging`, their lanes).
