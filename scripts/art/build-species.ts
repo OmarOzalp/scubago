@@ -100,6 +100,11 @@ import { buildQueenTriggerfish } from './species/queen-triggerfish';
 import { buildMaskedButterflyfish } from './species/masked-butterflyfish';
 import { buildSeaGoldie } from './species/sea-goldie';
 import { buildYellowheadJawfish } from './species/yellowhead-jawfish';
+import { buildStonefish } from './species/stonefish';
+import { buildLeafScorpionfish } from './species/leaf-scorpionfish';
+import { buildGiantFrogfish } from './species/giant-frogfish';
+import { buildCrocodilefish } from './species/crocodilefish';
+import { buildFlyingGurnard } from './species/flying-gurnard';
 import { buildMandarinfish } from './species/mandarinfish';
 import { buildLingcod } from './species/lingcod';
 import { buildPygmySweeper } from './species/pygmy-sweeper';
@@ -201,6 +206,11 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'trumpetfish': { build: buildTrumpetfish, scientificName: "Aulostomus chinensis", reference: "https://www.fishbase.se/summary/Aulostomus-chinensis.html" },
   'longnose-hawkfish': { build: buildLongnoseHawkfish, scientificName: "Oxycirrhites typus", reference: "https://www.fishbase.se/summary/Oxycirrhites-typus.html" },
   'pygmy-sweeper': { build: buildPygmySweeper, scientificName: "Parapriacanthus ransonneti", reference: "https://www.fishbase.se/summary/Parapriacanthus-ransonneti.html" },
+  'stonefish': { build: buildStonefish, scientificName: "Synanceia verrucosa", reference: "https://www.fishbase.se/summary/Synanceia-verrucosa.html" },
+  'leaf-scorpionfish': { build: buildLeafScorpionfish, scientificName: "Taenianotus triacanthus", reference: "https://www.fishbase.se/summary/Taenianotus-triacanthus.html" },
+  'giant-frogfish': { build: buildGiantFrogfish, scientificName: "Antennarius commerson", reference: "https://www.fishbase.se/summary/Antennarius-commerson.html" },
+  'crocodilefish': { build: buildCrocodilefish, scientificName: "Cymbacephalus beauforti", reference: "https://www.fishbase.se/summary/Cymbacephalus-beauforti.html" },
+  'flying-gurnard': { build: buildFlyingGurnard, scientificName: "Dactyloptena orientalis", reference: "https://www.fishbase.se/summary/Dactyloptena-orientalis.html" },
   'lingcod': { build: buildLingcod, scientificName: "Ophiodon elongatus", reference: "https://www.fishbase.se/summary/Ophiodon-elongatus.html" },
   'mandarinfish': { build: buildMandarinfish, scientificName: "Synchiropus splendidus", reference: "https://www.fishbase.se/summary/Synchiropus-splendidus.html" },
   'yellowhead-jawfish': { build: buildYellowheadJawfish, scientificName: "Opistognathus aurifrons", reference: "https://www.fishbase.se/summary/Opistognathus-aurifrons.html" },
