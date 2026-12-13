@@ -436,7 +436,7 @@ test('logged tuna swim in the school, never also as a generic reef fish; other f
   expect(pickSwimmers(residents)).toEqual([
     { species: residents[0].species, model: 'reef-fish', lane: 0 },
     { species: residents[2].species, model: 'whale-shark', lane: 1 },
-    { species: residents[4].species, model: 'reef-fish', lane: 2 },
+    { species: residents[4].species, model: 'moorish-idol', lane: 2 },
   ]);
   expect(swimsInSchool('yellowfin-tuna')).toBe(true);
   expect(swimsInSchool('dogtooth-tuna')).toBe(true);

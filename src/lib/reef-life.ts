@@ -121,7 +121,7 @@ const length = REEF_SIZE['giant-moray'];
 export const REEF_THREAT: Partial<Record<MarineModel, number>> = {
   'great-white-shark': 1, 'tiger-shark': 1, 'scalloped-hammerhead': .9, shark: .85, 'california-sea-lion': .75, 'bottlenose-dolphin': .65,
   'great-barracuda': .5, 'whale-shark': .3, sailfish: .25, 'reef-manta': .2, manta: .2, 'spotted-eagle-ray': .15, 'mola-mola': .15, 'green-turtle': .1,
-  'oceanic-whitetip': .9, 'sperm-whale': .3, 'oceanic-manta': .2, 'humpback-whale': .15, 'leatherback-turtle': .05, 'blue-shark': .85, 'common-minke-whale': .2, 'short-finned-pilot-whale': .3, 'common-dolphin': .6, 'basking-shark': .1, 'spinner-dolphin': .55, 'great-hammerhead': .9, 'shortfin-mako': 1, 'silvertip-shark': .9, 'weedy-seadragon': 0, 'silky-shark': .8, 'queen-angelfish': 0, 'emperor-angelfish': 0,
+  'oceanic-whitetip': .9, 'sperm-whale': .3, 'oceanic-manta': .2, 'humpback-whale': .15, 'leatherback-turtle': .05, 'blue-shark': .85, 'common-minke-whale': .2, 'short-finned-pilot-whale': .3, 'common-dolphin': .6, 'basking-shark': .1, 'spinner-dolphin': .55, 'great-hammerhead': .9, 'shortfin-mako': 1, 'silvertip-shark': .9, 'weedy-seadragon': 0, 'silky-shark': .8, 'queen-angelfish': 0, 'emperor-angelfish': 0, 'moorish-idol': 0,
   orca: 1, 'harbor-seal': .65, 'sea-otter': .55, garibaldi: .05, 'leafy-seadragon': 0,
   'galapagos-shark': .9, 'thresher-shark': .5, 'giant-trevally': .6, 'king-angelfish': 0, 'marine-iguana': 0,
   'lemon-shark': .85, 'bull-shark': .9, 'bull-ray': .1, 'cownose-ray': .1, sawfish: .4, tarpon: .3, 'southern-stingray': .1, dugong: 0,

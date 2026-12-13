@@ -1150,5 +1150,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "moorish-idol": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 134888,
+    "triangles": 6008,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 0.769,
+    "scientificName": "Zanclus cornutus",
+    "reference": "https://www.fishbase.se/summary/Zanclus-cornutus.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
