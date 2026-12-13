@@ -97,6 +97,7 @@ import { buildStoplightParrotfish } from './species/stoplight-parrotfish';
 import { buildOrientalSweetlips } from './species/oriental-sweetlips';
 import { buildStarPuffer } from './species/star-puffer';
 import { buildQueenTriggerfish } from './species/queen-triggerfish';
+import { buildMaskedButterflyfish } from './species/masked-butterflyfish';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -180,6 +181,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'oriental-sweetlips': { build: buildOrientalSweetlips, scientificName: "Plectorhinchus vittatus", reference: "https://www.fishbase.se/summary/Plectorhinchus-vittatus.html" },
   'star-puffer': { build: buildStarPuffer, scientificName: "Arothron stellatus", reference: "https://www.fishbase.se/summary/Arothron-stellatus.html" },
   'queen-triggerfish': { build: buildQueenTriggerfish, scientificName: "Balistes vetula", reference: "https://www.fishbase.se/summary/Balistes-vetula.html" },
+  'masked-butterflyfish': { build: buildMaskedButterflyfish, scientificName: "Chaetodon semilarvatus", reference: "https://www.fishbase.se/summary/Chaetodon-semilarvatus.html" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },

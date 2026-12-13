@@ -89,9 +89,10 @@ describe('the twenty new animals', () => {
       expect(speciesMarineModel(id)).toBeNull();
     }
     // The reef fish keep the fish family's model; the small macro animals have none, like the others.
-    for (const id of ['bluestreak-cleaner-wrasse', 'picasso-triggerfish', 'masked-butterflyfish', 'pygmy-sweeper', 'longnose-hawkfish']) {
+    for (const id of ['bluestreak-cleaner-wrasse', 'picasso-triggerfish', 'pygmy-sweeper', 'longnose-hawkfish']) {
       expect(marineModelFor(SPECIES_BY_ID.get(id)!)).toBe('reef-fish');
     }
+    expect(marineModelFor(SPECIES_BY_ID.get('masked-butterflyfish')!)).toBe('masked-butterflyfish'); // since given its own
     for (const id of ['banded-coral-shrimp', 'varicose-wart-slug', 'hairy-squat-lobster']) expect(marineModelFor(SPECIES_BY_ID.get(id)!)).toBeNull();
     for (const s of SPECIES.filter((x) => ['shark', 'ray', 'mammal'].includes(x.category) && IDS.includes(x.id))) expect(marineModelFor(s)).not.toBeNull();
   });
