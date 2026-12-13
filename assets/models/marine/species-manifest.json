@@ -1310,5 +1310,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "queen-triggerfish": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 138832,
+    "triangles": 6104,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 0.5,
+    "scientificName": "Balistes vetula",
+    "reference": "https://www.fishbase.se/summary/Balistes-vetula.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
