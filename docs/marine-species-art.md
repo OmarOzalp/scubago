@@ -836,6 +836,7 @@ swimming rig. References only, nothing traced or copied.
 | French angelfish | The queen angelfish's build: a deep, compressed disc, dorsal and anal fins drawn into streamers, a rounded tail, rounded pectorals, long pelvics. Black, the head dark slate, the flank behind the head speckled with fine upright gold crescents (the scale rims), brightest mid-flank; a gold ring round the eye, a gold bar at the pectoral base, a pale chin, a yellow filament at the dorsal's tip, the tail rimmed pale | The angelfishes' rowing (1.5 beats/s), close to the coral, turning on the spot to look | 7,284 | 222,872 |
 | Blue tang | The palette surgeonfish: an oval, compressed body a little over half as deep as long, a short rounded snout, a long low dorsal and anal fin running round to the tail stock, a truncate tail with pointed corners. Royal blue, paler below; the black palette from the eye back along the upper flank, looping round an oval blue patch behind the head; a yellow wedge from the tail stock into the yellow tail, edged black above and below; fins rimmed black; yellow pectorals | Rows briskly on its pectorals (2 beats/s), darting over the coral in quick runs and sharp turns with short hovers | 6,556 | 150,824 |
 | Bluespotted ribbontail ray | The southern stingray's lofted disc made into an oval about as long as wide, rounded all round, gently domed and thin at the margin; big golden eyes on low raised orbits close behind the snout, the spiracles just behind; a tapering tail shorter than the disc. Golden tan above, scattered with about a hundred vivid blue spots, biggest mid-disc; a blue stripe down each side of the tail; white below | Ripples the edges of its disc (0.85 waves/s), gliding low over the sand between the coral heads and settling for long rests | 6,348 | 155,220 |
+| Yellow boxfish | Drawn as the bright juvenile: a rigid carapace nearly as wide as deep, a flat back and near-square sides with rounded edges (squared-off sections), a blunt snout with a small pursed mouth low at its tip, big eyes set high, no pelvic fins, one small rounded dorsal and anal fin far back, small fluttering pectorals, a rounded tail fan on a short free tail stock. Bright yellow peppered with black spots of mixed sizes; a gold eye ring | Sculls on its little fins (2.6 beats/s) with the armoured body held stiff, only the tail stock waggling; bumbles slowly round the coral, hovering | 7,146 | 190,680 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -959,3 +960,10 @@ now half-ellipses; the first oval disc and tail were too long for the model's si
 under 2) and were shortened. The spots are low domes laid on the disc: at two rings each they put the model over the
 8,000-triangle budget, and at one ring their rims sank into the skin so only the tips showed, until the domes were
 raised. It was drawn with the family manta model before.
+
+Yellow boxfish: built on the blue tang's file with squared-off sections (the body's superellipse exponent raised over
+the carapace) and checked against juvenile side and three-quarter views and a head-on view of the box. The first body
+was too long and its spots stood in rows; it was made nearly cubic, the tail stock shortened, the fan joined to it, and
+the spots scattered by a low-discrepancy sequence. On the squared sections even steps of angle bunch up at the corners
+and left the mid-flank bare, so the spots are spaced by distance round the section. Its gold back counts as vivid. It
+was drawn with the generic reef fish before.

@@ -1214,5 +1214,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "yellow-boxfish": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 190680,
+    "triangles": 7146,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 0.385,
+    "scientificName": "Ostracion cubicus",
+    "reference": "https://www.fishbase.se/summary/Ostracion-cubicus.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
