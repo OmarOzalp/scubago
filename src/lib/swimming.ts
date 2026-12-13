@@ -15,7 +15,8 @@ export type SpeciesMarineModel = 'whale-shark' | 'tiger-shark' | 'great-white-sh
   | 'grey-reef-shark' | 'blacktip-reef-shark' | 'whitetip-reef-shark' | 'hawksbill-turtle' | 'napoleon-wrasse' | 'bumphead-parrotfish'
   | 'sand-tiger-shark' | 'loggerhead-turtle' | 'goliath-grouper' | 'lionfish' | 'batfish'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
-  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong';
+  | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish';
 export type MarineModel = 'shark' | 'manta' | 'reef-fish' | SpeciesMarineModel;
 const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
   'day-octopus', 'giant-cuttlefish', 'giant-moray',
@@ -27,14 +28,13 @@ const SPECIES_MODELS: readonly string[] = ['whale-shark', 'tiger-shark', 'great-
   'grey-reef-shark', 'blacktip-reef-shark', 'whitetip-reef-shark', 'hawksbill-turtle', 'napoleon-wrasse', 'bumphead-parrotfish',
   'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish',
   'bull-shark', 'bull-ray', 'cownose-ray',
-  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong'] satisfies SpeciesMarineModel[];
+  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong',
+  'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark', 'olive-ridley-turtle', 'weedy-seadragon', 'giant-sea-bass', 'bat-ray', 'silky-shark', 'angelshark', 'queen-angelfish', 'emperor-angelfish', 'moorish-idol', 'french-angelfish', 'blue-tang', 'bluespotted-ribbontail-ray', 'yellow-boxfish', 'clown-triggerfish', 'porcupinefish', 'stoplight-parrotfish', 'oriental-sweetlips', 'star-puffer', 'queen-triggerfish', 'masked-butterflyfish', 'sea-goldie', 'yellowhead-jawfish'] satisfies SpeciesMarineModel[];
 /**
  * Species drawn with a close relative's model: the nearest body plan in the set, like a family
  * representative (so not offered as their own 3D model), and far closer than the generic one.
  */
 const RELATIVES: Readonly<Record<string, SpeciesMarineModel>> = {
-  'great-hammerhead': 'scalloped-hammerhead',
-  'spinner-dolphin': 'bottlenose-dolphin',
   'giant-pacific-octopus': 'day-octopus',
   'blue-ringed-octopus': 'day-octopus',
   'mimic-octopus': 'day-octopus',
@@ -43,27 +43,15 @@ const RELATIVES: Readonly<Record<string, SpeciesMarineModel>> = {
   'flamboyant-cuttlefish': 'giant-cuttlefish',
   'green-moray': 'giant-moray',
   'chevron-barracuda': 'great-barracuda',
-  'weedy-seadragon': 'leafy-seadragon',
   'wolf-eel': 'giant-moray',
-  'west-indian-manatee': 'dugong',
   'giant-grouper': 'goliath-grouper',
   'potato-cod': 'goliath-grouper',
-  'giant-sea-bass': 'goliath-grouper',
   'circular-batfish': 'batfish',
-  'olive-ridley-turtle': 'loggerhead-turtle',
-  // Rays: the bat ray flies like the spotted eagle ray (the bull and cownose rays have their own models); the flat bowmouth guitarfish and angelshark lie on the sand like the southern stingray.
-  'bat-ray': 'spotted-eagle-ray',
+  // Rays: the flat bowmouth guitarfish lies on the sand like the southern stingray (the eagle rays have their own models).
   'bowmouth-guitarfish': 'southern-stingray',
-  angelshark: 'southern-stingray',
-  // Sharks by body shape: the small slim bottom sharks like a whitetip reef shark, the silvertip like a grey reef shark, the blue shark with long wings like an oceanic whitetip.
+  // Sharks by body shape: the small slim bottom sharks like a whitetip reef shark (the blue shark and the silvertip have their own models).
   'epaulette-shark': 'whitetip-reef-shark',
   'brownbanded-bamboo-shark': 'whitetip-reef-shark',
-  'silvertip-shark': 'grey-reef-shark',
-  'blue-shark': 'oceanic-whitetip',
-  // Mammals: the pilot whale is drawn as a dark, blunt-headed orca, the minke as a small humpback, the common dolphin as a bottlenose.
-  'short-finned-pilot-whale': 'orca',
-  'common-minke-whale': 'humpback-whale',
-  'common-dolphin': 'bottlenose-dolphin',
 };
 const SPECIES_MODEL_SET: ReadonlySet<string> = new Set(SPECIES_MODELS);
 export function speciesMarineModel(id: string): SpeciesMarineModel | null {
@@ -97,11 +85,11 @@ export type CastRole = 'generic' | 'hero' | 'character';
  */
 export const BIG_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>([
   'shark', 'manta', 'whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'sailfish',
-  'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'oceanic-manta', 'orca', 'galapagos-shark', 'thresher-shark',
+  'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'oceanic-manta', 'orca', 'galapagos-shark', 'thresher-shark', 'silky-shark', 'silvertip-shark', 'shortfin-mako', 'great-hammerhead', 'basking-shark', 'short-finned-pilot-whale', 'common-minke-whale', 'blue-shark',
   'sawfish', 'lemon-shark', 'sand-tiger-shark', 'bull-shark', 'nurse-shark', 'zebra-shark',
 ]);
-/** The four sea turtles with models of their own (the olive ridley borrows the loggerhead's): heroes, whatever their size. */
-export const TURTLE_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['green-turtle', 'hawksbill-turtle', 'loggerhead-turtle', 'leatherback-turtle']);
+/** The five sea turtles with models of their own: heroes, whatever their size. */
+export const TURTLE_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['green-turtle', 'hawksbill-turtle', 'loggerhead-turtle', 'leatherback-turtle', 'olive-ridley-turtle']);
 const FAMILY_MODELS: ReadonlySet<MarineModel> = new Set<MarineModel>(['shark', 'manta', 'reef-fish']);
 /** A species' role on the island, drawn with `model`: generic first, then hero, then character. */
 export function castRole(model: MarineModel, speciesId: string): CastRole {
@@ -119,8 +107,8 @@ export function reefBound(model: MarineModel) {
  */
 export type BodyShape = 'shark' | 'ray' | 'turtle' | 'mammal' | 'cephalopod' | 'fish' | 'jellyfish' | 'iguana';
 /**
- * Each model's body shape, as drawn (so not always its species' family: the angelshark borrows the southern stingray's flat body, a
- * ray; the sawfish, a ray, swims with a shark's).
+ * Each model's body shape, as drawn (so not always its species' family: the bowmouth guitarfish borrows the southern stingray's flat
+ * body, a ray; the sawfish, a ray, swims with a shark's).
  */
 export const BODY_SHAPES: Readonly<Record<MarineModel, BodyShape>> = {
   shark: 'shark', manta: 'ray', 'reef-fish': 'fish',
@@ -136,7 +124,7 @@ export const BODY_SHAPES: Readonly<Record<MarineModel, BodyShape>> = {
   'napoleon-wrasse': 'fish', 'bumphead-parrotfish': 'fish',
   'sand-tiger-shark': 'shark', 'loggerhead-turtle': 'turtle', 'goliath-grouper': 'fish', lionfish: 'fish', batfish: 'fish',
   'bull-shark': 'shark', 'bull-ray': 'ray', 'cownose-ray': 'ray',
-  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark',
+  'nurse-shark': 'shark', 'zebra-shark': 'shark', 'tasselled-wobbegong': 'shark', 'blue-shark': 'shark', 'common-minke-whale': 'mammal', 'short-finned-pilot-whale': 'mammal', 'west-indian-manatee': 'mammal', 'common-dolphin': 'mammal', 'basking-shark': 'shark', 'spinner-dolphin': 'mammal', 'great-hammerhead': 'shark', 'shortfin-mako': 'shark', 'silvertip-shark': 'shark', 'olive-ridley-turtle': 'turtle', 'weedy-seadragon': 'fish', 'giant-sea-bass': 'fish', 'bat-ray': 'ray', 'silky-shark': 'shark', 'angelshark': 'shark', 'queen-angelfish': 'fish', 'emperor-angelfish': 'fish', 'moorish-idol': 'fish', 'french-angelfish': 'fish', 'blue-tang': 'fish', 'bluespotted-ribbontail-ray': 'ray', 'yellow-boxfish': 'fish', 'clown-triggerfish': 'fish', 'porcupinefish': 'fish', 'stoplight-parrotfish': 'fish', 'oriental-sweetlips': 'fish', 'star-puffer': 'fish', 'queen-triggerfish': 'fish', 'masked-butterflyfish': 'fish', 'sea-goldie': 'fish', 'yellowhead-jawfish': 'fish',
 };
 
 /**
@@ -466,10 +454,11 @@ export function takeTurn(lineup: Lineup, residents: DexEntry[], keep: readonly s
   const entries = callable(lineup, waiting, turn, spare);
   const order = leavers(lineup, turn, keep, entries.some((r) => entryRole(r) === 'hero'));
   // The first who may leave for whom someone may come on by the rules (CAST); with no such pair, the pair that breaks the fewest.
-  // (a hero makes way only for another hero, when one may come on: see leavers)
+  // (a hero makes way only for another hero, when one may come on, unless more than heroesMost are on: see leavers)
   const heroes = entries.filter((r) => entryRole(r) === 'hero');
+  const crowded = lineup.shown.filter((s) => roleOf(s) === 'hero').length > CAST.heroesMost;
   const pairFor = (out: Swimmer, soft: boolean) => {
-    const pool = roleOf(out) === 'hero' && heroes.length ? heroes : entries;
+    const pool = roleOf(out) === 'hero' && heroes.length && !crowded ? heroes : entries;
     const up = best(lineup, pool, sizeUp(lineup.shown.filter((s) => s !== out), out), turn, soft, Math.min(CAST.rest, spare));
     return up && { out, up: up.entry, score: up.score };
   };

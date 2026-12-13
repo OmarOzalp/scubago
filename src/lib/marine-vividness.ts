@@ -7,18 +7,18 @@ import type { MarineModel } from './swimming';
  * colours: none is vivid. Listed from the greyest to the most colourful.
  */
 export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
-  'sperm-whale': '#515152', 'humpback-whale': '#8e9090', 'oceanic-manta': '#6c6f6e', 'spotted-eagle-ray': '#c0c2bf',
+  'sperm-whale': '#515152', 'humpback-whale': '#8e9090', 'common-minke-whale': '#4b4f52', 'short-finned-pilot-whale': '#222528', 'oceanic-manta': '#6c6f6e', 'spotted-eagle-ray': '#c0c2bf',
   'leatherback-turtle': '#adb0ad', 'marine-iguana': '#686763', orca: '#222427', 'reef-manta': '#4f5454', 'harbor-seal': '#5f6365',
   'bull-shark': '#81827c', 'whale-shark': '#c2cbc8', 'tiger-shark': '#61645b', 'oceanic-whitetip': '#94938a',
-  'giant-trevally': '#6a7474', 'scalloped-hammerhead': '#6e6c61', 'great-white-shark': '#6c767d', dugong: '#7a6e68',
+  'giant-trevally': '#6a7474', 'scalloped-hammerhead': '#6e6c61', 'great-hammerhead': '#696c69', 'great-white-shark': '#6c767d', 'shortfin-mako': '#404e7b', 'basking-shark': '#686562', dugong: '#7a6e68', 'west-indian-manatee': '#76746d',
   'king-angelfish': '#ada59b', 'great-barracuda': '#606c72', 'whitetip-reef-shark': '#857e73', 'bumphead-parrotfish': '#778875',
-  'galapagos-shark': '#746f61', 'grey-reef-shark': '#7e8891', 'mola-mola': '#748087', 'bottlenose-dolphin': '#59646d',
+  'galapagos-shark': '#746f61', 'grey-reef-shark': '#7e8891', 'silvertip-shark': '#929698', 'mola-mola': '#748087', 'bottlenose-dolphin': '#59646d', 'common-dolphin': '#2c313b', 'spinner-dolphin': '#393f46',
   tarpon: '#607074', 'sea-otter': '#7e7366', 'bull-ray': '#8a8770', batfish: '#a39f88', 'nurse-shark': '#665c4b',
-  sawfish: '#8e8871', 'goliath-grouper': '#746e56', 'napoleon-wrasse': '#6e8e74', 'blacktip-reef-shark': '#897e69',
+  sawfish: '#8e8871', 'goliath-grouper': '#746e56', 'giant-sea-bass': '#5f6262', 'bat-ray': '#47443f', 'silky-shark': '#606261', 'angelshark': '#867b66', 'queen-angelfish': '#9eb2bc', 'emperor-angelfish': '#8a939e', 'moorish-idol': '#d8b76d', 'french-angelfish': '#735e2a', 'blue-tang': '#4a53c4', 'bluespotted-ribbontail-ray': '#9b8a82', 'yellow-boxfish': '#ad912a', 'clown-triggerfish': '#75684a', 'porcupinefish': '#736952', 'stoplight-parrotfish': '#73a392', 'oriental-sweetlips': '#e3d0a6', 'star-puffer': '#5b554f', 'queen-triggerfish': '#70857c', 'masked-butterflyfish': '#f4bc2c', 'sea-goldie': '#e77750', 'yellowhead-jawfish': '#cec3b5', 'napoleon-wrasse': '#6e8e74', 'blacktip-reef-shark': '#897e69',
   'southern-stingray': '#766a54', 'giant-moray': '#7b6d54', lionfish: '#c4a49a', 'zebra-shark': '#705c3e',
   'green-turtle': '#7b6d48', 'sand-tiger-shark': '#977f62', sailfish: '#5a7a93', 'california-sea-lion': '#845e47',
-  'cownose-ray': '#89704a', 'thresher-shark': '#303e71', 'tasselled-wobbegong': '#b29e72', 'giant-cuttlefish': '#b7976f',
-  'day-octopus': '#935f4a', 'loggerhead-turtle': '#9b6443', 'lemon-shark': '#bda761', 'leafy-seadragon': '#b9a152',
+  'cownose-ray': '#89704a', 'thresher-shark': '#303e71', 'blue-shark': '#47639d', 'tasselled-wobbegong': '#b29e72', 'giant-cuttlefish': '#b7976f',
+  'day-octopus': '#935f4a', 'loggerhead-turtle': '#9b6443', 'olive-ridley-turtle': '#6f6e50', 'lemon-shark': '#bda761', 'leafy-seadragon': '#b9a152', 'weedy-seadragon': '#a66653',
   'hawksbill-turtle': '#b38c47', clownfish: '#e38562', 'golden-jellyfish': '#de8f2a', garibaldi: '#f47e1c',
 };
 

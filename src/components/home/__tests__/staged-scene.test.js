@@ -63,7 +63,7 @@ const swimmers = () => root.root.findAllByType('swimmer').map((swimmer) => swimm
 /** A frame drawn, and the timers it sets run: one step, with a frame between when the work is heavy (the test's clock does no work). */
 const step = async () => { await act(async () => { global.__stager.frame(); jest.advanceTimersByTime(300); }); };
 const residents = [logged('bottlenose-dolphin', 'mammal'), logged('great-hammerhead', 'shark'), logged('spotted-eagle-ray', 'ray')];
-const models = { 'bottlenose-dolphin': {}, 'scalloped-hammerhead': {}, 'spotted-eagle-ray': {} };
+const models = { 'bottlenose-dolphin': {}, 'great-hammerhead': {}, 'spotted-eagle-ray': {} };
 
 test('the swimming starts with no animal on the island, and each joins in its own step, all there at the end as they were before', async () => {
   useMarineModels.mockReturnValue({ models, failed: false, retry: jest.fn() });
@@ -78,7 +78,7 @@ test('the swimming starts with no animal on the island, and each joins in its ow
     expect(seen[i] - seen[i - 1]).toBeLessThanOrEqual(1);
   }
   expect(seen.at(-1)).toBe(3);
-  expect([...new Set(swimmers())].sort()).toEqual(['bottlenose-dolphin', 'scalloped-hammerhead', 'spotted-eagle-ray']);
+  expect([...new Set(swimmers())].sort()).toEqual(['bottlenose-dolphin', 'great-hammerhead', 'spotted-eagle-ray']);
   expect(global.__stager.getState().done).toBe(true);
 });
 

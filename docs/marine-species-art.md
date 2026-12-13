@@ -802,3 +802,231 @@ views of the swimming pose) and `island-carpet-sharks.png`.
 References: [Florida Museum: nurse shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/ginglymostoma-cirratum/),
 [Florida Museum: zebra shark](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/stegostoma-tigrinum/),
 [FishBase: tasselled wobbegong](https://www.fishbase.se/summary/Eucrossorhinus-dasypogon.html).
+
+## Batch v11: open-ocean icons
+
+Big, well-known animals that until now borrowed a relative's model (`RELATIVES` in `src/lib/swimming.ts`), each now its own
+design file in `scripts/art/species/` on the lofting kits the others use. Each was built against high-resolution photos from
+Wikimedia Commons, several angles of each (side, top, three-quarter, below), and read against them in two ways: a studio page
+that renders the built GLB straight from fixed cameras (side, top, three-quarter and below, orthographic, so a profile can be
+laid beside a photo taken from the side), and the app's own close-up (`/inspect?model=`), with the app's lighting and the
+swimming rig. References only, nothing traced or copied.
+
+| Species | Model | Motion | Triangles | GLB bytes |
+| --- | --- | --- | ---: | ---: |
+| Blue shark | The slimmest requiem shark: a long, slender body, deepest over the pectorals, behind a long, narrow, conical snout with big round eyes set well back from its tip; very long, narrow, scythe-shaped pectorals swept back along a curving line; a modest first dorsal set well back (behind the pectorals' free tips, nearer the pelvics); small second dorsal and anal fins facing each other far back; a long, narrow upper tail lobe rising at a low angle almost on the line of the back, notched near its tip, over a short, pointed lower lobe. Deep indigo above, brilliant blue on the flanks, a crisp white belly low down | A slow, sinuous wave that starts well forward and runs down the slender body (1.05 body lengths) to the long upper lobe, the head swinging a little with it, the pectorals held out still; cruises in long, meandering sweeps high in the water with now and then a short burst. 0.5 beats/s | 3,924 | 94,736 |
+| Minke whale | The smallest rorqual, sleek and spindle-shaped: a sharply pointed, flat-topped head (a narrow V from above) with a single ridge down the rostrum ending at twin blowholes; a near-straight mouth line to below the eye; short pleats under the throat ending behind the flippers; short, slim, pointed flippers, dark at the root and tip and crossed by the minke's bright white band; a tall, hooked dorsal fin two thirds of the way back; a deep, narrow tail stock; broad flukes with pointed tips, a smooth trailing edge and a notch at the middle. Dark slate above, white below, the white reaching high on the flanks in two pale grey swaths, one behind the head and a higher one behind a dark patch over the flippers | The `cetacean` rig, brisker than the humpback's and driven from the slim tail stock, the head held level and the flippers all but still; travels alone in long, gently curving lines and surfaces briefly, rolling through without lifting its flukes. 0.42 beats/s | 3,624 | 90,248 |
+| Short-finned pilot whale | A big, robust oceanic dolphin with no beak: a bulbous, rounded melon overhanging a short mouth; a low, very broad-based dorsal fin with a thick, convex leading edge and a tip hooked back, set well forward (a third of the way back); long, slender, sickle-shaped flippers; a long tail stock tapering concavely to small flukes with pointed tips and a notch. Glossy black, with a grey saddle behind the dorsal fin, a faint pale blaze rising behind the eye and a pale grey anchor patch on the chest running back along the belly | The `cetacean` rig, steady strong beats of the small flukes, the round head level and the long flippers trimming turns; travels as a close family pod (2 to 3, side by side), surfacing together and resting a while before diving. 0.55 beats/s | 3,594 | 84,444 |
+| West Indian manatee | A huge, rotund sea cow, its back arching high over the middle; a small head set off by three folds of skin where there is no neck, ending in a big, blunt, square muzzle turned only a little down (less than the dugong's), its deep upper lip split down the middle, whiskered and edged by a crease, with a bristly pad beneath and two round nostrils on top at the very front; tiny lidded eyes; long, broad paddle flippers far forward; a great round, flat paddle of a tail. No dorsal fin. Wrinkled grey-brown skin, paler below, patched with green algae over the back and crossed by a boat propeller's pale parallel scars | The `cetacean` rig, slower than the dugong's: lazy up-and-down beats of the round paddle, the long flippers sculling and steering; drifts through the shallows, stopping for long spells to graze or rest near the bottom and rising now and then to breathe. 0.34 beats/s | 4,862 | 120,812 |
+| Common dolphin | Slender and fast: a long, thin, dark beak set off by a crease from a low, gently sloping melon; a tall, falcate dorsal fin at mid-back; slim, pointed dark flippers; horizontal flukes with pointed tips and a notch. The hourglass: a dark slate cape dipping in a V below the dorsal fin, a tan-cream patch ahead of the V from behind the eye, a pale grey patch behind it running up toward the tail stock, a white belly, a dark patch round the eye with a stripe to the beak, a dark stripe from the jaw to the flipper, the lower jaw pale | The `cetacean` rig, quicker than the bottlenose's (0.9 beats/s); races in a tight pod of 2 to 3 abreast, breathing briefly and often, turning sharply and leaping (the dolphins' breach) | 3,694 | 86,764 |
+| Basking shark | Huge and stout: a short, pointed conical snout riding high over an enormous mouth whose jaw line runs back almost to the gills; five enormous gill slits that all but ring the head, from near the back to the throat; small eyes; a big, tall triangular first dorsal fin; long, broad pectorals; small second dorsal, pelvic and anal fins; a keeled tail stock and a near-symmetric crescent tail, the upper lobe a little the longer. Grey-brown mottled with paler blotches, a little paler below, the snout paler and warmer | The `shark` rig at a filter-feeder's pace: long, lazy sweeps of the tail with the big head swinging a little, the tall dorsal flopping slightly; cruises slowly near the surface in long straight runs and wide turns. 0.36 beats/s | 3,788 | 94,776 |
+| Spinner dolphin | Small and very slender: the longest, thinnest beak of the dolphins, tipped black, set off by a crease from a low melon; a small, erect, almost triangular dorsal fin at mid-back; slim, pointed dark flippers; horizontal flukes. Three-toned: a dark grey cape dipping a little under the fin, a paler grey band along the flanks, a white belly; dark stripes from the eye to the flipper and to the beak | The `cetacean` rig, the quickest of the dolphins' (0.95 beats/s); a pod of 2 to 3 swims close and in step, now and then one rolling right over (the spin it is named for, made underwater) and leaping | 3,694 | 86,096 |
+| Great hammerhead | The biggest hammerhead: a T-shaped head blade a quarter of the body across, its front margin nearly straight and notched at the middle, its lobes squared off with the eyes at their tips; a powerful body; an immensely tall, strongly sickle-shaped first dorsal, taller than the body is deep; a sizeable second dorsal with a deeply concave rear margin over a notched anal fin; large, sickle-shaped pelvic fins; falcate pectorals; a long upper tail lobe. Grey above, white below | The scalloped hammerhead's `shark` rig, slower and stronger (0.45 beats/s), the hammer scanning wider; hunts alone low over the sand in long sweeps, turning tight and sudden | 4,180 | 99,924 |
+| Shortfin mako | The fastest shark: a slender spindle with a long, sharply pointed conical snout; big black eyes; long gill slits; a first dorsal with a rounded apex just behind the pectorals; pectorals shorter than the head; tiny second dorsal and anal fins; a strongly keeled tail stock and a lunate tail. Metallic indigo-blue above, white below, split by a crisp line | A stiff, tuna-like stroke (0.78 beats/s): the body barely bends, the keeled tail beats quick and short, the head held almost still; fast straight runs in open water with sudden bursts | 3,580 | 88,460 |
+| Silvertip shark | A big, powerful reef-wall requiem shark on the grey reef shark's plan but slimmer: a moderately long, broadly rounded snout; a large, broadly triangular first dorsal; a ridge along the back to the small second dorsal; long, narrow, sickle-shaped pectorals; a long upper tail lobe. Dark bronze-grey above, white below; brilliant white tips and rear margins on the first dorsal, the pectorals, the pelvics and both tail lobes | The grey reef shark's `shark` rig in a heavier body (0.55 beats/s); patrols the outer reef's drop-offs at mid-depth in long, confident passes | 4,286 | 103,508 |
+| Olive ridley turtle | The smallest sea turtle: a nearly round, flat-topped carapace as wide as it is long, olive to grey-green, with six pairs of costal scutes; a medium, broadly triangular grey-olive head with pale scale margins; long, fairly slender front flippers with two claws; a pale cream plastron | The loggerhead's `turtle` flight in a lighter body (0.42 beats/s, shorter glides); flies steadily in long arcs in open water and comes up to breathe a little more often | 2,852 | 77,556 |
+| Weedy seadragon | The leafy seadragon's slimmer, brighter cousin: a long S-shaped body in bony rings, a long tube snout, a deep-chested trunk and a long, thin, curled tail; only a few small oval leaves, each on a long thin stalk (a pair on the head, more on the back, belly and tail). Red to orange peppered with yellow spots, violet-blue bars across the chest; dark purple leaves with pale tips | The leafy seadragon's hover (see-through fins buzzing at 1.5 beats/s); drifts through the weed like a stray frond, barely moving | 4,108 | 100,472 |
+| Giant sea bass | The giant of California's kelp: a deep, heavy, bass-shaped body narrower than the goliath grouper's, a big head with a large mouth, a low spiny front dorsal whose spines stand proud, a rounded soft dorsal and anal fin, rounded pectorals, a broad tail with a nearly straight, slightly concave edge. Dark grey, paler below, scattered with irregular black spots; dusky fins | The goliath's slow sweeps with the pectorals sculling (0.42 beats/s); hangs among the kelp stalks at mid-depth, then drifts on | 4,200 | 106,700 |
+| Bat ray | California's eagle ray: a disc of broad, pointed, swept-back wings with blunter tips and a straighter rear edge than the spotted eagle ray's; a short, broad head raised well above the disc with bulging eyes and a blunt, fleshy snout (no duck bill); a long whip of a tail with a small dorsal fin at its base. Plain dark brown above, white below | The eagle ray's flight: bouts of two to four easy, rolling strokes, then a glide (0.42 beats/s); low over the sand and through the kelp | 2,928 | 77,408 |
+| Silky shark | The slim, sleek requiem shark of the open ocean: a long, narrowly rounded snout, a smallish first dorsal with a rounded tip set well back, behind the pectorals' free rear tips; very long, narrow sickle pectorals; a tiny second dorsal with a long free rear tip and an interdorsal ridge; a long upper tail lobe. Metallic grey above, a faint pale flank band, white below | Quick, easy beats on a supple body (0.62 beats/s); long, sweeping passes out in the blue that swing in close and out again | 4,208 | 100,888 |
+| Angelshark | A shark flattened like a ray: a broad, flat, rounded head with the mouth across its front, small eyes on top with large spiracles behind; great triangular pectoral wings with rounded corners, separate from the head; broad triangular pelvics right behind them; a slender tail with two small dorsals far back and a caudal whose lower lobe is the larger. Sandy grey-brown, mottled and finely speckled pale and dark; white below | The carpet sharks' bottom life: lies all but buried for long spells, then swims off low on slow sweeps of the slender tail, the wings held still (0.4 beats/s) | 4,424 | 126,168 |
+| Queen angelfish | The king angelfish's Caribbean cousin, built the same way: an almost disc-shaped, very compressed body, dorsal and anal fins drawn out into long streamers past the tail, a rounded-square tail fan, rounded pectorals, long pelvics. Turquoise on the back washing to yellow-green and yellow below, a golden face with a blue muzzle, a dark crown ringed and speckled with electric blue on the forehead, an electric-blue eye ring and pectoral-base spot; the dorsal and anal fins edged in electric blue with golden streamers; tail, pectorals and pelvics bright yellow | The king angelfish's rowing: the pectorals sweep it along the coral (1.5 beats/s), turning on the spot to look, hanging a while | 4,102 | 99,532 |
+| Emperor angelfish | Built like the king angelfish but with the dorsal and anal fins rounded behind instead of drawn into streamers: a deep, compressed disc, a short snout, a rounded-square tail. Royal blue ruled with many thin, parallel yellow stripes rising toward the tail; a black mask across the eye and a broad black band behind the gill cover, both edged in electric blue; a pale blue-white face and a yellow-green brow; the dorsal yellowing toward the rear; a yellow tail; a dark blue anal fin | The angelfishes' rowing (1.4 beats/s), close to the coral, turning on the spot to look | 5,524 | 151,668 |
+| Moorish idol | A tall, very compressed disc behind a long tube of a snout; the dorsal's front spines drawn out into a long white streamer that arcs back past the tail; a tall, swept-back anal fin; a short tail fan. White washing to yellow over the upper flank, crossed by two broad black bands (the first through the eye, running on up the dorsal's leading edge; the second from the dorsal's rear down into the anal fin), a yellow snout with an orange saddle, a black tail rimmed white | Sculls along the reef face on its pectorals with easy tail beats (1.3 beats/s), the streamer swaying behind | 6,008 | 134,888 |
+| French angelfish | The queen angelfish's build: a deep, compressed disc, dorsal and anal fins drawn into streamers, a rounded tail, rounded pectorals, long pelvics. Black, the head dark slate, the flank behind the head speckled with fine upright gold crescents (the scale rims), brightest mid-flank; a gold ring round the eye, a gold bar at the pectoral base, a pale chin, a yellow filament at the dorsal's tip, the tail rimmed pale | The angelfishes' rowing (1.5 beats/s), close to the coral, turning on the spot to look | 7,284 | 222,872 |
+| Blue tang | The palette surgeonfish: an oval, compressed body a little over half as deep as long, a short rounded snout, a long low dorsal and anal fin running round to the tail stock, a truncate tail with pointed corners. Royal blue, paler below; the black palette from the eye back along the upper flank, looping round an oval blue patch behind the head; a yellow wedge from the tail stock into the yellow tail, edged black above and below; fins rimmed black; yellow pectorals | Rows briskly on its pectorals (2 beats/s), darting over the coral in quick runs and sharp turns with short hovers | 6,556 | 150,824 |
+| Bluespotted ribbontail ray | The southern stingray's lofted disc made into an oval about as long as wide, rounded all round, gently domed and thin at the margin; big golden eyes on low raised orbits close behind the snout, the spiracles just behind; a tapering tail shorter than the disc. Golden tan above, scattered with about a hundred vivid blue spots, biggest mid-disc; a blue stripe down each side of the tail; white below | Ripples the edges of its disc (0.85 waves/s), gliding low over the sand between the coral heads and settling for long rests | 6,348 | 155,220 |
+| Yellow boxfish | Drawn as the bright juvenile: a rigid carapace nearly as wide as deep, a flat back and near-square sides with rounded edges (squared-off sections), a blunt snout with a small pursed mouth low at its tip, big eyes set high, no pelvic fins, one small rounded dorsal and anal fin far back, small fluttering pectorals, a rounded tail fan on a short free tail stock. Bright yellow peppered with black spots of mixed sizes; a gold eye ring | Sculls on its little fins (2.6 beats/s) with the armoured body held stiff, only the tail stock waggling; bumbles slowly round the coral, hovering | 7,146 | 190,680 |
+| Clown triggerfish | A deep diamond-oval compressed body, the belly deeper than the back; the eye high and far back; a small mouth in bright orange lips; the tall black trigger spine behind the head; the second dorsal and anal fins opposite each other far back, pale with an orange base; a fan of a tail banded black, pale and black. Black, with big white spots packed in staggered rows over the lower half down to the keel, a yellow saddle dotted black over the back, a pale bar on the snout, a yellow tail stock dotted black | Balistiform: the second dorsal and anal fins ripple together while the body stays stiff (2.2 beats/s); patrols its patch of reef at a steady glide | 7,268 | 181,660 |
+| Porcupinefish | Drawn deflated, as divers usually meet it: a big, broad, blunt head with huge goggling eyes set high and back, fleshy pale lips round a wide beak of a mouth; the body tapering behind broad fan-shaped pectorals to a short tail stock; rounded dorsal and anal fins far back; a rounded tail fan; no pelvics. Tan above, white below, peppered all over with small black spots (fewer on the belly) | Sculls slowly on its pectorals, dorsal and anal fins (2.2 beats/s), the stiff body barely bending; drifts about the reef, turning on the spot | 7,114 | 189,364 |
+| Stoplight parrotfish | Drawn as the terminal-phase male: a stout elongated oval with a blunt round head, two small pale beak plates low on the snout, the eye set high with a red iris; one long low dorsal fin edged pink, a shorter blue-violet anal fin, broad pectorals, small pelvics, a lunate tail with long lobes. Teal-green with every big scale edged darker, bluer on the face, paler and yellower below; pink-orange bands from the mouth to below the eye and along the gill cover, a yellow spot at the top of the gill cover, a yellow patch on the upper tail base; the tail green with an orange crescent inside a blue rim | Labriform: rows on its pectorals with the body barely bending (1.2 beats/s), kicking with the tail only to dash; roams the reef top from coral head to coral head | 5,158 | 136,356 |
+| Oriental sweetlips | An oblong compressed grunt with a steep rounded forehead, a small mouth low on the snout with thick fleshy pale lips, a big eye ringed yellow; one long dorsal fin, low in front and taller behind; a squarish tail; bright yellow pelvic fins. White, banded lengthwise with six broad black stripes that converge toward the tail (the one that would cross the eye starts behind it); the back edged yellow; the fins yellow, blotched black | Hangs almost still under the coral on slow pectoral strokes (1.4 beats/s) and swims off with easy sweeps of the tail; drifts a little way and settles again | 4,858 | 117,128 |
+| Starry pufferfish | Drawn as the adult, the biggest of the puffers: a long, heavy body with a broad, blunt, dog-like face, a small gold-ringed eye, a pale beak of fused teeth; rounded dorsal and anal fins far back; a rounded tail fan; no pelvics. Grey-beige, pinker below, covered all over with small black spots, a big black blotch round each pectoral's base | Sculls slowly on its dorsal, anal and pectoral fins (2 beats/s) with the body held stiff; cruises slowly over the sand between the coral | 7,410 | 223,460 |
+| Queen triggerfish | A deep diamond-oval compressed body, the eye high and far back, a small mouth at the tip of a longish snout, a stout trigger spine; the second dorsal and anal fins far back, each drawn out in front into a long swept-back lobe; a lunate tail with long streamers. Olive-yellow above shading to violet-blue below, a yellow-orange face with two bright blue curved stripes, dark lines radiating from the eye, a blue band round the tail base, the fins edged bright blue | Balistiform, like the clown triggerfish (2 beats/s); glides over reef and sand, stopping to turn over the bottom | 6,104 | 138,832 |
+| Masked butterflyfish | A tall, very thin oval disc with a short pointed snout; the soft dorsal and anal fins round off the outline behind; a short rounded tail. Golden yellow, crossed by thin orange-red vertical lines; a blue-grey teardrop mask round the eye; the dorsal, anal and tail fins with a dark line near the edge and a pale rim | Rows on its pectorals with short sculls of the tail (1.4 beats/s); drifts in and out of the shade under the coral, turning neatly on the spot | 6,420 | 149,640 |
+| Sea goldie | The lyretail anthias drawn as the orange female of a shoal: a small, slender, compressed oval with a short pointed snout and terminal mouth, a big eye, one long dorsal fin, a rounded anal fin, long pelvic fins and a deeply forked lyre tail. Orange-gold, golden on the flank, the head pinker; a violet stripe from below the eye to the pectoral; a violet ring round the eye; the fins orange-yellow, the tail lobes and pelvic tips edged magenta | Quick tail beats (2.2/s); hovers off the reef face, darting up after plankton | 4,976 | 135,888 |
+| Yellowhead jawfish | A small, elongated burrow-dweller: a blunt, rounded head with a big eye set far forward and a large mouth; a long body of nearly even depth; one long, low dorsal fin and a long anal fin reaching almost to a big rounded tail; slender pelvic fins under the throat. A golden head, a pearly pale blue-white body going lilac toward the tail, the fins translucent pale blue edged deeper blue | Rippling fins and quick sculls of the tail (1.8 beats/s); hovers just over its burrow and never strays far | 4,060 | 95,320 |
+
+Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
+lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
+along the flank; laid beside a straight side photo, the tail became a long, low blade with a small lower lobe, the snout
+longer with the eye farther back, the dorsal smaller and farther back, the pelvic, second dorsal and anal fins moved back,
+and the white kept to the underside. From above (against a top-down photo) the pectorals sweep back more than the whitetip's.
+
+Minke whale: built against a side-profile plate and underwater photos (the white flipper band and the pale flank swaths
+show best from below). The first draft was too stout (as deep as a humpback for its length), its flippers tiny and thin,
+and its white kept low; the body was slimmed by about a sixth, the flippers made longer and broader and hung back, the band
+kept to their middle (dark root and tip, as in the photos), the white raised up the flanks to the plate's pattern, and the
+flukes made less hooked.
+
+Short-finned pilot whale: built against a side-profile plate and photos of captive and wild animals. The first draft was a
+cigar: too shallow for its length, the head an even dome, the tail tapering to a spike, the flippers short spikes and the
+dorsal fin flat-topped. The body was deepened by a fifth with its fullest point under the dorsal fin, the head axis raised
+so the melon bulges over a receding jaw, the tail stock narrowed concavely, the flippers lengthened, broadened and swept into
+sickles, and the dorsal fin given a convex leading edge and a softer hook.
+
+West Indian manatee: built on the dugong's body helpers (now exported from `dugong.ts`, its own model unchanged) against
+underwater side, front and top photos from Florida springs and a photo of the paddle at the surface. The ring-shaped
+nostrils read as a second pair of eyes from the side and were made solid dark holes set further onto the top of the muzzle;
+the body's wrinkles first read as seams and were cut to two faint ones; the algae was strengthened, the flippers lengthened
+and broadened, and the paddle's front edge carried further forward so the tail stock widens into it.
+
+Common dolphin: built on the bottlenose's body plan, slimmed and given a longer beak and lower melon, against leaping side
+profiles and an underwater photo. The hourglass first came out with stair-stepped edges, its blends narrower than one column
+of the body mesh; they were widened to about a column, the V made a little broader, and the flippers given more chord.
+
+Basking shark: built on the great white's plan against side plates and underwater photos (it used the generic shark model
+before, with a stance of its own, now its model's). Its mouth is shown closed, as it cruises between bouts of feeding;
+the open, gaping feeding mouth with its white gill rakers would need a mouth cavity and is left for later. The gill slits
+first came out as broken dashes: `ctx.gills` draws six points a slit, whose chords cut under the skin on an arc this long,
+so they are drawn with sixteen. The dorsal fin was enlarged and the colour warmed from grey-green to the photos' grey-brown.
+
+Spinner dolphin: derived from the common dolphin's file (body plan, stripes and flukes), with a longer, thinner beak, a
+smaller, more upright fin and the three-toned pattern, checked against underwater side and top photos from Hawaii and the
+Red Sea. It rolls over now and then with the sea lion's barrel roll.
+
+Great hammerhead: derived from the scalloped hammerhead's file and checked against it side by side, and against photos from
+Bimini and an aquarium from above (the T of the head, the dorsal and the pelvic fins show best from above and below). The
+head's front margin was straightened and its lobes squared, the first dorsal made a third taller and more sickle-shaped,
+and the second dorsal and pelvic fins enlarged; the colour is greyer than the scalloped's bronze. Two scene tests that used
+the great hammerhead as a stand-in for the scalloped's model now expect its own.
+
+Shortfin mako: derived from the great white's file and checked against a side-on plate and photos from the side, below
+and three-quarter. The first draft kept the great white's tail, which was a third too tall for the slim mako, and a body
+too shallow; the tail was cut to three quarters, the body deepened a tenth and the dorsal lowered. It was drawn with the
+generic shark model before; the silky shark still is, and takes its place in the swim-clearance survey of family species.
+
+Silvertip shark: derived from the grey reef shark's file and checked against a side-on plate and photos from the side and
+from below. Its body came out too stocky and was slimmed by an eighth; the white fin marks were too thin to read at island
+size and were widened. It was drawn with the grey reef shark's model before.
+
+Olive ridley turtle: derived from the loggerhead's file and checked against photos from above (swimming), underwater from
+the side, and on the nesting beach. The shell became round and flatter with a sixth pair of costals, the head smaller and
+triangular, the colours olive; the front flippers were lengthened after the first side-by-side. It joins the turtles that
+are always heroes. It borrowed the loggerhead's model before.
+
+Weedy seadragon: derived from the leafy seadragon's file and checked against aquarium and wild photos from the side and a
+close view of the head. The first draft's trunk was too thin and its leaves were the leafy's stubby fronds; the trunk was
+deepened and each leaf became one oval paddle on a long thin stalk, as the photos show. Its red back counts as vivid. It
+borrowed the leafy seadragon's model before.
+
+Giant sea bass: derived from the goliath grouper's file and checked against a side-on plate and kelp-forest photos of
+both colour phases. The body was narrowed and its profile given a humped nape, the tail cut square and its stock
+slimmed, the spiny dorsal given standing spines; the first draft's spots were too many, too even and too black, and its
+soft fins too big. It borrowed the goliath grouper's model before; the giant grouper and potato cod still do.
+
+Bat ray: derived from the spotted eagle ray's file and checked against photos from above, on the sand and swimming.
+The wing tips were brought forward and the trailing edge straightened, so the disc reads broader and less swept than
+the spotted eagle ray's; the duck bill became a short, rounded, raised head; the spots went. It borrowed the spotted
+eagle ray's model before.
+
+Silky shark: derived from the Galápagos shark's file and checked against a cut-out side view and open-water photos.
+The first draft's dorsal stood too tall, too pointed and too far forward; it was lowered, rounded and moved behind the
+pectorals' rear tips, the pectorals lengthened, the tail's lower lobe shortened and the back darkened. It was drawn
+with the generic shark before, the last species that was.
+
+Angelshark: built on the tasselled wobbegong's flat-shark design (no beard, no mosaic) and checked against a top-view
+plate and photos on the sand. The first wings came out lens-shaped with a spike where the edges crossed at the tip; they
+became broad triangles with rounded corners. The spots were cut down to fine speckles, mostly dark. It was drawn as the
+southern stingray before; the cast-roles example of a borrowed body shape is now the bowmouth guitarfish.
+
+Queen angelfish: derived from the king angelfish's file (the same genus and build) and checked against side views and a
+close-up of the head. The first colours were too dull and its fins too dark a blue: the body was brightened to
+turquoise over yellow, the fins given the body's colours with a wider electric-blue edge, and the eye ring and the spot at
+the pectoral base added. A fine net of gold scale rims was tried, but the body's vertices are too sparse to hold it, so
+it is a soft gold mottle instead. It was drawn with the generic reef fish before.
+
+Emperor angelfish: derived from the king angelfish's file and checked against side views in an aquarium and on the reef.
+The stripes, mask and band are ribbons laid on the body (vertex colour is far too coarse for twenty-odd stripes); the
+first stripes were spaced as fractions of the body's depth, so they fanned into a point at the tail stock, and were
+redrawn at a fixed spacing, parallel and rising toward the tail. The dorsal's yellow first came out as a noisy mottle
+and became a smooth blue-to-yellow wash. It was drawn with the generic reef fish before.
+
+Moorish idol: built on the angelfish file's sail fins and checked against aquarium side views and an open-water shot of
+the streamer. The first bands were placed a little forward, which blacked out the face in front of the eye, and the anal
+fin came out as a broad rounded lobe cut by the bands: the bands were moved back (the first now begins at the eye),
+the anal fin redrawn as a black, swept-back point with a pale rim, and the first band carried on up the dorsal's leaning
+front. The body's ring count was doubled (64) because the bands run across the rings and their edges were ragged at
+32. It was drawn with the generic reef fish before.
+
+French angelfish: derived from the queen angelfish's file and checked against a side view on the reef, a close-up of
+the head and a fish from behind. The first gold scale rims were sparse, round dots, and the gold eye ring sat almost
+flush with the head so it did not show: the rims became about 300 small upright crescents a side, staggered and fading
+toward the belly and the tail, and the eye's layers were raised so the ring stands out. Its back measures warm brown
+(#735e2a), just past the vivid line: from above the camera catches the gold eye rings and the yellow filament against
+the black, so the cast counts it among the vivid animals. It was drawn with the generic reef fish before.
+
+Blue tang: built on the angelfish file's fin helpers with its own oval body, checked against aquarium side views and a
+close three-quarter view. The palette first came out stair-stepped, because vertex colours cannot hold a long, smooth
+edge at this mesh density, even with the rings and columns doubled (which also broke the 8,000-triangle budget): its
+two long edges and the blue oval are now ribbons laid over the vertex colours' soft edges, so they stay crisp on a
+lighter mesh (48 rings). The first body was too slim and pointed and the tail too forked; both were filled out from
+the photos. It was drawn with the generic reef fish before.
+
+Bluespotted ribbontail ray: built from the southern stingray's file and checked against top and oblique views on the
+sand and close-ups of the spots and eye. The stingray's planform points made a pointed diamond, so the disc's edges are
+now half-ellipses; the first oval disc and tail were too long for the model's size check (the box's diagonal must stay
+under 2) and were shortened. The spots are low domes laid on the disc: at two rings each they put the model over the
+8,000-triangle budget, and at one ring their rims sank into the skin so only the tips showed, until the domes were
+raised. It was drawn with the family manta model before.
+
+Yellow boxfish: built on the blue tang's file with squared-off sections (the body's superellipse exponent raised over
+the carapace) and checked against juvenile side and three-quarter views and a head-on view of the box. The first body
+was too long and its spots stood in rows; it was made nearly cubic, the tail stock shortened, the fan joined to it, and
+the spots scattered by a low-discrepancy sequence. On the squared sections even steps of angle bunch up at the corners
+and left the mid-flank bare, so the spots are spaced by distance round the section. Its gold back counts as vivid. It
+was drawn with the generic reef fish before.
+
+Clown triggerfish: built on the blue tang's file and checked against side, three-quarter and below views. The white
+spots are ribbons laid round each spot's centre, packed in rows spaced by distance round the section (spacing them by
+angle crowded the rows on the deep belly). A ribbon is flat across, so on the tight curve toward the keel it sank in
+the middle and showed as a ring; there the spots are the fan decal instead. The saddle's black dots are decals too: a
+vertex-colour net came out blotchy at the mesh's resolution. The scene and swimming tests had used it (and the blue
+tang) to stand for a generic reef fish; they use the titan and Picasso triggerfish now. It was drawn with the generic
+reef fish before.
+
+Porcupinefish: built on the yellow boxfish's file with round sections and checked against side, three-quarter and
+head-on views. The first body had the eye too far forward on too small a head and the lips as a thin line; the eye
+moved back and up on a broader, blunter head, and the lips are a pale patch round the tip of the snout under a dark
+mouth line. Its spines lie folded flat and are not drawn; it is not drawn inflated. With it the family models fall to
+30 catalogue species, so the cast-roles test's floor for them is now 20. It was drawn with the generic reef fish before.
+
+Stoplight parrotfish: built on the bumphead parrotfish's file (its beak plates, scale arcs and fins) and checked
+against a side view, a head-on view and a close view of the head in hand. The first body was too slender and too dark;
+it was deepened by about a quarter and brightened, and the yellow at the tail base cut back to the upper half, as on
+the fish. The initial phase (mottled, with a red belly) is not drawn. It was drawn with the generic reef fish before.
+
+Oriental sweetlips: built on the stoplight parrotfish's file (its tube helper makes the lips) and checked against two
+side views and a three-quarter view. The stripes are ribbons at fixed fractions of the body's depth, so they converge
+toward the tail stock as on the fish. At first they were as wide as the white between them, cut off square, and the
+one through the eye bridged over it; they are wider now, tapered at the front, and that one starts behind the eye.
+The fins' black blotches are a pattern in the fins' vertex colours, so they come out soft. It was drawn with the
+generic reef fish before.
+
+Starry pufferfish: built on the porcupinefish's file, longer and slimmer with a narrower snout, and checked against
+two side views and a close view of the head. The real fish's spots are so dense they nearly touch; the triangle
+budget allows 280 a side (the body has fewer rings to make room), so the back is a darker grey-beige than the skin
+between the spots really is, standing for their cover. A dot pattern in the tail's vertex colours came out as streaks
+and was dropped for a plain dusky tail. It was drawn with the generic reef fish before.
+
+Queen triggerfish: built on the clown triggerfish's file and checked against two side views and a three-quarter view.
+The first tail was too thin a crescent and the colours dull beside the photos; the tail got more area, the face
+stripes were widened and run back to the throat, and the colours brightened (with a BRIGHT grade). It was drawn with
+the generic reef fish before.
+
+Masked butterflyfish: built on the Moorish idol's file and checked against two side views and a three-quarter view.
+The first mask was a thin slash in front of the eye; it was widened and centred on the eye, the body lines moved back
+to the middle of the flank, and the dorsal and anal fins rounded so they finish the disc. It was drawn with the
+generic reef fish before; the twenty-more-animals test now checks that it has its own model.
+
+Sea goldie: built on the stoplight parrotfish's file and checked against three side views of females and males. The
+first body was too long and tubular, with a thick tail stock; it was deepened about 25%, the tail moved up against the
+stock, and the dorsal fin's front edge made to rise all the way to its tip (where it ran level, the fin folded over and
+showed a black edge). The male's long third dorsal spine is left out, as the female is drawn. It was drawn with the
+generic reef fish before.
+
+Yellowhead jawfish: built on the sea goldie's file and checked against two side plates and a hovering shot. The first
+body tapered into a thin tube with a pointed, dolphin-like snout and small fins; the body was made nearly even in
+depth to a deep tail stock, the head blunted with the mouth tucked under it, and the dorsal, anal and tail fins
+enlarged until they almost meet, as in the photos. Its pause runs every 10 s (the pause test needs hold + dash + 2 s
+to fit inside it). It was drawn with the generic reef fish before.

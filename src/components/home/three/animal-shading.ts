@@ -40,13 +40,13 @@ export const PROP_LOOK: AnimalLook = [0, 0, 1, 0];
  * mirror-scaled fish; a turtle's polished shell; the sharks' sandpaper skin a little duller; soft-bodied animals matte.
  */
 const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
-  'bottlenose-dolphin': [.5, 36], orca: [.55, 40], 'humpback-whale': [.38, 28], 'sperm-whale': [.38, 28],
-  'california-sea-lion': [.45, 32], 'harbor-seal': [.45, 32], dugong: [.3, 24], 'sea-otter': [.08, 10],
+  'bottlenose-dolphin': [.5, 36], 'common-dolphin': [.5, 36], 'spinner-dolphin': [.5, 36], orca: [.55, 40], 'short-finned-pilot-whale': [.55, 40], 'humpback-whale': [.38, 28], 'common-minke-whale': [.42, 30], 'sperm-whale': [.38, 28],
+  'california-sea-lion': [.45, 32], 'harbor-seal': [.45, 32], dugong: [.3, 24], 'west-indian-manatee': [.28, 22], 'sea-otter': [.08, 10],
   'giant-trevally': [.55, 30], tarpon: [.6, 32], 'great-barracuda': [.5, 30], sailfish: [.45, 30],
-  'green-turtle': [.3, 26], 'hawksbill-turtle': [.32, 26], 'loggerhead-turtle': [.3, 26], 'leatherback-turtle': [.35, 22],
+  'green-turtle': [.3, 26], 'hawksbill-turtle': [.32, 26], 'loggerhead-turtle': [.3, 26], 'olive-ridley-turtle': [.3, 26], 'leatherback-turtle': [.35, 22],
   'golden-jellyfish': [.4, 30], 'marine-iguana': [.2, 20],
-  'day-octopus': [.08, 10], 'giant-cuttlefish': [.1, 12], 'giant-moray': [.3, 24], 'leafy-seadragon': [.06, 10],
-  shark: [.12, 16], 'whale-shark': [.12, 14], 'tiger-shark': [.12, 16], 'great-white-shark': [.14, 16], 'scalloped-hammerhead': [.12, 16],
+  'day-octopus': [.08, 10], 'giant-cuttlefish': [.1, 12], 'giant-moray': [.3, 24], 'leafy-seadragon': [.06, 10], 'weedy-seadragon': [.06, 10],
+  shark: [.12, 16], 'whale-shark': [.12, 14], 'tiger-shark': [.12, 16], 'great-white-shark': [.14, 16], 'basking-shark': [.12, 14], 'giant-sea-bass': [.25, 20], 'silvertip-shark': [.12, 16], 'shortfin-mako': [.3, 30], 'great-hammerhead': [.12, 16], 'scalloped-hammerhead': [.12, 16],
 };
 
 /**
@@ -71,14 +71,14 @@ const COLOURFUL_WATER = .7;
 const BRIGHT = (saturation: number, contrast = 1, brightness = 1): AnimalGrade => [saturation, contrast, brightness, COLOURFUL_WATER];
 const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
   shark: GREY, 'grey-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'lemon-shark': GREY, 'sand-tiger-shark': GREY, 'thresher-shark': GREY,
-  'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE,
+  'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE, 'blue-shark': SLATE, 'basking-shark': SLATE, 'great-hammerhead': SLATE, 'silvertip-shark': GREY, 'silky-shark': SLATE, 'queen-angelfish': BRIGHT(1.25), 'emperor-angelfish': BRIGHT(1.25), 'moorish-idol': BRIGHT(1.15), 'french-angelfish': DARK, 'blue-tang': BRIGHT(1.2), 'yellow-boxfish': BRIGHT(1.15), 'stoplight-parrotfish': BRIGHT(1.2), 'queen-triggerfish': BRIGHT(1.15), 'masked-butterflyfish': BRIGHT(1.15), 'sea-goldie': BRIGHT(1.15), 'yellowhead-jawfish': BRIGHT(1.15),
   'scalloped-hammerhead': SLATE, 'tiger-shark': SLATE, 'nurse-shark': SLATE, sawfish: SLATE,
-  'whale-shark': WHALE_SHARK, 'humpback-whale': GREY, orca: GREY, 'sperm-whale': DARK,
+  'whale-shark': WHALE_SHARK, 'humpback-whale': GREY, 'common-minke-whale': GREY, orca: GREY, 'short-finned-pilot-whale': GREY, 'sperm-whale': DARK,
   manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,
   garibaldi: BRIGHT(1.15), clownfish: BRIGHT(1.2), 'king-angelfish': BRIGHT(1.25), lionfish: BRIGHT(1.2), 'reef-fish': BRIGHT(1.2),
   'napoleon-wrasse': BRIGHT(1.2), 'bumphead-parrotfish': BRIGHT(1.2), batfish: BRIGHT(1.15), 'golden-jellyfish': BRIGHT(1.15),
-  'leafy-seadragon': BRIGHT(1.2), sailfish: BRIGHT(1.2), 'giant-trevally': BRIGHT(1.15, 1.1, 1.04), tarpon: BRIGHT(1.15, 1.1, 1.04),
-  'green-turtle': BRIGHT(1.2), 'hawksbill-turtle': BRIGHT(1.2), 'loggerhead-turtle': BRIGHT(1.2), 'leatherback-turtle': BRIGHT(1.15, 1.15, 1.04),
+  'leafy-seadragon': BRIGHT(1.2), 'weedy-seadragon': BRIGHT(1.2), sailfish: BRIGHT(1.2), 'giant-trevally': BRIGHT(1.15, 1.1, 1.04), tarpon: BRIGHT(1.15, 1.1, 1.04),
+  'green-turtle': BRIGHT(1.2), 'hawksbill-turtle': BRIGHT(1.2), 'loggerhead-turtle': BRIGHT(1.2), 'olive-ridley-turtle': BRIGHT(1.2), 'leatherback-turtle': BRIGHT(1.15, 1.15, 1.04),
 };
 
 /** Each model's look, made once, so the look a material carries also says whose grade it is (gradeOf). */

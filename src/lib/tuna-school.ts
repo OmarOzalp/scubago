@@ -51,9 +51,12 @@ export const TUNA_SCHOOL = {
  */
 export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number; startle?: number; hunts?: boolean }> = {
   'great-white-shark': { threat: 1, gap: .4, hunts: true },
+  'shortfin-mako': { threat: 1, gap: .4, hunts: true },
+  'basking-shark': { threat: 0, gap: .4 },
   // A predator the school watches closely, tightening and turning away, and a close pass scatters the
   // nearest fish; but it does not hunt the school (yet): `hunts: true` would give it the great white's charges.
   'scalloped-hammerhead': { threat: .75, gap: .4, startle: .55 },
+  'great-hammerhead': { threat: .75, gap: .42, startle: .55 },
   'tiger-shark': { threat: .6, gap: .38 },
   shark: { threat: .5, gap: .35 },
   'whale-shark': { threat: 0, gap: .3 },
@@ -63,6 +66,8 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'green-turtle': { threat: 0, gap: .15 },
   // Not a threat to the school: the fish make room and flow around it.
   'bottlenose-dolphin': { threat: 0, gap: .28 },
+  'common-dolphin': { threat: .55, gap: .3, startle: .45 },
+  'spinner-dolphin': { threat: .45, gap: .28, startle: .4 },
   'reef-fish': { threat: 0, gap: .08 },
   // Fish-eaters the school keeps an eye on and gives room to, without being hunted.
   sailfish: { threat: .45, gap: .35 },
@@ -72,8 +77,12 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'golden-jellyfish': { threat: 0, gap: .1 },
   // The oceanic whitetip shadows tuna schools in the open ocean: the fish watch it closely and keep well clear.
   'oceanic-whitetip': { threat: .55, gap: .38, startle: .4 },
+  'blue-shark': { threat: .5, gap: .36, startle: .4 },
   // The whales and the oceanic manta are no danger to tuna, only very large: the school flows wide around them.
   'humpback-whale': { threat: 0, gap: .45 },
+  'west-indian-manatee': { threat: 0, gap: .34 },
+  'short-finned-pilot-whale': { threat: .3, gap: .42, startle: .3 },
+  'common-minke-whale': { threat: .35, gap: .45, startle: .3 },
   'sperm-whale': { threat: 0, gap: .45 },
   'oceanic-manta': { threat: 0, gap: .25 },
   'leatherback-turtle': { threat: 0, gap: .18 },
@@ -83,12 +92,30 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'sea-otter': { threat: .05, gap: .2 },
   garibaldi: { threat: 0, gap: .08 },
   'leafy-seadragon': { threat: 0, gap: .06 },
+  'weedy-seadragon': { threat: 0, gap: .06 },
   // The Volcanic Pinnacle's: the thresher stuns schooling fish with its tail, the Galápagos shark and
   // the trevally hunt them; the angelfish and the iguana are no danger.
   'galapagos-shark': { threat: .65, gap: .4, startle: .5 },
+  'silky-shark': { threat: .65, gap: .4, startle: .5 },
   'thresher-shark': { threat: .7, gap: .45, startle: .55 },
   'giant-trevally': { threat: .55, gap: .3, startle: .5 },
   'king-angelfish': { threat: 0, gap: .08 },
+  'queen-angelfish': { threat: 0, gap: .08 },
+  'emperor-angelfish': { threat: 0, gap: .08 },
+  'moorish-idol': { threat: 0, gap: .08 },
+  'french-angelfish': { threat: 0, gap: .08 },
+  'blue-tang': { threat: 0, gap: .08 },
+  'bluespotted-ribbontail-ray': { threat: 0, gap: .15 },
+  'yellow-boxfish': { threat: 0, gap: .08 },
+  'clown-triggerfish': { threat: 0, gap: .08 },
+  'porcupinefish': { threat: 0, gap: .08 },
+  'stoplight-parrotfish': { threat: 0, gap: .08 },
+  'oriental-sweetlips': { threat: 0, gap: .08 },
+  'star-puffer': { threat: 0, gap: .08 },
+  'queen-triggerfish': { threat: 0, gap: .08 },
+  'masked-butterflyfish': { threat: 0, gap: .08 },
+  'sea-goldie': { threat: 0, gap: .08 },
+  'yellowhead-jawfish': { threat: 0, gap: .08 },
   'marine-iguana': { threat: 0, gap: .12 },
   // The Mangroves & Seagrass': the lemon shark and the tarpon hunt fish, the sawfish slashes at them
   // with its saw; the dugong and the stingray are no danger, only big.
@@ -101,6 +128,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   // the hawksbill and the parrotfish are only big. The Shipwreck's: the sand tiger and the grouper
   // hunt fish, the lionfish only small ones; the loggerhead and the batfish are no danger.
   'grey-reef-shark': { threat: .6, gap: .38, startle: .55 },
+  'silvertip-shark': { threat: .7, gap: .4, startle: .55 },
   'blacktip-reef-shark': { threat: .5, gap: .34, startle: .5 },
   'whitetip-reef-shark': { threat: .45, gap: .34 },
   'hawksbill-turtle': { threat: 0, gap: .3 },
@@ -111,12 +139,16 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'bull-shark': { threat: .65, gap: .4, startle: .5 },
   'bull-ray': { threat: 0, gap: .22 },
   'cownose-ray': { threat: 0, gap: .2 },
+  'bat-ray': { threat: 0, gap: .22 },
   'loggerhead-turtle': { threat: 0, gap: .32 },
+  'olive-ridley-turtle': { threat: 0, gap: .3 },
   'goliath-grouper': { threat: .35, gap: .34 },
+  'giant-sea-bass': { threat: .3, gap: .34 },
   // The carpet sharks lie on the bottom and take little notice of a school above them.
   'nurse-shark': { threat: .15, gap: .3 },
   'zebra-shark': { threat: .1, gap: .3 },
   'tasselled-wobbegong': { threat: .15, gap: .26 },
+  'angelshark': { threat: .15, gap: .26 },
   lionfish: { threat: .1, gap: .16 },
   batfish: { threat: 0, gap: .18 },
   // Reef animals keep to the reef (reef-life.ts): the school never meets them.

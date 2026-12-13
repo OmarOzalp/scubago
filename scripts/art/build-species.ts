@@ -68,6 +68,38 @@ import { buildCownoseRay } from './species/cownose-ray';
 import { buildNurseShark } from './species/nurse-shark';
 import { buildZebraShark } from './species/zebra-shark';
 import { buildTasselledWobbegong } from './species/tasselled-wobbegong';
+import { buildBlueShark } from './species/blue-shark';
+import { buildCommonMinkeWhale } from './species/common-minke-whale';
+import { buildShortFinnedPilotWhale } from './species/short-finned-pilot-whale';
+import { buildWestIndianManatee } from './species/west-indian-manatee';
+import { buildCommonDolphin } from './species/common-dolphin';
+import { buildBaskingShark } from './species/basking-shark';
+import { buildSpinnerDolphin } from './species/spinner-dolphin';
+import { buildGreatHammerhead } from './species/great-hammerhead';
+import { buildShortfinMako } from './species/shortfin-mako';
+import { buildSilvertipShark } from './species/silvertip-shark';
+import { buildOliveRidleyTurtle } from './species/olive-ridley-turtle';
+import { buildWeedySeadragon } from './species/weedy-seadragon';
+import { buildGiantSeaBass } from './species/giant-sea-bass';
+import { buildBatRay } from './species/bat-ray';
+import { buildSilkyShark } from './species/silky-shark';
+import { buildAngelshark } from './species/angelshark';
+import { buildQueenAngelfish } from './species/queen-angelfish';
+import { buildEmperorAngelfish } from './species/emperor-angelfish';
+import { buildMoorishIdol } from './species/moorish-idol';
+import { buildFrenchAngelfish } from './species/french-angelfish';
+import { buildBlueTang } from './species/blue-tang';
+import { buildBluespottedRibbontailRay } from './species/bluespotted-ribbontail-ray';
+import { buildYellowBoxfish } from './species/yellow-boxfish';
+import { buildClownTriggerfish } from './species/clown-triggerfish';
+import { buildPorcupinefish } from './species/porcupinefish';
+import { buildStoplightParrotfish } from './species/stoplight-parrotfish';
+import { buildOrientalSweetlips } from './species/oriental-sweetlips';
+import { buildStarPuffer } from './species/star-puffer';
+import { buildQueenTriggerfish } from './species/queen-triggerfish';
+import { buildMaskedButterflyfish } from './species/masked-butterflyfish';
+import { buildSeaGoldie } from './species/sea-goldie';
+import { buildYellowheadJawfish } from './species/yellowhead-jawfish';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -122,6 +154,38 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'nurse-shark': { build: buildNurseShark, scientificName: 'Ginglymostoma cirratum', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/ginglymostoma-cirratum/' },
   'zebra-shark': { build: buildZebraShark, scientificName: 'Stegostoma tigrinum', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/stegostoma-tigrinum/' },
   'tasselled-wobbegong': { build: buildTasselledWobbegong, scientificName: 'Eucrossorhinus dasypogon', reference: 'https://www.fishbase.se/summary/Eucrossorhinus-dasypogon.html' },
+  'blue-shark': { build: buildBlueShark, scientificName: "Prionace glauca", reference: "https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/prionace-glauca/" },
+  'common-minke-whale': { build: buildCommonMinkeWhale, scientificName: "Balaenoptera acutorostrata", reference: "https://www.fisheries.noaa.gov/species/minke-whale" },
+  'short-finned-pilot-whale': { build: buildShortFinnedPilotWhale, scientificName: "Globicephala macrorhynchus", reference: "https://www.fisheries.noaa.gov/species/short-finned-pilot-whale" },
+  'west-indian-manatee': { build: buildWestIndianManatee, scientificName: "Trichechus manatus", reference: "https://www.fisheries.noaa.gov/species/west-indian-manatee" },
+  'common-dolphin': { build: buildCommonDolphin, scientificName: "Delphinus delphis", reference: "https://www.fisheries.noaa.gov/species/short-beaked-common-dolphin" },
+  'basking-shark': { build: buildBaskingShark, scientificName: "Cetorhinus maximus", reference: "https://www.fisheries.noaa.gov/species/basking-shark" },
+  'spinner-dolphin': { build: buildSpinnerDolphin, scientificName: "Stenella longirostris", reference: "https://www.fisheries.noaa.gov/species/spinner-dolphin" },
+  'great-hammerhead': { build: buildGreatHammerhead, scientificName: "Sphyrna mokarran", reference: "https://www.fisheries.noaa.gov/species/great-hammerhead-shark" },
+  'shortfin-mako': { build: buildShortfinMako, scientificName: "Isurus oxyrinchus", reference: "https://www.fisheries.noaa.gov/species/shortfin-mako-shark" },
+  'silvertip-shark': { build: buildSilvertipShark, scientificName: "Carcharhinus albimarginatus", reference: "https://www.fishbase.se/summary/Carcharhinus-albimarginatus.html" },
+  'olive-ridley-turtle': { build: buildOliveRidleyTurtle, scientificName: "Lepidochelys olivacea", reference: "https://www.fisheries.noaa.gov/species/olive-ridley-turtle" },
+  'weedy-seadragon': { build: buildWeedySeadragon, scientificName: "Phyllopteryx taeniolatus", reference: "https://australian.museum/learn/animals/fishes/weedy-seadragon-phyllopteryx-taeniolatus/" },
+  'giant-sea-bass': { build: buildGiantSeaBass, scientificName: "Stereolepis gigas", reference: "https://www.fisheries.noaa.gov/species/giant-sea-bass" },
+  'bat-ray': { build: buildBatRay, scientificName: "Myliobatis californica", reference: "https://www.fishbase.se/summary/Myliobatis-californica.html" },
+  'silky-shark': { build: buildSilkyShark, scientificName: "Carcharhinus falciformis", reference: "https://www.fishbase.se/summary/Carcharhinus-falciformis.html" },
+  'angelshark': { build: buildAngelshark, scientificName: "Squatina squatina", reference: "https://www.fishbase.se/summary/Squatina-squatina.html" },
+  'queen-angelfish': { build: buildQueenAngelfish, scientificName: "Holacanthus ciliaris", reference: "https://www.fishbase.se/summary/Holacanthus-ciliaris.html" },
+  'emperor-angelfish': { build: buildEmperorAngelfish, scientificName: "Pomacanthus imperator", reference: "https://www.fishbase.se/summary/Pomacanthus-imperator.html" },
+  'moorish-idol': { build: buildMoorishIdol, scientificName: "Zanclus cornutus", reference: "https://www.fishbase.se/summary/Zanclus-cornutus.html" },
+  'french-angelfish': { build: buildFrenchAngelfish, scientificName: "Pomacanthus paru", reference: "https://www.fishbase.se/summary/Pomacanthus-paru.html" },
+  'blue-tang': { build: buildBlueTang, scientificName: "Paracanthurus hepatus", reference: "https://www.fishbase.se/summary/Paracanthurus-hepatus.html" },
+  'bluespotted-ribbontail-ray': { build: buildBluespottedRibbontailRay, scientificName: "Taeniura lymma", reference: "https://www.fishbase.se/summary/Taeniura-lymma.html" },
+  'yellow-boxfish': { build: buildYellowBoxfish, scientificName: "Ostracion cubicus", reference: "https://www.fishbase.se/summary/Ostracion-cubicus.html" },
+  'clown-triggerfish': { build: buildClownTriggerfish, scientificName: "Balistoides conspicillum", reference: "https://www.fishbase.se/summary/Balistoides-conspicillum.html" },
+  'porcupinefish': { build: buildPorcupinefish, scientificName: "Diodon hystrix", reference: "https://www.fishbase.se/summary/Diodon-hystrix.html" },
+  'stoplight-parrotfish': { build: buildStoplightParrotfish, scientificName: "Sparisoma viride", reference: "https://www.fishbase.se/summary/Sparisoma-viride.html" },
+  'oriental-sweetlips': { build: buildOrientalSweetlips, scientificName: "Plectorhinchus vittatus", reference: "https://www.fishbase.se/summary/Plectorhinchus-vittatus.html" },
+  'star-puffer': { build: buildStarPuffer, scientificName: "Arothron stellatus", reference: "https://www.fishbase.se/summary/Arothron-stellatus.html" },
+  'queen-triggerfish': { build: buildQueenTriggerfish, scientificName: "Balistes vetula", reference: "https://www.fishbase.se/summary/Balistes-vetula.html" },
+  'masked-butterflyfish': { build: buildMaskedButterflyfish, scientificName: "Chaetodon semilarvatus", reference: "https://www.fishbase.se/summary/Chaetodon-semilarvatus.html" },
+  'sea-goldie': { build: buildSeaGoldie, scientificName: "Pseudanthias squamipinnis", reference: "https://www.fishbase.se/summary/Pseudanthias-squamipinnis.html" },
+  'yellowhead-jawfish': { build: buildYellowheadJawfish, scientificName: "Opistognathus aurifrons", reference: "https://www.fishbase.se/summary/Opistognathus-aurifrons.html" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },

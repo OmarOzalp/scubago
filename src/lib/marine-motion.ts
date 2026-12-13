@@ -147,6 +147,27 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: 1.15, halfWidth: .45, personalSpace: .3, avoidance: .9, islandClearance: .95, roam: [.4, 1.1], roamPeriod: 45, patrol: .85,
     depth: -.08, bob: .03, bobPeriod: 21,
   },
+  // The fastest shark: it cruises fast through open water in long, straight runs, with sudden bursts of speed, banking
+  // hard into quick turns.
+  'shortfin-mako': {
+    cruise: .62, swing: .06, swingPeriod: 24, surge: .3, turnRate: .6, turnEase: .75, bank: .5, bankMax: .26, bankEase: 2.4, lazyRoll: 0, tilt: 0,
+    halfLength: 1.15, halfWidth: .4, personalSpace: .3, avoidance: .9, islandClearance: .95, roam: [.45, 1.15], roamPeriod: 40, patrol: .85,
+    depth: -.06, bob: .03, bobPeriod: 19,
+  },
+  // A bold patroller of the outer reef's drop-offs: it cruises the wall at mid-depth in long, confident passes and comes
+  // in close to look, then turns away.
+  'silvertip-shark': {
+    cruise: .5, swing: .1, swingPeriod: 24, surge: .16, turnRate: .5, turnEase: .65, bank: .5, bankMax: .22, bankEase: 1.8, lazyRoll: .03, tilt: 0,
+    halfLength: .98, halfWidth: .4, personalSpace: .28, avoidance: .85, islandClearance: .95, roam: [.4, 1.1], roamPeriod: 38, patrol: .65,
+    depth: -.08, bob: .03, bobPeriod: 18, weave: .1, weavePeriod: 14,
+  },
+  // A gentle giant cruising slowly near the surface, mouth agape to sieve the plankton, in long, lazy straight runs and
+  // wide, slow turns.
+  'basking-shark': {
+    cruise: .26, swing: .06, swingPeriod: 40, surge: 0, turnRate: .2, turnEase: .3, bank: .35, bankMax: .1, bankEase: .7, lazyRoll: 0, tilt: 0,
+    halfLength: 1.3, halfWidth: .55, personalSpace: .2, avoidance: .4, islandClearance: 1.2, roam: [.4, 1], roamPeriod: 80, patrol: 0,
+    depth: .1, bob: .04, bobPeriod: 25,
+  },
   // Underwater flight: wide weaving turns with deep banks, long climbs and descents, fairly close to the reef.
   'reef-manta': {
     cruise: .33, swing: .2, swingPeriod: 12, surge: 0, turnRate: .3, turnEase: .45, bank: 1.9, bankMax: .38, bankEase: 1.1, lazyRoll: 0, tilt: 0,
@@ -173,6 +194,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: 1.05, halfWidth: .36, personalSpace: .25, avoidance: .85, islandClearance: 1, roam: [.25, 1], roamPeriod: 36, patrol: 0,
     depth: -.1, bob: .05, bobPeriod: 16, weave: .26, weavePeriod: 13,
   },
+  // A solitary hunter low over the sand: it cruises in long sweeps, swinging its hammer to scan the bottom for rays,
+  // and turns tight and sudden when it finds one.
+  'great-hammerhead': {
+    cruise: .4, swing: .14, swingPeriod: 22, surge: .1, turnRate: .58, turnEase: .85, bank: .65, bankMax: .28, bankEase: 1.8, lazyRoll: 0, tilt: 0,
+    halfLength: 1.15, halfWidth: .4, personalSpace: .3, avoidance: .85, islandClearance: 1, roam: [.25, 1.05], roamPeriod: 40, patrol: .4,
+    depth: -.16, bob: .04, bobPeriod: 18, weave: .3, weavePeriod: 12,
+  },
   // Playful and athletic: medium-fast with short bursts, the most agile turns, gentle banks, swimming
   // highest and rising and falling the most, and coming up to breathe now and then.
   'bottlenose-dolphin': {
@@ -180,6 +208,21 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: .8, halfWidth: .26, personalSpace: .25, avoidance: 1, islandClearance: .85, roam: [.1, .9], roamPeriod: 30, patrol: 0,
     depth: .16, bob: .1, bobPeriod: 11, weave: .2, weavePeriod: 9,
     breathe: { every: 26, rise: 3.2, hold: 1.8, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH, sounds: true,
+  },
+  // Fast and restless, racing in a tight pod: quick, short breaths at the surface, sharp turns and leaps, never still.
+  'common-dolphin': {
+    cruise: .55, swing: .16, swingPeriod: 12, surge: .35, turnRate: .7, turnEase: 1, bank: .8, bankMax: .32, bankEase: 1.8, lazyRoll: .08, tilt: 0,
+    halfLength: .78, halfWidth: .24, personalSpace: .22, avoidance: 1, islandClearance: .85, roam: [.15, .95], roamPeriod: 26, patrol: 0,
+    depth: .14, bob: .1, bobPeriod: 9, weave: .2, weavePeriod: 8,
+    breathe: { every: 20, rise: 3, hold: 1.4, clearance: .2 }, pitch: 1.4, breach: DOLPHIN_BREACH, sounds: true,
+  },
+  // A pod resting by day in a sheltered bay: they swim slowly together, close and in step, rolling over now and then
+  // (the spin they are named for, made underwater), and leap clear as they wake.
+  'spinner-dolphin': {
+    cruise: .42, swing: .14, swingPeriod: 13, surge: .25, turnRate: .62, turnEase: .9, bank: .75, bankMax: .3, bankEase: 1.6, lazyRoll: .06, tilt: 0,
+    halfLength: .74, halfWidth: .22, personalSpace: .2, avoidance: 1, islandClearance: .85, roam: [.1, .9], roamPeriod: 28, patrol: 0,
+    depth: .15, bob: .09, bobPeriod: 10, weave: .2, weavePeriod: 9,
+    breathe: { every: 22, rise: 3, hold: 1.5, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH, barrel: { every: 22, time: 1.2 }, sounds: true,
   },
   // A lurker: hangs almost motionless in mid-water for long spells (only its fins scull), then shoots
   // off in a short, fast dash before settling into an easy cruise. Alone, slender and silver.
@@ -229,6 +272,14 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.14, bob: .07, bobPeriod: 26,
     breathe: { every: 30, rise: 3.6, hold: 2, clearance: .26 }, pitch: .55, sounds: true,
   },
+  // Sleek and quick for a whale, a loner far offshore: it travels in long, gently curving lines, comes up briefly, rolling its
+  // pointed head and hooked dorsal fin through the surface, and slips back down without lifting its flukes.
+  'common-minke-whale': {
+    cruise: .38, swing: .1, swingPeriod: 28, surge: .05, turnRate: .26, turnEase: .36, bank: .5, bankMax: .18, bankEase: .8, lazyRoll: .06, tilt: 0,
+    halfLength: 1.25, halfWidth: .5, personalSpace: .3, avoidance: .45, islandClearance: 1.35, roam: [.45, 1.1], roamPeriod: 80, patrol: 0,
+    depth: -.1, bob: .06, bobPeriod: 24,
+    breathe: { every: 24, rise: 3.2, hold: 1.4, clearance: .24 }, pitch: .5, sounds: true,
+  },
   // Slow and straight, the least inclined to turn of all: holds its course in long lines far offshore,
   // deep down, and lingers at the surface longest of the air-breathers when it comes up to breathe.
   'sperm-whale': {
@@ -243,6 +294,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .38, swing: .08, swingPeriod: 28, surge: .06, turnRate: .36, turnEase: .45, bank: .45, bankMax: .16, bankEase: 1.2, lazyRoll: .06, tilt: 0,
     halfLength: 1.05, halfWidth: .55, personalSpace: .3, avoidance: .75, islandClearance: 1.15, roam: [.4, 1.15], roamPeriod: 50, patrol: .3,
     depth: .06, bob: .035, bobPeriod: 20, weave: .16, weavePeriod: 17,
+  },
+  // A slender, graceful wanderer of the open ocean: it cruises slowly in long, meandering sweeps high in the water, far out,
+  // its long pectorals held out like wings, now and then putting on a little burst of speed.
+  'blue-shark': {
+    cruise: .36, swing: .1, swingPeriod: 24, surge: .12, turnRate: .4, turnEase: .48, bank: .5, bankMax: .18, bankEase: 1.2, lazyRoll: .04, tilt: 0,
+    halfLength: 1.05, halfWidth: .5, personalSpace: .3, avoidance: .75, islandClearance: 1.15, roam: [.4, 1.15], roamPeriod: 46, patrol: .3,
+    depth: .08, bob: .035, bobPeriod: 20, weave: .2, weavePeriod: 15,
   },
   // An ocean wanderer: powerful, steady strokes of its long front flippers carry it in long, gently
   // curving lines well offshore, deeper than the green turtle and much less inclined to turn.
@@ -292,6 +350,12 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: .28, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .4], roamPeriod: 60, patrol: 0,
     depth: .2, bob: .03, bobPeriod: 12, weave: .5, weavePeriod: 21, sway: .07,
   },
+  // Drifts through the weed like a stray frond: barely moving, swaying with the swell, turning slowly to hunt.
+  'weedy-seadragon': {
+    cruise: .05, swing: .4, swingPeriod: 12, surge: 0, turnRate: .22, turnEase: .35, bank: .2, bankMax: .1, bankEase: 1, lazyRoll: 0, tilt: 0,
+    halfLength: .3, halfWidth: .08, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .45], roamPeriod: 60, patrol: 0,
+    depth: .2, bob: .03, bobPeriod: 13, weave: .5, weavePeriod: 19, sway: .07,
+  },
   // A pod on patrol: strong and purposeful, holding a line along the outside of the kelp, surfacing
   // together to breathe.
   orca: {
@@ -299,6 +363,14 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: 1.15, halfWidth: .45, personalSpace: .3, avoidance: .6, islandClearance: 1.25, roam: [.35, 1.1], roamPeriod: 45, patrol: .5,
     depth: -.06, bob: .06, bobPeriod: 16,
     breathe: { every: 30, rise: 3.2, hold: 2.2, clearance: .2 }, pitch: .8, sounds: true,
+  },
+  // A family pod far offshore: they travel steadily side by side, come up together and lie at the surface a while (logging),
+  // their round heads and hooked fins showing, then dive deep for squid.
+  'short-finned-pilot-whale': {
+    cruise: .36, swing: .08, swingPeriod: 30, surge: .05, turnRate: .32, turnEase: .42, bank: .5, bankMax: .18, bankEase: .9, lazyRoll: .06, tilt: 0,
+    halfLength: 1.05, halfWidth: .5, personalSpace: .25, avoidance: .5, islandClearance: 1.2, roam: [.4, 1.1], roamPeriod: 70, patrol: 0,
+    depth: -.06, bob: .05, bobPeriod: 22,
+    breathe: { every: 26, rise: 3.2, hold: 2.8, clearance: .2 }, pitch: .7, sounds: true,
   },
   // The Volcanic Pinnacle's animals (they live at its island; docs/volcanic-pinnacle.md).
   // Swims at the surface close to the shore, head held high, sweeping its tail; dives briefly, comes
@@ -349,6 +421,15 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.08, bob: .03, bobPeriod: 16, weave: .22, weavePeriod: 14,
     breathe: { every: 42, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .55, sounds: true,
     pause: { every: 20, hold: 8, slow: .12, burst: 1.2, dash: 1 },
+  },
+  // Slower still than the dugong, a gentle giant of the warm shallows: it drifts along, stops to graze or rest for long
+  // spells near the bottom, and rises now and then to put just its nostrils out for a breath.
+  'west-indian-manatee': {
+    cruise: .16, swing: .15, swingPeriod: 20, surge: 0, turnRate: .3, turnEase: .4, bank: .3, bankMax: .12, bankEase: 1, lazyRoll: .05, tilt: 0,
+    halfLength: .78, halfWidth: .36, personalSpace: .25, avoidance: .9, islandClearance: .75, roam: [0, .5], roamPeriod: 55, patrol: 0,
+    depth: -.08, bob: .03, bobPeriod: 18, weave: .2, weavePeriod: 16,
+    breathe: { every: 46, rise: 3.6, hold: 2.4, clearance: .1 }, pitch: .5, sounds: true,
+    pause: { every: 18, hold: 11, slow: .1, burst: 1.1, dash: 1 },
   },
   // Slow and stately, low over the bottom: long sinuous sweeps of the tail, the saw held out in front;
   // now and then it settles and lies still a while.
@@ -460,12 +541,159 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: .04, bob: .06, bobPeriod: 17,
     breathe: { every: 60, rise: 3.4, hold: 2.6, clearance: .12 }, pitch: .6, sounds: true,
   },
+  // A small turtle of the open ocean: it flies steadily in long, drifting arcs well off the reef and comes up to breathe
+  // a little more often than the loggerhead.
+  'olive-ridley-turtle': {
+    cruise: .34, swing: .1, swingPeriod: 22, surge: 0, turnRate: .38, turnEase: .5, bank: .55, bankMax: .14, bankEase: 1.3, lazyRoll: 0, tilt: 0,
+    halfLength: .56, halfWidth: .66, personalSpace: .2, avoidance: 1, islandClearance: .9, roam: [.2, .9], roamPeriod: 50, patrol: 0,
+    depth: .02, bob: .06, bobPeriod: 16,
+    breathe: { every: 50, rise: 3, hold: 2.4, clearance: .12 }, pitch: .6, sounds: true,
+  },
   // Hangs by the wreck, barely moving, and turns slowly to watch.
   'goliath-grouper': {
     cruise: .14, swing: .1, swingPeriod: 20, surge: 0, turnRate: .3, turnEase: .4, bank: .2, bankMax: .08, bankEase: 1, lazyRoll: 0, tilt: 0,
     halfLength: .8, halfWidth: .3, personalSpace: .26, avoidance: .9, islandClearance: .7, roam: [0, .45], roamPeriod: 50, patrol: 0,
     depth: -.18, bob: .015, bobPeriod: 18,
     pause: { every: 20, hold: 9, slow: .05, burst: 1.2, dash: .6 },
+  },
+  // A gentle giant of the kelp: it hangs in the water among the stalks, curious, then drifts on a little way.
+  'giant-sea-bass': {
+    cruise: .15, swing: .12, swingPeriod: 22, surge: 0, turnRate: .3, turnEase: .4, bank: .2, bankMax: .08, bankEase: 1, lazyRoll: 0, tilt: 0,
+    halfLength: .82, halfWidth: .26, personalSpace: .26, avoidance: .9, islandClearance: .7, roam: [.1, .55], roamPeriod: 50, patrol: 0,
+    depth: -.12, bob: .02, bobPeriod: 18,
+    pause: { every: 22, hold: 10, slow: .05, burst: 1, dash: .5 },
+  },
+  // Flies low over the sand and between the kelp stalks, banking in easy turns, now and then dropping to the bottom
+  // to dig for clams.
+  'bat-ray': {
+    cruise: .32, swing: .1, swingPeriod: 17, surge: 0, turnRate: .32, turnEase: .5, bank: 1.3, bankMax: .3, bankEase: 1.1, lazyRoll: 0, tilt: 0,
+    halfLength: .45, halfWidth: .6, personalSpace: .25, avoidance: .8, islandClearance: .9, roam: [.1, .85], roamPeriod: 46, patrol: 0,
+    depth: -.1, bob: .05, bobPeriod: 16,
+  },
+  // Out in the blue, quick and curious: long, sweeping passes that swing in close and out again, often with company.
+  'silky-shark': {
+    cruise: .52, swing: .12, swingPeriod: 22, surge: .2, turnRate: .5, turnEase: .6, bank: .55, bankMax: .22, bankEase: 1.6, lazyRoll: .05, tilt: 0,
+    halfLength: 1.05, halfWidth: .42, personalSpace: .28, avoidance: .85, islandClearance: 1, roam: [.3, 1], roamPeriod: 36, patrol: .7,
+    depth: -.05, bob: .035, bobPeriod: 19, weave: .14, weavePeriod: 14,
+  },
+  // Lies in wait on the sand, all but buried, for long spells, then glides off low to a new spot.
+  angelshark: {
+    cruise: .14, swing: .08, swingPeriod: 30, surge: 0, turnRate: .3, turnEase: .45, bank: .15, bankMax: .06, bankEase: 1, lazyRoll: 0, tilt: 0,
+    halfLength: .72, halfWidth: .45, personalSpace: .2, avoidance: .9, islandClearance: .7, roam: [.05, .55], roamPeriod: 60, patrol: 0,
+    depth: -.4, bob: .005, bobPeriod: 24,
+    pause: { every: 30, hold: 20, slow: .01, burst: 1.2, dash: 1 },
+  },
+  // Keeps close to the coral, rowing slowly along it, turning on the spot to look, hanging a while, then on again.
+  'queen-angelfish': {
+    cruise: .13, swing: .3, swingPeriod: 8, surge: 0, turnRate: 1.1, turnEase: 1.1, bank: .3, bankMax: .14, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .25, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .32], roamPeriod: 24, patrol: 0,
+    depth: .12, bob: .03, bobPeriod: 7, weave: .45, weavePeriod: 6, sway: .04,
+    pause: { every: 11, hold: 3.5, slow: .12, burst: 2.2, dash: .6 },
+  },
+  // Patrols its stretch of reef close to the coral, rowing slowly, turning on the spot to look, hanging a while.
+  'emperor-angelfish': {
+    cruise: .14, swing: .3, swingPeriod: 9, surge: 0, turnRate: 1.05, turnEase: 1.1, bank: .3, bankMax: .14, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .26, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .36], roamPeriod: 26, patrol: 0,
+    depth: .15, bob: .03, bobPeriod: 7, weave: .4, weavePeriod: 6, sway: .04,
+    pause: { every: 12, hold: 3, slow: .12, burst: 2.2, dash: .6 },
+  },
+  // Drifts along the reef face in no hurry, picking at the coral, turning to look, swinging out and back.
+  'moorish-idol': {
+    cruise: .16, swing: .28, swingPeriod: 9, surge: 0, turnRate: 1, turnEase: 1, bank: .3, bankMax: .14, bankEase: 2.4, lazyRoll: 0, tilt: 0,
+    halfLength: .24, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .4], roamPeriod: 26, patrol: 0,
+    depth: .2, bob: .03, bobPeriod: 7, weave: .4, weavePeriod: 6, sway: .04,
+    pause: { every: 13, hold: 3, slow: .14, burst: 2, dash: .6 },
+  },
+  // Patrols its stretch of reef close to the coral, rowing slowly, turning on the spot to look, hanging a while.
+  'french-angelfish': {
+    cruise: .14, swing: .3, swingPeriod: 9, surge: 0, turnRate: 1.05, turnEase: 1.1, bank: .3, bankMax: .14, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .26, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .36], roamPeriod: 26, patrol: 0,
+    depth: .14, bob: .03, bobPeriod: 7, weave: .4, weavePeriod: 6, sway: .04,
+    pause: { every: 12, hold: 3.5, slow: .12, burst: 2.2, dash: .6 },
+  },
+  // Busy over the coral heads: quick runs, sharp turns, short hovers, never far from a crevice to dart into.
+  'blue-tang': {
+    cruise: .22, swing: .32, swingPeriod: 7, surge: 0, turnRate: 1.25, turnEase: 1.2, bank: .3, bankMax: .14, bankEase: 2.6, lazyRoll: 0, tilt: 0,
+    halfLength: .22, halfWidth: .08, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .4], roamPeriod: 22, patrol: 0,
+    depth: .22, bob: .03, bobPeriod: 6, weave: .45, weavePeriod: 5, sway: .04,
+    pause: { every: 9, hold: 2, slow: .15, burst: 2.6, dash: .8 },
+  },
+  // Glides low over the sand between the coral heads, settling for long rests under ledges, then rippling off again.
+  'bluespotted-ribbontail-ray': {
+    cruise: .22, swing: .18, swingPeriod: 12, surge: 0, turnRate: .5, turnEase: .6, bank: .45, bankMax: .14, bankEase: 1.3, lazyRoll: 0, tilt: 0,
+    halfLength: .34, halfWidth: .3, personalSpace: .16, avoidance: .9, islandClearance: .6, roam: [0, .6], roamPeriod: 34, patrol: 0,
+    depth: -.34, bob: .015, bobPeriod: 18, weave: .25, weavePeriod: 10,
+    pause: { every: 26, hold: 10, slow: .05, burst: 1.5, dash: 1 },
+  },
+  // Bumbles slowly round the coral, hovering to pick at it, turning on the spot, never in a hurry.
+  'yellow-boxfish': {
+    cruise: .1, swing: .25, swingPeriod: 8, surge: 0, turnRate: .9, turnEase: 1, bank: .2, bankMax: .1, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .2, halfWidth: .1, personalSpace: .1, avoidance: 1, islandClearance: .55, roam: [0, .3], roamPeriod: 24, patrol: 0,
+    depth: .15, bob: .03, bobPeriod: 6, weave: .3, weavePeriod: 5, sway: .03,
+    pause: { every: 8, hold: 4, slow: .1, burst: 1.6, dash: .4 },
+  },
+  // Patrols its own patch of reef at a steady glide, stopping to pick at the coral, darting off when crowded.
+  'clown-triggerfish': {
+    cruise: .16, swing: .25, swingPeriod: 9, surge: 0, turnRate: .9, turnEase: 1, bank: .2, bankMax: .12, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .25, halfWidth: .07, personalSpace: .14, avoidance: 1, islandClearance: .55, roam: [0, .35], roamPeriod: 26, patrol: 0,
+    depth: .2, bob: .03, bobPeriod: 7, weave: .25, weavePeriod: 6, sway: .03,
+    pause: { every: 12, hold: 4, slow: .1, burst: 1.8, dash: .6 },
+  },
+  // Hangs about under ledges and drifts slowly out over the reef, turning on the spot to look about.
+  'porcupinefish': {
+    cruise: .09, swing: .2, swingPeriod: 9, surge: 0, turnRate: .8, turnEase: 1, bank: .15, bankMax: .08, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .25, halfWidth: .12, personalSpace: .14, avoidance: 1, islandClearance: .55, roam: [0, .3], roamPeriod: 28, patrol: 0,
+    depth: .2, bob: .03, bobPeriod: 7, weave: .25, weavePeriod: 6, sway: .03,
+    pause: { every: 9, hold: 5, slow: .08, burst: 1.5, dash: .4 },
+  },
+  // Roams the reef top from coral head to coral head, stopping to scrape algae off the rock with its beak.
+  'stoplight-parrotfish': {
+    cruise: .2, swing: .2, swingPeriod: 11, surge: 0, turnRate: .8, turnEase: .9, bank: .25, bankMax: .12, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .36, halfWidth: .08, personalSpace: .16, avoidance: 1, islandClearance: .55, roam: [0, .45], roamPeriod: 26, patrol: 0,
+    depth: .1, bob: .025, bobPeriod: 8,
+    pause: { every: 10, hold: 4, slow: .12, burst: 1.6, dash: .7 },
+  },
+  // Hovers under the coral for long spells, facing into the current, then drifts a little way and settles again.
+  'oriental-sweetlips': {
+    cruise: .13, swing: .18, swingPeriod: 12, surge: 0, turnRate: .7, turnEase: .9, bank: .2, bankMax: .1, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .36, halfWidth: .08, personalSpace: .16, avoidance: 1, islandClearance: .55, roam: [0, .35], roamPeriod: 30, patrol: 0,
+    depth: .1, bob: .02, bobPeriod: 9,
+    pause: { every: 12, hold: 7, slow: .06, burst: 1.4, dash: .5 },
+  },
+  // Cruises slowly over sand and rubble between the coral, stopping to nose at the bottom.
+  'star-puffer': {
+    cruise: .11, swing: .2, swingPeriod: 10, surge: 0, turnRate: .7, turnEase: 1, bank: .15, bankMax: .08, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .3, halfWidth: .1, personalSpace: .16, avoidance: 1, islandClearance: .55, roam: [0, .35], roamPeriod: 28, patrol: 0,
+    depth: .3, bob: .025, bobPeriod: 8, weave: .2, weavePeriod: 7, sway: .03,
+    pause: { every: 9, hold: 5, slow: .08, burst: 1.5, dash: .5 },
+  },
+  // Glides over the reef and sand, stopping to blow sand off the bottom and turn over rocks for urchins.
+  'queen-triggerfish': {
+    cruise: .16, swing: .25, swingPeriod: 9, surge: 0, turnRate: .9, turnEase: 1, bank: .2, bankMax: .12, bankEase: 2.5, lazyRoll: 0, tilt: 0,
+    halfLength: .3, halfWidth: .07, personalSpace: .14, avoidance: 1, islandClearance: .55, roam: [0, .4], roamPeriod: 26, patrol: 0,
+    depth: .25, bob: .03, bobPeriod: 7, weave: .25, weavePeriod: 6, sway: .03,
+    pause: { every: 11, hold: 4, slow: .1, burst: 1.8, dash: .6 },
+  },
+  // Hangs in the shade under coral overhangs by day, drifting out and back, turning neatly on the spot.
+  'masked-butterflyfish': {
+    cruise: .14, swing: .26, swingPeriod: 9, surge: 0, turnRate: 1, turnEase: 1, bank: .3, bankMax: .14, bankEase: 2.4, lazyRoll: 0, tilt: 0,
+    halfLength: .22, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .35], roamPeriod: 26, patrol: 0,
+    depth: .15, bob: .03, bobPeriod: 7, weave: .35, weavePeriod: 6, sway: .04,
+    pause: { every: 10, hold: 5, slow: .1, burst: 1.8, dash: .5 },
+  },
+  // Hovers in the current off the reef face, darting up to snap plankton and back down to the coral.
+  'sea-goldie': {
+    cruise: .2, swing: .3, swingPeriod: 7, surge: 0, turnRate: 1.2, turnEase: 1.2, bank: .3, bankMax: .14, bankEase: 2.6, lazyRoll: 0, tilt: 0,
+    halfLength: .2, halfWidth: .06, personalSpace: .1, avoidance: 1, islandClearance: .55, roam: [0, .35], roamPeriod: 22, patrol: 0,
+    depth: .3, bob: .05, bobPeriod: 5, weave: .3, weavePeriod: 5, sway: .03,
+    pause: { every: 8, hold: 3, slow: .12, burst: 2.2, dash: .6 },
+  },
+  // Hovers just over its burrow in the sand, picking plankton, and never strays far from it.
+  'yellowhead-jawfish': {
+    cruise: .1, swing: .2, swingPeriod: 8, surge: 0, turnRate: 1, turnEase: 1, bank: .2, bankMax: .1, bankEase: 2.4, lazyRoll: 0, tilt: 0,
+    halfLength: .2, halfWidth: .05, personalSpace: .1, avoidance: 1, islandClearance: .55, roam: [0, .2], roamPeriod: 20, patrol: 0,
+    depth: .05, bob: .04, bobPeriod: 5, weave: .2, weavePeriod: 6, sway: .03,
+    pause: { every: 10, hold: 5, slow: .06, burst: 1.6, dash: .4 },
   },
   // Hovers by the wreck with its fins spread, edging along it now and then.
   lionfish: {
@@ -524,7 +752,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1, 'bluespotted-ribbontail-ray': .9, 'yellow-boxfish': .9, 'clown-triggerfish': 1, 'porcupinefish': .9, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': .9, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1.1, 'yellowhead-jawfish': .9,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

@@ -432,15 +432,15 @@ test('exact species receive distinct art before family fallbacks', () => {
 });
 
 test('logged tuna swim in the school, never also as a generic reef fish; other fish keep the family model', () => {
-  const residents = [entry('clown-triggerfish', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
+  const residents = [entry('titan-triggerfish', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
   expect(pickSwimmers(residents)).toEqual([
     { species: residents[0].species, model: 'reef-fish', lane: 0 },
     { species: residents[2].species, model: 'whale-shark', lane: 1 },
-    { species: residents[4].species, model: 'reef-fish', lane: 2 },
+    { species: residents[4].species, model: 'moorish-idol', lane: 2 },
   ]);
   expect(swimsInSchool('yellowfin-tuna')).toBe(true);
   expect(swimsInSchool('dogtooth-tuna')).toBe(true);
-  expect(swimsInSchool('clown-triggerfish')).toBe(false);
+  expect(swimsInSchool('titan-triggerfish')).toBe(false);
   // The family fallback itself is untouched.
   expect(marineModelFor(residents[1].species)).toBe('reef-fish');
   expect(marineModelFor('fish')).toBe('reef-fish');
@@ -482,21 +482,20 @@ test('with the school left out, tuna swim as fish again', () => {
   }
 });
 
-test('hammerheads and dolphins swim as their own models; their close relatives borrow them without claiming them', () => {
+test('hammerheads and dolphins swim as their own models, the great hammerhead and the spinner dolphin included', () => {
   expect(marineModelFor(entry('scalloped-hammerhead', 'shark').species)).toBe('scalloped-hammerhead');
   expect(marineModelFor(entry('bottlenose-dolphin', 'mammal').species)).toBe('bottlenose-dolphin');
-  // The great hammerhead swims as the scalloped hammerhead, not the generic shark; the spinner dolphin as the bottlenose.
-  expect(marineModelFor(entry('great-hammerhead', 'shark').species)).toBe('scalloped-hammerhead');
-  expect(marineModelFor(entry('spinner-dolphin', 'mammal').species)).toBe('bottlenose-dolphin');
-  // Neither is offered as its own 3D model.
-  expect(speciesMarineModel('great-hammerhead')).toBeNull();
-  expect(speciesMarineModel('spinner-dolphin')).toBeNull();
+  // The great hammerhead and the spinner dolphin have models of their own, no longer their relatives'.
+  expect(marineModelFor(entry('great-hammerhead', 'shark').species)).toBe('great-hammerhead');
+  expect(marineModelFor(entry('spinner-dolphin', 'mammal').species)).toBe('spinner-dolphin');
+  expect(speciesMarineModel('great-hammerhead')).toBe('great-hammerhead');
+  expect(speciesMarineModel('spinner-dolphin')).toBe('spinner-dolphin');
   expect(speciesMarineModel('scalloped-hammerhead')).toBe('scalloped-hammerhead');
   // Squid still have no model, so a collection of squid alone leaves the ocean empty.
   expect(marineModelFor(entry('bigfin-reef-squid', 'cephalopod').species)).toBeNull();
   expect(noneSwim([entry('bigfin-reef-squid', 'cephalopod')])).toBe(true);
   expect(pickSwimmers([entry('bigfin-reef-squid', 'cephalopod'), entry('spinner-dolphin', 'mammal'), entry('great-hammerhead', 'shark')]).map((s) => s.model))
-    .toEqual(['bottlenose-dolphin', 'scalloped-hammerhead']);
+    .toEqual(['spinner-dolphin', 'great-hammerhead']);
 });
 
 test("the Open Ocean's whales, whitetip, leatherback and oceanic manta swim as their own models", () => {
@@ -508,9 +507,9 @@ test("the Open Ocean's whales, whitetip, leatherback and oceanic manta swim as t
   }
   expect(noneSwim([entry('humpback-whale', 'mammal')])).toBe(false);
   expect(pickSwimmers(ocean).map((s) => s.model)).toEqual(['humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'leatherback-turtle', 'oceanic-manta']);
-  // The olive ridley swims as its fellow loggerhead (other turtles still have none); the reef manta is not the oceanic's.
-  expect(marineModelFor(entry('olive-ridley-turtle', 'turtle').species)).toBe('loggerhead-turtle');
-  expect(speciesMarineModel('olive-ridley-turtle')).toBeNull();
+  // The olive ridley has its own model (other turtles still have none); the reef manta is not the oceanic's.
+  expect(marineModelFor(entry('olive-ridley-turtle', 'turtle').species)).toBe('olive-ridley-turtle');
+  expect(speciesMarineModel('olive-ridley-turtle')).toBe('olive-ridley-turtle');
   expect(marineModelFor(entry('unknown-turtle', 'turtle').species)).toBeNull();
   expect(marineModelFor(entry('reef-manta', 'ray').species)).toBe('reef-manta');
 });
@@ -548,16 +547,15 @@ test('the six newer species swim as their own models; chevron barracuda borrow t
   expect(islandPresence(entry('moon-jellyfish', 'other').species)).toBeNull();
 });
 
-test("the Kelp Forest's seal, otter, garibaldi, seadragon and orca swim as their own models; their relatives borrow two", () => {
-  for (const [id, category] of [['harbor-seal', 'mammal'], ['sea-otter', 'mammal'], ['garibaldi', 'fish'], ['leafy-seadragon', 'fish'], ['orca', 'mammal']] as const) {
+test("the Kelp Forest's seal, otter, garibaldi, seadragons and orca swim as their own models; their relatives borrow one", () => {
+  for (const [id, category] of [['harbor-seal', 'mammal'], ['sea-otter', 'mammal'], ['garibaldi', 'fish'], ['leafy-seadragon', 'fish'], ['weedy-seadragon', 'fish'], ['orca', 'mammal']] as const) {
     expect(marineModelFor(entry(id, category).species)).toBe(id);
     expect(speciesMarineModel(id)).toBe(id);
   }
-  // The weedy seadragon swims as the leafy one, the wolf eel as the giant moray: borrowed, never claimed.
-  expect(marineModelFor(entry('weedy-seadragon', 'fish').species)).toBe('leafy-seadragon');
+  // The wolf eel swims as the giant moray: borrowed, never claimed.
   expect(marineModelFor(entry('wolf-eel', 'fish').species)).toBe('giant-moray');
-  expect(speciesMarineModel('weedy-seadragon')).toBeNull();
-  // The giant sea bass swims as the goliath grouper, its fellow giant; the lingcod keeps the fish family's model.
-  expect(marineModelFor(entry('giant-sea-bass', 'fish').species)).toBe('goliath-grouper');
+  expect(speciesMarineModel('wolf-eel')).toBeNull();
+  // The giant sea bass has its own model; the lingcod keeps the fish family's model.
+  expect(marineModelFor(entry('giant-sea-bass', 'fish').species)).toBe('giant-sea-bass');
   expect(marineModelFor(entry('lingcod', 'fish').species)).toBe('reef-fish');
 });

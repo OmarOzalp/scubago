@@ -85,7 +85,7 @@ const FLUKE = .145;
 const FLIPPER = .1, FLIPPER_CHORD = .064;
 
 /** A speck on the skin: a tiny diamond lying on the body surface, wound to face outward. */
-function speck(ctx: SharkContext, s: number, theta: number, r: number, color: RGB, lift = .0008) {
+export function speck(ctx: SharkContext, s: number, theta: number, r: number, color: RGB, lift = .0008) {
   const { mesh } = ctx;
   const gs = ctx.raw(s + .002, theta).sub(ctx.raw(s - .002, theta)).length() / .004;
   const gt = ctx.raw(s, theta + .01).sub(ctx.raw(s, theta - .01)).length() / .02;
@@ -103,7 +103,7 @@ function speck(ctx: SharkContext, s: number, theta: number, r: number, color: RG
 }
 
 /** Points on a circle of world radius r around [s, theta] on the skin, from angle `from` to `to` (radians). */
-function circle(ctx: SharkContext, s: number, theta: number, r: number, from: number, to: number, count: number) {
+export function circle(ctx: SharkContext, s: number, theta: number, r: number, from: number, to: number, count: number) {
   const gs = ctx.raw(s + .002, theta).sub(ctx.raw(s - .002, theta)).length() / .004;
   const gt = ctx.raw(s, theta + .01).sub(ctx.raw(s, theta - .01)).length() / .02;
   return Array.from({ length: count }, (_, i) => {
@@ -113,7 +113,7 @@ function circle(ctx: SharkContext, s: number, theta: number, r: number, from: nu
 }
 
 /** A stiff little bristle: a thin pyramid standing out of the skin at [s, theta], leaning along `lean` (s, theta). */
-function bristle(ctx: SharkContext, s: number, theta: number, length: number, color: RGB, lean: readonly [number, number] = [0, 0]) {
+export function bristle(ctx: SharkContext, s: number, theta: number, length: number, color: RGB, lean: readonly [number, number] = [0, 0]) {
   const { mesh } = ctx;
   const n = ctx.normal(s, theta);
   const slope = ctx.surface(s + lean[0], theta + lean[1], 0).sub(ctx.surface(s, theta, 0));
@@ -129,7 +129,7 @@ function bristle(ctx: SharkContext, s: number, theta: number, length: number, co
 }
 
 /** A flat decal over a polygon of [s, theta] points (star-shaped about its centroid), just above the skin. */
-function patch(ctx: SharkContext, outline: readonly (readonly [number, number])[], color: RGB, lift = .0012) {
+export function patch(ctx: SharkContext, outline: readonly (readonly [number, number])[], color: RGB, lift = .0012) {
   const { mesh } = ctx;
   const cs = outline.reduce((sum, q) => sum + q[0], 0) / outline.length, ct = outline.reduce((sum, q) => sum + q[1], 0) / outline.length;
   mesh.begin();
@@ -144,7 +144,7 @@ function patch(ctx: SharkContext, outline: readonly (readonly [number, number])[
  * `mid(v)` give the chord's half-width and its centre (offset back from the root) at fraction v of its
  * length, so an oval paddle is just a curve; sections bunch toward the rounded tip.
  */
-function paddle(ctx: SharkContext, options: {
+export function paddle(ctx: SharkContext, options: {
   rootS: number; theta: number; span: number; droop: number; sweep: number; thickness: number; stations: number;
   half: (v: number) => number; mid: (v: number) => number; sink?: number;
   color: (v: number, u: number, face: number) => RGB;
@@ -176,7 +176,7 @@ function paddle(ctx: SharkContext, options: {
  * Each section there is rotated by an angle that eases from nothing at `pivotS` to `angle` (radians) a
  * `length` ahead of it and stays tilted beyond, so the head's decals and eyes ride along with it.
  */
-function bendSnout(ctx: SharkContext, pivotS: number, length: number, angle: number) {
+export function bendSnout(ctx: SharkContext, pivotS: number, length: number, angle: number) {
   const { mesh } = ctx;
   const y0 = ctx.center(pivotS), zp = ctx.z(pivotS);
   const step = .0005, count = Math.ceil(length / step);
