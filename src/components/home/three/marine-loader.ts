@@ -80,6 +80,7 @@ const modules: Record<MarineModel, number> = {
   'emperor-angelfish': require('@/assets/models/marine/emperor-angelfish.glb'),
   'moorish-idol': require('@/assets/models/marine/moorish-idol.glb'),
   'french-angelfish': require('@/assets/models/marine/french-angelfish.glb'),
+  'blue-tang': require('@/assets/models/marine/blue-tang.glb'),
   orca: require('@/assets/models/marine/orca.glb'),
   shark: require('@/assets/models/marine/shark.glb'),
   manta: require('@/assets/models/marine/manta.glb'),

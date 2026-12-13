@@ -1182,5 +1182,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "blue-tang": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 150824,
+    "triangles": 6556,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 0.5,
+    "scientificName": "Paracanthurus hepatus",
+    "reference": "https://www.fishbase.se/summary/Paracanthurus-hepatus.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }

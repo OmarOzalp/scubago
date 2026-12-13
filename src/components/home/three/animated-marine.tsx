@@ -37,7 +37,7 @@ const GAIT: Record<MarineModel, number> = {
   'grey-reef-shark': 1, 'blacktip-reef-shark': 1, 'whitetip-reef-shark': 1, 'hawksbill-turtle': 1, 'napoleon-wrasse': 1, 'bumphead-parrotfish': 1,
   'sand-tiger-shark': 1, 'loggerhead-turtle': 1, 'goliath-grouper': 1, lionfish: 1, batfish: 1,
   'bull-shark': 1, 'bull-ray': 1, 'cownose-ray': 1,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': 1, 'blue-shark': 1, 'common-minke-whale': 1, 'short-finned-pilot-whale': 1, 'west-indian-manatee': 1, 'common-dolphin': 1, 'basking-shark': 1, 'spinner-dolphin': 1, 'great-hammerhead': 1, 'shortfin-mako': 1, 'silvertip-shark': 1, 'olive-ridley-turtle': 1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': 1, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': 1, 'blue-shark': 1, 'common-minke-whale': 1, 'short-finned-pilot-whale': 1, 'west-indian-manatee': 1, 'common-dolphin': 1, 'basking-shark': 1, 'spinner-dolphin': 1, 'great-hammerhead': 1, 'shortfin-mako': 1, 'silvertip-shark': 1, 'olive-ridley-turtle': 1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': 1, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1,
 };
 const rigModel = (model: MarineModel) => (Object.hasOwn(SWIM_RIGS, model) ? model as SwimRigModel : null);
 const where = new Vector3();
