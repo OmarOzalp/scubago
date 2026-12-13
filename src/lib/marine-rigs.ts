@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -855,6 +855,15 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: .62, wavelength: 1.15, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .005, envelope: 2.8,
     lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .55, climb: .28 }, roll: .02, bend: .85,
+  },
+  // An angelshark lies buried in the sand for long spells; moving, it swims with slow sweeps of the slender tail,
+  // the great flat wings held out still and the broad head steady.
+  angelshark: {
+    kind: 'shark', joints: [.3, .46, .6, .72, .84], dorsalParent: 'Spine2', dorsalAt: .6,
+    frequency: .4, wavelength: .9, tailAmplitude: .11, rootAmplitude: .006, headAmplitude: .004, envelope: 1.6, headSteady: .5,
+    lobes: { upper: .08, lower: .1, upperAngle: .8, lowerAngle: .8, lag: 1 },
+    dorsal: .02, pectoral: { flap: .03, pitch: .03, turn: .45, climb: .25 }, roll: .02, bend: .8, hover: .05,
+    lie: { sink: .03, fins: .15, pump: .015 },
   },
   // A hovering lionfish: it hangs in the water almost still, the tail barely stirring, while the great fans
   // of its pectorals breathe slowly (opening and closing a little) and the mane of its spines sways.

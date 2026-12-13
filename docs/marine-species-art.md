@@ -829,6 +829,7 @@ swimming rig. References only, nothing traced or copied.
 | Giant sea bass | The giant of California's kelp: a deep, heavy, bass-shaped body narrower than the goliath grouper's, a big head with a large mouth, a low spiny front dorsal whose spines stand proud, a rounded soft dorsal and anal fin, rounded pectorals, a broad tail with a nearly straight, slightly concave edge. Dark grey, paler below, scattered with irregular black spots; dusky fins | The goliath's slow sweeps with the pectorals sculling (0.42 beats/s); hangs among the kelp stalks at mid-depth, then drifts on | 4,200 | 106,700 |
 | Bat ray | California's eagle ray: a disc of broad, pointed, swept-back wings with blunter tips and a straighter rear edge than the spotted eagle ray's; a short, broad head raised well above the disc with bulging eyes and a blunt, fleshy snout (no duck bill); a long whip of a tail with a small dorsal fin at its base. Plain dark brown above, white below | The eagle ray's flight: bouts of two to four easy, rolling strokes, then a glide (0.42 beats/s); low over the sand and through the kelp | 2,928 | 77,408 |
 | Silky shark | The slim, sleek requiem shark of the open ocean: a long, narrowly rounded snout, a smallish first dorsal with a rounded tip set well back, behind the pectorals' free rear tips; very long, narrow sickle pectorals; a tiny second dorsal with a long free rear tip and an interdorsal ridge; a long upper tail lobe. Metallic grey above, a faint pale flank band, white below | Quick, easy beats on a supple body (0.62 beats/s); long, sweeping passes out in the blue that swing in close and out again | 4,208 | 100,888 |
+| Angelshark | A shark flattened like a ray: a broad, flat, rounded head with the mouth across its front, small eyes on top with large spiracles behind; great triangular pectoral wings with rounded corners, separate from the head; broad triangular pelvics right behind them; a slender tail with two small dorsals far back and a caudal whose lower lobe is the larger. Sandy grey-brown, mottled and finely speckled pale and dark; white below | The carpet sharks' bottom life: lies all but buried for long spells, then swims off low on slow sweeps of the slender tail, the wings held still (0.4 beats/s) | 4,424 | 126,168 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -907,3 +908,8 @@ Silky shark: derived from the Galápagos shark's file and checked against a cut-
 The first draft's dorsal stood too tall, too pointed and too far forward; it was lowered, rounded and moved behind the
 pectorals' rear tips, the pectorals lengthened, the tail's lower lobe shortened and the back darkened. It was drawn
 with the generic shark before, the last species that was.
+
+Angelshark: built on the tasselled wobbegong's flat-shark design (no beard, no mosaic) and checked against a top-view
+plate and photos on the sand. The first wings came out lens-shaped with a spike where the edges crossed at the tip; they
+became broad triangles with rounded corners. The spots were cut down to fine speckles, mostly dark. It was drawn as the
+southern stingray before; the cast-roles example of a borrowed body shape is now the bowmouth guitarfish.

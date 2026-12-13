@@ -51,7 +51,7 @@ test('the role table: every model has exactly one role, generic first, then hero
     'napoleon-wrasse': 'character', 'bumphead-parrotfish': 'hero',
     'sand-tiger-shark': 'hero', 'loggerhead-turtle': 'hero', 'goliath-grouper': 'character', lionfish: 'character', batfish: 'character',
     'bull-shark': 'hero', 'bull-ray': 'character', 'cownose-ray': 'hero',
-    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero', 'weedy-seadragon': 'character', 'giant-sea-bass': 'character', 'bat-ray': 'character', 'silky-shark': 'hero',
+    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero', 'weedy-seadragon': 'character', 'giant-sea-bass': 'character', 'bat-ray': 'character', 'silky-shark': 'hero', 'angelshark': 'character',
   };
   expect(Object.keys(table).sort()).toEqual([...MARINE_MODELS].sort());
   for (const model of MARINE_MODELS) {
@@ -102,8 +102,8 @@ test("body shapes: each model's is its species' family, as drawn (the sawfish, a
     if (own) expect([own, BODY_SHAPES[own]]).toEqual([own, drawnAs[own] ?? byFamily[species.category]]);
   }
   expect([BODY_SHAPES.shark, BODY_SHAPES.manta, BODY_SHAPES['reef-fish']]).toEqual(['shark', 'ray', 'fish']);
-  // A borrowed model's shape is the lender's: the angelshark lies on the sand drawn as the southern stingray.
-  expect(BODY_SHAPES[marineModelFor({ id: 'angelshark', category: 'shark' })!]).toBe('ray');
+  // A borrowed model's shape is the lender's: the bowmouth guitarfish lies on the sand drawn as the southern stingray.
+  expect(BODY_SHAPES[marineModelFor({ id: 'bowmouth-guitarfish', category: 'ray' })!]).toBe('ray');
 });
 
 test('the reef-bound are the reef-life kinds', () => {

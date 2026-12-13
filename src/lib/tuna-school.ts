@@ -132,6 +132,7 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'nurse-shark': { threat: .15, gap: .3 },
   'zebra-shark': { threat: .1, gap: .3 },
   'tasselled-wobbegong': { threat: .15, gap: .26 },
+  'angelshark': { threat: .15, gap: .26 },
   lionfish: { threat: .1, gap: .16 },
   batfish: { threat: 0, gap: .18 },
   // Reef animals keep to the reef (reef-life.ts): the school never meets them.

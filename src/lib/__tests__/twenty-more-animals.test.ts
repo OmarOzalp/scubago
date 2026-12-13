@@ -82,7 +82,7 @@ describe('the twenty new animals', () => {
   it('swim on the island with their family’s model: every shark, ray and mammal, none borrowed as a 3D model of its own', () => {
     const expected: Record<string, string> = {
       'bowmouth-guitarfish': 'southern-stingray',
-      angelshark: 'southern-stingray', 'epaulette-shark': 'whitetip-reef-shark', 'brownbanded-bamboo-shark': 'whitetip-reef-shark',
+      'epaulette-shark': 'whitetip-reef-shark', 'brownbanded-bamboo-shark': 'whitetip-reef-shark',
     };
     for (const [id, model] of Object.entries(expected)) {
       expect({ id, model: marineModelFor(SPECIES_BY_ID.get(id)!) }).toEqual({ id, model });
