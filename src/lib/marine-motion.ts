@@ -618,6 +618,13 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: .22, bob: .03, bobPeriod: 6, weave: .45, weavePeriod: 5, sway: .04,
     pause: { every: 9, hold: 2, slow: .15, burst: 2.6, dash: .8 },
   },
+  // Glides low over the sand between the coral heads, settling for long rests under ledges, then rippling off again.
+  'bluespotted-ribbontail-ray': {
+    cruise: .22, swing: .18, swingPeriod: 12, surge: 0, turnRate: .5, turnEase: .6, bank: .45, bankMax: .14, bankEase: 1.3, lazyRoll: 0, tilt: 0,
+    halfLength: .34, halfWidth: .3, personalSpace: .16, avoidance: .9, islandClearance: .6, roam: [0, .6], roamPeriod: 34, patrol: 0,
+    depth: -.34, bob: .015, bobPeriod: 18, weave: .25, weavePeriod: 10,
+    pause: { every: 26, hold: 10, slow: .05, burst: 1.5, dash: 1 },
+  },
   // Hovers by the wreck with its fins spread, edging along it now and then.
   lionfish: {
     cruise: .08, swing: .25, swingPeriod: 9, surge: 0, turnRate: .8, turnEase: .9, bank: .2, bankMax: .1, bankEase: 2, lazyRoll: 0, tilt: 0,
@@ -675,7 +682,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1, 'bluespotted-ribbontail-ray': .9,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

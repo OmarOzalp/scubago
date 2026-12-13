@@ -835,6 +835,7 @@ swimming rig. References only, nothing traced or copied.
 | Moorish idol | A tall, very compressed disc behind a long tube of a snout; the dorsal's front spines drawn out into a long white streamer that arcs back past the tail; a tall, swept-back anal fin; a short tail fan. White washing to yellow over the upper flank, crossed by two broad black bands (the first through the eye, running on up the dorsal's leading edge; the second from the dorsal's rear down into the anal fin), a yellow snout with an orange saddle, a black tail rimmed white | Sculls along the reef face on its pectorals with easy tail beats (1.3 beats/s), the streamer swaying behind | 6,008 | 134,888 |
 | French angelfish | The queen angelfish's build: a deep, compressed disc, dorsal and anal fins drawn into streamers, a rounded tail, rounded pectorals, long pelvics. Black, the head dark slate, the flank behind the head speckled with fine upright gold crescents (the scale rims), brightest mid-flank; a gold ring round the eye, a gold bar at the pectoral base, a pale chin, a yellow filament at the dorsal's tip, the tail rimmed pale | The angelfishes' rowing (1.5 beats/s), close to the coral, turning on the spot to look | 7,284 | 222,872 |
 | Blue tang | The palette surgeonfish: an oval, compressed body a little over half as deep as long, a short rounded snout, a long low dorsal and anal fin running round to the tail stock, a truncate tail with pointed corners. Royal blue, paler below; the black palette from the eye back along the upper flank, looping round an oval blue patch behind the head; a yellow wedge from the tail stock into the yellow tail, edged black above and below; fins rimmed black; yellow pectorals | Rows briskly on its pectorals (2 beats/s), darting over the coral in quick runs and sharp turns with short hovers | 6,556 | 150,824 |
+| Bluespotted ribbontail ray | The southern stingray's lofted disc made into an oval about as long as wide, rounded all round, gently domed and thin at the margin; big golden eyes on low raised orbits close behind the snout, the spiracles just behind; a tapering tail shorter than the disc. Golden tan above, scattered with about a hundred vivid blue spots, biggest mid-disc; a blue stripe down each side of the tail; white below | Ripples the edges of its disc (0.85 waves/s), gliding low over the sand between the coral heads and settling for long rests | 6,348 | 155,220 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -951,3 +952,10 @@ edge at this mesh density, even with the rings and columns doubled (which also b
 two long edges and the blue oval are now ribbons laid over the vertex colours' soft edges, so they stay crisp on a
 lighter mesh (48 rings). The first body was too slim and pointed and the tail too forked; both were filled out from
 the photos. It was drawn with the generic reef fish before.
+
+Bluespotted ribbontail ray: built from the southern stingray's file and checked against top and oblique views on the
+sand and close-ups of the spots and eye. The stingray's planform points made a pointed diamond, so the disc's edges are
+now half-ellipses; the first oval disc and tail were too long for the model's size check (the box's diagonal must stay
+under 2) and were shortened. The spots are low domes laid on the disc: at two rings each they put the model over the
+8,000-triangle budget, and at one ring their rims sank into the skin so only the tips showed, until the domes were
+raised. It was drawn with the family manta model before.

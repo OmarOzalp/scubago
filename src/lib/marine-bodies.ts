@@ -72,6 +72,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'moorish-idol': [.22, .14, .06, .15, .41, .1, .32],
   'french-angelfish': [.16, .14, .06, .15, .19, .1, .3],
   'blue-tang': [.12, .12, .06, .12, .13, .08, .26],
+  'bluespotted-ribbontail-ray': [.13, .13, 0, .1, .13, .4, .85],
   dugong: [.19, .21, .19, .17, .19, .36, .92],
   sawfish: [.17, .17, .02, .17, .45, .46, 1.62],
   'lemon-shark': [.28, .28, .09, .2, .44, .58, 1.38],
@@ -336,7 +337,7 @@ export const STANCES: Record<MarineModel, Stance> = {
   'sand-tiger-shark': reef(.35), 'reef-fish': reef(.5),
   'bull-shark': reef(.35), 'bull-ray': reef(.45), 'bat-ray': reef(.45), 'cownose-ray': reef(.5), 'giant-sea-bass': reef(.35),
   // Bottom-dwellers: close above the seabed, following it.
-  'southern-stingray': bottom(.04), sawfish: bottom(.06), 'whitetip-reef-shark': bottom(.05), 'goliath-grouper': bottom(.08), 'nurse-shark': bottom(.02), 'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), lionfish: bottom(.06), batfish: bottom(.08),
+  'southern-stingray': bottom(.04), 'bluespotted-ribbontail-ray': bottom(.04), sawfish: bottom(.06), 'whitetip-reef-shark': bottom(.05), 'goliath-grouper': bottom(.08), 'nurse-shark': bottom(.02), 'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), lionfish: bottom(.06), batfish: bottom(.08),
   'leafy-seadragon': bottom(.12), 'weedy-seadragon': bottom(.12), 'angelshark': bottom(.01), dugong: bottom(.08), 'west-indian-manatee': bottom(.08),
   // The reef's own (reef-life.ts steers these along the bottom itself).
   'day-octopus': bottom(.03), 'giant-cuttlefish': reef(.4), 'giant-moray': bottom(.03), clownfish: bottom(.12),

@@ -1198,5 +1198,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "bluespotted-ribbontail-ray": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 155220,
+    "triangles": 6348,
+    "source": "Original procedural geometry and rig",
+    "bones": 17,
+    "clip": "Swim",
+    "loopSeconds": 1.176,
+    "scientificName": "Taeniura lymma",
+    "reference": "https://www.fishbase.se/summary/Taeniura-lymma.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }
