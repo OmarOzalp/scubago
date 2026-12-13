@@ -837,6 +837,7 @@ swimming rig. References only, nothing traced or copied.
 | Blue tang | The palette surgeonfish: an oval, compressed body a little over half as deep as long, a short rounded snout, a long low dorsal and anal fin running round to the tail stock, a truncate tail with pointed corners. Royal blue, paler below; the black palette from the eye back along the upper flank, looping round an oval blue patch behind the head; a yellow wedge from the tail stock into the yellow tail, edged black above and below; fins rimmed black; yellow pectorals | Rows briskly on its pectorals (2 beats/s), darting over the coral in quick runs and sharp turns with short hovers | 6,556 | 150,824 |
 | Bluespotted ribbontail ray | The southern stingray's lofted disc made into an oval about as long as wide, rounded all round, gently domed and thin at the margin; big golden eyes on low raised orbits close behind the snout, the spiracles just behind; a tapering tail shorter than the disc. Golden tan above, scattered with about a hundred vivid blue spots, biggest mid-disc; a blue stripe down each side of the tail; white below | Ripples the edges of its disc (0.85 waves/s), gliding low over the sand between the coral heads and settling for long rests | 6,348 | 155,220 |
 | Yellow boxfish | Drawn as the bright juvenile: a rigid carapace nearly as wide as deep, a flat back and near-square sides with rounded edges (squared-off sections), a blunt snout with a small pursed mouth low at its tip, big eyes set high, no pelvic fins, one small rounded dorsal and anal fin far back, small fluttering pectorals, a rounded tail fan on a short free tail stock. Bright yellow peppered with black spots of mixed sizes; a gold eye ring | Sculls on its little fins (2.6 beats/s) with the armoured body held stiff, only the tail stock waggling; bumbles slowly round the coral, hovering | 7,146 | 190,680 |
+| Clown triggerfish | A deep diamond-oval compressed body, the belly deeper than the back; the eye high and far back; a small mouth in bright orange lips; the tall black trigger spine behind the head; the second dorsal and anal fins opposite each other far back, pale with an orange base; a fan of a tail banded black, pale and black. Black, with big white spots packed in staggered rows over the lower half down to the keel, a yellow saddle dotted black over the back, a pale bar on the snout, a yellow tail stock dotted black | Balistiform: the second dorsal and anal fins ripple together while the body stays stiff (2.2 beats/s); patrols its patch of reef at a steady glide | 7,268 | 181,660 |
 
 Review notes. Blue shark: the first draft (from the oceanic whitetip's lofting) had a tall, crescent tail with a big lower
 lobe, a short snout with the eye near its tip, a first dorsal too far forward and a white belly showing as a broad band
@@ -967,3 +968,11 @@ was too long and its spots stood in rows; it was made nearly cubic, the tail sto
 the spots scattered by a low-discrepancy sequence. On the squared sections even steps of angle bunch up at the corners
 and left the mid-flank bare, so the spots are spaced by distance round the section. Its gold back counts as vivid. It
 was drawn with the generic reef fish before.
+
+Clown triggerfish: built on the blue tang's file and checked against side, three-quarter and below views. The white
+spots are ribbons laid round each spot's centre, packed in rows spaced by distance round the section (spacing them by
+angle crowded the rows on the deep belly). A ribbon is flat across, so on the tight curve toward the keel it sank in
+the middle and showed as a ring; there the spots are the fan decal instead. The saddle's black dots are decals too: a
+vertex-colour net came out blotchy at the mesh's resolution. The scene and swimming tests had used it (and the blue
+tang) to stand for a generic reef fish; they use the titan and Picasso triggerfish now. It was drawn with the generic
+reef fish before.
