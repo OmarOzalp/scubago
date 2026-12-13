@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { flatSeabed } from '../../test-support/flat-seabed';
-import { breachFlight, breachHeight, DOLPHIN_BREACH } from '../breach';
+import { breachAirPitch, breachClear, breachFlight, breachHeight, breachRoll, DOLPHIN_BREACH, GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, PORPOISE, type BreachConfig } from '../breach';
 import { shorePolygons, shoreDistance } from '../island-outline';
 import { createMarineMotion, MOVEMENT, SPLASH_LIFE, type MarineMember, type MarineMotion } from '../marine-motion';
 import { OCEAN } from '../ocean';
@@ -217,4 +217,45 @@ test('a dolphin never leaps by a dive, and other species never leap', () => {
       else if (leap && leap.stage !== 'settle') expect(motion.dive(0).depth).toBe(0);
     }
   });
+});
+
+const NEW_LEAPS = { HUMPBACK_BREACH, ORCA_BREACH, GREAT_WHITE_BREACH, MANTA_LEAP, PORPOISE };
+
+test('the new leaps keep the dolphin\'s smooth arc: the run-up, the flight and the plunge meet without a kink', () => {
+  for (const [name, c] of Object.entries(NEW_LEAPS) as [string, BreachConfig][]) {
+    const level = .15, { rise } = breachFlight(c), at = (stage: 'build' | 'air' | 'reentry', t: number) => breachHeight(stage, t, level, SURFACE, c);
+    expect([name, at('build', c.build)[0], at('build', c.build)[1]]).toEqual([name, expect.closeTo(SURFACE, 9), expect.closeTo(rise, 9)]);
+    expect([name, at('air', c.air)[0], at('air', c.air)[1]]).toEqual([name, expect.closeTo(SURFACE, 9), expect.closeTo(-rise, 9)]);
+    expect([name, at('reentry', 0)[1], at('reentry', c.reentry)[0], at('reentry', c.reentry)[1]]).toEqual([name, expect.closeTo(-rise, 9), expect.closeTo(level, 9), expect.closeTo(0, 9)]);
+    expect(at('air', c.air / 2)[0]).toBeCloseTo(SURFACE + c.apex, 9);
+    // Never a jump: at 240 steps a second it moves less than its top speed allows.
+    let last = level, step = 0;
+    for (const [stage, duration] of [['build', c.build], ['air', c.air], ['reentry', c.reentry]] as const) {
+      for (let t = 0; t <= duration; t += 1 / 240) { const [y] = at(stage, t); step = Math.max(step, Math.abs(y - last)); last = y; }
+    }
+    expect([name, step < rise * 1.6 / 240]).toEqual([name, true]);
+  }
+});
+
+test('a humpback breach clears half to two thirds of its body, and a great white clears the water', () => {
+  const clear = breachClear(HUMPBACK_BREACH, 2 * MOVEMENT['humpback-whale'].halfLength);
+  expect(clear).toBeGreaterThanOrEqual(.5);
+  expect(clear).toBeLessThanOrEqual(.67);
+  expect(breachClear(GREAT_WHITE_BREACH, 2 * MOVEMENT['great-white-shark'].halfLength)).toBeGreaterThanOrEqual(.95);
+});
+
+test('a breach twists it onto its side through the air and back after the landing, and each landing holds its own pitch', () => {
+  expect(breachRoll(HUMPBACK_BREACH, 'build', .9)).toBe(0);
+  expect(breachRoll(HUMPBACK_BREACH, 'air', 1)).toBeCloseTo(HUMPBACK_BREACH.twist!, 9);
+  expect(breachRoll(HUMPBACK_BREACH, 'reentry', .4)).toBeCloseTo(HUMPBACK_BREACH.twist!, 9);
+  expect(breachRoll(HUMPBACK_BREACH, 'reentry', 1)).toBeCloseTo(0, 9);
+  for (const stage of ['build', 'air', 'reentry'] as const) for (const s of [0, .3, .6, 1]) expect(breachRoll(DOLPHIN_BREACH, stage, s)).toBe(0);
+  expect(Math.abs(breachAirPitch(MANTA_LEAP, .5)!)).toBeLessThan(.05);
+  expect(breachAirPitch(HUMPBACK_BREACH, .4)!).toBeLessThan(-1);
+  expect(breachAirPitch(HUMPBACK_BREACH, 1)!).toBeCloseTo(-.3, 2);
+  expect(breachAirPitch(DOLPHIN_BREACH, .5)).toBeNull();
+});
+
+test('the dolphins\' leap is unchanged', () => {
+  for (const field of ['twist', 'land', 'trigger', 'repeat']) expect(field in DOLPHIN_BREACH).toBe(false);
 });

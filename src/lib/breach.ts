@@ -42,7 +42,76 @@ export const DOLPHIN_BREACH = {
   /** Splash strength (0..1) as it leaves the water and as it plunges back in. */
   splash: { exit: .7, reentry: 1 },
 };
-export type BreachConfig = typeof DOLPHIN_BREACH;
+/**
+ * A leap's settings: the dolphin's, and for the special moves (special-moves.ts) a few more, each optional:
+ * - `twist`: how far it rolls onto its side through the air (rad), back again after the landing (`breachRoll`);
+ * - `land`: how it comes down: nose first (the dolphin's), on its side or back (a whale's breach) or flat on its belly (a manta's);
+ * - `trigger`: what starts it: a breath (the whales and dolphins), or its own time from where it swims (the great white, a manta);
+ * - `repeat`: leaps in a row, each straight into the next (porpoising), as a range; one unless set.
+ */
+export type BreachConfig = typeof DOLPHIN_BREACH & { twist?: number; land?: 'nose' | 'side' | 'flat'; trigger?: 'breath' | 'depth'; repeat?: readonly [number, number] };
+
+/**
+ * A humpback's breach: from a breath it drives up nearly vertically, about two thirds of it clear of the water (breachClear), twists
+ * onto its side and crashes down. Slow and heavy beside a dolphin's: a long run-up, a short, steep arc, a big landing.
+ */
+export const HUMPBACK_BREACH: BreachConfig = {
+  ...DOLPHIN_BREACH, window: 6, build: 2.2, apex: .45, length: .4, air: 1.4, runOut: 1.6, reentry: 3.6, settle: 2,
+  islandMargin: .4, frameEdge: 1.02, view: .65, water: 1.6, animalGap: .8, podGap: .4, crowd: 1.4, splash: { exit: .9, reentry: 1 },
+  land: 'side', twist: 1.6,
+};
+/** An orca's breach: the humpback's, smaller and quicker. */
+export const ORCA_BREACH: BreachConfig = {
+  ...DOLPHIN_BREACH, window: 6, build: 1.8, apex: .5, length: .5, air: 1.15, runOut: 1.2, reentry: 3, settle: 1.8,
+  islandMargin: .3, frameEdge: 1.04, water: 1.2, animalGap: .6, podGap: .35, crowd: 1.1, splash: { exit: .8, reentry: 1 },
+  land: 'side', twist: 1,
+};
+/**
+ * A great white's ambush breach, from depth rather than a breath: the long run-up's dip takes it down, then it rockets up nearly vertically,
+ * clear of the water, and falls back on its side.
+ */
+export const GREAT_WHITE_BREACH: BreachConfig = {
+  ...DOLPHIN_BREACH, window: 6, build: 2.4, apex: 1.2, length: .6, air: 1.3, runOut: 1.2, reentry: 3, settle: 1.8,
+  islandMargin: .3, water: 1.6, animalGap: .6, podGap: .35, crowd: 1.1, splash: { exit: 1, reentry: 1 },
+  trigger: 'depth', land: 'side', twist: .8,
+};
+/** A manta's leap: from where it swims it jumps clear, levels out over the top and belly-flops back with a flat splash. */
+export const MANTA_LEAP: BreachConfig = {
+  ...DOLPHIN_BREACH, window: 6, build: 1.8, apex: .5, length: 1, air: 1, runOut: .8, reentry: 2.4, settle: 1.6,
+  islandMargin: .3, water: 1, animalGap: .6, podGap: .35, crowd: 1.1, splash: { exit: .6, reentry: 1 },
+  trigger: 'depth', land: 'flat',
+};
+/** A dolphin's porpoising: low, quick leaps, several in a row, each straight into the next. Run by its pod's bout, never rolled on a breath. */
+export const PORPOISE: BreachConfig = {
+  ...DOLPHIN_BREACH, chance: 0, build: .5, apex: .18, length: .65, air: .5, runOut: .5, reentry: .9, settle: .8,
+  splash: { exit: .45, reentry: .6 }, repeat: [3, 6],
+};
+
+/** How steeply it leaves the water (rad above level): its body's pitch as it breaks the surface. */
+const exitAngle = (config: BreachConfig) => Math.atan2(4 * config.apex, config.length);
+/**
+ * The share of a body `length` long clear of the water at the top of a leap that holds it steep (a side or flat landing's), its middle
+ * `apex` up: what of a whale's breach shows.
+ */
+export const breachClear = (config: BreachConfig, length: number) => Math.min(1, (config.apex + length / 2 * Math.sin(exitAngle(config))) / length);
+const smooth = (s: number) => { const t = Math.min(1, Math.max(0, s)); return t * t * (3 - 2 * t); };
+/**
+ * The body pitch it holds `s` (0..1) of the way through the air (rad, positive nose down), or null to follow its path (a nose-first
+ * landing). Landing flat it levels out by the top and comes down level; landing on its side it stays steep through the rise, as a breaching
+ * whale does, and falls back to a little nose-up by the landing.
+ */
+export function breachAirPitch(config: BreachConfig, s: number): number | null {
+  if (!config.land || config.land === 'nose') return null;
+  const exit = exitAngle(config);
+  if (config.land === 'flat') return -exit * (1 - smooth(s / .5));
+  return -exit + (exit - .3) * smooth((s - .5) / .5);
+}
+/** How far its twist has rolled it `s` (0..1) of the way through a stage (rad): none in the run-up, all of it by the landing, gone again halfway through the plunge after. */
+export function breachRoll(config: BreachConfig, stage: BreachStage, s: number) {
+  const twist = config.twist ?? 0;
+  if (!twist || stage === 'build') return 0;
+  return stage === 'air' ? twist * smooth(s) : twist * (1 - smooth((s - .5) / .5));
+}
 
 /** The leap's motion: vertical speed leaving the water (units/s), gravity (units/s²) and speed over the ground (units/s). */
 export function breachFlight(config: BreachConfig = DOLPHIN_BREACH) {
