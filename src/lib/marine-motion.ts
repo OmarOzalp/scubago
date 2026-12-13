@@ -658,7 +658,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .13, swing: .18, swingPeriod: 12, surge: 0, turnRate: .7, turnEase: .9, bank: .2, bankMax: .1, bankEase: 2, lazyRoll: 0, tilt: 0,
     halfLength: .36, halfWidth: .08, personalSpace: .16, avoidance: 1, islandClearance: .55, roam: [0, .35], roamPeriod: 30, patrol: 0,
     depth: .1, bob: .02, bobPeriod: 9,
-    pause: { every: 8, hold: 7, slow: .06, burst: 1.4, dash: .5 },
+    pause: { every: 12, hold: 7, slow: .06, burst: 1.4, dash: .5 },
   },
   // Cruises slowly over sand and rubble between the coral, stopping to nose at the bottom.
   'star-puffer': {
