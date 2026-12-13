@@ -40,9 +40,18 @@ test('a marine iguana sweeps its tail in waves that grow toward the whip of its 
 test('a thresher sweeps its long scythe of a tail in one smooth arc from a nearly still body', () => {
   const body = ['Spine1', 'Spine2', 'RearBody', 'TailBase'].map((bone) => range(yaw('thresher-shark', bone)));
   const tail = range(yaw('thresher-shark', 'Tail'));
-  // The tail swings far more than any joint of the body, and the lobe hardly bends back against it (no kink).
+  // The tail swings far more than any joint of the body.
   expect(tail).toBeGreaterThan(Math.max(...body) * 4);
-  expect(range(yaw('thresher-shark', 'TailUpper'))).toBeLessThan(tail / 5);
+  // The scythe trails each stroke like a whip (TailUpper, 0.14 rad, lagging well behind: Swimming d151042), so it bends along the tail by less than
+  // half the tail's own swing, and the lobe's heading (the joints summed) keeps the tail's direction: it lags it, never kinks back against it.
+  const heading = (...bones: string[]) => bones.map((bone) => yaw('thresher-shark', bone)).reduce((sum, one) => sum.map((v, i) => v + one[i]));
+  const tailHeading = heading('Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail'), lobeHeading = heading('Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper');
+  const mean = (v: number[]) => v.reduce((a, b) => a + b) / v.length;
+  const centred = (v: number[]) => v.map((x) => x - mean(v));
+  const [a, b] = [centred(tailHeading), centred(lobeHeading)];
+  const correlation = a.reduce((s, x, i) => s + x * b[i], 0) / Math.hypot(...a) / Math.hypot(...b);
+  expect(range(yaw('thresher-shark', 'TailUpper'))).toBeLessThan(tail / 2);
+  expect(correlation).toBeGreaterThan(.8);
   // Its tip sweeps about a tenth of the shark's length either side, like the Galápagos shark's.
   expect(Math.sin(tail / 2) * .48).toBeGreaterThan(.08);
 });
