@@ -92,6 +92,7 @@ import { buildBlueTang } from './species/blue-tang';
 import { buildBluespottedRibbontailRay } from './species/bluespotted-ribbontail-ray';
 import { buildYellowBoxfish } from './species/yellow-boxfish';
 import { buildClownTriggerfish } from './species/clown-triggerfish';
+import { buildPorcupinefish } from './species/porcupinefish';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -170,6 +171,7 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'bluespotted-ribbontail-ray': { build: buildBluespottedRibbontailRay, scientificName: "Taeniura lymma", reference: "https://www.fishbase.se/summary/Taeniura-lymma.html" },
   'yellow-boxfish': { build: buildYellowBoxfish, scientificName: "Ostracion cubicus", reference: "https://www.fishbase.se/summary/Ostracion-cubicus.html" },
   'clown-triggerfish': { build: buildClownTriggerfish, scientificName: "Balistoides conspicillum", reference: "https://www.fishbase.se/summary/Balistoides-conspicillum.html" },
+  'porcupinefish': { build: buildPorcupinefish, scientificName: "Diodon hystrix", reference: "https://www.fishbase.se/summary/Diodon-hystrix.html" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },

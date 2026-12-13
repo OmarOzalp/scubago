@@ -1246,5 +1246,21 @@
     "material": "vertex colors, no textures",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
+  },
+  "porcupinefish": {
+    "status": "stylized-draft",
+    "version": 2,
+    "bytes": 189364,
+    "triangles": 7114,
+    "source": "Original procedural geometry and rig",
+    "bones": 12,
+    "clip": "Swim",
+    "loopSeconds": 0.455,
+    "scientificName": "Diodon hystrix",
+    "reference": "https://www.fishbase.se/summary/Diodon-hystrix.html",
+    "humanReview": "pending",
+    "material": "vertex colors, no textures",
+    "generator": "scripts/art/build-species.ts",
+    "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   }
 }

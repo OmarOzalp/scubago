@@ -84,6 +84,7 @@ const modules: Record<MarineModel, number> = {
   'bluespotted-ribbontail-ray': require('@/assets/models/marine/bluespotted-ribbontail-ray.glb'),
   'yellow-boxfish': require('@/assets/models/marine/yellow-boxfish.glb'),
   'clown-triggerfish': require('@/assets/models/marine/clown-triggerfish.glb'),
+  'porcupinefish': require('@/assets/models/marine/porcupinefish.glb'),
   orca: require('@/assets/models/marine/orca.glb'),
   shark: require('@/assets/models/marine/shark.glb'),
   manta: require('@/assets/models/marine/manta.glb'),
