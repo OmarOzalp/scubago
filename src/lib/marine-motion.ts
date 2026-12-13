@@ -2680,6 +2680,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       }
     } else if (hunt.phase === 'encounter') {
       if (hunt.away) { hunt.phase = 'normal'; hunt.since = 0; }
+      // (a long pass alongside the school, both going round the island together: over, and the next step a new one, decided afresh)
+      else if (!hunt.attack && hunt.since > H.encounterLongest) { hunt.phase = 'normal'; hunt.since = 0; hunt.away = true; }
       else if (hunt.attack && hunt.since > .6 && chargeFits(a, hunt)) { hunt.phase = 'charge'; hunt.since = 0; hunt.charges++; hunt.committed = false; }
       // The moment passed without a clear line: this encounter stays a pass.
       else if (hunt.attack && hunt.since > 15) hunt.attack = false;
