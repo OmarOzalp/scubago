@@ -642,3 +642,45 @@ test('the close-up showreel: turns either way with their bend, a burst and a coa
   }
   expect(showreel(SHOWREEL_SECONDS - 1e-9).yaw).toBeCloseTo(0, 6);
 });
+
+/** A rig's rotations keyed by bone. */
+const posed = (rig: ReturnType<typeof createSwimRig>) => Object.fromEntries(rig.bones.map((bone, b) => [bone, [rig.rotation[b * 3], rig.rotation[b * 3 + 1], rig.rotation[b * 3 + 2]]]));
+/** Steps a fresh rig at cruise with `extra` inputs for `seconds`, at 60 fps. */
+const held = (model: SwimRigModel, extra: Partial<SwimDrive>, seconds: number, rig = createSwimRig(model)) => {
+  for (let i = 0; i < seconds * 60; i++) rig.step(1 / 60, { ...CRUISE, ...extra });
+  return rig;
+};
+
+test('with none of the move inputs set, every rig poses exactly as before', () => {
+  const NONE = { arch: 0, pec: 0, lobtail: 0, whip: 0 };
+  for (const model of ALL) {
+    expect(cycle(model, { ...CRUISE, ...NONE }, 16)).toEqual(cycle(model, CRUISE, 16));
+    expect(Array.from(held(model, NONE, 2).rotation)).toEqual(Array.from(held(model, {}, 2).rotation));
+  }
+});
+
+test('a whale arches its flukes up, raises a flipper and slaps its flukes', () => {
+  const cruise = posed(held('humpback-whale', {}, 2));
+  expect(segmentPitch(posed(held('humpback-whale', { arch: 1 }, 2)))[4]).toBeGreaterThan(.8);
+  const left = posed(held('humpback-whale', { pec: 1 }, 2)), right = posed(held('humpback-whale', { pec: -1 }, 2));
+  expect(Math.abs(left.PectoralL[2])).toBeGreaterThan(1.2);
+  expect(Math.abs(left.PectoralR[2] - cruise.PectoralR[2])).toBeLessThan(.05);
+  expect(Math.abs(right.PectoralR[2])).toBeGreaterThan(1.2);
+  expect(Math.abs(right.PectoralL[2] - cruise.PectoralL[2])).toBeLessThan(.05);
+  const stock = (pose: Record<string, number[]>) => pose.TailBase[0] + pose.Tail[0];
+  const rig = held('humpback-whale', { lobtail: -1 }, 2), down = stock(posed(rig));
+  expect(stock(posed(held('humpback-whale', { lobtail: 1 }, 2, rig))) - down).toBeGreaterThan(1.2);
+});
+
+test('a thresher whips its tail over its back', () => {
+  const pose = posed(held('thresher-shark', { whip: 1 }, 1.5));
+  expect(pose.TailBase[0] + pose.Tail[0] + pose.TailUpper[0]).toBeGreaterThan(1.8);
+});
+
+test('move inputs ease in', () => {
+  for (const [model, input] of [['humpback-whale', 'arch'], ['humpback-whale', 'pec'], ['humpback-whale', 'lobtail'], ['thresher-shark', 'whip']] as const) {
+    const rig = held(model, {}, 1), before = Array.from(rig.rotation);
+    rig.step(1 / 60, { ...CRUISE, [input]: 1 });
+    Array.from(rig.rotation).forEach((value, i) => expect(Math.abs(value - before[i])).toBeLessThan(.25));
+  }
+});

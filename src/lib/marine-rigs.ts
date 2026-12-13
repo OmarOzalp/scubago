@@ -1086,6 +1086,15 @@ export type SwimDrive = {
   speed?: number;
   /** 0 to 1: feeding (a manta's feeding circle): its cephalic lobes unfurl into a funnel (0 unless set). */
   feed?: number;
+  /** Special moves (0 unless set; each eased in at MOVE_EASE, so a sudden change never snaps a bone). */
+  /** A whale's arch, 0 to 1: its tail stock curls up and the flukes lift (diving flukes-up), the stroke all but stilled. */
+  arch?: number;
+  /** A whale's pectoral slap, -1 to 1: the left flipper raised for positive values, the right for negative, as high as the size. */
+  pec?: number;
+  /** A whale's fluke slap, -1 (down) to 1 (up): the tail stock swung through it in place of the stroke. */
+  lobtail?: number;
+  /** A shark's tail-whip, 0 to 1: the tail and its upper lobe swung up and forward over its back (a thresher), the stroke stilled. */
+  whip?: number;
 };
 export const CRUISE: SwimDrive = { effort: 1, turn: 0, curvature: 0, climb: 0 };
 
@@ -1150,6 +1159,12 @@ const soft = (x: number, most: number) => most * Math.tanh(x / most);
  * a whale or a ray powers up through its pace alone.
  */
 const COAST_HOLD = .22, KICK = .6;
+/** How fast the special moves' inputs (`arch`, `pec`, `lobtail`, `whip`) ease toward what they are driven at (1/s). */
+const MOVE_EASE = 6;
+/** A whale's arch (rad at 1) on RearBody, TailBase and Tail; its fluke slap's (rad at ±1) on TailBase and Tail; how high a flipper rises. */
+const ARCH = [0, 0, .25, .4, .35], LOBTAIL = [0, 0, 0, .4, .4], PEC_RAISE = 1.4;
+/** A shark's tail-whip (rad at 1) on TailBase and Tail, and on its upper lobe. */
+const WHIP = [0, 0, 0, .5, .7], WHIP_LOBE = .8;
 export const KICK_MOST = 1;
 
 /**
@@ -1183,6 +1198,8 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
     unfurl: 0, scan: ((phase * .6) % TAU + TAU) % TAU, drift: ((phase % TAU) + TAU) % TAU,
     // The path's curvature at each joint in `along` as its bend reaches it, and the tail's spring (its bend and how fast that changes).
     curve: new Float32Array(along.length), bend: new Float32Array(along.length), tip: 0, tail: 0, tailRate: 0,
+    // The special moves' inputs, eased.
+    arch: 0, pec: 0, lobtail: 0, whip: 0,
   };
   if (spec.kind === 'turtle' || spec.kind === 'pinniped' || (spec.kind === 'manta' && spec.bout)) state.strokes = spec.bout![0];
   // The head's curvature over the last RING samples (`ringAt` the newest, `ringClock` seconds old), its curvature at the last step,
@@ -1261,6 +1278,10 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       state.jet = ease(state.jet, jet, jet > state.jet ? 9 : 2.4, dt);
       state.rest = ease(state.rest, clamp(drive.rest ?? 0, 0, 1), 1.6, dt);
       state.ground = ease(state.ground, clamp(drive.ground ?? 1, 0, 1), 3, dt);
+      state.arch = ease(state.arch, clamp(drive.arch ?? 0, 0, 1), MOVE_EASE, dt);
+      state.pec = ease(state.pec, clamp(drive.pec ?? 0, -1, 1), MOVE_EASE, dt);
+      state.lobtail = ease(state.lobtail, clamp(drive.lobtail ?? 0, -1, 1), MOVE_EASE, dt);
+      state.whip = ease(state.whip, clamp(drive.whip ?? 0, 0, 1), MOVE_EASE, dt);
       // A sail folds quickly for a burst and rises more slowly.
       if (spec.kind === 'shark' && spec.sail) {
         const sail = clamp(drive.sail ?? spec.sail.cruise, 0, 1);
@@ -1311,6 +1332,8 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       state.pace = drive.effort;
       state.turn = drive.turn; state.curvature = state.curveIn = drive.curvature; state.climb = drive.climb; state.air = drive.air ?? 0;
       state.rest = drive.rest ?? 0; state.jet = drive.jet ?? 0; state.ground = drive.ground ?? 1;
+      state.arch = clamp(drive.arch ?? 0, 0, 1); state.pec = clamp(drive.pec ?? 0, -1, 1);
+      state.lobtail = clamp(drive.lobtail ?? 0, -1, 1); state.whip = clamp(drive.whip ?? 0, 0, 1);
       if (spec.kind === 'shark' && spec.sail) state.sail = clamp(drive.sail ?? spec.sail.cruise, 0, 1);
       // Steady: nothing held back or lagging (the same bend all along the body), a steady kick or coast, the lobes as the pace has them.
       const thrust = clamp(drive.thrust ?? 0, -1, 2);
@@ -1396,6 +1419,7 @@ type RigState = {
   unfurl: number; scan: number; drift: number;
   beats: number;
   curve: Float32Array; bend: Float32Array; tip: number; tail: number; tailRate: number;
+  arch: number; pec: number; lobtail: number; whip: number;
 };
 type SetBone = (bone: string, x: number, y: number, z: number) => void;
 
@@ -1436,7 +1460,8 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   const k = TAU / spec.wavelength;
   // A hovering fish all but stops its tail below half its cruising pace.
   const still = spec.hover === undefined ? 1 : 1 - (1 - spec.hover) * clamp((.65 - s.effort) / .35, 0, 1) ** 1.5;
-  const strength = (.7 + .3 * s.effort) * still * drivePower(s, true);
+  // (a tail-whip stills the stroke)
+  const strength = (.7 + .3 * s.effort) * still * drivePower(s, true) * (1 - .9 * s.whip);
   // Turning bends the body into a C, each joint as the bend reaches it (`curve`: from the head back), the head first.
   const bendAt = .5 * spec.bend;
   const envelope = (x: number) => x >= root
@@ -1459,7 +1484,8 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   let previous = 0;
   for (let i = 0; i < 5; i++) {
     const angle = -Math.atan2(lateral(i + 1) - lateral(i), (i < 4 ? joints[i + 1] : 1) - joints[i]);
-    set(SPINE_BONES[i], 0, angle - previous, 0);
+    // (a tail-whip swings the tail up and forward over its back)
+    set(SPINE_BONES[i], s.whip ? WHIP[i] * s.whip : 0, angle - previous, 0);
     previous = angle;
   }
 
@@ -1467,7 +1493,7 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   const tailPhase = s.phase - k * (1 - root);
   const upper = spec.lobes.upper * strength * Math.cos(tailPhase - spec.lobes.lag);
   const lower = spec.lobes.lower * strength * Math.cos(tailPhase - spec.lobes.lag);
-  set('TailUpper', 0, upper * Math.cos(spec.lobes.upperAngle), upper * Math.sin(spec.lobes.upperAngle));
+  set('TailUpper', s.whip ? WHIP_LOBE * s.whip : 0, upper * Math.cos(spec.lobes.upperAngle), upper * Math.sin(spec.lobes.upperAngle));
   set('TailLower', 0, lower * Math.cos(spec.lobes.lowerAngle), -lower * Math.sin(spec.lobes.lowerAngle));
   set('Dorsal', 0, 0, spec.dorsal * strength * Math.cos(s.phase - k * (spec.dorsalAt - root) - .6));
   // A sail folds down onto the back: its height shrinks toward the fold (its length stays).
@@ -1503,7 +1529,8 @@ function poseCetacean(spec: CetaceanRig, s: RigState, set: SetBone, offset: { x:
   // Big whales glide between bouts of strokes (the head stays steady either way).
   const g = spec.glide, at = g ? s.beats % (g.strokes + g.rest) - g.strokes : -1;
   const gliding = g && at > 0 ? g.floor + (1 - g.floor) * (.5 + .5 * Math.cos(TAU * at / g.rest)) : 1;
-  const strength = (.7 + .3 * s.effort) * (1 + .15 * s.climb) * (1 - .9 * s.air) * drivePower(s) * gliding;
+  // (arched, or slapping its flukes, the stroke all but stills)
+  const strength = (.7 + .3 * s.effort) * (1 + .15 * s.climb) * (1 - .9 * s.air) * drivePower(s) * gliding * (1 - .8 * Math.max(s.arch, Math.abs(s.lobtail)));
   const bendAt = .5 * spec.bend;
   const envelope = (x: number) => x >= root
     ? spec.rootAmplitude + (spec.tailAmplitude - spec.rootAmplitude) * ((x - root) / (1 - root)) ** spec.envelope
@@ -1527,7 +1554,10 @@ function poseCetacean(spec: CetaceanRig, s: RigState, set: SetBone, offset: { x:
     const yaw = -Math.atan2(lateral(i + 1) - lateral(i), length);
     // The flukes add their own angle, trailing the stroke.
     const extra = i === 4 ? spec.fluke * strength * Math.cos(s.phase - k * (1 - root) - spec.flukeLag) : 0;
-    set(SPINE_BONES[i], pitch - pitched + extra, yaw - yawed, 0);
+    // (and an arch, or a fluke slap, swings the tail stock up or down)
+    let x = pitch - pitched + extra;
+    if (s.arch || s.lobtail) x += ARCH[i] * s.arch + LOBTAIL[i] * s.lobtail;
+    set(SPINE_BONES[i], x, yaw - yawed, 0);
     pitched = pitch; yawed = yaw;
   }
   // Fluke tips: a roll about the body axis raises the left tip for positive values and lowers the right.
@@ -1541,8 +1571,10 @@ function poseCetacean(spec: CetaceanRig, s: RigState, set: SetBone, offset: { x:
   const turn = spec.pectoral.turn * leading(s);
   // In the air they fold in against the flanks.
   const tuck = .35 * s.air;
-  set('PectoralL', lift * (1 - s.air), 0, trim + tuck - Math.max(0, turn) + .4 * Math.max(0, -turn));
-  set('PectoralR', lift * (1 - s.air), 0, -(trim + tuck - Math.max(0, -turn) + .4 * Math.max(0, turn)));
+  // A pectoral slap raises one flipper (the left for positive values) up off its flank.
+  const finL = trim + tuck - Math.max(0, turn) + .4 * Math.max(0, -turn), finR = trim + tuck - Math.max(0, -turn) + .4 * Math.max(0, turn);
+  set('PectoralL', lift * (1 - s.air), 0, s.pec > 0 ? finL + PEC_RAISE * s.pec : finL);
+  set('PectoralR', lift * (1 - s.air), 0, -(s.pec < 0 ? finR - PEC_RAISE * s.pec : finR));
 }
 
 /**
