@@ -100,6 +100,15 @@ import { buildQueenTriggerfish } from './species/queen-triggerfish';
 import { buildMaskedButterflyfish } from './species/masked-butterflyfish';
 import { buildSeaGoldie } from './species/sea-goldie';
 import { buildYellowheadJawfish } from './species/yellowhead-jawfish';
+import { buildMandarinfish } from './species/mandarinfish';
+import { buildLingcod } from './species/lingcod';
+import { buildPygmySweeper } from './species/pygmy-sweeper';
+import { buildLongnoseHawkfish } from './species/longnose-hawkfish';
+import { buildTrumpetfish } from './species/trumpetfish';
+import { buildTitanTriggerfish } from './species/titan-triggerfish';
+import { buildPicassoTriggerfish } from './species/picasso-triggerfish';
+import { buildRaccoonButterflyfish } from './species/raccoon-butterflyfish';
+import { buildBluestreakCleanerWrasse } from './species/bluestreak-cleaner-wrasse';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 
@@ -185,6 +194,15 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'queen-triggerfish': { build: buildQueenTriggerfish, scientificName: "Balistes vetula", reference: "https://www.fishbase.se/summary/Balistes-vetula.html" },
   'masked-butterflyfish': { build: buildMaskedButterflyfish, scientificName: "Chaetodon semilarvatus", reference: "https://www.fishbase.se/summary/Chaetodon-semilarvatus.html" },
   'sea-goldie': { build: buildSeaGoldie, scientificName: "Pseudanthias squamipinnis", reference: "https://www.fishbase.se/summary/Pseudanthias-squamipinnis.html" },
+  'bluestreak-cleaner-wrasse': { build: buildBluestreakCleanerWrasse, scientificName: "Labroides dimidiatus", reference: "https://www.fishbase.se/summary/Labroides-dimidiatus.html" },
+  'raccoon-butterflyfish': { build: buildRaccoonButterflyfish, scientificName: "Chaetodon lunula", reference: "https://www.fishbase.se/summary/Chaetodon-lunula.html" },
+  'picasso-triggerfish': { build: buildPicassoTriggerfish, scientificName: "Rhinecanthus aculeatus", reference: "https://www.fishbase.se/summary/Rhinecanthus-aculeatus.html" },
+  'titan-triggerfish': { build: buildTitanTriggerfish, scientificName: "Balistoides viridescens", reference: "https://www.fishbase.se/summary/Balistoides-viridescens.html" },
+  'trumpetfish': { build: buildTrumpetfish, scientificName: "Aulostomus chinensis", reference: "https://www.fishbase.se/summary/Aulostomus-chinensis.html" },
+  'longnose-hawkfish': { build: buildLongnoseHawkfish, scientificName: "Oxycirrhites typus", reference: "https://www.fishbase.se/summary/Oxycirrhites-typus.html" },
+  'pygmy-sweeper': { build: buildPygmySweeper, scientificName: "Parapriacanthus ransonneti", reference: "https://www.fishbase.se/summary/Parapriacanthus-ransonneti.html" },
+  'lingcod': { build: buildLingcod, scientificName: "Ophiodon elongatus", reference: "https://www.fishbase.se/summary/Ophiodon-elongatus.html" },
+  'mandarinfish': { build: buildMandarinfish, scientificName: "Synchiropus splendidus", reference: "https://www.fishbase.se/summary/Synchiropus-splendidus.html" },
   'yellowhead-jawfish': { build: buildYellowheadJawfish, scientificName: "Opistognathus aurifrons", reference: "https://www.fishbase.se/summary/Opistognathus-aurifrons.html" },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },

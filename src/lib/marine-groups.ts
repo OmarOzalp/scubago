@@ -127,6 +127,14 @@ export const GROUP_STYLES: Partial<Record<MarineModel, GroupStyle>> = {
   batfish: {
     places: [[.32, .3], [-.3, .42], [.1, .75], [-.34, .9]], wander: .1, wanderPeriod: 10, swapEvery: 24, swapTime: 3, dip: .1, depthSpread: .08, stagger: .4, skip: 0,
   },
+  // A loyal pair of raccoon butterflyfish: side by side, a little behind, drifting over the coral together.
+  'raccoon-butterflyfish': {
+    places: [[.26, .3]], wander: .1, wanderPeriod: 9, swapEvery: 30, swapTime: 3, dip: .08, depthSpread: .04, stagger: 0, skip: 0,
+  },
+  // A cloud of pygmy sweepers: tight, stacked a little in depth, drifting together in the shade.
+  'pygmy-sweeper': {
+    places: [[.22, .22], [-.24, .3], [.08, .5], [-.14, .62]], wander: .1, wanderPeriod: 8, swapEvery: 14, swapTime: 2.4, dip: .1, depthSpread: .08, stagger: 0, skip: 0,
+  },
   // A small shoal: close together, busier, trading places more often.
   'reef-fish': {
     places: [[.34, .4], [-.32, .55], [.1, .92], [-.38, 1.08]], wander: .14, wanderPeriod: 7, swapEvery: 16, swapTime: 2.6, dip: .16, depthSpread: .07, stagger: 0, skip: 0,
