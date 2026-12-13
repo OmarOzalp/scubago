@@ -1,4 +1,4 @@
-import { breachFlight, breachHeight, DOLPHIN_BREACH, type BreachConfig, type BreachStage } from './breach';
+import { breachAirPitch, breachDuration, breachFlight, breachHeight, breachRoll, DOLPHIN_BREACH, GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, type BreachConfig, type BreachStage } from './breach';
 import { KELP } from './kelp';
 import { createShoreField, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
 import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallowSteps, type Hull, type Stance } from './marine-bodies';
@@ -9,6 +9,7 @@ import { perfReport } from './perf-report';
 import { DIVE_CYCLE, DIVE_DEPTH, diveIndex, laneOffset, PASS, sampleDive, SOUND, soundingCycle, surfaceShift, SWIM_LEVEL, type Dive } from './ocean-depth';
 import { createReefLife, isReefModel, REEF_THREAT, type MarineHabitat, type ReefVisitor } from './reef-life';
 import { SCHOOL_SHELF, shelfWater, type ShelfInput } from './shelf-water';
+import { ACTS, FLUKES_UP, nextMoveIn, pickMove, SCHEDULE, SPECIAL_MOVES, type Act, type ActId, type ActPose, type LeapMove, type MoveId } from './special-moves';
 import { finish, type Steps } from './slices';
 import { avoidShallows, createSeabed, edgeSide, FIELD_GRID, openedCells, SURFACE_Y, type OceanIsland, type Seabed, type Shallows } from './seabed';
 import type { WaterExtent } from './seabed-lattice';
@@ -58,8 +59,22 @@ export type MarinePose = {
    * it, so the renderer may spare its swimming strokes for now, and on the lite tier not draw it (animated-marine.tsx).
    */
   covered?: number;
+  /** A special move's rig inputs (special-moves.ts; marine-rigs.ts SwimDrive): a whale's arch, flipper and fluke slaps, a thresher's tail-whip, a manta feeding. */
+  arch?: number; pec?: number; lobtail?: number; whip?: number; feed?: number;
 };
 
+/** How far an act takes an animal (in seconds of its cruise: its pace through the act, added up), worked out once per act. */
+const ACT_TRAVEL = new Map<Act, number>();
+function travelOf(act: Act) {
+  let travel = ACT_TRAVEL.get(act);
+  if (travel === undefined) {
+    const pose = { lift: 0, pitch: null, roll: 0, speed: 1, arch: 0, pec: 0, lobtail: 0, whip: 0, feed: 0 }, steps = 40;
+    travel = 0;
+    for (let k = 0; k < steps; k++) travel += act.pose((k + .5) / steps * act.duration, pose).speed * act.duration / steps;
+    ACT_TRAVEL.set(act, travel);
+  }
+  return travel;
+}
 /**
  * How a species moves through the scene; its swimming gait (stroke rate and amplitude) lives in
  * src/lib/marine-rigs.ts. Distances are world units: the island is about 4.3 across.
@@ -108,6 +123,8 @@ export type Movement = {
   pitch?: number;
   /** Now and then a breath becomes a leap clear of the water (see breach.ts). */
   breach?: BreachConfig;
+  /** Its special moves' leaps (special-moves.ts), each with its own settings (breach.ts): made on the schedule, not rolled on a breath. */
+  leaps?: Partial<Record<LeapMove, BreachConfig>>;
   /**
    * Now and then it stops, then dashes away: every `every` seconds it slows to `slow` of its cruise
    * and hangs there for `hold` seconds (a pause ends and it swims on a while before the next: `hold + dash + 2 < every`) (a barracuda lurking; a sailfish rolling `roll` rad onto its side
@@ -147,11 +164,12 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: 1.1, halfWidth: .42, personalSpace: .25, avoidance: .8, islandClearance: .85, roam: [.2, .8], roamPeriod: 55, patrol: .2,
     depth: -.04, bob: .04, bobPeriod: 19,
   },
-  // Fastest and most maneuverable: holds a line, then turns decisively; now and then a powerful surge.
+  // Fast and maneuverable (only the mako is quicker): holds a line, then turns decisively, with powerful surges and,
+  // now and then, a brief gather and a sudden burst of speed.
   'great-white-shark': {
-    cruise: .5, swing: .07, swingPeriod: 26, surge: .2, turnRate: .5, turnEase: .7, bank: .42, bankMax: .2, bankEase: 2.4, lazyRoll: 0, tilt: 0,
+    cruise: .54, swing: .07, swingPeriod: 26, surge: .35, turnRate: .5, turnEase: .7, bank: .42, bankMax: .2, bankEase: 2.4, lazyRoll: 0, tilt: 0,
     halfLength: 1.15, halfWidth: .45, personalSpace: .3, avoidance: .9, islandClearance: .95, roam: [.4, 1.1], roamPeriod: 45, patrol: .85,
-    depth: -.08, bob: .03, bobPeriod: 21,
+    depth: -.08, bob: .03, bobPeriod: 21, pause: { every: 38, hold: .8, slow: .75, burst: 2.3, dash: 1.8 }, leaps: { 'great-white-breach': GREAT_WHITE_BREACH },
   },
   // The fastest shark: it cruises fast through open water in long, straight runs, with sudden bursts of speed, banking
   // hard into quick turns.
@@ -178,7 +196,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
   'reef-manta': {
     cruise: .33, swing: .2, swingPeriod: 12, surge: 0, turnRate: .3, turnEase: .45, bank: 1.9, bankMax: .38, bankEase: 1.1, lazyRoll: 0, tilt: 0,
     halfLength: .7, halfWidth: 1, personalSpace: .25, avoidance: .8, islandClearance: 1.2, roam: [.1, .8], roamPeriod: 50, patrol: 0,
-    depth: .06, bob: .12, bobPeriod: 17,
+    depth: .06, bob: .12, bobPeriod: 17, leaps: { 'manta-leap': MANTA_LEAP },
   },
   // Slow, heavy and a little clumsy: drifts tilted on its side through deeper water, turning reluctantly.
   'mola-mola': {
@@ -276,7 +294,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .3, swing: .1, swingPeriod: 34, surge: 0, turnRate: .2, turnEase: .3, bank: .55, bankMax: .2, bankEase: .7, lazyRoll: .14, tilt: 0,
     halfLength: 1.55, halfWidth: .75, personalSpace: .3, avoidance: .4, islandClearance: 1.45, roam: [.45, 1.05], roamPeriod: 95, patrol: 0,
     depth: -.14, bob: .07, bobPeriod: 26,
-    breathe: { every: 30, rise: 3.6, hold: 2, clearance: .26 }, blow: { height: .95, width: .5 }, pitch: .55, sounds: true,
+    breathe: { every: 30, rise: 3.6, hold: 2, clearance: .26 }, blow: { height: .95, width: .5 }, pitch: .55, sounds: true, leaps: { 'humpback-breach': HUMPBACK_BREACH },
   },
   // Sleek and quick for a whale, a loner far offshore: it travels in long, gently curving lines, comes up briefly, rolling its
   // pointed head and hooked dorsal fin through the surface, and slips back down without lifting its flukes.
@@ -321,7 +339,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
   'oceanic-manta': {
     cruise: .3, swing: .16, swingPeriod: 16, surge: 0, turnRate: .25, turnEase: .4, bank: 1.7, bankMax: .34, bankEase: 1, lazyRoll: 0, tilt: 0,
     halfLength: .83, halfWidth: 1.18, personalSpace: .25, avoidance: .75, islandClearance: 1.35, roam: [.3, 1], roamPeriod: 60, patrol: 0,
-    depth: -.04, bob: .085, bobPeriod: 20,
+    depth: -.04, bob: .085, bobPeriod: 20, leaps: { 'manta-leap': MANTA_LEAP },
   },
   // The Kelp Forest's animals (they live at its island; docs/kelp-forest.md).
   // Curious and supple: glides in long arcs through the kelp in mid-water, banking and twisting, and
@@ -368,7 +386,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .5, swing: .1, swingPeriod: 20, surge: .2, turnRate: .42, turnEase: .65, bank: .5, bankMax: .22, bankEase: 1.6, lazyRoll: .06, tilt: 0,
     halfLength: 1.15, halfWidth: .45, personalSpace: .3, avoidance: .6, islandClearance: 1.25, roam: [.35, 1.1], roamPeriod: 45, patrol: .5,
     depth: -.06, bob: .06, bobPeriod: 16,
-    breathe: { every: 30, rise: 3.2, hold: 2.2, clearance: .2 }, blow: { height: .45, width: .24 }, pitch: .8, sounds: true,
+    breathe: { every: 30, rise: 3.2, hold: 2.2, clearance: .2 }, blow: { height: .45, width: .24 }, pitch: .8, sounds: true, leaps: { 'orca-breach': ORCA_BREACH },
   },
   // A family pod far offshore: they travel steadily side by side, come up together and lie at the surface a while (logging),
   // their round heads and hooked fins showing, then dive deep for squid.
@@ -722,7 +740,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
   clownfish: { ...FAMILY, cruise: .16, turnRate: 3, halfLength: .25, halfWidth: .1, habitat: 'anemone' },
   // Family representatives stand in for species without their own model.
   shark: FAMILY,
-  manta: { ...FAMILY, cruise: .31, turnRate: .3, turnEase: .45, halfLength: .9, halfWidth: .8, islandClearance: 1.05 },
+  manta: { ...FAMILY, cruise: .31, turnRate: .3, turnEase: .45, halfLength: .9, halfWidth: .8, islandClearance: 1.05, leaps: { 'manta-leap': MANTA_LEAP } },
   'reef-fish': { ...FAMILY, cruise: .44, turnRate: .45, turnEase: .65, halfLength: .4, halfWidth: .1, personalSpace: .2, avoidance: 1, islandClearance: .5, roam: [0, .8] },
   // A heavy, bold shark of the shallows: slow and powerful, cruising close in over the flats and along
   // the drop-off, turning wide, with a sudden surge now and then.
@@ -1096,6 +1114,8 @@ type Leap = {
   offset: number;
   /** Where the run-up started: its height and vertical speed (a breath may already be rising). */
   start: { y: number; speed: number };
+  /** Its settings (the species' breach, or a special move's leap), and which way its twist rolls it (±1). */
+  config: BreachConfig; side: number;
 };
 /** A follower's place beside and behind its leader: across and behind (units), moving `from` one `to` another in a trade. */
 type Place = { from: readonly [number, number]; to: readonly [number, number]; since: number; dip: number };
@@ -1132,6 +1152,13 @@ type Animal = {
   /** How far into a breath at the surface it is as of its last step (0 to 1: `breathing`), and whether this breath has left its ring yet. */
   breath: number; ringed: boolean;
   leap: Leap | null;
+  /**
+   * A special move under way (special-moves.ts): which, how long it has run (s), the act it plays (null for a leap, which `leap` runs) and
+   * which side it is mirrored to (±1); the act's pose now (`acting`). Whether its species has moves (`mover`); when its next one is due
+   * (s), how many it has drawn, the one waiting for its moment and until when it may wait; the breath it last lifted its flukes on.
+   */
+  move: { id: MoveId; since: number; act: Act | null; side: number } | null;
+  acting: ActPose; mover: boolean; nextMove: number; moveCount: number; pending: MoveId | null; moveWait: number; fluked: number;
   /** Body pitch (rad, positive nose down), how far out of the water it is (0..1), and its world height last step. */
   pitch: number; air: number; worldY: number;
   /** A barrel roll's progress (rad, 0 between rolls), on top of its bank; and whether the water had room for the roll of the time that has come round. */
@@ -1296,6 +1323,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   seed?: number;
   /** Replaces every leaper's chance that a breath becomes a leap (0..1), for reviewing leaps. */
   leap?: number;
+  /** The special moves (special-moves.ts), for reviewing them: `rate` times as often (1 unless set), and only these (all unless set). */
+  moves?: { rate?: number; only?: readonly MoveId[] };
   /** Species (their lanes) that wait out of sight until arrive() brings them in: new discoveries. */
   arriving?: readonly number[];
   /** Which island they swim around (its own outline and size): the reef's unless told. */
@@ -1619,6 +1648,17 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (school) { const water = schoolWater(); schoolFactor = water.factor; school.setField(water.field, seabed, atBottom(water.free)); }
   }
   let time = 0, accumulator = 0, schoolTick = 0;
+  // The special moves: how much more often than usual (for reviewing), which are allowed, when the last began and which animal makes one now.
+  const moveRate = options.moves?.rate ?? 1, moveOnly = options.moves?.only;
+  let lastMoveStart = -Infinity, moving: Animal | null = null;
+  /** A new animal's special-move state: none under way, its first scheduled one (a leader of a species with moves) a few minutes off. */
+  function stillness(model: MarineModel, lane: number, leads: boolean) {
+    const mover = !!SPECIAL_MOVES[model] || FLUKES_UP.includes(model);
+    return {
+      move: null, acting: { lift: 0, pitch: null, roll: 0, speed: 1, arch: 0, pec: 0, lobtail: 0, whip: 0, feed: 0 }, mover, moveCount: 0, pending: null,
+      nextMove: leads && SPECIAL_MOVES[model] ? time + nextMoveIn(lane, 0, seed) / moveRate : Infinity, moveWait: -Infinity, fluked: NaN,
+    };
+  }
   /**
    * The last few splashes (a leap's exit and re-entry, a breath's ring), oldest overwritten first: where, when (s) and how strong (0..1),
    * whether it is a breath's ring, and whose (its lane).
@@ -1690,6 +1730,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         ? { phase: 'normal' as HuntPhase, since: 0, encounters: 0, attack: false, charges: 0, away: true, rested: 0, aimX: 0, aimZ: 0, committed: false, line: 0, waiting: '' }
         : null,
       index: 0, place: null, slotX: x, slotZ: z, delay: 0, cycle: NaN, leapt: NaN, waiting: -Infinity, breath: 0, ringed: false, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
+      ...stillness(member.model, member.lane, true),
     };
     // It starts where the water puts it, not at a height of its own.
     animal.y = animal.level = animal.previous.y = animal.pose.y = swimHeight(animal, Math.sin(member.lane * 1.7) * m.bob, true);
@@ -1722,6 +1763,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         hunt: null,
         index, place: { from: style.places[index - 1], to: style.places[index - 1], since: Infinity, dip: 0 }, slotX: x, slotZ: z,
         delay: index * DIVE_STAGGER, cycle: NaN, leapt: NaN, waiting: -Infinity, breath: 0, ringed: false, leap: null, pitch: 0, air: 0, worldY: NaN, spin: 0, rolled: { index: NaN, room: true },
+        ...stillness(head.model, lane, false),
       };
       follower.y = follower.level = follower.previous.y = follower.pose.y = swimHeight(follower, style.depthSpread * (index % 2 ? -1 : 1), true);
       follower.shift = apparentShift(follower.y);
@@ -2023,8 +2065,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Water to plunge into: well over its depth where it leaves the water, comes down and swims on.
       if (k >= 0 && OCEAN.surfaceLevel - seabed.floor(x, z - a.shift) < c.water) return false;
       // The arc and the splashes stay in the clear middle of the view (judged at the leap's height).
-      const air = Math.min(Math.max(t, 0), c.length) / speed;
-      if (k >= 0 && Math.abs(viewHeight(OCEAN.surfaceLevel + Math.max(0, rise * air - gravity * air * air / 2), ez + hz * t, scale, focus)) > view) return false;
+      // (a breach that holds its body steep shows its head above that, most of half its length up: both ends stay in it)
+      const air = Math.min(Math.max(t, 0), c.length) / speed, top = c.land === 'side' ? a.base.halfLength * .9 : 0;
+      const arc = OCEAN.surfaceLevel + Math.max(0, rise * air - gravity * air * air / 2);
+      if (k >= 0 && Math.max(Math.abs(viewHeight(arc, ez + hz * t, scale, focus)), Math.abs(viewHeight(arc + top, ez + hz * t, scale, focus))) > view) return false;
     }
     for (let k = 0; k <= 6; k++) {
       // Where the leap is at this point, and when (s from now): the arc at the leap's speed, the plunge slowing.
@@ -2033,7 +2077,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       for (const o of everyone) {
         if (o === a || presence(o) < .1) continue;
         const ox = o.x + Math.sin(o.heading) * o.speed * when, oz = o.z + Math.cos(o.heading) * o.speed * when;
-        const room = o.group === a.group ? o.base.halfWidth + a.base.halfWidth + c.podGap : (o.base.halfLength + o.base.halfWidth) / 2 + a.base.halfWidth + c.animalGap;
+        // (a breach on its side or a belly-flop lands its whole length: clear by its size)
+        const own = c.land === 'side' || c.land === 'flat' ? a.base.halfLength * .6 : a.base.halfWidth;
+        const room = o.group === a.group ? o.base.halfWidth + a.base.halfWidth + c.podGap : (o.base.halfLength + o.base.halfWidth) / 2 + own + c.animalGap;
         if (Math.hypot(ox - x, oz - z) < room) return false;
       }
     }
@@ -2088,15 +2134,24 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       a.waiting = time + c.window;
     }
     if (a.leap || time > a.waiting || Math.round(time / STEP) % 6 || g.members.some((o) => o.leap)) return;
-    const leap: Leap = {
-      stage: 'build', since: 0, from: a.speed, heading: a.heading, locked: false, exitX: 0, exitZ: 0, landX: 0, landZ: 0, offset: 0,
-      start: { y: a.y, speed: (a.y - a.previous.y) / STEP },
-    };
-    const heading = leapHeading(a, c, leap);
+    const leap = newLeap(a, c!);
+    const heading = leapHeading(a, c!, leap);
     if (heading === null) return;
     leap.heading = heading;
     a.leap = leap;
     a.waiting = -Infinity;
+  }
+  /** A leap about to begin its run-up from where it is now. */
+  function newLeap(a: Animal, config: BreachConfig): Leap {
+    return {
+      stage: 'build', since: 0, from: a.speed, heading: a.heading, locked: false, exitX: 0, exitZ: 0, landX: 0, landZ: 0, offset: 0,
+      start: { y: a.y, speed: (a.y - a.previous.y) / STEP }, config, side: variation(a.lane + 83, a.moveCount) < .5 ? 1 : -1,
+    };
+  }
+  /** A leap on the schedule (special-moves.ts) over: its move is too. */
+  function leapDone(a: Animal) {
+    a.leap = null;
+    if (a.move && !a.move.act) { a.move = null; if (moving === a) moving = null; }
   }
   /**
    * One step through a leap's stages. At the last check of the run-up the heading is fixed and the
@@ -2104,7 +2159,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * blends into an ordinary breath. Breaking the surface on the way out and back in leaves splashes.
    */
   function progressLeap(a: Animal) {
-    const L = a.leap!, c = a.m.breach!;
+    const L = a.leap!, c = L.config;
     L.since += STEP;
     if (L.stage === 'build') {
       if (!L.locked && L.since >= c.lock * c.build) {
@@ -2116,14 +2171,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     } else if (L.stage === 'air') {
       if (L.since >= c.air) { L.stage = 'reentry'; L.since -= c.air; splash(a.x, a.z, c.splash.reentry, a.lane); }
     } else if (L.stage === 'reentry') {
-      if (L.since >= c.reentry) { a.leap = null; a.group.lastLeap = time; }
-    } else if (L.since >= c.settle) a.leap = null;
+      if (L.since >= c.reentry) { leapDone(a); a.group.lastLeap = time; }
+    } else if (L.since >= c.settle) leapDone(a);
   }
   /** A leap's own speed over the ground: up to the leap's through the run-up, steady in the air, easing back to cruise after (null otherwise). */
   function leapSpeed(a: Animal) {
     const L = a.leap;
     if (!L || L.stage === 'settle') return null;
-    const c = a.m.breach!, { speed } = breachFlight(c);
+    const c = L.config, { speed } = breachFlight(c);
     if (L.stage === 'build') return L.from + (speed - L.from) * smoothstep(0, .85, L.since / c.build);
     if (L.stage === 'air') return speed;
     return speed + (a.base.cruise - speed) * smoothstep(0, .5, L.since / c.reentry);
@@ -2133,8 +2188,149 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const L = a.leap;
     if (!L) return 0;
     if (L.stage === 'air') return 1;
-    if (L.stage === 'reentry') return 1 - smoothstep(0, .3, L.since / a.m.breach!.reentry);
+    if (L.stage === 'reentry') return 1 - smoothstep(0, .3, L.since / L.config.reentry);
     return 0;
+  }
+  /** Whether this scene allows a special move (options.moves.only). */
+  const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
+  /** The room an act keeps (special-moves.ts): beyond its island clearance, inside the frame (a little past it, as a leap may), in the clear middle of the view, from its own group. */
+  const MOVE_ROOM = { margin: .2, edge: 1.06, view: .7, pod: .3 };
+  /**
+   * Whether an act fits from here, along its heading as far as it goes through it (`reach`): the water it needs under it all along, clear
+   * of the island and islets by its clearance and a margin, inside the frame, its highest point (world y) in the clear middle of the view;
+   * and every other animal clear of it now and a few seconds on, its own group alongside, any other by both their sizes (a whale's move
+   * needs a whale's room).
+   */
+  function moveFits(a: Animal, room: Act['room'], reach: number, high: number) {
+    const hx = Math.sin(a.heading), hz = Math.cos(a.heading), scale = ocean.world.x / WORLD.x;
+    for (let k = 0; k <= 4; k++) {
+      const t = reach * k / 4, x = a.x + hx * t, z = a.z + hz * t;
+      if (field.island(x, z + a.shift, a.allowance).distance < a.base.islandClearance + MOVE_ROOM.margin) return false;
+      if (frame(x, z + a.shift, a.world).edge > MOVE_ROOM.edge) return false;
+      if (OCEAN.surfaceLevel - seabed.floor(x, z) < room.water) return false;
+      if (Math.abs(viewHeight(high, z, scale, focus)) > MOVE_ROOM.view) return false;
+    }
+    for (const o of everyone) {
+      if (o === a || presence(o) < .1) continue;
+      const clear = o.group === a.group ? o.base.halfWidth + a.base.halfWidth + MOVE_ROOM.pod : (o.base.halfLength + o.base.halfWidth) / 2 + a.base.halfLength * .6 + .3;
+      for (let ahead = 0; ahead <= 4; ahead += 2) {
+        const ox = o.x + Math.sin(o.heading) * o.speed * ahead, oz = o.z + Math.cos(o.heading) * o.speed * ahead;
+        for (let k = 0; k <= 4; k++) if (Math.hypot(ox - a.x - hx * reach * k / 4, oz - a.z - hz * reach * k / 4) < clear) return false;
+      }
+    }
+    return true;
+  }
+  /**
+   * Whether an act may begin now: no other move under way in the scene and the last begun SCHEDULE.gap ago; its group swimming about as
+   * usual (not arriving or leaving, leaping or hunting) and no dive coming while it lasts; at the surface, at the top of a breath (not the
+   * one before a sound-out); at depth, room above it to rise; and room for all of it (moveFits).
+   */
+  function moveReady(a: Animal, act: Act) {
+    if (moving || time - lastMoveStart < SCHEDULE.gap || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return false;
+    for (const o of a.group.members) if (o.leap || o.move) return false;
+    if (below(diveOf(a, time)) || below(diveOf(a, time + act.duration / 2)) || below(diveOf(a, time + act.duration + 1))) return false;
+    const reach = a.base.cruise * travelOf(act) + a.base.halfLength * .5;
+    if (act.anchor === 'surface') {
+      const b = a.m.breathe;
+      if (!b) return false;
+      const cycle = breathCycle(a);
+      if (cycle.sounding || a.breath < .999 || cycle.into < b.rise || cycle.into > b.rise + b.hold) return false;
+      return moveFits(a, act.room, reach, OCEAN.surfaceLevel + act.room.up);
+    }
+    if (a.breath > 0 || a.y + act.room.up > a.hi) return false;
+    return moveFits(a, act.room, reach, a.worldY + act.room.up);
+  }
+  /** The move an animal's next turn brings (pickMove), or the first of its species' that this scene allows if that one is not. */
+  function nextOf(a: Animal) {
+    const pick = pickMove(a.model, a.lane, a.moveCount, seed);
+    if (!pick || allowed(pick)) return pick;
+    for (const id of SPECIAL_MOVES[a.model] ?? []) if (allowed(id)) return id;
+    return null;
+  }
+  /** Seconds before trying again when a move found no moment or room (SCHEDULE.retry). */
+  const retryIn = (a: Animal) => (SCHEDULE.retry[0] + (SCHEDULE.retry[1] - SCHEDULE.retry[0]) * variation(a.lane * 2.3 + seed * 61, a.moveCount)) / moveRate;
+  /**
+   * The special moves' schedule, for a group's leader: a sounder lifts its flukes as a sound-out begins (fluke); otherwise, its next move
+   * due, it draws which (nextOf) and waits for its moment (a surface act for the top of a breath, two breaths at most; others SCHEDULE.window)
+   * and room; finding none it tries again a little later. A leap is not made here yet: it tries again too.
+   */
+  function considerMove(a: Animal) {
+    if (a.move || a.index !== 0 || !a.mover) return;
+    if (a.m.breathe && FLUKES_UP.includes(a.model) && allowed('flukes-up') && !moving) fluke(a);
+    if (a.move || time < a.nextMove) return;
+    if (!a.pending) {
+      a.pending = nextOf(a);
+      a.moveCount++;
+      if (!a.pending) { a.nextMove = Infinity; return; }
+      const surface = (ACTS as Partial<Record<MoveId, Act>>)[a.pending]?.anchor === 'surface' || a.base.leaps?.[a.pending as LeapMove]?.trigger === 'breath';
+      a.moveWait = time + (surface ? 2 * (a.m.breathe?.every ?? 0) : 0) + SCHEDULE.window;
+    }
+    const act = (ACTS as Partial<Record<MoveId, Act>>)[a.pending], config = a.base.leaps?.[a.pending as LeapMove];
+    if ((!act && !config) || time > a.moveWait) { a.pending = null; a.nextMove = time + retryIn(a); return; }
+    if (!act) { leapMove(a, a.pending as LeapMove, config!); return; }
+    if (Math.round(time / STEP) % 3 || !moveReady(a, act)) return;
+    startMove(a, a.pending, act);
+    lastMoveStart = time; a.pending = null;
+    a.nextMove = time + act.duration + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
+  }
+  /**
+   * A leap on the schedule, once its moment comes: as a breath begins (its first `window` seconds; not the one before a sound-out), or from
+   * where it swims (`trigger: 'depth'`, not mid-breath); as for any move, none other under way, its group as usual, no dive while it lasts;
+   * then a heading along which all of it fits (leapHeading). From there it runs as any leap does.
+   */
+  function leapMove(a: Animal, id: LeapMove, c: BreachConfig) {
+    if (Math.round(time / STEP) % 6 || moving || time - lastMoveStart < SCHEDULE.gap || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return;
+    for (const o of a.group.members) if (o.leap || o.move) return;
+    if (below(diveOf(a, time)) || below(diveOf(a, time + breachDuration(c) + 1))) return;
+    if (c.trigger === 'depth') { if (a.breath > 0) return; } else {
+      const b = a.m.breathe, cycle = b && breathCycle(a);
+      if (!cycle || cycle.sounding || cycle.into > c.window || cycle.index === a.leapt || skips(a, cycle.index)) return;
+    }
+    const leap = newLeap(a, c), heading = leapHeading(a, c, leap);
+    if (heading === null) return;
+    leap.heading = heading;
+    a.leap = leap;
+    a.move = { id, since: 0, act: null, side: leap.side };
+    moving = a; lastMoveStart = time; a.pending = null;
+    a.nextMove = time + breachDuration(c) + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
+  }
+  /** A sounder's flukes-up (FLUKES_UP), once per sound-out, as the breath before it goes down: not while another move is under way, and only over deep water. */
+  function fluke(a: Animal) {
+    const b = a.m.breathe!, cycle = breathCycle(a);
+    if (!cycle.sounding || a.fluked === cycle.index || cycle.into < b.rise + b.hold || a.breath <= 0) return;
+    a.fluked = cycle.index;
+    const act = ACTS['flukes-up'];
+    if (!settled(a) || a.leap || OCEAN.surfaceLevel - seabed.floor(a.x, a.z) < act.room.water) return;
+    startMove(a, 'flukes-up', act);
+  }
+  function startMove(a: Animal, id: MoveId, act: Act) {
+    a.move = { id, since: 0, act, side: variation(a.lane + 61, a.moveCount) < .5 ? 1 : -1 };
+    moving = a;
+  }
+  /** One step through an act: its pose now (mirrored to its side), a splash at each of its cues, and done at its end. */
+  function progressMove(a: Animal) {
+    const M = a.move!, act = M.act!, was = M.since;
+    M.since += STEP;
+    act.pose(M.since, a.acting);
+    a.acting.roll *= M.side; a.acting.pec *= M.side;
+    for (let i = 0; i < act.splashes.length; i++) {
+      const cue = act.splashes[i];
+      if (was < cue.at && M.since >= cue.at) moveSplash(a, M.id as ActId, cue.strength, M.side);
+    }
+    if (M.since >= act.duration) { a.move = null; if (moving === a) moving = null; }
+  }
+  /** An act's splash: where its flukes come down (behind it), its flipper (beside it, on the side it raised) or its head (at its middle). */
+  function moveSplash(a: Animal, id: ActId, strength: number, side: number) {
+    const hx = Math.sin(a.heading), hz = Math.cos(a.heading), back = id === 'tail-slap' || id === 'flukes-up' ? .8 * a.base.halfLength : 0;
+    const out = id === 'pec-slap' ? side * (a.base.halfWidth + .2) : 0;
+    splash(a.x - hx * back + hz * out, a.z - hz * back - hx * out, strength, a.lane);
+  }
+  /** Its height through an act: at depth its own with the act's lift; at the surface held up at the top of its breath, the breath going on as it ends. */
+  function actHeight(a: Animal) {
+    const own = breathHeight(a), M = a.move!, act = M.act!;
+    if (act.anchor === 'depth') return own + a.acting.lift;
+    const top = SURFACE - a.m.breathe!.clearance, hold = 1 - smoothstep(act.duration - 1.5, act.duration, M.since);
+    return own + (top + a.acting.lift - own) * hold;
   }
   /**
    * Its new height: easing toward `target` (its depth and drift), with a breath or a leap on top. A
@@ -2147,10 +2343,20 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (a.level < a.lo) a.level = a.lo;
     a.slope += ((a.level - was) / STEP - a.slope) * ease(3, STEP);
     const L = a.leap;
-    if (!L) return breathHeight(a);
-    if (L.stage === 'settle') return breathHeight(a) + L.offset * (1 - smoothstep(0, a.m.breach!.settle, L.since));
+    if (!L) return a.move?.act ? actHeight(a) : breathHeight(a);
+    if (L.stage === 'settle') return breathHeight(a) + L.offset * (1 - smoothstep(0, L.config.settle, L.since));
     a.breath = 0;
-    return breachHeight(L.stage, L.since, a.level, SURFACE, a.m.breach, L.start)[0];
+    return breachHeight(L.stage, L.since, a.level, SURFACE, L.config, L.start)[0];
+  }
+  /**
+   * A leap's body pitch, from the path it flies (`path`): a nose-first leap follows it; one landing on its side or flat holds its own
+   * through the air (breachAirPitch) and comes down at that, levelling out through the first part of the plunge.
+   */
+  function leapPitch(a: Animal, path: number) {
+    const L = a.leap!, c = L.config;
+    if (!c.land || c.land === 'nose' || L.stage === 'build') return path;
+    if (L.stage === 'air') return breachAirPitch(c, L.since / c.air) ?? path;
+    return (breachAirPitch(c, 1) ?? 0) * (1 - smoothstep(0, .5, L.since / c.reentry));
   }
   /** Take a new height: climb for the rig, body pitch following its path through the water (and air), and how far out it is. */
   function settleHeight(a: Animal, height: number) {
@@ -2178,23 +2384,28 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const terrain = bottom ? groundPitch(a) : clamp(-Math.atan2(a.slope, Math.max(a.speed, .12)) * .6, -.3, .3);
     // (with no room left between the bottom and the surface, riding over the shallows round an islet's shelf at the edge of the view, it keeps
     // level: tipped, a long body's nose would stand out of the water or its tail dip to the bottom)
-    const target = flying ? -Math.atan2(rate, Math.max(a.speed, .05))
+    const target = flying ? leapPitch(a, -Math.atan2(rate, Math.max(a.speed, .05)))
       : bottom ? clamp(clamp(-(rate - a.slope) * (m.pitch ?? .35), -.1, .1) + terrain, -.4, .4)
       : clamp(clamp(-(rate - a.slope) * (m.pitch ?? .35), -.22, .22) + terrain, -.34, .34) * smoothstep(0, LEVEL_ROOM, a.hi - a.lo);
     // Leaping, the body follows its path closely (level at the apex, nose first back in); a bottom-dweller lies along the bottom quickly.
-    a.pitch += (target - a.pitch) * (flying ? PITCH_EASE.flying : a.leap ? PITCH_EASE.leap : bottom ? PITCH_EASE.bottom : PITCH_EASE.free);
+    // (an act that sets its own pitch eases to it as quickly, the short way round: a somersault turns it right over)
+    if (a.move?.act && a.acting.pitch !== null) a.pitch = wrap(a.pitch + wrap(a.acting.pitch - a.pitch) * PITCH_EASE.flying);
+    else a.pitch += (target - a.pitch) * (flying ? PITCH_EASE.flying : a.leap ? PITCH_EASE.leap : bottom ? PITCH_EASE.bottom : PITCH_EASE.free);
     a.air = smoothstep(SURFACE - .05, SURFACE + .3, y);
   }
   /**
    * Where it is in a pause (Movement.pause): how far it has slowed (0..1), how hard it is dashing
    * (0..1), and which way a display rolls it. Only while its group swims as usual, up in the water:
-   * not arriving, hunting or on a dive. A group pauses on its leader's clock.
+   * not arriving, hunting or on a dive. A group pauses on its leader's clock, never joining one part way through, nor within PAUSE_REST
+   * seconds of a hunt's end.
    */
-  const NO_PAUSE = { slow: 0, dash: 0, side: 1 };
+  const NO_PAUSE = { slow: 0, dash: 0, side: 1 }, PAUSE_REST = 10;
   function pausing(a: Animal) {
     const p = a.base.pause, head = a.group.members[0];
     if (!p || !settled(head) || (head.hunt && head.hunt.phase !== 'normal') || head.leap) return NO_PAUSE;
     const at = time + head.lane * 5.3, index = Math.floor(at / p.every), into = at - index * p.every;
+    // (after a hunt it cruises a while first: a charge's sprint is its burst)
+    if (head.hunt && head.hunt.since < into + PAUSE_REST) return NO_PAUSE;
     const up = 1 - clamp(diveOf(head, time).depth * 4, 0, 1);
     return {
       slow: up * smoothstep(0, 1.8, into) * (1 - smoothstep(p.hold, p.hold + .5, into)),
@@ -2225,6 +2436,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function tiltOf(a: Animal) {
     return a.m.tilt * a.direction;
+  }
+  /** How far a leap's twist rolls it now (breachRoll), to its side. */
+  function twisted(L: Leap) {
+    if (L.stage === 'settle') return 0;
+    const span = L.stage === 'build' ? L.config.build : L.stage === 'air' ? L.config.air : L.config.reentry;
+    return L.side * breachRoll(L.config, L.stage, L.since / span);
   }
   /** Roll into turns (a slow lazy roll for some species, a sailfish's display), settling around any resting tilt; a barrel roll on top. */
   function roll(a: Animal) {
@@ -2263,7 +2480,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (to !== next) a.bankRate = 0;
       a.bank += clamp(to - a.bank, -BANK_SLEW * STEP, BANK_SLEW * STEP);
     }
-    a.spin = barrel(a);
+    // (and an act's roll, onto its side or back, on top of that)
+    a.spin = a.move?.act ? barrel(a) + a.acting.roll : a.leap?.config.twist ? barrel(a) + twisted(a.leap) : barrel(a);
   }
   function remember(a: Animal) {
     const p = a.previous;
@@ -2333,8 +2551,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (distance > H.releaseRadius + s.spread || visible < .2) hunt.away = true;
     if (hunt.phase === 'normal') {
       // It must be in sight and staying so for a while (not about to dive): an encounter, not a glimpse.
+      // (and not in the middle of a leap or a special move)
       if (hunt.away && distance < H.encounterRadius + s.spread && visible > .9 && time >= hunt.rested
-        && upIn(diveOf(a, time + 10)) > .9) {
+        && upIn(diveOf(a, time + 10)) > .9 && !a.leap && !a.move) {
         hunt.phase = 'encounter'; hunt.since = 0; hunt.away = false; hunt.encounters++;
         hunt.attack = attackRoll(a.lane, seed, hunt.encounters);
       }
@@ -2794,8 +3013,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     a.travel += (Math.sqrt(vx * vx + vz * vz) - a.travel) * ease(TRAVEL_EASE, STEP);
     a.thrust = clamp((a.target - a.speed) / a.base.cruise, -1, 2); a.intent = clamp(a.want, -.8, .8);
     if (!lead) return;
-    // (only swimming about as usual: not on its way in or out of the scene, leaping, or after the school)
-    const usual = settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal');
+    // (only swimming about as usual: not on its way in or out of the scene, leaping, making a special move, or after the school)
+    const usual = settled(a) && !a.leap && !a.move && (!a.hunt || a.hunt.phase === 'normal');
     let stalled = usual && a.swum > STALL.pace * a.base.cruise && a.vx * a.vx + a.vz * a.vz < STALL.ratio * STALL.ratio * a.swum * a.swum;
     a.path += a.speed * STEP;
     if (time - a.anchorAt >= STALL.long) {
@@ -2837,6 +3056,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const m = a.m, phase = a.lane * 1.71, hunt = a.hunt?.phase;
       considerLeap(a);
       if (a.leap) progressLeap(a);
+      considerMove(a);
+      if (a.move?.act) progressMove(a);
+      else if (a.move) a.move.since += STEP;
       remember(a);
       // Turn toward the desired heading: rate-limited and damped, so turns build and settle without overshoot.
       // A charge turns a little more sharply, never like a missile. A leap holds its heading.
@@ -2875,6 +3097,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       }
       // Floating on its back it only drifts.
       target *= 1 - .85 * floating(a);
+      // A special move sets its own pace (a share of its cruise), easing in and out with it.
+      if (a.move?.act) { target *= a.acting.speed; response = 2; }
       // Sounding out, down past a deep pass, it slows (SOUNDING.slow), and so comes back up near where it went down.
       if (a.now.sound) target += (SOUNDING.slow * m.cruise - target) * smoothstep(PASS.depth, PASS.depth + .2, a.now.depth);
       const leaping = leapSpeed(a);
@@ -3075,6 +3299,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const [across, behind] = a.place ? a.place.to : [0, 0];
       a.x = x + hz * across - hx * behind; a.z = z - hx * across - hz * behind;
       a.heading = heading; a.turn = 0; a.want = 0; a.halfTurn = 0; a.bank = tiltOf(a); a.spin = 0;
+      if (a.move) { a.move = null; if (moving === a) moving = null; }
       a.speed = a.base.cruise; a.slotX = a.x; a.slotZ = a.z;
       a.vx = hx * a.speed; a.vz = hz * a.speed; a.swum = a.travel = a.target = a.speed; a.stall = 0;
       a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0; a.thrust = a.intent = a.bankRate = 0;
@@ -3184,7 +3409,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       pose.heading = p.heading + wrap(a.heading - p.heading) * t;
       // A barrel roll ends a full turn round, where it began: interpolated the short way.
       pose.bank = p.bank + (a.bank - p.bank) * t + p.spin + wrap(a.spin - p.spin) * t;
-      pose.pitch = p.pitch + (a.pitch - p.pitch) * t;
+      // (the short way round across a somersault's half turn)
+      const dp = a.pitch - p.pitch;
+      pose.pitch = p.pitch + (dp > Math.PI || dp < -Math.PI ? wrap(dp) : dp) * t;
       pose.turn = a.turn;
       // (what it really covers over the ground, after the land, its water and its frame have had their say: see watch())
       pose.speed = p.travel + (a.travel - p.travel) * t;
@@ -3199,6 +3426,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         pose.sail = pause.dash > .05 ? 0 : pause.slow > .05 ? 1 : undefined;
       }
       if (a.base.breathe?.float) pose.rest = floating(a);
+      if (a.mover) {
+        const act = a.move?.act ? a.acting : null;
+        pose.arch = act?.arch ?? 0; pose.pec = act?.pec ?? 0; pose.lobtail = act?.lobtail ?? 0; pose.whip = act?.whip ?? 0; pose.feed = act?.feed ?? 0;
+      }
       // Rocking with the surge, in step with the kelp (the same travelling wave as its shader).
       if (a.base.sway) {
         const swing = a.base.sway * Math.sin(TAU / KELP.surge.period * time - (SWAY_FLOW.x * pose.x + SWAY_FLOW.z * pose.z) * .55 + a.lane);
@@ -3347,7 +3578,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         clearView: ovalEdge(a, a.x, a.z + a.shift), inFrame: frame(a.x, a.z + a.shift, a.world).edge,
         // What the bottom allows (world y): the lowest its middle may be, the lowest it will need to be shortly, the highest, and the room it has to sink on a dive.
         bottom: { lo: a.lo + SWIM_LEVEL, ahead: a.ahead + SWIM_LEVEL, hi: a.hi + SWIM_LEVEL, room: a.room, level: a.level + SWIM_LEVEL },
-        leap: L && { stage: L.stage, since: L.since, locked: L.locked, exit: [L.exitX, L.exitZ] as [number, number], land: [L.landX, L.landZ] as [number, number] },
+        leap: L && { stage: L.stage, since: L.since, locked: L.locked, exit: [L.exitX, L.exitZ] as [number, number], land: [L.landX, L.landZ] as [number, number], config: L.config },
+        // A special move under way (special-moves.ts): which, and how long it has run (s).
+        move: a.move && { id: a.move.id, since: a.move.since },
       };
     },
     /** How many stalled animals the watchdog has freed so far: steered for deeper water (`pushes`) and turned about (`flips`). */

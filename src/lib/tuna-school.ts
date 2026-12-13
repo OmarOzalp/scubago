@@ -167,7 +167,7 @@ export const GREAT_WHITE_HUNT = {
   /** ...which ends once the shark is this far away again, so the next approach is a new encounter. */
   releaseRadius: 4.8,
   /** The charge: top speed (× cruise), turn rate (× usual), and its longest duration (s). */
-  chargeSpeed: 2.1, chargeTurn: 1.3, chargeDuration: 7,
+  chargeSpeed: 2.1, chargeTurn: 1.4, chargeDuration: 7,
   /** Seconds after a charge before another encounter can become one. */
   cooldown: 50,
 };
