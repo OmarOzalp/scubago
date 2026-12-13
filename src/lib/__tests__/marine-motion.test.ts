@@ -87,7 +87,8 @@ test('pause freezes the school and a background frame cannot teleport it', () =>
 
 test('each species moves with its own personality', () => {
   const stats = Object.fromEntries(SPECIES.map((model) => {
-    const motion = createMarineMotion([{ model, lane: 0 }], 1, flat);
+    // (its everyday swimming: no special moves, whose breaches roll a great white right over, special-moves.test.ts)
+    const motion = createMarineMotion([{ model, lane: 0 }], 1, { ...flat, moves: { rate: 0 } });
     // (a resting tilt is to the side that puts the keel toward the open sea, the way it goes round)
     const side = motion.inspect(0)!.direction;
     let speed = 0, bank = 0, turn = 0, surge = 0, low = Infinity, high = -Infinity, tilt = Infinity, radius = Infinity;

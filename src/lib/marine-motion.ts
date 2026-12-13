@@ -1,4 +1,4 @@
-import { breachAirPitch, breachDuration, breachFlight, breachHeight, breachRoll, DOLPHIN_BREACH, GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, type BreachConfig, type BreachStage } from './breach';
+import { breachAirPitch, breachDuration, breachFlight, breachHeight, breachRoll, DOLPHIN_BREACH, GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, PORPOISE, type BreachConfig, type BreachStage } from './breach';
 import { KELP } from './kelp';
 import { createShoreField, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
 import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallowSteps, type Hull, type Stance } from './marine-bodies';
@@ -63,17 +63,24 @@ export type MarinePose = {
   arch?: number; pec?: number; lobtail?: number; whip?: number; feed?: number;
 };
 
-/** How far an act takes an animal (in seconds of its cruise: its pace through the act, added up), worked out once per act. */
-const ACT_TRAVEL = new Map<Act, number>();
-function travelOf(act: Act) {
-  let travel = ACT_TRAVEL.get(act);
-  if (travel === undefined) {
-    const pose = { lift: 0, pitch: null, roll: 0, speed: 1, arch: 0, pec: 0, lobtail: 0, whip: 0, feed: 0 }, steps = 40;
-    travel = 0;
-    for (let k = 0; k < steps; k++) travel += act.pose((k + .5) / steps * act.duration, pose).speed * act.duration / steps;
-    ACT_TRAVEL.set(act, travel);
+/**
+ * How far an act takes an animal (`travel`, in seconds of its cruise: its pace through the act, added up), and the lowest and highest its
+ * lift takes it from where it starts (units): worked out once per act.
+ */
+const ACT_PROFILE = new Map<Act, { travel: number; lowest: number; highest: number }>();
+function profileOf(act: Act) {
+  let profile = ACT_PROFILE.get(act);
+  if (!profile) {
+    const pose = { lift: 0, pitch: null, roll: 0, speed: 1, arch: 0, pec: 0, lobtail: 0, whip: 0, feed: 0 }, steps = 80;
+    profile = { travel: 0, lowest: 0, highest: 0 };
+    for (let k = 0; k < steps; k++) {
+      act.pose((k + .5) / steps * act.duration, pose);
+      profile.travel += pose.speed * act.duration / steps;
+      profile.lowest = Math.min(profile.lowest, pose.lift); profile.highest = Math.max(profile.highest, pose.lift);
+    }
+    ACT_PROFILE.set(act, profile);
   }
-  return travel;
+  return profile;
 }
 /**
  * How a species moves through the scene; its swimming gait (stroke rate and amplitude) lives in
@@ -231,14 +238,14 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .47, swing: .16, swingPeriod: 14, surge: .3, turnRate: .62, turnEase: .9, bank: .75, bankMax: .3, bankEase: 1.6, lazyRoll: .08, tilt: 0,
     halfLength: .8, halfWidth: .26, personalSpace: .25, avoidance: 1, islandClearance: .85, roam: [.1, .9], roamPeriod: 30, patrol: 0,
     depth: .16, bob: .1, bobPeriod: 11, weave: .2, weavePeriod: 9,
-    breathe: { every: 26, rise: 3.2, hold: 1.8, clearance: .2 }, blow: { height: .14, width: .1 }, pitch: 1.3, breach: DOLPHIN_BREACH, sounds: true,
+    breathe: { every: 26, rise: 3.2, hold: 1.8, clearance: .2 }, blow: { height: .14, width: .1 }, pitch: 1.3, breach: DOLPHIN_BREACH, sounds: true, leaps: { porpoise: PORPOISE },
   },
   // Fast and restless, racing in a tight pod: quick, short breaths at the surface, sharp turns and leaps, never still.
   'common-dolphin': {
     cruise: .55, swing: .16, swingPeriod: 12, surge: .35, turnRate: .7, turnEase: 1, bank: .8, bankMax: .32, bankEase: 1.8, lazyRoll: .08, tilt: 0,
     halfLength: .78, halfWidth: .24, personalSpace: .22, avoidance: 1, islandClearance: .85, roam: [.15, .95], roamPeriod: 26, patrol: 0,
     depth: .14, bob: .1, bobPeriod: 9, weave: .2, weavePeriod: 8,
-    breathe: { every: 20, rise: 3, hold: 1.4, clearance: .2 }, pitch: 1.4, breach: DOLPHIN_BREACH, sounds: true,
+    breathe: { every: 20, rise: 3, hold: 1.4, clearance: .2 }, pitch: 1.4, breach: DOLPHIN_BREACH, sounds: true, leaps: { porpoise: PORPOISE },
   },
   // A pod resting by day in a sheltered bay: they swim slowly together, close and in step, rolling over now and then
   // (the spin they are named for, made underwater), and leap clear as they wake.
@@ -246,7 +253,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     cruise: .42, swing: .14, swingPeriod: 13, surge: .25, turnRate: .62, turnEase: .9, bank: .75, bankMax: .3, bankEase: 1.6, lazyRoll: .06, tilt: 0,
     halfLength: .74, halfWidth: .22, personalSpace: .2, avoidance: 1, islandClearance: .85, roam: [.1, .9], roamPeriod: 28, patrol: 0,
     depth: .15, bob: .09, bobPeriod: 10, weave: .2, weavePeriod: 9,
-    breathe: { every: 22, rise: 3, hold: 1.5, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH, barrel: { every: 22, time: 1.2 }, sounds: true,
+    breathe: { every: 22, rise: 3, hold: 1.5, clearance: .2 }, pitch: 1.3, breach: DOLPHIN_BREACH, barrel: { every: 22, time: 1.2 }, sounds: true, leaps: { porpoise: PORPOISE },
   },
   // A lurker: hangs almost motionless in mid-water for long spells (only its fins scull), then shoots
   // off in a short, fast dash before settling into an easy cruise. Alone, slender and silver.
@@ -1159,6 +1166,8 @@ type Animal = {
    */
   move: { id: MoveId; since: number; act: Act | null; side: number } | null;
   acting: ActPose; mover: boolean; nextMove: number; moveCount: number; pending: MoveId | null; moveWait: number; fluked: number;
+  /** In a pod's porpoising bout: its settings, the leaps it has still to make, and when it may make its first (until a while after). */
+  bout: { config: BreachConfig; left: number; next: number } | null;
   /** Body pitch (rad, positive nose down), how far out of the water it is (0..1), and its world height last step. */
   pitch: number; air: number; worldY: number;
   /** A barrel roll's progress (rad, 0 between rolls), on top of its bank; and whether the water had room for the roll of the time that has come round. */
@@ -1656,14 +1665,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const mover = !!SPECIAL_MOVES[model] || FLUKES_UP.includes(model);
     return {
       move: null, acting: { lift: 0, pitch: null, roll: 0, speed: 1, arch: 0, pec: 0, lobtail: 0, whip: 0, feed: 0 }, mover, moveCount: 0, pending: null,
-      nextMove: leads && SPECIAL_MOVES[model] ? time + nextMoveIn(lane, 0, seed) / moveRate : Infinity, moveWait: -Infinity, fluked: NaN,
+      nextMove: leads && SPECIAL_MOVES[model] ? time + nextMoveIn(lane, 0, seed) / moveRate : Infinity, moveWait: -Infinity, fluked: NaN, bout: null,
     };
   }
   /**
    * The last few splashes (a leap's exit and re-entry, a breath's ring), oldest overwritten first: where, when (s) and how strong (0..1),
-   * whether it is a breath's ring, and whose (its lane).
+   * whether it is a breath's ring, whose (its lane), and how big (1 a dolphin's, more for a larger body: splashSize).
    */
-  const splashes = Array.from({ length: SPLASH_POOL }, () => ({ x: 0, z: 0, time: -Infinity, strength: 0, breath: false, lane: -1 }));
+  const splashes = Array.from({ length: SPLASH_POOL }, () => ({ x: 0, z: 0, time: -Infinity, strength: 0, breath: false, lane: -1, size: 1 }));
   let splashHead = 0;
   /** The last few blows (Movement.blow), oldest overwritten first: from where (its blowhole), when (s), how high and wide, and its lean's way. */
   const blows = Array.from({ length: BLOW_POOL }, () => ({ x: 0, z: 0, time: -Infinity, height: 0, width: 0, lean: 0, heading: 0 }));
@@ -2011,7 +2020,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * (SPLASH_LIFE); a leap's, if none is, the oldest breath's ring still spreading, and the oldest of all only if every one is a leap's. With
    * every place taken, a breath's ring is left out: a leap's re-entry is never dropped for one.
    */
-  function splash(x: number, z: number, strength: number, lane: number, breath = false) {
+  function splash(x: number, z: number, strength: number, lane: number, breath = false, size = 1) {
     let at = -1, ring = -1;
     for (let k = 0; k < splashes.length && at < 0; k++) {
       const i = (splashHead + k) % splashes.length;
@@ -2023,9 +2032,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       at = ring >= 0 ? ring : splashHead;
     }
     const s = splashes[at];
-    s.x = x; s.z = z; s.time = time; s.strength = strength; s.breath = breath; s.lane = lane;
+    s.x = x; s.z = z; s.time = time; s.strength = strength; s.breath = breath; s.lane = lane; s.size = size;
     splashHead = (at + 1) % splashes.length;
   }
+  /** How big a splash its body throws as it hits the water: by its length against a dolphin's (.87), a dolphin's and anything smaller 1, a humpback's about twice that. */
+  const splashSize = (a: Animal) => clamp(a.hull.length / .9, 1, 2.2);
   /** One ring on the water as each of its breaths comes up to the surface (BREATH_RING): none for a leap's, which splashes of its own. */
   function ring(a: Animal) {
     if (a.breath > BREATH_RING.at && !a.ringed) {
@@ -2050,8 +2061,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * when it gets there (judged from where each is and where it is heading). Writes the exit and
    * landing it judged.
    */
-  function leapFits(a: Animal, c: BreachConfig, progress: number, heading: number, into: Leap | null) {
-    const { speed } = breachFlight(c), hx = Math.sin(heading), hz = Math.cos(heading), deciding = progress === 0;
+  function leapFits(a: Animal, c: BreachConfig, progress: number, heading: number, into: Leap | null, deciding = progress === 0) {
+    const { speed } = breachFlight(c), hx = Math.sin(heading), hz = Math.cos(heading);
     const rest = (1 - progress) * c.build, runUp = rest * (a.speed + speed) / 2, reach = c.length + c.runOut;
     const ex = a.x + hx * runUp, ez = a.z + hz * runUp;
     if (into) { into.exitX = ex; into.exitZ = ez; into.landX = ex + hx * c.length; into.landZ = ez + hz * c.length; }
@@ -2075,7 +2086,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const t = reach * k / 6, x = ex + hx * t, z = ez + hz * t;
       const when = rest + Math.min(t, c.length) / speed + Math.max(0, t - c.length) / speed;
       for (const o of everyone) {
-        if (o === a || presence(o) < .1) continue;
+        // (a porpoising pod leaps side by side)
+        if (o === a || presence(o) < .1 || (c.repeat && o.group === a.group)) continue;
         const ox = o.x + Math.sin(o.heading) * o.speed * when, oz = o.z + Math.cos(o.heading) * o.speed * when;
         // (a breach on its side or a belly-flop lands its whole length: clear by its size)
         const own = c.land === 'side' || c.land === 'flat' ? a.base.halfLength * .6 : a.base.halfWidth;
@@ -2150,7 +2162,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** A leap on the schedule (special-moves.ts) over: its move is too. */
   function leapDone(a: Animal) {
-    a.leap = null;
+    a.leap = null; a.bout = null;
     if (a.move && !a.move.act) { a.move = null; if (moving === a) moving = null; }
   }
   /**
@@ -2167,11 +2179,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         if (leapFits(a, c, c.lock, a.heading, null) && leapFits(a, c, c.lock, L.heading, L)) L.locked = true;
         else { L.stage = 'settle'; L.offset = a.y - breathHeight(a); L.since = 0; return; }
       }
-      if (L.since >= c.build) { L.stage = 'air'; L.since -= c.build; a.leapt = a.cycle; splash(a.x, a.z, c.splash.exit, a.lane); }
+      if (L.since >= c.build) { L.stage = 'air'; L.since -= c.build; a.leapt = a.cycle; splash(a.x, a.z, c.splash.exit, a.lane, false, splashSize(a)); }
     } else if (L.stage === 'air') {
-      if (L.since >= c.air) { L.stage = 'reentry'; L.since -= c.air; splash(a.x, a.z, c.splash.reentry, a.lane); }
+      if (L.since >= c.air) { L.stage = 'reentry'; L.since -= c.air; splash(a.x, a.z, c.splash.reentry, a.lane, false, splashSize(a)); }
     } else if (L.stage === 'reentry') {
-      if (L.since >= c.reentry) { leapDone(a); a.group.lastLeap = time; }
+      if (L.since >= c.reentry) { a.group.lastLeap = time; if (!boutLeap(a)) leapDone(a); }
     } else if (L.since >= c.settle) leapDone(a);
   }
   /** A leap's own speed over the ground: up to the leap's through the run-up, steady in the air, easing back to cruise after (null otherwise). */
@@ -2193,6 +2205,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** Whether this scene allows a special move (options.moves.only). */
   const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
+  /** In a porpoising bout, each pod member's first leap comes this long after the one before's (s), and is given up this long after its moment. */
+  const BOUT_STAGGER = .3, BOUT_JOIN = 1.5;
   /** The room an act keeps (special-moves.ts): beyond its island clearance, inside the frame (a little past it, as a leap may), in the clear middle of the view, from its own group. */
   const MOVE_ROOM = { margin: .2, edge: 1.06, view: .7, pod: .3 };
   /**
@@ -2201,14 +2215,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * and every other animal clear of it now and a few seconds on, its own group alongside, any other by both their sizes (a whale's move
    * needs a whale's room).
    */
-  function moveFits(a: Animal, room: Act['room'], reach: number, high: number) {
+  function moveFits(a: Animal, room: Act['room'], reach: number, high: number, low = high) {
     const hx = Math.sin(a.heading), hz = Math.cos(a.heading), scale = ocean.world.x / WORLD.x;
     for (let k = 0; k <= 4; k++) {
       const t = reach * k / 4, x = a.x + hx * t, z = a.z + hz * t;
       if (field.island(x, z + a.shift, a.allowance).distance < a.base.islandClearance + MOVE_ROOM.margin) return false;
       if (frame(x, z + a.shift, a.world).edge > MOVE_ROOM.edge) return false;
       if (OCEAN.surfaceLevel - seabed.floor(x, z) < room.water) return false;
-      if (Math.abs(viewHeight(high, z, scale, focus)) > MOVE_ROOM.view) return false;
+      if (Math.max(Math.abs(viewHeight(high, z, scale, focus)), Math.abs(viewHeight(low, z, scale, focus))) > MOVE_ROOM.view) return false;
     }
     for (const o of everyone) {
       if (o === a || presence(o) < .1) continue;
@@ -2229,16 +2243,18 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (moving || time - lastMoveStart < SCHEDULE.gap || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return false;
     for (const o of a.group.members) if (o.leap || o.move) return false;
     if (below(diveOf(a, time)) || below(diveOf(a, time + act.duration / 2)) || below(diveOf(a, time + act.duration + 1))) return false;
-    const reach = a.base.cruise * travelOf(act) + a.base.halfLength * .5;
+    const { travel, lowest, highest } = profileOf(act), reach = a.base.cruise * travel + a.base.halfLength * .5;
     if (act.anchor === 'surface') {
       const b = a.m.breathe;
       if (!b) return false;
       const cycle = breathCycle(a);
       if (cycle.sounding || a.breath < .999 || cycle.into < b.rise || cycle.into > b.rise + b.hold) return false;
-      return moveFits(a, act.room, reach, OCEAN.surfaceLevel + act.room.up);
+      // (its body's whole height: a spy-hop's middle sinks as it stands up)
+      return moveFits(a, act.room, reach, OCEAN.surfaceLevel + Math.max(act.room.up, highest), OCEAN.surfaceLevel + Math.min(0, lowest));
     }
     if (a.breath > 0 || a.y + act.room.up > a.hi) return false;
-    return moveFits(a, act.room, reach, a.worldY + act.room.up);
+    // (all of its height: the top of a loop and the bottom too)
+    return moveFits(a, act.room, reach, a.worldY + Math.max(act.room.up, highest), a.worldY + lowest);
   }
   /** The move an animal's next turn brings (pickMove), or the first of its species' that this scene allows if that one is not. */
   function nextOf(a: Animal) {
@@ -2281,6 +2297,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function leapMove(a: Animal, id: LeapMove, c: BreachConfig) {
     if (Math.round(time / STEP) % 6 || moving || time - lastMoveStart < SCHEDULE.gap || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return;
     for (const o of a.group.members) if (o.leap || o.move) return;
+    if (c.repeat) { bout(a, id, c, c.repeat); return; }
     if (below(diveOf(a, time)) || below(diveOf(a, time + breachDuration(c) + 1))) return;
     if (c.trigger === 'depth') { if (a.breath > 0) return; } else {
       const b = a.m.breathe, cycle = b && breathCycle(a);
@@ -2294,13 +2311,54 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     moving = a; lastMoveStart = time; a.pending = null;
     a.nextMove = time + breachDuration(c) + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
   }
-  /** A sounder's flukes-up (FLUKES_UP), once per sound-out, as the breath before it goes down: not while another move is under way, and only over deep water. */
+  /**
+   * A pod's porpoising bout (`repeat`): from where it swims (not on a sound-out), with no dive while it lasts and room for the whole of it
+   * ahead (`repeat[1]` leaps and their plunges in a row, its pod aside, which leaps alongside). The leader leaps first; each of the others
+   * a moment after the one before it; each makes `repeat[0]` to `repeat[1]` leaps, every one straight into the next (boutLeap).
+   */
+  function bout(a: Animal, id: LeapMove, c: BreachConfig, [fewest, most]: readonly [number, number]) {
+    const length = most * breachDuration(c) + a.group.members.length * BOUT_STAGGER;
+    if (a.m.breathe && breathCycle(a).sounding) return;
+    if (below(diveOf(a, time)) || below(diveOf(a, time + length + 1))) return;
+    const leap = newLeap(a, c), heading = leapHeading(a, { ...c, runOut: most * (c.length + c.runOut) - c.length }, leap);
+    if (heading === null) return;
+    leap.heading = heading;
+    a.leap = leap;
+    a.move = { id, since: 0, act: null, side: leap.side };
+    moving = a; lastMoveStart = time; a.pending = null;
+    a.nextMove = time + length + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
+    a.group.members.forEach((o, k) => {
+      const leaps = Math.min(most, fewest + Math.floor(variation(o.lane * 3.1 + 41, a.moveCount) * (most - fewest + 1)));
+      o.bout = { config: c, left: leaps - (o === a ? 1 : 0), next: o === a ? Infinity : time + k * BOUT_STAGGER };
+    });
+  }
+  /**
+   * A bout's next leap, if it has one left and it fits ahead as it swims (leapFits): as it starts (a pod member's first,
+   * tried for a while after its moment) or as the last plunge ends (straight on into the run-up). False when there is none to make.
+   */
+  function boutLeap(a: Animal) {
+    const B = a.bout;
+    if (!B || B.left <= 0 || below(diveOf(a, time + breachDuration(B.config)))) return false;
+    // (the pod's leader decided on the bout: each leap of it is checked as a leap's run-up is once under way)
+    const leap = newLeap(a, B.config);
+    if (!leapFits(a, B.config, 0, a.heading, leap, false)) return false;
+    a.leap = leap; B.left--;
+    return true;
+  }
+  /** A pod member's first leap of a bout, from its moment on (given up a while after: it swims on). */
+  function joinBout(a: Animal) {
+    const B = a.bout!;
+    if (time > B.next + BOUT_JOIN) { a.bout = null; return; }
+    if (!settled(a) || Math.round(time / STEP) % 3) return;
+    boutLeap(a);
+  }
+  /** A sounder's flukes-up (FLUKES_UP), once per sound-out, as the breath before it goes down: not while another move is under way, and only with room for it (moveFits). */
   function fluke(a: Animal) {
     const b = a.m.breathe!, cycle = breathCycle(a);
     if (!cycle.sounding || a.fluked === cycle.index || cycle.into < b.rise + b.hold || a.breath <= 0) return;
     a.fluked = cycle.index;
     const act = ACTS['flukes-up'];
-    if (!settled(a) || a.leap || OCEAN.surfaceLevel - seabed.floor(a.x, a.z) < act.room.water) return;
+    if (!settled(a) || a.leap || !moveFits(a, act.room, a.base.cruise * profileOf(act).travel + a.base.halfLength * .5, a.worldY + act.room.up, a.worldY)) return;
     startMove(a, 'flukes-up', act);
   }
   function startMove(a: Animal, id: MoveId, act: Act) {
@@ -2323,7 +2381,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function moveSplash(a: Animal, id: ActId, strength: number, side: number) {
     const hx = Math.sin(a.heading), hz = Math.cos(a.heading), back = id === 'tail-slap' || id === 'flukes-up' ? .8 * a.base.halfLength : 0;
     const out = id === 'pec-slap' ? side * (a.base.halfWidth + .2) : 0;
-    splash(a.x - hx * back + hz * out, a.z - hz * back - hx * out, strength, a.lane);
+    splash(a.x - hx * back + hz * out, a.z - hz * back - hx * out, strength, a.lane, false, splashSize(a));
   }
   /** Its height through an act: at depth its own with the act's lift; at the surface held up at the top of its breath, the breath going on as it ends. */
   function actHeight(a: Animal) {
@@ -3137,6 +3195,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (a.group.arrival?.stage === 'offstage') { remember(a); return; }
     // On its way in, or out with its group, the frame doesn't hold it.
     const entering = a.group.arrival?.stage === 'entering' || !!a.group.departure;
+    if (a.bout && !a.leap && time >= a.bout.next) joinBout(a);
     considerLeap(a);
     if (a.leap) progressLeap(a);
     remember(a);
@@ -3300,6 +3359,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       a.x = x + hz * across - hx * behind; a.z = z - hx * across - hz * behind;
       a.heading = heading; a.turn = 0; a.want = 0; a.halfTurn = 0; a.bank = tiltOf(a); a.spin = 0;
       if (a.move) { a.move = null; if (moving === a) moving = null; }
+      a.bout = null;
       a.speed = a.base.cruise; a.slotX = a.x; a.slotZ = a.z;
       a.vx = hx * a.speed; a.vz = hz * a.speed; a.swum = a.travel = a.target = a.speed; a.stall = 0;
       a.anchorX = a.x; a.anchorZ = a.z; a.anchorAt = time; a.path = 0; a.thrust = a.intent = a.bankRate = 0;

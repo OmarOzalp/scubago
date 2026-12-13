@@ -19,7 +19,8 @@ type Leap = { lane: number; stages: { stage: string; at: number }[] };
  */
 function watch(members: MarineMember[], level: number, seconds: number, options: { seed?: number; leap?: number; fps?: number; flat?: boolean } = {},
   each: (motion: MarineMotion) => void = () => {}) {
-  const motion = createMarineMotion(members, level, { seed: options.seed ?? .37, leap: options.leap, seabed: options.flat ? flatSeabed(level) : undefined });
+  // (a breath's leap alone: special moves, a pod's porpoising among them, are special-moves.test.ts's)
+  const motion = createMarineMotion(members, level, { seed: options.seed ?? .37, leap: options.leap, moves: { rate: 0 }, seabed: options.flat ? flatSeabed(level) : undefined });
   const leaps: Leap[] = [], open = new Map<number, Leap>(), fps = options.fps ?? 20;
   for (let frame = 0; frame < seconds * fps; frame++) {
     motion.step(1 / fps, true);

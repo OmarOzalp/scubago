@@ -83,7 +83,8 @@ export const MANTA_LEAP: BreachConfig = {
 };
 /** A dolphin's porpoising: low, quick leaps, several in a row, each straight into the next. Run by its pod's bout, never rolled on a breath. */
 export const PORPOISE: BreachConfig = {
-  ...DOLPHIN_BREACH, chance: 0, build: .5, apex: .18, length: .65, air: .5, runOut: .5, reentry: .9, settle: .8,
+  // (low and short: no more room from the shore than it keeps swimming)
+  ...DOLPHIN_BREACH, chance: 0, build: .5, apex: .18, length: .65, air: .5, runOut: .5, reentry: .9, settle: .8, islandMargin: 0,
   splash: { exit: .45, reentry: .6 }, repeat: [3, 6],
 };
 

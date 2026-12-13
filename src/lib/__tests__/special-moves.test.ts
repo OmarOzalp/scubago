@@ -2,7 +2,8 @@ import { expect, test } from '@jest/globals';
 import { flatSeabed } from '../../test-support/flat-seabed';
 import { shorePolygons, shoreDistance } from '../island-outline';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion } from '../marine-motion';
-import { GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, type BreachConfig } from '../breach';
+import { GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, PORPOISE, type BreachConfig } from '../breach';
+import { OCEAN } from '../ocean';
 import { ACTS, FLUKES_UP, nextMoveIn, pickMove, SCHEDULE, SPECIAL_MOVES, type ActId, type ActPose, type LeapMove, type MoveId } from '../special-moves';
 import { viewHeight, worldFor, wrap } from '../steering';
 import type { MarineModel } from '../swimming';
@@ -145,24 +146,31 @@ const CAST: MarineMember[] = [lone('humpback-whale', 0), lone('orca', 1), lone('
 
 test('acts keep their room: off the island, in the frame and the view, clear of the others', () => {
   let acting = 0;
+  // (the worst of each miss: which animal and act, at which level, and by how much)
+  const misses = new Map<string, number>(), miss = (what: string, by: number) => misses.set(what, Math.max(misses.get(what) ?? 0, +by.toFixed(3)));
   for (const level of [1, 6]) {
     const [main] = shorePolygons(level), scale = worldFor(level).x / worldFor(1).x;
     watchMoves(CAST, level, 1500, {}, (motion, moving) => {
-      for (const run of moving) {
+      // (the acts in place: leaps keep theirs as leaps do, tested below)
+      for (const run of moving) if (run.id in ACTS) {
         acting++;
-        const seen = motion.inspect(run.lane)!, pose = motion.get(run.lane)!, model = CAST.find((m) => m.lane === run.lane)!.model;
-        expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(MOVEMENT[model].islandClearance - .15);
+        const seen = motion.inspect(run.lane)!, pose = motion.get(run.lane)!, model = CAST.find((m) => m.lane === run.lane)!.model, who = `${model} ${run.id} at level ${level}`;
+        const shore = shoreDistance([main], seen.x, seen.z), view = Math.abs(viewHeight(pose.y + motion.dive(run.lane).y, pose.z, scale));
+        if (shore <= MOVEMENT[model].islandClearance - .15) miss(`${who}: island`, MOVEMENT[model].islandClearance - .15 - shore);
         // (in its own frame: a large animal's reaches further out)
-        expect(seen.inFrame).toBeLessThan(1.12);
-        expect(Math.abs(viewHeight(pose.y + motion.dive(run.lane).y, pose.z, scale))).toBeLessThan(.75);
+        if (seen.inFrame >= 1.12) miss(`${who}: frame`, seen.inFrame - 1.12);
+        if (view >= .75) miss(`${who}: view`, view - .75);
+        // (another drawn through it: as close at about its depth, within .3, marine-motion.test.ts's measure; passing over or under it is fine)
         for (const other of motion.swimmers) {
           if (other.lane === run.lane || motion.dive(other.lane).opacity < .1) continue;
-          const o = motion.get(other.lane)!;
-          expect(Math.hypot(o.x - pose.x, o.z - pose.z)).toBeGreaterThan(MOVEMENT[other.model].halfWidth + .26);
+          const o = motion.get(other.lane)!, gap = Math.hypot(o.x - pose.x, o.z - pose.z);
+          if (Math.abs(o.y + motion.dive(other.lane).y - pose.y - motion.dive(run.lane).y) >= .3) continue;
+          if (gap <= MOVEMENT[other.model].halfWidth + .26) miss(`${who}: close to ${other.model}`, MOVEMENT[other.model].halfWidth + .26 - gap);
         }
       }
     });
   }
+  expect([...misses]).toEqual([]);
   expect(acting).toBeGreaterThan(20 * 30);
 });
 
@@ -290,4 +298,69 @@ test('the hunt wins: a great white makes no move while it stalks or charges the 
   }
   expect(leaps).toBeGreaterThan(0);
   expect(hunting).toBeGreaterThan(0);
+});
+
+test('a pod porpoises together: low, quick leaps one after another', () => {
+  const pod: MarineMember[] = [{ model: 'bottlenose-dolphin', lane: 0, group: 4 }];
+  const { leaps, flown } = leapsOf(pod, 6, 1500, { only: ['porpoise'], flat: true });
+  // (each member's leaps, as they reach the air, by the clock)
+  const airs = new Map<number, number[]>(), highest = { y: -Infinity };
+  watchMoves(pod, 6, 1500, { only: ['porpoise'], flat: true }, (motion) => {
+    for (const { lane } of motion.swimmers) {
+      // (its porpoising: a breath's own leap goes higher)
+      const L = motion.inspect(lane)!.leap;
+      if (L?.stage !== 'air' || L.config !== PORPOISE) continue;
+      highest.y = Math.max(highest.y, motion.get(lane)!.y + motion.dive(lane).y);
+      const list = airs.get(lane) ?? [];
+      if (!list.length || motion.clock() - list[list.length - 1] > PORPOISE.air + .05) list.push(motion.clock());
+      airs.set(lane, list);
+    }
+  });
+  expect(flown.length).toBeGreaterThan(0);
+  expect(leaps.every((leap) => leap.stages.includes('air') ? leap.stages.includes('reentry') : true)).toBe(true);
+  // Some bout where at least three of the pod each leap three times or more within ten seconds.
+  const starts = [...airs.values()].flat().sort((p, q) => p - q);
+  const bout = starts.some((t0) => [...airs.values()].filter((list) => list.filter((t) => t >= t0 && t < t0 + 10).length >= 3).length >= 3);
+  expect(bout).toBe(true);
+  // Low: never much higher than its apex over the surface.
+  expect(highest.y).toBeLessThan(OCEAN.surfaceLevel + PORPOISE.apex + .05);
+});
+
+test('porpoising keeps its room: off the island, in the frame and the view', () => {
+  let airborne = 0;
+  for (const level of [1, 6]) {
+    const [main] = shorePolygons(level), scale = worldFor(level).x / worldFor(1).x;
+    watchMoves([{ model: 'bottlenose-dolphin', lane: 0, group: 3 }, lone('tiger-shark', 1), lone('green-turtle', 2)], level, 1500, { only: ['porpoise'] }, (motion) => {
+      for (const { lane, model } of motion.swimmers) {
+        const seen = motion.inspect(lane)!, c = seen.leap?.config;
+        if (c !== PORPOISE || seen.leap!.stage !== 'air') continue;
+        airborne++;
+        const pose = motion.get(lane)!;
+        expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(MOVEMENT[model].islandClearance + c.islandMargin - .15);
+        expect(seen.inFrame).toBeLessThan(c.frameEdge + .03);
+        // (a bout's later leaps are checked as a run-up under way is, allowing a little past the view: as for any leap)
+        expect(Math.abs(viewHeight(pose.y + motion.dive(lane).y, pose.z, scale))).toBeLessThan(c.view + .05);
+      }
+    });
+  }
+  expect(airborne).toBeGreaterThan(20);
+});
+
+test("a whale's landing throws a bigger splash than a dolphin's", () => {
+  /** The size of the splash an animal's first leap leaves as it comes back down, and how many splashes the water keeps. */
+  const landing = (model: MarineModel, id: MoveId) => {
+    let size: number | undefined, pool = 0;
+    watchMoves([lone(model)], 6, 1500, { only: [id], flat: true }, (motion) => {
+      const L = motion.inspect(0)!.leap;
+      if (size !== undefined || L?.stage !== 'reentry') return;
+      const mine = motion.splashes.filter((s) => s.lane === 0);
+      size = mine.reduce((p, q) => (q.time > p.time ? q : p)).size;
+      pool = motion.splashes.length;
+    });
+    return { size, pool };
+  };
+  const whale = landing('humpback-whale', 'humpback-breach'), dolphin = landing('bottlenose-dolphin', 'porpoise');
+  expect(whale.size).toBeGreaterThan(1.5);
+  expect(dolphin.size).toBe(1);
+  expect([whale.pool, dolphin.pool]).toEqual([12, 12]);
 });
