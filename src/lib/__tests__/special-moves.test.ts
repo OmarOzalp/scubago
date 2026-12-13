@@ -4,7 +4,7 @@ import { shorePolygons, shoreDistance } from '../island-outline';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion } from '../marine-motion';
 import { GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, type BreachConfig } from '../breach';
 import { ACTS, FLUKES_UP, nextMoveIn, pickMove, SCHEDULE, SPECIAL_MOVES, type ActId, type ActPose, type LeapMove, type MoveId } from '../special-moves';
-import { frame, viewHeight, worldFor, wrap } from '../steering';
+import { viewHeight, worldFor, wrap } from '../steering';
 import type { MarineModel } from '../swimming';
 
 test('great white cruises faster than the other big sharks but under the mako, and bursts', () => {
@@ -146,13 +146,14 @@ const CAST: MarineMember[] = [lone('humpback-whale', 0), lone('orca', 1), lone('
 test('acts keep their room: off the island, in the frame and the view, clear of the others', () => {
   let acting = 0;
   for (const level of [1, 6]) {
-    const [main] = shorePolygons(level), world = worldFor(level), scale = world.x / worldFor(1).x;
+    const [main] = shorePolygons(level), scale = worldFor(level).x / worldFor(1).x;
     watchMoves(CAST, level, 1500, {}, (motion, moving) => {
       for (const run of moving) {
         acting++;
         const seen = motion.inspect(run.lane)!, pose = motion.get(run.lane)!, model = CAST.find((m) => m.lane === run.lane)!.model;
         expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(MOVEMENT[model].islandClearance - .15);
-        expect(frame(seen.x, seen.z, world).edge).toBeLessThan(1.12);
+        // (in its own frame: a large animal's reaches further out)
+        expect(seen.inFrame).toBeLessThan(1.12);
         expect(Math.abs(viewHeight(pose.y + motion.dive(run.lane).y, pose.z, scale))).toBeLessThan(.75);
         for (const other of motion.swimmers) {
           if (other.lane === run.lane || motion.dive(other.lane).opacity < .1) continue;
