@@ -391,6 +391,17 @@ leatherback, the sunfish and the oceanic manta in the south at level 1), which e
 - the places too shallow for it are judged under its body at whatever depth it is (`own`): a water's fields are judged for a body at
   the usual depth, seen `SHALLOWS_SHIFT` (.4) nearer the viewer than the bottom under it, and one swimming nearer the surface is seen
   less far from it, so it would otherwise keep a third of a unit too near the shallows on the far side of the island;
+- and they are judged where it is drawn too, against the reef that reaches the surface (`own`, the nearer of the two, the drawn body let
+  `SEEN_GIVE` (.2) nearer: kept off the crest by all its room there too, a manta beats its tail in place in the narrow water between the
+  Coral Reef's crest and the frame's bound): the camera looks
+  down at a slant (12 units up, 6 toward the viewer), so a body beside the Coral Reef's outer wall on the far side of the island is
+  drawn into the wall, its lower half hidden by it, while its belly is well clear of the bottom under it. The survey counts it
+  (`swim-clearance.ts`, `hidden`: the bottom rising across a point of its underside's line of sight to the camera by more than
+  .05). In the explorer the animals spent 4-8% of their time so on the Coral Reef, bottom-dwellers 15-21%, and on Home 4-10% and
+  16-18%; now about 1% at levels 1 to 4 in the explorer (bottom-dwellers under 1%), 3% at level 6 (bottom-dwellers 4%: the frame
+  stops growing up and down at 5.04 while the reef grows, and a body held at its edge noses toward the wall), and 1-2% on Home
+  (bottom-dwellers 1-2%). Nothing clips, and the time in water too shallow for a body is no more than before. The other islands'
+  shelves slope gently enough that nothing was hidden there before or after;
 - an open-water animal riding with more of its back out of the water than is natural heads out to sea as hard as it can
   (`RIDING_OUT`), the frame's bound still holding it: its water's field is a quarter-unit grid, and where that water is a strip along the
   edge of the view its edge can be a little inside the place where the body clears the bottom;

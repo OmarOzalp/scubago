@@ -842,6 +842,11 @@ const LOOKAHEAD = 3, LANE_LOOKAHEAD = 14;
  * the shallows at the frame's bound (`HOLD_GIVE`).
  */
 const KEEP_OFF_SHALLOWS = .6, SHALLOWS_SHIFT = .4;
+/**
+ * How much nearer the reef a body may come where it is drawn than under it (`own`): the water between the Coral Reef's crest and the frame's
+ * bound is narrow, and kept off the crest by all its room where it is drawn too a manta beats its tail in place there.
+ */
+const SEEN_GIVE = .2;
 // (The narrowest a place too shallow for a body is to count as shore to it is one cell of the steering fields' grid, a quarter unit: see
 // `waterFor` and seabed.ts, `openedCells`.)
 /** The steepest bottom (units under its body, nose to wingtip) a bottom-dweller lies along: it keeps off steeper slopes. */
@@ -1491,7 +1496,17 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * shallows on the far side of the island and too far off them on the near side.
    */
   function own(a: Animal, water: Water) {
-    const free: Shallows = Object.assign((x: number, z: number) => water.free(x, z + SHALLOWS_SHIFT - a.shift), { sample: (x: number, z: number, out: ShoreSample) => water.free.sample(x, z + SHALLOWS_SHIFT - a.shift, out) });
+    // Judged under its body (where it fits), and where it is drawn against the reef that reaches the surface (the crest, a shelf's lip:
+    // drawn where they are): on the far side of a wall a body is drawn toward it, and kept to the bottom's room alone it slips behind it.
+    const under = (z: number) => z + SHALLOWS_SHIFT - a.shift, seen = (z: number) => z + SHALLOWS_SHIFT;
+    const drawnNearer = (x: number, z: number) => water.free(x, seen(z)) + SEEN_GIVE < water.free(x, under(z));
+    const free: Shallows = Object.assign((x: number, z: number) => Math.min(water.free(x, under(z)), water.free(x, seen(z)) + SEEN_GIVE), {
+      sample: (x: number, z: number, out: ShoreSample) => {
+        const drawn = drawnNearer(x, z);
+        water.free.sample(x, drawn ? seen(z) : under(z), out);
+        if (drawn) out.distance += SEEN_GIVE;
+      },
+    });
     return { free, field: avoidShallows(field, free, water.offset) };
   }
   /** A field of the water an animal keeps to (looked up where the camera shows it) at the bottom's own places (SHALLOWS_SHIFT nearer the viewer). */

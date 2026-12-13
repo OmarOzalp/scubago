@@ -6,7 +6,7 @@ import { SWIM_LEVEL } from '../ocean-depth';
 import { createSeabed, SURFACE_Y } from '../seabed';
 import { apparentShift } from '../steering';
 import type { MarineModel } from '../swimming';
-import { clearFailures, surveyScene, swimScenes, type Survey } from '../../test-support/swim-clearance';
+import { clearFailures, explorerScene, surveyScene, swimScenes, type Survey } from '../../test-support/swim-clearance';
 
 /**
  * The swimming never clips (docs/marine-navigation.md, "Depth"), coarsely: every model, in scenes of eight, on every island, for a
@@ -68,6 +68,23 @@ test('on the Coral Reef the biggest animals swim in view, in water deep enough f
       // (the sunfish, on its side, lies with its keel toward the open sea, and the deep floor past the wall is deep enough for it)
       expect(s.stranded / s.settled).toBeLessThan(.2);
     }
+  }
+});
+
+test('on the Coral Reef no animal slips behind the reef as the camera sees it: in the explorer and on Home', () => {
+  // The camera looks down at a slant, so a body beside the reef's outer wall on the far side of the island is drawn into it, its lower half
+  // hidden by the wall (swim-clearance.ts, `hidden`): the steering keeps it off the shallows where it is drawn as well as under it
+  // (marine-motion.ts, `own`), a little nearer where it is drawn (`SEEN_GIVE`, or a manta stalls between the crest and the frame). The last
+  // level's frame in the explorer is no taller than the third's while the reef grows, and a body held at its edge turns with its nose toward
+  // the wall: a little more is left there. (The first seven scenes: every big open-water body and bottom-dweller of the reef's, the ones
+  // that slipped behind it most, 4-28% of their time, before; about 1%, 3% and 1.5% now.)
+  for (const [level, explorer, most] of [[1, true, .02], [6, true, .04], [1, false, .02]] as const) {
+    let settled = 0, hidden = 0;
+    swimScenes().slice(0, 7).forEach((scene, c) => {
+      const surveys = surveyScene({ shape: 'reef', level, models: scene.models, species: scene.species, seed: c, school: c === 0, ...(explorer ? explorerScene('reef', level) : {}) }, 40);
+      for (const s of Object.values(surveys)) if (s.kind !== 'tuna') { settled += s.settled; hidden += s.hidden; }
+    });
+    if (hidden / settled >= most) throw new Error(`reef level ${level} ${explorer ? 'explorer' : 'Home'}: ${(100 * hidden / settled).toFixed(1)}% of the time hidden behind the reef (most ${100 * most}%)`);
   }
 });
 
