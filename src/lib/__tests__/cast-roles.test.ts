@@ -51,7 +51,7 @@ test('the role table: every model has exactly one role, generic first, then hero
     'napoleon-wrasse': 'character', 'bumphead-parrotfish': 'hero',
     'sand-tiger-shark': 'hero', 'loggerhead-turtle': 'hero', 'goliath-grouper': 'character', lionfish: 'character', batfish: 'character',
     'bull-shark': 'hero', 'bull-ray': 'character', 'cownose-ray': 'hero',
-    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero', 'weedy-seadragon': 'character', 'giant-sea-bass': 'character', 'bat-ray': 'character', 'silky-shark': 'hero', 'angelshark': 'character', 'queen-angelfish': 'character', 'emperor-angelfish': 'character', 'moorish-idol': 'character', 'french-angelfish': 'character', 'blue-tang': 'character', 'bluespotted-ribbontail-ray': 'character', 'yellow-boxfish': 'character', 'clown-triggerfish': 'character', 'porcupinefish': 'character', 'stoplight-parrotfish': 'character', 'oriental-sweetlips': 'character', 'star-puffer': 'character', 'queen-triggerfish': 'character', 'masked-butterflyfish': 'character', 'sea-goldie': 'character', 'yellowhead-jawfish': 'character', 'mandarinfish': 'character', 'stonefish': 'character', 'leaf-scorpionfish': 'character', 'giant-frogfish': 'character', 'crocodilefish': 'character', 'flying-gurnard': 'character', 'lingcod': 'character', 'pygmy-sweeper': 'hero', 'longnose-hawkfish': 'character', 'trumpetfish': 'character', 'titan-triggerfish': 'character', 'picasso-triggerfish': 'character', 'raccoon-butterflyfish': 'hero', 'bluestreak-cleaner-wrasse': 'character',
+    'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero', 'weedy-seadragon': 'character', 'giant-sea-bass': 'character', 'bat-ray': 'character', 'silky-shark': 'hero', 'angelshark': 'character', 'queen-angelfish': 'character', 'emperor-angelfish': 'character', 'moorish-idol': 'character', 'french-angelfish': 'character', 'blue-tang': 'character', 'bluespotted-ribbontail-ray': 'character', 'yellow-boxfish': 'character', 'clown-triggerfish': 'character', 'porcupinefish': 'character', 'stoplight-parrotfish': 'character', 'oriental-sweetlips': 'character', 'star-puffer': 'character', 'queen-triggerfish': 'character', 'masked-butterflyfish': 'character', 'sea-goldie': 'character', 'yellowhead-jawfish': 'character', 'mandarinfish': 'character', 'stonefish': 'character', 'leaf-scorpionfish': 'character', 'giant-frogfish': 'character', 'crocodilefish': 'character', 'flying-gurnard': 'character', 'munks-devil-ray': 'character', 'marbled-ray': 'character', 'giant-guitarfish': 'character', 'marbled-electric-ray': 'character', 'lingcod': 'character', 'pygmy-sweeper': 'hero', 'longnose-hawkfish': 'character', 'trumpetfish': 'character', 'titan-triggerfish': 'character', 'picasso-triggerfish': 'character', 'raccoon-butterflyfish': 'hero', 'bluestreak-cleaner-wrasse': 'character',
   };
   expect(Object.keys(table).sort()).toEqual([...MARINE_MODELS].sort());
   for (const model of MARINE_MODELS) {
@@ -66,7 +66,7 @@ test('the role table: every model has exactly one role, generic first, then hero
 
 test('every catalogue species drawn with a family model is generic, whatever its size or group', () => {
   const family = CATALOG.filter((s) => FAMILY.includes(marineModelFor(s) as MarineModel));
-  expect(family.length).toBeGreaterThan(5); // a floor: each species given its own model leaves the family
+  expect(family.length).toBeGreaterThan(3); // a floor: each species given its own model leaves the family
   for (const species of family) expect([species.id, castRole(marineModelFor(species)!, species.id)]).toEqual([species.id, 'generic']);
   // The family shark and manta are big, and a schooling species drawn with the family reef fish (the chevron barracuda is the example) is still generic.
   expect(BIG_MODELS.has('shark')).toBe(true);
@@ -95,10 +95,10 @@ test('the five turtles are heroes, and a species in a group is a hero on a borro
   }
 });
 
-test("body shapes: each model's is its species' family, as drawn (the sawfish, a ray, swims with a shark's body)", () => {
+test("body shapes: each model's is its species' family, as drawn (the sawfish and the giant guitarfish, rays, are drawn with a shark's body)", () => {
   expect(Object.keys(BODY_SHAPES).sort()).toEqual([...MARINE_MODELS].sort());
   const byFamily: Record<string, BodyShape> = { shark: 'shark', ray: 'ray', turtle: 'turtle', mammal: 'mammal', cephalopod: 'cephalopod', fish: 'fish', other: 'jellyfish', reptile: 'iguana' };
-  const drawnAs: Partial<Record<MarineModel, BodyShape>> = { sawfish: 'shark' };
+  const drawnAs: Partial<Record<MarineModel, BodyShape>> = { sawfish: 'shark', 'giant-guitarfish': 'shark' };
   for (const species of CATALOG) {
     const own = speciesMarineModel(species.id);
     if (own) expect([own, BODY_SHAPES[own]]).toEqual([own, drawnAs[own] ?? byFamily[species.category]]);

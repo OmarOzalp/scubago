@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'stonefish' | 'leaf-scorpionfish' | 'giant-frogfish' | 'crocodilefish' | 'flying-gurnard' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'stonefish' | 'leaf-scorpionfish' | 'giant-frogfish' | 'crocodilefish' | 'flying-gurnard' | 'munks-devil-ray' | 'marbled-ray' | 'giant-guitarfish' | 'marbled-electric-ray' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -1068,6 +1068,35 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: .9, wavelength: 1.0, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .006, envelope: 1.8,
     lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .02, pitch: .03, turn: .3, climb: .2, row: 0 }, roll: .02, bend: .8, hover: .6,
+  },
+  // A small mobula: quicker, shallower wingbeats than the manta's on its pointed wings, the rolled fins held in, and short glides between.
+  'munks-devil-ray': {
+    kind: 'manta', frequency: .55,
+    flap: [.09, .14, .17, .18, .19], waveLag: .32,
+    twist: [0, .03, .06, .1, .14], glideDihedral: [.015, .02, .025, .03, .035],
+    turnAsymmetry: .5, climbGain: .55, bob: .012, pitch: .02, cephalic: .12, tail: [.04, .07, .11],
+    bout: [3, 6], glide: [1, 2.5],
+  },
+  // A big, round stingray: low ripples running back along the margins of its thick disc, the long tail trailing; it glides low over the bottom.
+  'marbled-ray': {
+    kind: 'manta', frequency: .6,
+    flap: [.02, .04, .065, .09, .115], waveLag: .75,
+    twist: [.05, .1, .15, .2, .25], glideDihedral: [0, .005, .01, .015, .02],
+    turnAsymmetry: .4, climbGain: .4, bob: .005, pitch: .015, cephalic: 0, tail: [.04, .07, .1],
+  },
+  // A ray built like a shark: slow, sinuous sweeps of the big tail, the broad pectorals trimming it close over the sand.
+  'giant-guitarfish': {
+    kind: 'shark', joints: [.36, .5, .62, .72, .8], dorsalParent: 'Spine2', dorsalAt: .5,
+    frequency: .5, wavelength: 1, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 2.2,
+    lobes: { upper: .1, lower: .1, upperAngle: .7, lowerAngle: .9, lag: 1 },
+    dorsal: .03, pectoral: { flap: .045, pitch: .03, turn: .5, climb: .3 }, roll: .012, bend: .8,
+  },
+  // A soft, round electric ray: the disc barely ripples; it paddles with the thick tail, the disc's margins easing it along.
+  'marbled-electric-ray': {
+    kind: 'manta', frequency: .6,
+    flap: [.015, .03, .045, .06, .075], waveLag: .75,
+    twist: [.04, .08, .12, .16, .2], glideDihedral: [0, .005, .01, .015, .02],
+    turnAsymmetry: .4, climbGain: .35, bob: .004, pitch: .012, cephalic: 0, tail: [.08, .14, .2],
   },
   // A lingcod swims low and unhurried: easy sweeps of the strong tail, the pectorals propping it up between bouts.
   'lingcod': {

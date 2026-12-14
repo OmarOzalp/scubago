@@ -151,8 +151,8 @@ export const SPECIAL_MOVES: Partial<Record<MarineModel, readonly MoveId[]>> = {
   'great-white-shark': ['great-white-breach'],
   'thresher-shark': ['tail-whip'],
   'reef-manta': ['somersault', 'manta-leap'], 'oceanic-manta': ['somersault', 'manta-leap'],
-  // (Munk's devil ray swims as the generic manta: it leaps, as mobulas do)
-  manta: ['manta-leap'],
+  // (Munk's devil ray leaps as the generic manta does, as mobulas do)
+  manta: ['manta-leap'], 'munks-devil-ray': ['manta-leap'],
 };
 /** How likely each move is, against the others of its species (1 unless set): an orca's breach is rarer than its spy-hop. */
 const WEIGHT: Partial<Record<MoveId, number>> = { 'orca-breach': 1 / 3, 'manta-leap': .7 };
