@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -984,6 +984,69 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: 2.2, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
     lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .7, hover: .5,
+  },
+  // Cleaner wrasses hover at their stations, a quick flutter of the pectorals and darting sculls of the tail.
+  'bluestreak-cleaner-wrasse': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: 2.4, wavelength: 1, tailAmplitude: .1, rootAmplitude: .005, headAmplitude: .009, envelope: 2,
+    lobes: { upper: .07, lower: .07, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .04, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .9, hover: .5,
+  },
+  // Raccoon butterflyfish row with their pectorals and flick the disc with short sculls of the tail, turning neatly on the spot.
+  'raccoon-butterflyfish': {
+    kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .4,
+    frequency: 1.4, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
+    lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
+    dorsal: .08, pectoral: { flap: .12, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+  },
+  // Balistiform like the queen triggerfish: the second dorsal and anal fins ripple together, the body stiff.
+  'picasso-triggerfish': {
+    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
+    frequency: 2, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
+    lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
+    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .7 }, roll: .02, bend: .45, hover: .4,
+  },
+  // Balistiform like the queen triggerfish: the second dorsal and anal fins ripple together, the body stiff.
+  'titan-triggerfish': {
+    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
+    frequency: 1.8, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
+    lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
+    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .7 }, roll: .02, bend: .45, hover: .4,
+  },
+  // A trumpetfish drifts rod-straight with barely a stir of the little tail, the body stiff, now and then lunging.
+  'trumpetfish': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .62,
+    frequency: 1.4, wavelength: .8, tailAmplitude: .06, rootAmplitude: .003, headAmplitude: .004, envelope: 1.6,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .15, pitch: .06, turn: .5, climb: .3, row: .5 }, roll: .01, bend: .45, hover: .3,
+  },
+  // Hawkfish perch on coral and dart from perch to perch: a quick stroke of the tail, the pectorals propping the body.
+  'longnose-hawkfish': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: 2, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .8, hover: .5,
+  },
+  // Sweepers hang in loose clouds, easing along on slow beats of the little forked tail.
+  'pygmy-sweeper': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: 1.6, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
+    lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .7, hover: .5,
+  },
+  // A lingcod swims low and unhurried: easy sweeps of the strong tail, the pectorals propping it up between bouts.
+  'lingcod': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: .9, wavelength: 1.1, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .008, envelope: 2.2,
+    lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .12, pitch: .06, turn: .5, climb: .3, row: .4 }, roll: .02, bend: .8, hover: .3,
+  },
+  // Mandarinfish shuffle and hover low among the rubble on whirring pectorals, the tail only steering.
+  'mandarinfish': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: 1.6, wavelength: .9, tailAmplitude: .07, rootAmplitude: .004, headAmplitude: .006, envelope: 1.8,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .08, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .8, hover: .6,
   },
   // Jawfish hang over their burrows on rippling dorsal and anal fins and quick sculls of the rounded tail.
   'yellowhead-jawfish': {

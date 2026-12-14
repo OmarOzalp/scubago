@@ -1033,3 +1033,50 @@ body tapered into a thin tube with a pointed, dolphin-like snout and small fins;
 depth to a deep tail stock, the head blunted with the mouth tucked under it, and the dorsal, anal and tail fins
 enlarged until they almost meet, as in the photos. Its pause runs every 10 s (the pause test needs hold + dash + 2 s
 to fit inside it). It was drawn with the generic reef fish before.
+
+## Batch v12: more reef models, a gaping basking shark
+
+Nine more species leave the generic reef-fish model (the lingcod and mandarinfish are new species-level models, the
+rest were drawn as the generic fish). Each is built on the shark-style loft kit and checked against Wikimedia Commons
+photos. Triangle counts are under the 8000 / 340000 byte budgets.
+
+| Species | Model | Motion | Triangles | GLB bytes |
+|---|---|---|---|---|
+| Bluestreak cleaner wrasse | `bluestreak-cleaner-wrasse` | quick, busy, short roam | 4040 | 95884 |
+| Raccoon butterflyfish | `raccoon-butterflyfish` | pairs, reef-fish pace | 7352 | 166672 |
+| Picasso triggerfish | `picasso-triggerfish` | reef-fish pace | 7480 | 167660 |
+| Titan triggerfish | `titan-triggerfish` | reef-fish pace, large | 7512 | 165332 |
+| Trumpetfish | `trumpetfish` | slow, drifting | 3844 | 92688 |
+| Longnose hawkfish | `longnose-hawkfish` | perches, short darts | 5368 | 122840 |
+| Pygmy sweeper | `pygmy-sweeper` | small shoal | 3924 | 92816 |
+| Lingcod | `lingcod` | low, unhurried, long pauses | 6096 | 137284 |
+| Mandarinfish | `mandarinfish` | shuffles and hovers low | 5768 | 135904 |
+
+Review notes (all checked in the studio against photos; none watched in the running app):
+
+- Cleaner wrasse: slim torpedo, yellow-white head fading to blue, black flank stripe, white belly. Dorsal is a little
+  boxy and the tail blobby; the eye is small and dark.
+- Raccoon butterflyfish: black mask, white forehead band, black bar behind it, olive upper flank, black spot on the
+  soft fins. Bands are painted in the vertex colours so they are slightly soft-edged.
+- Picasso triggerfish: orange saddle, black flank patch with three white stripes (ribbons, because the vertex paint was
+  too coarse), blue eye lines. The head cone could be longer.
+- Titan triggerfish: gold scales with a dark net, pale face, dark-bordered orange tail. The net is approximate and the
+  real head is blunter.
+- Trumpetfish: rod body, long tube snout, chin barbel, far-back small fins. Silhouette reads; colour is plain.
+- Longnose hawkfish: red grid, pointed snout, tufted dorsal. Tail stock is a bit long and uniform.
+- Pygmy sweeper: small compressed amber body, big golden eye, forked tail.
+- Lingcod: references are mostly landed fish; one live photo was used. Big mouth, notched long dorsal, fan
+  pectorals, mottled olive. The mottling is noise-based, not a copy of the real pattern.
+- Mandarinfish: green head, blue body with wavy orange bands edged navy, tall first dorsal, fan pectorals. Bands are
+  simplified to three per flank; real fish have a denser maze.
+
+Basking shark's mouth: the head was reshaped (lower jaw dropped, front widened) and a large pale gape with a dark
+rim and seven dark raker curtains is painted on the front. It has no jaw bone, so the mouth is open all the time, not
+only when it cruises slowly near the surface; making it open and close would need a jaw bone in the rig. 5056 triangles.
+
+Male sea goldie: not done. The model is one mesh per species, so a male would be a second model (magenta body, long
+third dorsal spine, lyre tail lobes) with its own `SPECIES_MODELS` id and a per-shoal choice in the cast. The cast
+cannot yet pick a model per individual.
+
+Verification note: the full `npm run verify:marine` stops at thresher-shark on main for a reason unrelated to these
+models; the new ones pass when run alone.

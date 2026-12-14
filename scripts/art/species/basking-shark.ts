@@ -3,7 +3,8 @@
  * pointed conical snout overhanging a huge mouth whose jaw line runs back almost to the gills; five enormous gill
  * slits that all but ring the head, from near the back to the throat; small eyes; a stout, deep body; a big, tall
  * triangular first dorsal fin; long pectorals; small second dorsal and anal fins; a keeled tail stock and a
- * near-symmetric crescent tail. Grey-brown, mottled with paler blotches, a little paler below.
+ * near-symmetric crescent tail. Grey-brown, mottled with paler blotches, a little paler below. The mouth is drawn
+ * gaping, as it is when the shark feeds: a pale lining under the snout with dark gill rakers hanging across it.
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
@@ -12,21 +13,25 @@ import { sharkContext, type SharkDesign } from './shark';
 
 const TOP = hex('#5a5753'), FLANK = hex('#6f6b66'), BLOTCH = hex('#8a857e'), BELLY = hex('#aaa59c');
 const GILL = hex('#2f3332'), EYE = hex('#07090a'), MOUTH = hex('#2a2c2c'), SNOUT = hex('#7a7570');
+// The gaping feeding mouth: a pale lining, dark gill rakers hanging across it, a pale rim.
+const LINING = hex('#c3ccd0'), RAKER = hex('#2a3236'), GAPE = hex('#4a5256');
 
 const rig = SWIM_RIGS['basking-shark'] as SharkRig;
+// The open mouth's oval on the head: centre along the body, half-length, and half-angle round the underside.
+const GAPE_S = .05, GAPE_HALF_S = .044, GAPE_HALF_THETA = 1.5;
 
 export const BASKING_SHARK: SharkDesign = {
   rig, nose: .4, bodyEnd: .8,
-  // A short conical snout, the head as deep as the body behind the gills, the stout body tapering to a keeled stock.
-  width: [[0, 0], [.01, .012], [.025, .024], [.05, .04], [.09, .058], [.14, .072], [.2, .082], [.27, .088], [.34, .09], [.42, .086], [.5, .075], [.58, .059], [.65, .042], [.71, .029], [.76, .02], [.8, .013]],
+  // A short conical snout overhanging a dropped lower jaw (the mouth held open to feed), the head as deep as the body behind the gills, the stout body tapering to a keeled stock.
+  width: [[0, 0], [.01, .018], [.025, .036], [.05, .054], [.09, .068], [.14, .076], [.2, .082], [.27, .088], [.34, .09], [.42, .086], [.5, .075], [.58, .059], [.65, .042], [.71, .029], [.76, .02], [.8, .013]],
   top: [[0, 0], [.01, .01], [.025, .019], [.05, .031], [.09, .046], [.14, .062], [.2, .077], [.27, .088], [.34, .093], [.42, .089], [.5, .078], [.58, .062], [.65, .044], [.71, .029], [.76, .018], [.8, .013]],
-  bottom: [[0, 0], [.01, .006], [.025, .012], [.05, .022], [.09, .038], [.14, .054], [.2, .066], [.27, .074], [.34, .077], [.42, .073], [.5, .063], [.58, .049], [.65, .034], [.71, .022], [.76, .014], [.8, .012]],
+  bottom: [[0, 0], [.012, .03], [.03, .06], [.055, .076], [.09, .08], [.14, .076], [.2, .066], [.27, .074], [.34, .077], [.42, .073], [.5, .063], [.58, .049], [.65, .034], [.71, .022], [.76, .014], [.8, .012]],
   // The snout rides high, overhanging the mouth.
   center: [[0, .012], [.05, .008], [.12, .002], [.2, 0], [.4, .002], [.6, .004], [.8, .007]],
   squareTop: [[0, 2], [.1, 2.05], [.3, 2.1], [.6, 2.1], [.8, 2]],
   squareBottom: [[0, 2.1], [.1, 2.3], [.3, 2.35], [.6, 2.2], [.8, 2]],
   keel: [[.62, 0], [.68, .009], [.74, .014], [.775, .008], [.8, 0]],
-  rings: 42, columnsAbove: 7, columnsBelow: 5,
+  rings: 64, columnsAbove: 7, columnsBelow: 5,
   boundary: () => 2.2, boundaryGap: .05,
   paint: (s, theta, p) => {
     let color = mix(TOP, FLANK, smoothstep(.4, 1.6, theta));
@@ -34,7 +39,10 @@ export const BASKING_SHARK: SharkDesign = {
     // Pale blotches all over the back and flanks, the snout paler and warmer.
     const blotch = smoothstep(.25, .55, noise(p.z * 26 + p.x * 9, 2) + .4 * noise(p.x * 41 - p.z * 17 + p.y * 23, 7));
     color = mix(color, BLOTCH, .35 * blotch * (1 - smoothstep(1.8, 2.4, theta)));
-    return mix(color, SNOUT, .5 * smoothstep(.06, .015, s) * smoothstep(.3, 1.2, theta));
+    color = mix(color, SNOUT, .5 * smoothstep(.06, .015, s) * smoothstep(.3, 1.2, theta));
+    // The open mouth: an oval on the underside of the head, wrapping up the sides, lined pale.
+    const gape = 1 - smoothstep(.9, 1, Math.hypot((s - GAPE_S) / GAPE_HALF_S, (Math.PI - theta) / GAPE_HALF_THETA));
+    return mix(color, LINING, gape);
   },
 };
 
@@ -97,11 +105,19 @@ export function buildBaskingShark() {
       ctx.ribbon(slit, (t) => .0024 * (.45 + .55 * Math.sin(Math.PI * t)), GILL);
     }
   }
-  // The huge mouth under the snout, its jaw line running back along each side almost to the gills.
-  ctx.ribbon(Array.from({ length: 13 }, (_, i) => {
-    const t = i / 12, theta = Math.PI + (t - .5) * 2.4;
-    return [.034 + .072 * (2 * t - 1) ** 2, theta] as const;
-  }), (t) => .0034 * (.5 + .5 * Math.sin(Math.PI * t)), MOUTH);
+  // The huge mouth, held open to feed: a dark rim round the gape, the dark gill rakers hanging across the pale lining
+  // in curtains, a shadow deep in the throat.
+  const rim = Array.from({ length: 40 }, (_, i) => {
+    const a = Math.PI * 2 * i / 40;
+    return [GAPE_S + GAPE_HALF_S * Math.cos(a), Math.PI + GAPE_HALF_THETA * Math.sin(a)] as const;
+  });
+  ctx.ribbon(rim, () => .0036, MOUTH, .0012);
+  // The gill rakers: dark curtains hanging side by side across the gape, each running from the lower jaw up under the snout.
+  for (let k = 0; k < 7; k++) {
+    const theta = Math.PI + (k - 3) * GAPE_HALF_THETA * .3;
+    const half = GAPE_HALF_S * Math.sqrt(Math.max(.05, 1 - ((theta - Math.PI) / GAPE_HALF_THETA) ** 2)) * .85;
+    ctx.ribbon(Array.from({ length: 6 }, (_, i) => [GAPE_S + half * (2 * i / 5 - 1), theta] as const), () => .0034, RAKER, .0014);
+  }
 
   ctx.spineBones();
   bones.push(
