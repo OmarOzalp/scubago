@@ -54,6 +54,12 @@ const region = (latitude: number, longitude: number, longitudeDelta: number, lat
   latitude, longitude, latitudeDelta, longitudeDelta,
 });
 const ids = (clusters: SiteCluster[]) => clusters.flatMap((c) => c.siteIds).sort();
+/** The fastest of `tries` timings of `work` (ms): what the code itself takes, whatever else the machine is busy with. */
+const fastest = (tries: number, work: () => void) => {
+  let best = Infinity;
+  for (let k = 0; k < tries; k++) { const start = performance.now(); work(); best = Math.min(best, performance.now() - start); }
+  return best;
+};
 /** The region as a plain box, for the sites a diver can see in it. */
 const inView = (s: ClusterableSite, r: MapRegion) =>
   Math.abs(s.lat - r.latitude) <= r.latitudeDelta / 2 && Math.abs(s.lng - r.longitude) <= r.longitudeDelta / 2;
@@ -268,17 +274,12 @@ describe('clusterSites', () => {
     expect(sites).toHaveLength(600);
     const regions = [WORLD, region(12, 100, 80), region(27.7, 34.2, 6), region(-18, 147.5, 9), region(27.2, 33.85, 0.3), region(28.5, 34.5, 0.02)];
     for (const r of regions) clusterSites(sites, r); // warm up
-    const runs = 300;
-    const start = performance.now();
-    for (let i = 0; i < runs; i++) clusterSites(sites, regions[i % regions.length]);
-    const each = (performance.now() - start) / runs;
+    const each = fastest(5, () => { for (let i = 0; i < 60; i++) clusterSites(sites, regions[i % regions.length]); }) / 60;
     // About 0.1 ms here; the bar is 10× that, so a slow CI machine passes and a quadratic version doesn't.
     expect(each).toBeLessThan(2);
     // And a few thousand sites are no different in kind.
     const many = generateSites(5000, 11);
-    const t = performance.now();
-    clusterSites(many, WORLD);
-    expect(performance.now() - t).toBeLessThan(100);
+    expect(fastest(3, () => clusterSites(many, WORLD))).toBeLessThan(100);
   });
 });
 
@@ -457,15 +458,9 @@ describe('the merge pass', () => {
   it('is still quick: 600 sites merged in a fraction of a frame', () => {
     const run = [WORLD, region(12, 100, 80, 60), region(27.4, 34, 12), region(27.2, 33.85, 0.4), region(27.2, 33.85, 0.04), region(-18, 147.5, 9)];
     for (const r of run) clusterSites(sites, r);
-    const runs = 300;
-    const start = performance.now();
-    for (let i = 0; i < runs; i++) clusterSites(sites, run[i % run.length]);
-    expect((performance.now() - start) / runs).toBeLessThan(2);
+    expect(fastest(5, () => { for (let i = 0; i < 60; i++) clusterSites(sites, run[i % run.length]); }) / 60).toBeLessThan(2);
     const many = generateSites(5000, 11);
-    const t = performance.now();
-    clusterSites(many, WORLD);
-    clusterSites(many, region(27.4, 34, 12));
-    expect(performance.now() - t).toBeLessThan(200);
+    expect(fastest(3, () => { clusterSites(many, WORLD); clusterSites(many, region(27.4, 34, 12)); })).toBeLessThan(200);
   });
 });
 
