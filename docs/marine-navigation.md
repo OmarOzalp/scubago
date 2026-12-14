@@ -391,6 +391,21 @@ leatherback, the sunfish and the oceanic manta in the south at level 1), which e
 - the places too shallow for it are judged under its body at whatever depth it is (`own`): a water's fields are judged for a body at
   the usual depth, seen `SHALLOWS_SHIFT` (.4) nearer the viewer than the bottom under it, and one swimming nearer the surface is seen
   less far from it, so it would otherwise keep a third of a unit too near the shallows on the far side of the island;
+- and it is steered off them where it is drawn too, against the reef that reaches the surface (`own`, the nearer of the two, the
+  drawn body let `SEEN_GIVE` (.3) nearer: steered off the crest by all its room there too, a manta beats its tail in place in the
+  narrow water between the Coral Reef's crest and the frame's bound, and a green turtle turns back there and loses its lap). Only steered: it is held, and placed when it starts, by the room under
+  its body alone, which its depth does not change (held where it is drawn, a body whose depth changed would be pulled back at once,
+  and a lagoon fish starting deep could jump on its first step). The camera looks
+  down at a slant (12 units up, 6 toward the viewer), so a body beside the Coral Reef's outer wall on the far side of the island is
+  drawn into the wall, its lower half hidden by it, while its belly is well clear of the bottom under it. The survey counts it
+  (`swim-clearance.ts`, `hidden`: the bottom rising across a point of its underside's line of sight to the camera by more than
+  .05). In the explorer the animals spent 4-8% of their time so on the Coral Reef, bottom-dwellers 15-21%, and on Home 4-10% and
+  16-18%; now 1.5-2% at levels 1 to 3 in the explorer (bottom-dwellers about 1%), 4% at level 6 (bottom-dwellers 6%: the frame
+  stops growing up and down at 5.04 while the reef grows, and a body held at its edge noses toward the wall), and 2-4% on Home
+  (bottom-dwellers 2-3%). Nothing clips, and the time in water too shallow for a body is no more than before. The cost: on the far
+  side the big bodies have only the water between the crest and the frame's top, so in the tallest explorer frame they spend 15% of
+  their time along its top and bottom edges (11% before: marine-view.test.ts). The other islands'
+  shelves slope gently enough that nothing was hidden there before or after;
 - an open-water animal riding with more of its back out of the water than is natural heads out to sea as hard as it can
   (`RIDING_OUT`), the frame's bound still holding it: its water's field is a quarter-unit grid, and where that water is a strip along the
   edge of the view its edge can be a little inside the place where the body clears the bottom;
@@ -812,7 +827,10 @@ after the last started (`SCHEDULE.gap`). The leader's whole group waits while it
   its moment and room, and runs it; `marine-rigs.ts` bends the body for it.
 - **Room.** Like a leap, a move needs room for all of it: off the island by its clearance,
   inside its frame and the clear middle of the view, deep enough water, no other animal in
-  the way and no dive while it lasts (`MOVE_ROOM`, and each act's own `room`). If there is
+  the way and no dive while it lasts (`MOVE_ROOM`, and each act's own `room`). The others are
+  judged where they would be all through it, as they swim now (`moveFits`): a manta's
+  somersault lasts 13 s, and judged only four seconds on, a humpback four units off came round
+  the island through it. If there is
   none in a few seconds (a surface move and a whale's breach wait up to two breaths), it gives
   up and tries again later. A move never forces its way. A pod's own members are judged where
   they are, keeping station round it. A leap's whole run-up keeps over the bottom (a great
@@ -820,7 +838,11 @@ after the last started (`SCHEDULE.gap`). The leader's whole group waits while it
   meets the bottom anyway, it rounds off along it rather than turning a corner. A leap whose
   plunge would meet a steep bottom (a shelf's wall or a cleft, rising or falling more than 1.5
   units a unit where the plunge comes down to it: `plungeSmooth`) is not made there: it would
-  ride down the wall and snap up at its foot. A manta's
+  ride down the wall and snap up at its foot. That bottom is judged a quarter unit to either
+  side of the plunge's line as well (`PLUNGE_DRIFT`): its heading is freed as it comes back
+  up, and a great white drifting a little off its line rode up a shelf's wall. An act begins
+  only with its body near level (`ACT_LEVEL`, .1): its own pitch starts from level, and a
+  thresher begun nose down snapped level. A manta's
   somersault may show a wingtip or its head above the water at the top of a loop, as a
   feeding manta's does.
 - **What wins.** A dive, an arrival or a departure, and the great white's hunt: no move

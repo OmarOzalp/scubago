@@ -740,6 +740,9 @@ test('a grey reef shark leans visibly into its turns, at the phones\' 30 steps a
       motion.step(1 / 60, true);
       if (step % 15 || step < 600) continue;
       models.forEach((model, lane) => {
+        // (a special move's roll is its own: a great white's breach twists it right over)
+        const { move, leap } = motion.inspect(lane)!;
+        if (move || leap) return;
         const bank = Math.abs(motion.get(lane)!.bank - MOVEMENT[model].tilt);
         banks[lane].push(bank);
         expect(bank).toBeLessThanOrEqual(MOVEMENT[model].bankMax + 1e-6);
