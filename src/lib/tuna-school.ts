@@ -115,7 +115,8 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'queen-triggerfish': { threat: 0, gap: .08 },
   'masked-butterflyfish': { threat: 0, gap: .08 },
   'sea-goldie': { threat: 0, gap: .08 },
-  'yellowhead-jawfish': { threat: 0, gap: .08 },
+  'yellowhead-jawfish': { threat: 0, gap: .08 }, 'mandarinfish': { threat: 0, gap: .08 }, 'lingcod': { threat: 0, gap: .1 }, 'pygmy-sweeper': { threat: 0, gap: .07 }, 'longnose-hawkfish': { threat: 0, gap: .08 }, 'trumpetfish': { threat: 0, gap: .1 }, 'titan-triggerfish': { threat: 0, gap: .12 }, 'picasso-triggerfish': { threat: 0, gap: .1 }, 'raccoon-butterflyfish': { threat: 0, gap: .1 },
+  'bluestreak-cleaner-wrasse': { threat: 0, gap: .08 },
   'marine-iguana': { threat: 0, gap: .12 },
   // The Mangroves & Seagrass': the lemon shark and the tarpon hunt fish, the sawfish slashes at them
   // with its saw; the dugong and the stingray are no danger, only big.
