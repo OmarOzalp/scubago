@@ -1112,3 +1112,43 @@ Review notes (studio renders and the app's `/inspect` close-up; only the gurnard
   so their flap is almost nothing and they just sway with turns.
 - The flying gurnard's, leaf scorpionfish's and giant frogfish's back colours are warm, so the frogfish and leaf
   scorpionfish now count as vivid backs (`marine-vividness.ts`).
+
+## Batch v14: four more rays
+
+Four ray species leave the generic manta stand-in: Munk's devil ray, the marbled ray, the giant guitarfish and the marbled
+electric ray. Each follows an existing ray build (no new rig): the devil ray is the reef manta's winged sheet
+(`buildManta`, `MantaLook`) with its own colours; the marbled ray and the electric ray are the southern stingray's
+sheet with a round outline and a finer mesh to carry a marbled back; the guitarfish is the sawfish's shark-style
+loft and rig with a wedge head in place of the saw. Checked in the studio against Wikimedia Commons photos (the
+categories for each species or genus; shape, colour and markings only, nothing traced). Budgets: under 8000
+triangles and 340000 bytes.
+
+| Species | Model | Motion | Triangles | GLB bytes |
+|---|---|---|---|---|
+| Munk's devil ray | `munks-devil-ray` | quick wingbeats in open water, glides, leaps clear of the surface now and then (`manta-leap`) | 3092 | 82336 |
+| Marbled ray | `marbled-ray` | ripples along the disc, glides low over the bottom, settles to rest | 6320 | 147632 |
+| Giant guitarfish | `giant-guitarfish` | slow sweeps of the tail close over the sand, settles now and then | 4168 | 108604 |
+| Marbled electric ray | `marbled-electric-ray` | lies still for long spells, paddles a short way | 5368 | 127956 |
+
+The marbled ray, guitarfish and electric ray are `bottom` stances; the devil ray is `open`. The marbled ray and the
+electric ray have `character` roles (not big, not in a group). The guitarfish is drawn as a shark would be
+(`BODY_SHAPES` 'shark', as the sawfish is: a ray that swims with a shark's tail). `verify:marine` does not run on this
+base past the thresher shark (fixed in PR #39), so these four were run through a copy of it limited to them.
+
+Review notes (studio renders; the app's `/inspect` close-ups):
+
+- Munk's devil ray: the manta's planform, so the silhouette is a manta's, not a mobula's narrower, more swept wing.
+  Smoky purple-grey back darkening to the tips and rear edge, white belly with a narrow grey rim; the cephalic fins
+  are small.
+- Marbled ray: round disc, thick tail with a spine, fold under the tail; near-black back with a pale net. The net is
+  vertex colour on the mesh, so its edges are stepped (a finer net needs a finer mesh, which costs triangles).
+- Giant guitarfish: wedge head, two tall dorsals set far back, forked tail, pale spots over the back. The spots are
+  flat decals. The pectoral fins are small tabs at the rear corners of the wedge, since the wedge itself is the body
+  loft; they flap a little.
+- Marbled electric ray: soft round disc, small eyes and large spiracles, short thick tail with two small dorsals and a
+  paddle-like tail fin (its front edge is straight, so it reads a little like a paddle). The marbling is dark
+  reticulation on tan, stepped as the marbled ray's is.
+
+Previews: `docs/art-previews/munks-devil-ray.png`, `marbled-ray.png`, `giant-guitarfish.png` and `marbled-electric-ray.png`
+(the same studio framing). All four load, animate and read as their species in `/inspect` (web). They were not looked for
+on the island itself.
