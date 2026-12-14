@@ -2283,10 +2283,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /**
    * Whether an act fits from here, along its heading as far as it goes through it (`reach`): the water it needs under it all along, clear
    * of the island and islets by its clearance and a margin, inside the frame, its highest point (world y) in the clear middle of the view;
-   * and every other animal clear of it now and a few seconds on, its own group alongside, any other by both their sizes (a whale's move
-   * needs a whale's room).
+   * and every other animal clear of it now and on to the act's end as it swims now (a somersault lasts 13 s: a whale four units off coming
+   * round the island toward it is through it by then), its own group alongside, any other by both their sizes (a whale's move needs a
+   * whale's room).
    */
-  function moveFits(a: Animal, room: Act['room'], reach: number, high: number, low = high) {
+  function moveFits(a: Animal, act: Act, reach: number, high: number, low = high) {
+    const room = act.room;
     const hx = Math.sin(a.heading), hz = Math.cos(a.heading), scale = ocean.world.x / WORLD.x;
     for (let k = 0; k <= 4; k++) {
       const t = reach * k / 4, x = a.x + hx * t, z = a.z + hz * t;
@@ -2303,7 +2305,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         continue;
       }
       const clear = (o.base.halfLength + o.base.halfWidth) / 2 + a.base.halfLength * .6 + .3;
-      for (let ahead = 0; ahead <= 4; ahead += 2) {
+      for (let ahead = 0; ahead <= act.duration + 2; ahead += 2) {
         const ox = o.x + Math.sin(o.heading) * o.speed * ahead, oz = o.z + Math.cos(o.heading) * o.speed * ahead;
         for (let k = 0; k <= 4; k++) if (Math.hypot(ox - a.x - hx * reach * k / 4, oz - a.z - hz * reach * k / 4) < clear) return false;
       }
@@ -2328,11 +2330,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const cycle = breathCycle(a);
       if (cycle.sounding || a.breath < .999 || cycle.into < b.rise || cycle.into > b.rise + b.hold) return false;
       // (its body's whole height: a spy-hop's middle sinks as it stands up)
-      return moveFits(a, act.room, reach, OCEAN.surfaceLevel + Math.max(act.room.up, highest), OCEAN.surfaceLevel + Math.min(0, lowest));
+      return moveFits(a, act, reach, OCEAN.surfaceLevel + Math.max(act.room.up, highest), OCEAN.surfaceLevel + Math.min(0, lowest));
     }
     if (a.breath > 0 || a.y + act.room.up > a.hi) return false;
     // (all of its height: the top of a loop and the bottom too)
-    return moveFits(a, act.room, reach, a.worldY + Math.max(act.room.up, highest), a.worldY + lowest);
+    return moveFits(a, act, reach, a.worldY + Math.max(act.room.up, highest), a.worldY + lowest);
   }
   /** The move an animal's next turn brings (pickMove), or the first of its species' that this scene allows if that one is not. */
   function nextOf(a: Animal) {
@@ -2443,7 +2445,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (!cycle.sounding || a.fluked === cycle.index || cycle.into < b.rise + b.hold || a.breath <= 0) return;
     a.fluked = cycle.index;
     const act = ACTS['flukes-up'];
-    if (!settled(a) || a.leap || !moveFits(a, act.room, a.base.cruise * profileOf(act).travel + a.base.halfLength * .5, a.worldY + act.room.up, a.worldY)) return;
+    if (!settled(a) || a.leap || !moveFits(a, act, a.base.cruise * profileOf(act).travel + a.base.halfLength * .5, a.worldY + act.room.up, a.worldY)) return;
     startMove(a, 'flukes-up', act);
   }
   function startMove(a: Animal, id: MoveId, act: Act) {

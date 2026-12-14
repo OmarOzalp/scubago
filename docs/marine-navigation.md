@@ -827,7 +827,10 @@ after the last started (`SCHEDULE.gap`). The leader's whole group waits while it
   its moment and room, and runs it; `marine-rigs.ts` bends the body for it.
 - **Room.** Like a leap, a move needs room for all of it: off the island by its clearance,
   inside its frame and the clear middle of the view, deep enough water, no other animal in
-  the way and no dive while it lasts (`MOVE_ROOM`, and each act's own `room`). If there is
+  the way and no dive while it lasts (`MOVE_ROOM`, and each act's own `room`). The others are
+  judged where they would be all through it, as they swim now (`moveFits`): a manta's
+  somersault lasts 13 s, and judged only four seconds on, a humpback four units off came round
+  the island through it. If there is
   none in a few seconds (a surface move and a whale's breach wait up to two breaths), it gives
   up and tries again later. A move never forces its way. A pod's own members are judged where
   they are, keeping station round it. A leap's whole run-up keeps over the bottom (a great
