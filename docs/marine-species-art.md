@@ -1080,3 +1080,35 @@ cannot yet pick a model per individual.
 
 Verification note: the full `npm run verify:marine` stops at thresher-shark on main for a reason unrelated to these
 models; the new ones pass when run alone.
+
+## Batch v13: the bottom-dwellers
+
+Five more species leave the generic reef-fish model: the stonefish, leaf scorpionfish, giant frogfish, crocodilefish and
+flying gurnard. Each is built on the shark-style loft kit (the shared lips and leaf-shaped fins are in
+`scripts/art/species/bottom-kit.ts`) and checked in the studio against Wikimedia Commons photos (categories for each
+species; shape, colour and markings only, nothing traced). All are `bottom` stances (`bottom(.03)` over the seabed) and
+their motion is long stillness with short shuffles. Budgets: under 8000 triangles and 340000 bytes.
+
+| Species | Model | Motion | Triangles | GLB bytes |
+|---|---|---|---|---|
+| Stonefish | `stonefish` | lies still 24 s of every 40, then shuffles | 6966 | 159020 |
+| Leaf scorpionfish | `leaf-scorpionfish` | perches, rocks and drifts a short way | 5424 | 123784 |
+| Giant frogfish | `giant-frogfish` | sits long, walks a short way | 5230 | 119680 |
+| Crocodilefish | `crocodilefish` | lies flat, crawls on | 5776 | 130980 |
+| Flying gurnard | `flying-gurnard` | walks slowly, stops often, wings held out | 6250 | 139744 |
+
+Review notes (studio renders and the app's `/inspect` close-up; only the gurnard and the frogfish were seen on the island):
+
+- Stonefish: heavy, lumpy body (a noise bulge along the back), dorsal spines of uneven height, mottled colour. The
+  mouth is a thin dark line and barely reads; the colour is blotchy rather than lichen-like.
+- Leaf scorpionfish: thin, deep body under a ragged crest of five overlapping dorsal lobes, which is what makes the
+  leaf outline; yellow with brown blotches (the pink, white and black colour forms are not made). The crest is lobes, not
+  one torn sail.
+- Giant frogfish: round orange body, upturned mouth, lure on a stalk, hand-like pectorals. The lure is a plain bulb.
+- Crocodilefish: flat, wide head with ridges, raised eyes with a fringe of short lappet flaps (they read a little like
+  eyelashes), pectorals held out flat. The tail bars and the body bars are soft.
+- Flying gurnard: boxy head, cheek spine, nape spike, and two big wings (a leaf-shaped fan each, rays as colour stripes,
+  spots, blue rim). The wings barely flap: a burst check (`verify:marine`) fails if wings flap more than the tail sweeps,
+  so their flap is almost nothing and they just sway with turns.
+- The flying gurnard's, leaf scorpionfish's and giant frogfish's back colours are warm, so the frogfish and leaf
+  scorpionfish now count as vivid backs (`marine-vividness.ts`).
