@@ -817,7 +817,7 @@ water a wide screen draws stays within 16-bit indices, and
 - On the Coral Reef some bodies still spend part of their time over water too shallow for them,
   in the reef's own lagoon and over its crest (`SWIM_SCENE=explorer npm run verify:swim`).
 - At the Coral Reef's last two levels a body held at the top of its frame, which stops growing at 5.04 while the reef grows, turns with
-  its nose toward the reef's wall and is drawn partly behind it about 3% of the time (bottom-dwellers 4-5%; about 1% at levels 1 to 4:
+  its nose toward the reef's wall and is drawn partly behind it about 4% of the time (bottom-dwellers 6%; 1.5-2% at levels 1 to 3:
   [marine-navigation.md](marine-navigation.md), the places too shallow judged where a body is drawn).
 - The animals still spend more of their time along the frame's top and bottom than the
   plan's 10% (29–51% among the islands, more from level 5, where the frame is lower than the

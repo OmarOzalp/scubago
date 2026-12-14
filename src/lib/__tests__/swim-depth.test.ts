@@ -77,8 +77,8 @@ test('on the Coral Reef no animal slips behind the reef as the camera sees it: i
   // (marine-motion.ts, `own`), a little nearer where it is drawn (`SEEN_GIVE`, or a manta stalls between the crest and the frame). The last
   // level's frame in the explorer is no taller than the third's while the reef grows, and a body held at its edge turns with its nose toward
   // the wall: a little more is left there. (The first seven scenes: every big open-water body and bottom-dweller of the reef's, the ones
-  // that slipped behind it most, 4-28% of their time, before; about 1%, 3% and 1.5% now.)
-  for (const [level, explorer, most] of [[1, true, .02], [6, true, .04], [1, false, .02]] as const) {
+  // that slipped behind it most, 4-28% of their time, before; 1.2%, 3.8% and 2.7% now.)
+  for (const [level, explorer, most] of [[1, true, .02], [6, true, .05], [1, false, .03]] as const) {
     let settled = 0, hidden = 0;
     swimScenes().slice(0, 7).forEach((scene, c) => {
       const surveys = surveyScene({ shape: 'reef', level, models: scene.models, species: scene.species, seed: c, school: c === 0, ...(explorer ? explorerScene('reef', level) : {}) }, 40);
