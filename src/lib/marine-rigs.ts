@@ -23,7 +23,7 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'stonefish' | 'leaf-scorpionfish' | 'giant-frogfish' | 'crocodilefish' | 'flying-gurnard' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -1033,6 +1033,41 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: 1.6, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
     lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .7, hover: .5,
+  },
+  // A stonefish is stiff and heavy: only short sculls of the tail and a slow fan of the big pectorals, shuffling along the bottom.
+  'stonefish': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: .8, wavelength: 1.0, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .006, envelope: 1.8,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .1, pitch: .08, turn: .6, climb: .3, row: .3 }, roll: .01, bend: .8, hover: .5,
+  },
+  // A leaf scorpionfish rocks and sways like a leaf in the swell, its tall dorsal rippling, the tail barely stirring.
+  'leaf-scorpionfish': {
+    kind: 'shark', joints: [.24, .37, .48, .57, .64], dorsalParent: 'Spine2', dorsalAt: .3,
+    frequency: 1.1, wavelength: .9, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .006, envelope: 1.8,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .12, pectoral: { flap: .12, pitch: .08, turn: .6, climb: .3, row: .3 }, roll: .05, bend: .8, hover: .6,
+  },
+  // A frogfish seldom swims: it shuffles on its hand-like fins and gives a short scull of the tail.
+  'giant-frogfish': {
+    kind: 'shark', joints: [.24, .36, .46, .54, .61], dorsalParent: 'Spine2', dorsalAt: .3,
+    frequency: .7, wavelength: 1.0, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .006, envelope: 1.8,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .12, pitch: .08, turn: .6, climb: .3, row: .5 }, roll: .02, bend: .8, hover: .7,
+  },
+  // A crocodilefish lies flat and crawls on its pectorals, the long body barely waving, the tail only steering.
+  'crocodilefish': {
+    kind: 'shark', joints: [.3, .5, .64, .77, .9], dorsalParent: 'Spine2', dorsalAt: .55,
+    frequency: .8, wavelength: 1.2, tailAmplitude: .07, rootAmplitude: .004, headAmplitude: .006, envelope: 1.8,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .1, pitch: .08, turn: .6, climb: .3, row: .4 }, roll: .01, bend: .8, hover: .5,
+  },
+  // A flying gurnard walks the bottom on its pelvic fins, the great wings of its pectorals held folded and opened slowly.
+  'flying-gurnard': {
+    kind: 'shark', joints: [.2, .34, .46, .58, .68], dorsalParent: 'Spine2', dorsalAt: .5,
+    frequency: .9, wavelength: 1.0, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .006, envelope: 1.8,
+    lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .05, pectoral: { flap: .02, pitch: .03, turn: .3, climb: .2, row: 0 }, roll: .02, bend: .8, hover: .6,
   },
   // A lingcod swims low and unhurried: easy sweeps of the strong tail, the pectorals propping it up between bouts.
   'lingcod': {

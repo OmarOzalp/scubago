@@ -432,7 +432,7 @@ test('exact species receive distinct art before family fallbacks', () => {
 });
 
 test('logged tuna swim in the school, never also as a generic reef fish; other fish keep the family model', () => {
-  const residents = [entry('giant-frogfish', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
+  const residents = [entry('ribbon-eel', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
   expect(pickSwimmers(residents)).toEqual([
     { species: residents[0].species, model: 'reef-fish', lane: 0 },
     { species: residents[2].species, model: 'whale-shark', lane: 1 },
@@ -440,7 +440,7 @@ test('logged tuna swim in the school, never also as a generic reef fish; other f
   ]);
   expect(swimsInSchool('yellowfin-tuna')).toBe(true);
   expect(swimsInSchool('dogtooth-tuna')).toBe(true);
-  expect(swimsInSchool('giant-frogfish')).toBe(false);
+  expect(swimsInSchool('ribbon-eel')).toBe(false);
   // The family fallback itself is untouched.
   expect(marineModelFor(residents[1].species)).toBe('reef-fish');
   expect(marineModelFor('fish')).toBe('reef-fish');
@@ -555,7 +555,7 @@ test("the Kelp Forest's seal, otter, garibaldi, seadragons and orca swim as thei
   // The wolf eel swims as the giant moray: borrowed, never claimed.
   expect(marineModelFor(entry('wolf-eel', 'fish').species)).toBe('giant-moray');
   expect(speciesMarineModel('wolf-eel')).toBeNull();
-  // The giant sea bass has its own model; the stonefish keeps the fish family's model.
+  // The giant sea bass and the stonefish have models of their own.
   expect(marineModelFor(entry('giant-sea-bass', 'fish').species)).toBe('giant-sea-bass');
-  expect(marineModelFor(entry('stonefish', 'fish').species)).toBe('reef-fish');
+  expect(marineModelFor(entry('stonefish', 'fish').species)).toBe('stonefish');
 });
