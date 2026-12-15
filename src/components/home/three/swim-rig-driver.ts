@@ -34,12 +34,12 @@ export const steerOf = (model: MarineModel, index = 0): Movement | undefined => 
  * reused frame to frame) when given.
  */
 export function swimDrive(
-  pose: Pick<MarinePose, 'pace' | 'turn' | 'speed' | 'climb'> & Partial<Pick<MarinePose, 'air' | 'rest' | 'jet' | 'ground' | 'sail' | 'thrust' | 'intent' | 'arch' | 'pec' | 'lobtail' | 'whip' | 'feed'>> & { moment?: Moment } | undefined,
+  pose: Pick<MarinePose, 'pace' | 'turn' | 'speed' | 'climb'> & Partial<Pick<MarinePose, 'kick' | 'air' | 'rest' | 'jet' | 'ground' | 'sail' | 'thrust' | 'intent' | 'arch' | 'pec' | 'lobtail' | 'whip' | 'feed'>> & { moment?: Moment } | undefined,
   size: number, sink = 0, steer?: Pick<Movement, 'turnEase' | 'turnRate'>, out: SwimDrive = { effort: 1, turn: 0, curvature: 0, climb: 0 },
 ): SwimDrive {
   const turn = pose?.turn ?? 0, speed = Math.max(pose?.speed ?? .3, .05), intent = pose?.intent;
   const aim = steer && intent !== undefined ? Math.max(-steer.turnRate, Math.min(steer.turnRate, intent * steer.turnEase)) : turn;
-  out.effort = pose?.pace ?? 1;
+  out.effort = (pose?.pace ?? 1) + (pose?.kick ?? 0);
   out.turn = turn;
   out.curvature = (turn + BEND_LEAD * (aim - turn)) / speed * size;
   out.climb = Math.max(-1, Math.min(1, (pose?.climb ?? 0) * .5 - sink * 2));

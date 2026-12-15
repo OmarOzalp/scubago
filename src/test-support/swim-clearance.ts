@@ -7,7 +7,7 @@ import { createMarineMotion, MOVEMENT, type MarineMember, type ShownView } from 
 import { isReefModel } from '@/lib/reef-life';
 import { createSeabed, SURFACE_Y, type OceanIsland, type Seabed } from '@/lib/seabed';
 import type { WaterExtent } from '@/lib/seabed-lattice';
-import { EXPLORER } from '@/lib/explorer-view';
+import { EXPLORER, explorerFrameZ, islandShown, islandView, shownWater } from '@/lib/explorer-view';
 import { oceanScale, viewBounds } from '@/lib/steering';
 import { TUNA_HULL } from '@/lib/tuna-school';
 import type { MarineModel } from '@/lib/swimming';
@@ -58,6 +58,12 @@ export type Survey = {
   stranded: number;
   /** Samples (of the settled ones) of a body drawn (not faded out on a dive) outside what the camera shows at its depth, on a phone's canvas (`ASPECT`; or the explorer's `view`). */
   unseen: number;
+  /**
+   * Samples (of the settled ones, drawn) with part of its body behind the island as the camera sees it: along its line of sight (the camera looks down
+   * from 12 units up and 6 toward the viewer, so for each unit up the sight line comes `SLANT` nearer the viewer), the bottom rises in front of a point of
+   * its underside by more than `HIDDEN_SLACK`. A body right against the reef's outer slope on the far side of the island sinks into it so on screen.
+   */
+  hidden: number; hiddenWorst: number; hiddenWhere?: string;
   /** The animals' middle above the bottom under it ("above": height over the drawn seabed), and below the calm surface ("below": depth under it) (units), at the 10th, 50th and 90th percentile. */
   above: [number, number, number]; below: [number, number, number];
   /** The most its height changed between two frames (units), and the most its pitch did (rad), leaps and the like aside. */
@@ -97,6 +103,14 @@ export function archipelago(shape: IslandShape, reach: WaterExtent = EXPLORER.re
   return { islands, index: Math.max(0, islands.findIndex((island) => shapeFor(island.habitat) === shape)), reach };
 }
 
+/** The explorer's options for a survey of an island at a level: among the others, its own frame, centred, and what a phone's screen (390 x 844) shows as it opens there. */
+export function explorerScene(shape: IslandShape, level: number): Pick<SurveyScene, 'explorer' | 'frameZ' | 'focus' | 'view'> {
+  const among = archipelago(shape), place = among.islands[among.index];
+  const phone = { width: 390, height: 844, level, islands: among.islands.map((island) => [island.x, island.z] as [number, number]) };
+  const water = shownWater(phone, islandView(phone, place.x, place.z)), seen = { x: 0, top: 0, bottom: 0, cx: 0 };
+  return { explorer: true, frameZ: explorerFrameZ(level), focus: 0, view: (y) => islandShown(water, place.x, place.z, y, seen) };
+}
+
 /**
  * The seabed as it is drawn at a point of an island's frame: the water's own triangles (seabed-lattice.ts), the last
  * drawn over a point the one seen. Where nothing is drawn (under the island itself), the height of land.
@@ -134,6 +148,12 @@ export const SETTLE = 8;
 const ASPECT = 420 / 390;
 /** How much more of its back (units) than the water allows (marine-bodies.ts, `POKE`) may be out of the water before a body counts as stranded: a body held to the edge of its water is a hair either side of it. */
 const STRANDED_SLACK = .08;
+/** The camera's slant (explorer-view.ts, `seenAt`; the card's camera has the same angle): a point a unit higher is seen this much nearer the viewer. */
+const SLANT = 6 / 12.15;
+/** How far (units) the bottom may rise in front of a point of a body's underside, seen from the camera, before the body counts as hidden in the island. */
+const HIDDEN_SLACK = .05;
+/** How far toward the viewer (units) a body's sight line is followed: past where it has risen above any reef. */
+const SIGHT = 1.5;
 const points = new Float64Array(7 * 3);
 /** Run `scene` for `seconds` (simulated at 60 Hz), sampling every `every` seconds; one survey per model, and the school's fish as 'tuna'. */
 export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Record<string, Survey> {
@@ -148,7 +168,7 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
   let land = landAt(scene.level, scene.shape, world), seabed: Seabed = createSeabed(scene.level, scene.shape, world), drawn = drawnSeabed(scene.level, scene.shape, world);
   const raw: Record<string, { s: Survey; above: number[]; below: number[] }> = {};
   const entry = (name: string, kind: Survey['kind']) => raw[name] ??= {
-    s: { kind, samples: 0, clipped: 0, clippedSeen: 0, worst: 0, grazed: 0, leastRoom: Infinity, onLand: 0, settled: 0, stranded: 0, unseen: 0, above: [0, 0, 0], below: [0, 0, 0], jump: 0, tilt: 0 }, above: [], below: [],
+    s: { kind, samples: 0, clipped: 0, clippedSeen: 0, worst: 0, grazed: 0, leastRoom: Infinity, onLand: 0, settled: 0, stranded: 0, unseen: 0, hidden: 0, hiddenWorst: 0, above: [0, 0, 0], below: [0, 0, 0], jump: 0, tilt: 0 }, above: [], below: [],
   };
   // The bottom under a point as drawn, with what stands on it: the coral heads and rocks, and the steamer. The reef's own animals
   // (octopus, cuttlefish, moray, clownfish) live in and against its rocks and dens: judged without them.
@@ -168,6 +188,15 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
     let inside = false;
     for (let i = 0; i < 7; i++) if (!(hidden & (1 << i)) && land(points[i * 3], points[i * 3 + 2]) < 0) inside = true;
     if (inside) { s.onLand++; s.landWhere ??= `${name} at (${x.toFixed(2)}, ${z.toFixed(2)}) t=${at.toFixed(1)}s`; }
+    if (seen && at >= SETTLE) {
+      let behind = 0;
+      for (let i = 0; i < 7; i++) {
+        const px = points[i * 3], py = y + points[i * 3 + 1], pz = points[i * 3 + 2];
+        for (let d = .05; d <= SIGHT; d += .05) behind = Math.max(behind, bottomAt(reefAnimal, px, pz + d) - (py + d / SLANT));
+      }
+      if (behind > HIDDEN_SLACK) { s.hidden++; s.hiddenWhere ??= `${name} at (${x.toFixed(2)}, ${z.toFixed(2)}) t=${at.toFixed(1)}s: ${behind.toFixed(3)} behind the bottom in front of it`; }
+      s.hiddenWorst = Math.max(s.hiddenWorst, behind);
+    }
     if (at >= SETTLE) s.settled++;
     if (shallow && at >= SETTLE) s.stranded++;
     if (seen && at >= SETTLE) {

@@ -55,34 +55,34 @@ export const OCEAN = {
 
   palettes: {
     // A jewel sea: luminous aqua over the sand, a clear cerulean drop-off and a deep sapphire offshore, dark enough for the animals to stand out on.
-    island: { shallow: '#3ED8CE', mid: '#1C9AC2', deep: '#0E6190', sandShallow: '#EEE5C4', sandWet: '#D9CEAB', patch: '#8FB29B', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
+    island: { shallow: '#36E5CF', mid: '#079FC2', deep: '#075685', sandShallow: '#FFF1CA', sandWet: '#D9CEAB', patch: '#8FB29B', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
     lagoon: { shallow: '#4DDAC9', mid: '#33AEC2', deep: '#2189A5', sandShallow: '#F1E9CB', sandWet: '#DBD1AE', patch: '#93B8A0', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
     cove: { shallow: '#52CDBB', mid: '#34A2AE', deep: '#217C90', sandShallow: '#E3E1C2', sandWet: '#CFCBA8', patch: '#86A896', sky: '#E8F3EF', sun: '#FFF8E4', foam: '#F4FAF6' },
     // Cold, plankton-rich water over a rocky reef: green-teal shallows over pale rock and coralline
     // pink, deepening to a dark blue-green; murkier than the tropics, so the kelp and the animals fade
     // into it with depth.
     kelp: {
-      shallow: '#3D8475', mid: '#2A6F6B', deep: '#133F4B', sandShallow: '#726D5C', sandWet: '#55514A', patch: '#866C66', sky: '#E2ECE8', sun: '#FFF6E2', foam: '#F2F7F4',
+      shallow: '#48BDA2', mid: '#127B76', deep: '#083F50', sandShallow: '#9A927B', sandWet: '#55514A', patch: '#AE706E', sky: '#E2ECE8', sun: '#FFF6E2', foam: '#F2F7F4',
       clarity: { visibility: 1.5, seabed: .32, opacity: [.2, .38] },
     },
     // Clear, current-swept oceanic water over black volcanic sand and rock: bright blue-teal shallows
     // over the dark bottom, deepening fast to cobalt; clearer than the reef's, so the animals and the
     // seabed show a long way down.
     volcanic: {
-      shallow: '#2E9DBA', mid: '#2272B0', deep: '#174B93', sandShallow: '#5A5856', sandWet: '#3A3938', patch: '#44524B', sky: '#E4EDF6', sun: '#FFF8E8', foam: '#F5F9FC',
+      shallow: '#36C6E4', mid: '#166FCA', deep: '#103BA0', sandShallow: '#696879', sandWet: '#393746', patch: '#544761', sky: '#E4EDF6', sun: '#FFF8E8', foam: '#F5F9FC',
       clarity: { visibility: 3.6, seabed: .55, opacity: [.13, .26] },
     },
     // A warm, shallow lagoon: bright green-turquoise shallows over pale sand and dark seagrass
     // meadows, deepening to a soft teal; a little cloudier than the reef's water, tannin-tinted
     // near the roots.
     mangrove: {
-      shallow: '#4ACBB0', mid: '#2DA39F', deep: '#1E7F8C', sandShallow: '#E8DFBC', sandWet: '#D2C69F', patch: '#355E35', sky: '#EAF5EF', sun: '#FFF8E4', foam: '#F6FBF7',
+      shallow: '#6EEEB8', mid: '#0BAF88', deep: '#086E70', sandShallow: '#FFF0BD', sandWet: '#D2C69F', patch: '#286441', sky: '#EAF5EF', sun: '#FFF8E4', foam: '#F6FBF7',
       clarity: { visibility: 2.3, seabed: .46, opacity: [.17, .31] },
     },
     // Gin-clear water over white sand: bright aquamarine shallows deepening to sapphire, the clearest
     // of all, so the wreck and the animals round her show a long way down.
     wreck: {
-      shallow: '#4FD0D6', mid: '#2A92C6', deep: '#1B5F9F', sandShallow: '#F1ECD9', sandWet: '#D9D0B6', patch: '#93ACA2', sky: '#E6F2F6', sun: '#FFF8E6', foam: '#F6FAFC',
+      shallow: '#64EBF2', mid: '#0695D2', deep: '#064F98', sandShallow: '#FFFAE4', sandWet: '#E4CB99', patch: '#7DA99E', sky: '#E6F2F6', sun: '#FFF8E6', foam: '#F6FAFC',
       clarity: { visibility: 3.4, seabed: .6, opacity: [.12, .26] },
     },
   } satisfies Record<Habitat, OceanPalette>,
@@ -140,7 +140,7 @@ export const OCEAN = {
      * crest, with patches of ochre and a soft coral rose, and a little muted sage where algae turf it (the seabed's mottle: oceanCoral in
      * ocean-mesh.ts). Muted on purpose: under the water's veil a saturated pink, lime or violet reads as confetti, not as a reef.
      */
-    coral: { rock: ['#A88B66', '#765F4C'] as readonly [string, string], ochre: '#C49A52', rose: '#C68474', sage: '#8A9268' },
+    coral: { rock: ['#AA8061', '#6D5049'] as readonly [string, string], ochre: '#D4A561', rose: '#D58472', sage: '#8A9268' },
     /**
      * How much less of the water's colour the coral takes than the sand at its depth (0 as much, 1 none): it stands proud of the bottom,
      * just under the surface, so its colours read clear through the water rather than washed to pastel.

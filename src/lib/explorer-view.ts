@@ -1,4 +1,5 @@
 import { CARD_FOCUS_Z, oceanScale, VIEW_SPAN, VIEW_ZOOM, WORLD, worldFor } from './steering';
+import type { Encounter } from './encounters';
 
 /**
  * The island explorer's camera (src/app/explore.tsx): the island camera's angle (cardCamera in
@@ -227,6 +228,8 @@ export type PoseKind = 'swimmer' | 'school' | 'fixed';
  */
 export type SwimmerPose = {
   x: number; y: number; z: number; heading: number; length: number; halfLength: number; halfWidth: number; seen: boolean; arriving: boolean; kind: PoseKind;
+  /** Projected action centre. Tap targets always use the actual body above. */
+  wide?: boolean; actionSpan?: number; aimX?: number; aimZ?: number;
 };
 /** A pose to write into. */
 export const blankPose = (): SwimmerPose => ({ x: 0, y: 0, z: 0, heading: 0, length: 1, halfLength: .5, halfWidth: .5, seen: false, arriving: false, kind: 'swimmer' });
@@ -241,9 +244,32 @@ export type PoseReader = { pose: (speciesId: string, out: SwimmerPose) => boolea
  * explorer reads the one it follows from it every frame (poseOf, writing into a pose it keeps: nothing is made), a tap no animal took
  * the ones near it (all).
  */
-export function createPoseBoard() {
+export function createPoseBoard(fitsAction?: (span: number) => boolean) {
   const readers: PoseReader[] = [];
+  type Responder = (id: string, notify?: (action: Encounter) => void) => Encounter | null;
+  const responses = new Map<Responder, (() => void) | undefined>();
+  let selection = 0;
   return {
+    fitsAction,
+    /** Only active, mounted islands can answer. A missed tap is never replayed later. */
+    onEncounter(respond: Responder, cancel?: () => void) {
+      responses.set(respond, cancel);
+      return () => { cancel?.(); responses.delete(respond); };
+    },
+    cancelEncounter() {
+      selection++;
+      for (const cancel of responses.values()) cancel?.();
+    },
+    encounter(id: string, notify?: (action: Encounter) => void) {
+      const ticket = ++selection;
+      for (const respond of responses.keys()) {
+        const action = respond(id, notify && ((value) => {
+          if (ticket === selection && responses.has(respond)) notify(value);
+        }));
+        if (action) return action;
+      }
+      return null;
+    },
     /** An island's swimming starts answering; returns the way to stop. */
     join(reader: PoseReader) {
       readers.push(reader);
@@ -304,7 +330,7 @@ export function nearestTapped(animals: readonly TapBody[], x: number, y: number,
  * What the explorer follows (createExplorer's `follow`): where the animal is seen now (world x, and z at the water's level: seenAt), its heading,
  * how long it is (units), whether it is in sight and whether it is still swimming in (as SwimmerPose). Null: it has gone.
  */
-export type FollowTarget = Pick<SwimmerPose, 'x' | 'z' | 'heading' | 'length' | 'seen' | 'arriving'> & {
+export type FollowTarget = Pick<SwimmerPose, 'x' | 'z' | 'heading' | 'length' | 'seen' | 'arriving' | 'wide' | 'actionSpan'> & {
   /** It stays where it is (one of the reef's small creatures, at home): the view eases to it once, an eased move, rather than following it. */
   fixed?: boolean;
 };
@@ -317,7 +343,7 @@ export type FollowTarget = Pick<SwimmerPose, 'x' | 'z' | 'heading' | 'length' | 
  * - zoomed so its body is `fill` of the screen's width, within the zoom limits;
  * - and while it is to come into view (called in from those waiting its turn), it waits up to `wait` seconds for it.
  */
-export const FOLLOW = { omega: 2.5, lead: .2, leadEase: 1.5, fill: .45, wait: 60 };
+export const FOLLOW = { omega: 2.5, lead: .2, leadEase: 1.5, fill: .28, height: .55, actionFill: .22, actionHeight: .4, wait: 60 };
 
 /** A box on the water (world units, from x0 to x1 and z0 to z1). */
 type Box = { x0: number; x1: number; z0: number; z1: number };
@@ -684,12 +710,24 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     return measured;
   };
   const followLimit = { x: 0, z: 0, cx: 0, cz: 0 };
-  /** The zoom that shows an animal `length` units long `FOLLOW.fill` of the screen's width, within the limits. */
-  const zoomFor = (length: number) => { const { range } = measure(); return clamp(FOLLOW.fill * Math.max(1, frame.width) / Math.max(.05, length), range.min, range.max); };
+  let topInset = 0, bottomInset = 0;
+  const clearHeight = () => Math.max(1, frame.height - topInset - bottomInset);
+  const offset = () => clamp((bottomInset - topInset) / 2, -frame.height / 3, frame.height / 3);
+  // Reserve a border even when a long arc would extend beyond the usual body crop.
+  const actionZoom = (span: number) => .86 * Math.min(frame.width, clearHeight()) / span;
+  const zoomFor = (length: number, wide = false, fixed = false, actionSpan?: number) => {
+    const { range } = measure();
+    const span = fixed ? .45 * frame.width : Math.min(
+      frame.width * (wide ? FOLLOW.actionFill : FOLLOW.fill),
+      clearHeight() * (wide ? FOLLOW.actionHeight : FOLLOW.height),
+    );
+    const fit = wide && actionSpan ? actionZoom(actionSpan) : Infinity;
+    return clamp(Math.min(fit, span / Math.max(.05, length)), range.min, range.max);
+  };
   // Straight to an animal (held still: no spring, no lead), its whole body in the middle.
   const jumpTo = (target: FollowTarget) => {
-    const zoom = zoomFor(target.length), limit = waterLimit(frame, zoom);
-    view = { x: clamp(target.x, limit.cx - limit.x, limit.cx + limit.x), z: clamp(target.z, limit.cz - limit.z, limit.cz + limit.z), zoom };
+    const zoom = zoomFor(target.length, target.wide), limit = waterLimit(frame, zoom);
+    view = { x: clamp(target.x, limit.cx - limit.x, limit.cx + limit.x), z: clamp(target.z + offset() * EXPLORER.depthStretch / zoom, limit.cz - limit.z, limit.cz + limit.z), zoom };
     report(true);
     moved();
   };
@@ -718,12 +756,13 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     // Sounding out (deep on a dive) or faded: the view holds where it is until it is back.
     if (!target.seen || t <= 0) { f.vx = 0; f.vz = 0; f.vzoom = 0; f.fresh = true; return; }
     // The lead: FOLLOW.lead of the screen's shorter side ahead of it, along its heading as the screen shows it, turning with it.
-    const sx = Math.sin(target.heading), sy = Math.cos(target.heading) / k, n = Math.hypot(sx, sy) || 1, lead = FOLLOW.lead * Math.min(Math.max(1, frame.width), Math.max(1, frame.height));
+    const sx = Math.sin(target.heading), sy = Math.cos(target.heading) / k, n = Math.hypot(sx, sy) || 1, lead = target.wide ? 0 : FOLLOW.lead * Math.min(Math.max(1, frame.width), clearHeight());
     const turn = 1 - Math.exp(-FOLLOW.leadEase * t);
     f.lx += (sx / n * lead - f.lx) * turn; f.ly += (sy / n * lead - f.ly) * turn;
     // The goal (the point to bring to the middle of the screen), and how fast it moves, smoothed over about an eighth of a second (the animal is
     // drawn between its steps, so this is steady): just found (or back in sight), it starts from where it is.
-    const goalX = target.x + f.lx / f.zoom, goalZ = target.z + f.ly * k / f.zoom, goalLog = Math.log(zoomFor(target.length));
+    const goalZoom = zoomFor(target.length, target.wide, false, target.actionSpan);
+    const goalX = target.x + f.lx / f.zoom, goalZ = target.z + (f.ly + offset()) * k / f.zoom, goalLog = Math.log(goalZoom);
     if (f.fresh) { f.fresh = false; f.gx = goalX; f.gz = goalZ; f.gvx = 0; f.gvz = 0; }
     const smooth = 1 - Math.exp(-8 * t);
     f.gvx += ((goalX - f.gx) / t - f.gvx) * smooth; f.gvz += ((goalZ - f.gz) / t - f.gvz) * smooth;
@@ -797,6 +836,8 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     }
     const tapped = lifted && tap && time - tap.t <= EXPLORER.tapTime ? tap : null, range = zoomRange(frame);
     fingers = []; trail = []; pinched = false; tap = null;
+    if (follow && tapped) { lastTap = null; slack.x = slack.z = 0; vx = vz = 0; return; }
+    if (follow) stop();
     // About the fingers' middle as they lifted, so what was between them stays put.
     if (view.zoom > range.max || view.zoom < range.min) head(zoomAbout(frame, view, 1, end?.x ?? 0, end?.y ?? 0));
     // (left past the limits by a follow: back inside them)
@@ -833,6 +874,12 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       report(true);
       moved();
     },
+    /** Insets are in screen points. Changing card size or rotating keeps the follow spring alive. */
+    fitsAction(span: number) { return actionZoom(span) >= measure().range.min; },
+    followInsets(top: number, bottom: number) {
+      topInset = Math.max(0, top);
+      bottomInset = Math.max(0, bottom);
+    },
     /** Hold the view still (reduced motion): moves jump to their goal and nothing glides; an animal followed is jumped to, once. */
     holdStill(value: boolean) {
       still = value;
@@ -854,7 +901,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       if (wait) { follow = null; tell(); } else { stop(); untouched = false; }
       const now = target();
       if (!now && !wait) return;
-      if (now?.fixed && !wait) { head(clampView(frame, { x: now.x, z: now.z, zoom: Math.max(zoomFor(now.length), view.zoom) })); return; }
+      if (now?.fixed && !wait) { head(clampView(frame, { x: now.x, z: now.z, zoom: Math.max(zoomFor(now.length, false, true), view.zoom) })); return; }
       if (still && now && now.seen && !wait) { jumpTo(now); return; }
       follow = { target, waiting: wait ? FOLLOW.wait : 0, x: view.x, z: view.z, zoom: view.zoom, vx: 0, vz: 0, vzoom: 0, gx: 0, gz: 0, gvx: 0, gvz: 0, fresh: true, lx: 0, ly: 0, told: false };
       moved();
@@ -885,7 +932,10 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       if (fingers.length > 0 && next.length === fingers.length && next.every((f) => ids.has(f.id))) {
         // The same fingers moved: followed when the view is next read.
         pending = next.map((f) => ({ ...f }));
-        if (tap && Math.hypot(next[0].x - tap.x, next[0].y - tap.y) > EXPLORER.tapSlop) tap = null;
+        if (tap && Math.hypot(next[0].x - tap.x, next[0].y - tap.y) > EXPLORER.tapSlop) {
+          tap = null;
+          if (follow) stop();
+        }
         const now = hand(next);
         trail.push({ t: time, x: now.x, y: now.y });
         if (trail.length > 12) trail.shift();
@@ -897,13 +947,16 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       if (next.length === 0) { if (fingers.length > 0) release(time, !cancelled); return; }
       // A new touch stops any glide or eased move (a spring back too) where it is.
       if (fingers.length === 0) {
-        stop(); pinched = false; asked = askedFor(frame, view.zoom);
+        // A repeat tap on a developing display must not interrupt it before hit testing.
+        // A drag, pinch or change of subject still takes control immediately.
+        if (next.length !== 1 || !follow?.target()?.wide) stop();
+        pinched = false; asked = askedFor(frame, view.zoom);
         const past = pastLimit(frame, view);
         slack.x = past.x; slack.z = past.z;
         tap = next.length === 1 ? { t: time, x: next[0].x, y: next[0].y } : null;
       } else tap = null;
       // A finger landed or lifted: the view carries on from here.
-      if (next.length > 1) pinched = true;
+      if (next.length > 1) { pinched = true; if (follow) stop(); }
       const now = hand(next);
       trail = [{ t: time, x: now.x, y: now.y }];
       fingers = next.map((f) => ({ ...f }));

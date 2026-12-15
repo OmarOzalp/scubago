@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { SeagrassTuft } from '@/lib/seagrass';
 
-const BASE = new Color('#3B6E3A'), MIDDLE = new Color('#5C9447'), TIP = new Color('#9DC266'), DRY = new Color('#B5B264');
+const BASE = new Color('#155942'), MIDDLE = new Color('#409F55'), TIP = new Color('#ADDF58'), DRY = new Color('#DEBA5E');
 
 /**
  * Every blade of every tuft (src/lib/seagrass.ts) in one geometry, for seagrass-meadow.tsx: each

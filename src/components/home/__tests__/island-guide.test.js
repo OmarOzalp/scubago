@@ -37,8 +37,8 @@ test('the guide’s counts are the lineup’s and the island’s: on show, waiti
     expect(ids(guide.onShow)).toEqual([...lineup.shown.map((s) => s.species.id), ...ids(school)]);
     expect(new Set([...ids(guide.onShow), ...ids(guide.waiting)])).toEqual(new Set([...ids(eligible), ...ids(school)]));
     expect(ids(guide.onReef)).toEqual(ids(reef));
-    expect(guide.here).toBe(eligible.length + school.length + reef.length);
-    // Every animal drawn at the island is in the guide, once (a species logged with nothing to draw it is in none of its rows).
+    expect(guide.here).toBe(eligible.length + school.length + reef.length + guide.illustrated.length);
+    // Every animal drawn at the island is in the guide, once (illustrated species have a separate row).
     const drawn = residents.filter((r) => marineModelFor(r.species) || swimsInSchool(r.species.id) || isMacroSpecies(r.species.id));
     expect(ids([...guide.onShow, ...guide.waiting, ...guide.onReef]).sort()).toEqual(ids(drawn).sort());
     // Still to find: of the species that live at the island (the areas islandOf brings to it: at Home's, the Coral Reef, the Open Ocean and
@@ -63,15 +63,15 @@ test('the guide’s counts are the lineup’s and the island’s: on show, waiti
   // Before the scene has said who is on: the cast a visit opens with.
   expect(guideFor('coral-reef', residents, undefined, found)).toEqual(guideFor('coral-reef', residents, startLineup(residents), found));
   // The chip's line, and with nothing left to find.
-  expect(guideLine({ here: 9, toFind: 4 })).toBe('9 here · 4 to find');
-  expect(guideLine({ here: 9, toFind: 0 })).toBe('9 here · all found');
+  expect(guideLine({ here: 9, toFind: 4 })).toBe('9 logged · 4 to find');
+  expect(guideLine({ here: 9, toFind: 0 })).toBe('9 logged · all found');
 });
 
 test('the guide is pictures and names, one button for every animal on the island: follow one on show, call one in, go to one on the reef, open an area’s set', async () => {
   const { residents, found } = demo(), guide = guideFor('coral-reef', residents, startLineup(residents), found);
-  const onFollow = jest.fn(), onCallIn = jest.fn(), onFind = jest.fn();
+  const onFollow = jest.fn(), onCallIn = jest.fn(), onFind = jest.fn(), onSpecies = jest.fn();
   let root;
-  await act(async () => { root = create(<IslandGuide data={guide} onFollow={onFollow} onCallIn={onCallIn} onFind={onFind} />); });
+  await act(async () => { root = create(<IslandGuide data={guide} onFollow={onFollow} onCallIn={onCallIn} onFind={onFind} onSpecies={onSpecies} />); });
   const buttons = root.root.findAll((node) => node.type === 'View' && (node.props.accessibilityRole === 'button' || node.props.accessibilityRole === 'link'));
   const labels = buttons.map((b) => b.props.accessibilityLabel);
   // A screen reader reaches every animal that lives here, once: the small creatures on the reef too.
@@ -85,6 +85,8 @@ test('the guide is pictures and names, one button for every animal on the island
   expect(onCallIn).toHaveBeenCalledWith(guide.waiting[0].species.id);
   await act(async () => press(`${guide.onReef[0].species.commonName}, on the reef. Zoom in on it`));
   expect(onFollow).toHaveBeenLastCalledWith(guide.onReef[0].species.id);
+  await act(async () => press(`${guide.illustrated[0].species.commonName}. Open species page`));
+  expect(onSpecies).toHaveBeenCalledWith(guide.illustrated[0].species.id);
   // Each area still to find opens its own set, whose “still to find” is the count it says.
   for (const area of guide.areas) {
     await act(async () => press(`${area.toFind} still to find in the ${area.name}. Open them in the field guide`));
@@ -92,13 +94,13 @@ test('the guide is pictures and names, one button for every animal on the island
   }
   // No sentences: short row labels, and each area's name and count, besides the animals' names.
   const words = root.root.findAll((node) => node.type === 'Text').map((node) => [node.props.children].flat().join(''));
-  const names = new Set([...guide.onShow, ...guide.waiting, ...guide.onReef].map((r) => r.species.commonName));
-  expect(words.filter((text) => !names.has(text))).toEqual(['Swimming now', 'Waiting their turn', 'On the reef', 'Still to find', ...guide.areas.flatMap((a) => [a.name, String(a.toFind)])]);
+  const names = new Set([...guide.onShow, ...guide.waiting, ...guide.onReef, ...guide.illustrated].map((r) => r.species.commonName));
+  expect(words.filter((text) => !names.has(text))).toEqual(['Swimming now', 'Waiting their turn', 'On the reef', 'In the field guide', 'Still to find', ...guide.areas.flatMap((a) => [a.name, String(a.toFind)])]);
   // The chip: one line, a button that says what it opens.
   const onPress = jest.fn();
   await act(async () => { root = create(<IslandGuideChip data={guide} open={false} onPress={onPress} />); });
   const chip = root.root.find((node) => node.props.accessibilityRole === 'button' && node.type === 'View');
-  expect(chip.props.accessibilityLabel).toBe(`${guide.here} animals here, ${guide.toFind} still to find. Island guide`);
+  expect(chip.props.accessibilityLabel).toBe(`${guide.here} animals logged, ${guide.toFind} still to find. Island guide`);
   expect(chip.props.accessibilityState).toEqual({ expanded: false });
   expect(root.root.findAll((node) => node.type === 'Text').map((node) => node.props.children)).toEqual([guideLine(guide)]);
 });
@@ -130,4 +132,13 @@ test('a species called in comes on at once and swims into view within one transi
       kept = { ...kept, leaving: kept.leaving.map((l) => ({ ...l, left: l.left - TURNS.leave })).filter((l) => l.left > 0) };
     }
   }
+});
+
+test('Home and Explorer count every discovery, including animals with only a field guide illustration', () => {
+  const { residents, found } = demo();
+  const guide = guideFor('coral-reef', residents, undefined, found);
+  expect(guide.here).toBe(residents.length);
+  expect(guide.illustrated.length).toBeGreaterThan(0);
+  expect([...guide.onShow, ...guide.waiting, ...guide.onReef, ...guide.illustrated].map(r => r.species.id).sort())
+    .toEqual(residents.map(r => r.species.id).sort());
 });

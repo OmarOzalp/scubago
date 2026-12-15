@@ -20,7 +20,7 @@ export type GuideArea = { id: AreaId; name: string; color: string; toFind: numbe
  * (`here`: every animal in the guide), and how many of the species that live at the island are still to find (`toFind`), area by area (`areas`,
  * those with any).
  */
-export type IslandGuideData = { island: IslandId; onShow: DexEntry[]; waiting: DexEntry[]; onReef: DexEntry[]; here: number; toFind: number; areas: GuideArea[] };
+export type IslandGuideData = { island: IslandId; onShow: DexEntry[]; waiting: DexEntry[]; onReef: DexEntry[]; illustrated: DexEntry[]; here: number; toFind: number; areas: GuideArea[] };
 
 /**
  * An island's guide (pure, for the explorer and its tests): of the diver's species that live at `island` (`residents`, its own:
@@ -29,7 +29,7 @@ export type IslandGuideData = { island: IslandId; onShow: DexEntry[]; waiting: D
  * (macro-life.ts: drawn at home on the reef in the explorer, up close); and, of the species that live at the island, those not in the
  * collection yet (`found`: every species logged, wherever), for each area whose species live there (as islandOf has it: the island's own area,
  * and at Home's island the areas without an island of their own, the Open Ocean and Black Sand Bay), the catalog's residentsOf. Both counts are
- * of the species that live at the island; a species logged that is drawn nowhere in the water (no model, nor small creature) is in neither row.
+ * of the species that live at the island; species with no model or reef perch open their illustrations instead.
  */
 export function guideFor(island: IslandId, residents: DexEntry[], lineup: Lineup | undefined, found: ReadonlySet<string>): IslandGuideData {
   const now = lineup ?? startLineup(residents), byId = new Map(residents.map((r) => [r.species.id, r]));
@@ -37,19 +37,21 @@ export function guideFor(island: IslandId, residents: DexEntry[], lineup: Lineup
   const onShow = [...now.shown.flatMap((s) => { const entry = byId.get(s.species.id); return entry ? [entry] : []; }), ...school];
   const waiting = waitingOf(now, eligibleSwimmers(residents));
   const onReef = residents.filter((r) => isMacroSpecies(r.species.id));
+  const inWater = new Set([...onShow, ...waiting, ...onReef].map((r) => r.species.id));
+  const illustrated = residents.filter((r) => !inWater.has(r.species.id));
   const areas = AREAS.filter((area) => (isIsland(area.id) ? area.id : HOME_ISLAND) === island)
     .map((area) => ({ id: area.id, name: area.name, color: area.color, toFind: residentsOf(area.id).filter((id) => CATALOG_BY_ID.has(id) && !found.has(id)).length }))
     .filter((area) => area.toFind > 0);
-  return { island, onShow, waiting, onReef, here: onShow.length + waiting.length + onReef.length, toFind: areas.reduce((sum, area) => sum + area.toFind, 0), areas };
+  return { island, onShow, waiting, onReef, illustrated, here: residents.length, toFind: areas.reduce((sum, area) => sum + area.toFind, 0), areas };
 }
 
-/** The chip's one line: "9 here · 4 to find" ("all found" once there are none). */
-export const guideLine = (data: Pick<IslandGuideData, 'here' | 'toFind'>) => `${data.here} here · ${data.toFind > 0 ? `${data.toFind} to find` : 'all found'}`;
+/** The chip's one line: "9 logged · 4 to find" ("all found" once there are none). */
+export const guideLine = (data: Pick<IslandGuideData, 'here' | 'toFind'>) => `${data.here} logged · ${data.toFind > 0 ? `${data.toFind} to find` : 'all found'}`;
 
 /** The one-line chip for the island in view, under its name: it opens the guide. */
 export function IslandGuideChip({ data, open, onPress, style }: { data: IslandGuideData; open: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={4}
-    accessibilityLabel={`${data.here} ${data.here === 1 ? 'animal' : 'animals'} here, ${data.toFind > 0 ? `${data.toFind} still to find` : 'every one found'}. Island guide`}
+    accessibilityLabel={`${data.here} ${data.here === 1 ? 'animal' : 'animals'} logged, ${data.toFind > 0 ? `${data.toFind} still to find` : 'every one found'}. Island guide`}
     onPress={onPress} style={({ pressed }) => [styles.chipHit, style, { opacity: pressed ? .7 : 1 }]}>
     <View style={styles.chip}>
       <Text numberOfLines={1} style={styles.chipText}>{guideLine(data)}</Text>
@@ -64,8 +66,8 @@ export function IslandGuideChip({ data, open, onPress, style }: { data: IslandGu
  * whose species live there with how many of each are still to find, each opening that area's set in the field guide (the same ones). A screen
  * reader reaches every animal on the island through it, one button each. `onFollow` meets an animal on show or on the reef.
  */
-export function IslandGuide({ data, onFollow, onCallIn, onFind, style }: {
-  data: IslandGuideData; onFollow: (speciesId: string) => void; onCallIn: (speciesId: string) => void; onFind: (area: AreaId) => void; style?: StyleProp<ViewStyle>;
+export function IslandGuide({ data, onFollow, onCallIn, onFind, onSpecies, style }: {
+  data: IslandGuideData; onFollow: (speciesId: string) => void; onCallIn: (speciesId: string) => void; onFind: (area: AreaId) => void; onSpecies: (id: string) => void; style?: StyleProp<ViewStyle>;
 }) {
   // (rows that scroll sideways, in a sheet that scrolls down when a short screen leaves it less room than it needs: `style`'s maxHeight)
   return <View style={[styles.sheet, style]} testID="island-guide"><ScrollView style={styles.scroll} contentContainerStyle={styles.sheetRows} showsVerticalScrollIndicator={false}>
@@ -77,6 +79,9 @@ export function IslandGuide({ data, onFollow, onCallIn, onFind, style }: {
     </Row>}
     {data.onReef.length > 0 && <Row title="On the reef">
       {data.onReef.map((entry) => <Animal key={entry.species.id} entry={entry} label={`${entry.species.commonName}, on the reef. Zoom in on it`} onPress={() => onFollow(entry.species.id)} />)}
+    </Row>}
+    {data.illustrated.length > 0 && <Row title="In the field guide">
+      {data.illustrated.map((entry) => <Animal key={entry.species.id} entry={entry} label={`${entry.species.commonName}. Open species page`} onPress={() => onSpecies(entry.species.id)} />)}
     </Row>}
     {data.areas.length > 0 && <Row title="Still to find">
       {data.areas.map((area) => <Pressable key={area.id} accessibilityRole="link" accessibilityLabel={`${area.toFind} still to find in the ${area.name}. Open them in the field guide`}

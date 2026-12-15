@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Material, Mesh, MeshLambertMaterial, TorusGeometry } from 'three';
+import { type BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, type Material, Mesh, MeshLambertMaterial, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, shoreDistance } from '@/lib/island-outline';
 import { OCEAN, seabedProfile, shelfStretch } from '@/lib/ocean';
@@ -25,16 +25,16 @@ import { holdStill } from './static-matrix';
  * her lie scattered on the bottom. What stands above the water is drawn with the island; what lies
  * under it, like the reef's rocks (drawn behind any animal over it, taking on the water above it).
  */
-const SAND = new Color('#F4EEDB'), SAND_WET = new Color('#D9CFB2'), DUNE = new Color('#EAE0C2'), WRACK = new Color('#A79A78');
-const GRASS = new Color('#B4B06A'), GRASS_DARK = new Color('#7F8A4E'), VINE = new Color('#5F8F45'), VINE_LIGHT = new Color('#86B25A'), SEAGRAPE = new Color('#4C7E3C'), SEAGRAPE_LIGHT = new Color('#7BAA55'), DRIFTWOOD = new Color('#B9AE9A'), DRIFTWOOD_DARK = new Color('#8C826F');
-const RUST = new Color('#8E4B2C'), RUST_LIGHT = new Color('#B4643A'), RUST_DARK = new Color('#5A3020'), STREAK = new Color('#C97E45');
-const GROWTH = new Color('#6B6A48'), GROWTH_LIGHT = new Color('#8C8A5A'), CORAL_PINK = new Color('#B9787A'), DECK = new Color('#5E4A3C'), HOLD = new Color('#2A211C');
-const FUNNEL_BAND = new Color('#2B2522'), WHITE = new Color('#F2F0EA'), RED = new Color('#B8433A'), GLASS = new Color('#F3E7A6'), ROOF = new Color('#A2483C'), WALL = new Color('#E8E0CF');
+const SAND = new Color('#FFFADE'), SAND_WET = new Color('#E2C697'), DUNE = new Color('#FFE6AA'), WRACK = new Color('#A79A78');
+const GRASS = new Color('#C3BA56'), GRASS_DARK = new Color('#689047'), VINE = new Color('#328844'), VINE_LIGHT = new Color('#99CB4A'), SEAGRAPE = new Color('#156E47'), SEAGRAPE_LIGHT = new Color('#5DAE45'), DRIFTWOOD = new Color('#B9AE9A'), DRIFTWOOD_DARK = new Color('#8C826F');
+const RUST = new Color('#AB4626'), RUST_LIGHT = new Color('#E77732'), RUST_DARK = new Color('#62271E'), STREAK = new Color('#F4A147');
+const GROWTH = new Color('#497157'), GROWTH_LIGHT = new Color('#A3A545'), CORAL_PINK = new Color('#FF6772'), DECK = new Color('#805033'), HOLD = new Color('#251E24');
+const FUNNEL_BAND = new Color('#2B2522'), WHITE = new Color('#F2F0EA'), RED = new Color('#F02C24'), GLASS = new Color('#FFD747'), ROOF = new Color('#CE332A'), WALL = new Color('#FFEFCA');
 const BEACH: RockColors = { wet: SAND_WET, rock: SAND, light: SAND };
 /** The beach's foot (under the water), the dunes' foot, and the water's calm surface (OCEAN.surfaceLevel). */
 const FOOT = -.3, TOP = -.09, WATER = -.18;
 /** The lighthouse on the crescent's northern point, and the keeper's hut beside it (island units). */
-const LIGHT = { x: -.55, z: -.27, height: .5 }, HUT = { x: -.18, z: -.23 };
+const LIGHT = { x: -.55, z: -.27, height: .68 }, HUT = { x: -.18, z: -.23 };
 /** The Shipwreck's own island: a crescent cay curving round the bight where the wreck lies (island-outline.ts). */
 const SHAPE = 'wreck';
 /**
@@ -104,28 +104,37 @@ function grass(x: number, z: number, seed: number) {
 /** The lighthouse: a tapering white tower banded in red, a gallery and its lantern under a red cap; the keeper's hut beside it. */
 function lighthouse() {
   const parts: BufferGeometry[] = [], base = groundAt(LIGHT.x, LIGHT.z) - .01, { height } = LIGHT, shade = new Color();
-  const tower = new CylinderGeometry(.045, .065, height, 8, 6);
+  const tower = new CylinderGeometry(.062, .091, height, 10, 4);
   tower.translate(LIGHT.x, base + height / 2, LIGHT.z);
-  parts.push(paintFaces(faces(tower), (_x, y) => (Math.floor((y - base) / height * 6) % 2 ? RED : WHITE).clone()));
-  const gallery = new CylinderGeometry(.068, .068, .012, 10);
+  parts.push(paintFaces(faces(tower), (_x, y) => (Math.floor((y - base) / height * 4) % 2 ? RED : WHITE).clone()));
+  const gallery = new CylinderGeometry(.097, .097, .014, 12);
   gallery.translate(LIGHT.x, base + height + .006, LIGHT.z);
   parts.push(paintFaces(faces(gallery), () => FUNNEL_BAND.clone()));
-  const lantern = new CylinderGeometry(.034, .034, .05, 8);
-  lantern.translate(LIGHT.x, base + height + .037, LIGHT.z);
+  const rail = new TorusGeometry(.089, .004, 3, 12);
+  rail.rotateX(Math.PI / 2);
+  rail.translate(LIGHT.x, base + height + .048, LIGHT.z);
+  parts.push(paintFaces(faces(rail), () => FUNNEL_BAND));
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3, post = new CylinderGeometry(.004, .004, .036, 3);
+    post.translate(LIGHT.x + .089 * Math.cos(a), base + height + .03, LIGHT.z + .089 * Math.sin(a));
+    parts.push(paintFaces(faces(post), () => FUNNEL_BAND));
+  }
+  const lantern = new CylinderGeometry(.052, .052, .078, 8);
+  lantern.translate(LIGHT.x, base + height + .052, LIGHT.z);
   parts.push(paintFaces(faces(lantern), () => GLASS.clone()));
-  const cap = new ConeGeometry(.045, .045, 8);
-  cap.translate(LIGHT.x, base + height + .084, LIGHT.z);
+  const cap = new ConeGeometry(.075, .064, 10);
+  cap.translate(LIGHT.x, base + height + .123, LIGHT.z);
   parts.push(paintFaces(faces(cap), () => RED.clone()));
   // The keeper's hut: whitewashed walls under a red pitched roof.
   const hutBase = groundAt(HUT.x, HUT.z) - .01, walls = new CylinderGeometry(.5, .5, 1, 4);
   walls.rotateY(Math.PI / 4);
-  walls.scale(.13, .06, .09);
-  walls.translate(HUT.x, hutBase + .03, HUT.z);
+  walls.scale(.22, .09, .16);
+  walls.translate(HUT.x, hutBase + .045, HUT.z);
   parts.push(paintFaces(faces(walls), () => WALL.clone()));
   const roof = new CylinderGeometry(0, .5, 1, 4, 1);
   roof.rotateY(Math.PI / 4);
-  roof.scale(.15, .05, .11);
-  roof.translate(HUT.x, hutBase + .085, HUT.z);
+  roof.scale(.27, .075, .2);
+  roof.translate(HUT.x, hutBase + .127, HUT.z);
   parts.push(paintFaces(faces(roof), (_x, _y, _z, f) => shade.copy(ROOF).lerp(RUST_DARK, hash(f, 2) * .25).clone()));
   return parts;
 }
@@ -199,6 +208,18 @@ function wreckGeometry() {
   const stern = ring(0);
   for (let k = 1; k < stern.length - 1; k++) hull.push(...stern[0], ...stern[k], ...stern[k + 1]);
   parts.push(paintFaces(triangles(hull), (_x, y, _z, f) => rustAt(y, f, 3)));
+  // Small colonies encrust the submerged gunwales. Follow the list and the break in the hull.
+  for (const [u, side] of [[.08, 1], [.16, -1], [.29, 1], [.46, 1], [.61, 1]]) {
+    for (let i = 0; i < 4; i++) {
+      const t = u + .016 * i, r = .023 + .022 * hash(u, i);
+      const [x, y, z] = at(t, top(t) - .01, width(t) * side);
+      if (y + r >= WATER) continue;
+      const polyp = new IcosahedronGeometry(1, 0);
+      polyp.scale(r, r * .77, r);
+      polyp.translate(x, y, z);
+      parts.push(paintFaces(polyp, (_x, fy) => CORAL_PINK.clone().lerp(STREAK, fy > y ? .22 : .75)));
+    }
+  }
   // Rotten planking, open holds where it has fallen through.
   parts.push(paintFaces(triangles(deck), (_x, _y, _z, f) => (hash(Math.floor(f / 2), 9) > .72 ? HOLD : DECK.clone().lerp(hash(f, 5) > .5 ? RUST : DRIFTWOOD_DARK, hash(f, 4) * .55)).clone()));
   // The deckhouse amidships, its plating rusted through in places.

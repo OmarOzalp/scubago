@@ -23,10 +23,9 @@ import { CanvasDprContext } from './scene-performance';
  * explorer-view.ts `follow`) draws at that same touch rate, the whole screen panning with it: every refresh while the
  * phone has the headroom, 30 a second once the quality governor's JS ladder has taken its "steady 30" rung. Following is
  * not a move, though: the explorer is not `busy` meanwhile, and the idle warm-up carries on. The view it follows is set on
- * whole pixels of the canvas (it is told the canvas's pixels per point here), so the coast pans without shimmering. Pulled back over several
- * islands, the sea is seen as from high above (`uOceanCalm`, between the zooms in `CALM`, relative to all the way out): the waves' glints
- * gather into drifting wind patches instead of repeating stripes, and whitecaps fleck the deep water;
- * closing in on an island brings the waves back as they are close up.
+ * whole pixels of the canvas (it is told the canvas's pixels per point here), so the coast pans without shimmering.
+ * Wind patches drift at every zoom. Pulling back over several islands raises `uOceanCalm` between
+ * the zooms in `CALM`, softening individual wave facets and bringing out deep-water whitecaps.
  */
 const CALM = { from: 1.05, to: 1.45 };
 const smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

@@ -64,7 +64,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'marine-iguana': [.03, .03, .02, .01, .06, .15, .57],
   'galapagos-shark': [.18, .25, .09, .23, .49, .55, 1.38],
   'silky-shark': [.18, .29, .09, .23, .46, .6, 1.39],
-  'thresher-shark': [.21, .24, .04, -.2, .52, .58, 1.74],
+  'thresher-shark': [.21, .25, .04, -.2, .52, .58, 1.74],
   'giant-trevally': [.2, .14, .13, .14, .28, .14, .57],
   'king-angelfish': [.16, .14, .06, .15, .19, .1, .3],
   'queen-angelfish': [.16, .14, .06, .15, .19, .1, .3],

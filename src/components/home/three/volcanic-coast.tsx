@@ -27,13 +27,14 @@ import { holdStill } from './static-matrix';
  * that steams; a causeway of basalt columns stepping down into the sea on its east point, and a lone
  * spire of rock (the pinnacle) standing off its west. Drawn in the island group's coordinates.
  */
-const LAVA = new Color('#211F1D'), BASALT = new Color('#393530'), BASALT_LIGHT = new Color('#4D4842'), ASH = new Color('#5E5750');
-const CINDER = new Color('#7A402C'), CINDER_LIGHT = new Color('#9A5B3B'), SULFUR = new Color('#A99550'), TOPS = new Color('#7E776D');
-const SAND = new Color('#67635D'), SAND_WET = new Color('#4B4844');
-const SCRUB = new Color('#56633F'), SCRUB_LIGHT = new Color('#6C7A4C');
-const PAD = new Color('#5F8048'), PAD_LIGHT = new Color('#77985A'), BARK = new Color('#7C6B52');
-const PALO = new Color('#958F86'), PALO_LIGHT = new Color('#B3ADA3');
-const ROCKS = { wet: new Color('#1C1B1A'), rock: BASALT, light: BASALT_LIGHT };
+const LAVA = new Color('#201C2A'), BASALT = new Color('#353044'), BASALT_LIGHT = new Color('#64596A'), ASH = new Color('#967769');
+const CINDER = new Color('#A63C27'), CINDER_LIGHT = new Color('#E47439'), SULFUR = new Color('#F7B742'), TOPS = new Color('#958997');
+const SAND = new Color('#696278'), SAND_WET = new Color('#3F3849');
+const SCRUB = new Color('#406338'), SCRUB_LIGHT = new Color('#889739');
+const PAD = new Color('#387F48'), PAD_LIGHT = new Color('#9FBD4C'), BARK = new Color('#7C6B52');
+const PALO = new Color('#B4A596'), PALO_LIGHT = new Color('#F2DAB4');
+const ROCKS = { wet: new Color('#19192A'), rock: BASALT, light: BASALT_LIGHT };
+const EMBER = new Color('#FF5318');
 /** The Volcanic Pinnacle's own island: small and nearly round (island-outline.ts). */
 const SHAPE = 'volcanic';
 /** The shore's foot (below the water surface, so the waves wash it) and top, and the sand at the water's edge in the coves. */
@@ -122,14 +123,15 @@ function slopes(seed: number) {
     color.lerp(CINDER.clone().lerp(CINDER_LIGHT, hash(f, 1.7) * .7), cinder * .85);
     color.lerp(ASH, smoothstep(.6, .85, noise(x * 4.3 - 3, z * 4.3 + 1)) * .5 * (1 - cinder * .5));
     // A pale band of ash about the rim.
-    color.lerp(ASH.clone().lerp(BASALT_LIGHT, n * .4), smoothstep(CONE.rim * 1.9, CONE.rim * 1.1, r) * .7);
-    // Inside the crater: ash, sulphur-stained, darker toward the vent.
-    if (r < CONE.rim * .95) color.copy(ASH).lerp(SULFUR, smoothstep(.55, .8, noise(a * 1.6 + 4, r * 9)) * .45).lerp(LAVA, smoothstep(CONE.rim * .6, 0, r) * .6);
-    // Fresh lava flows, glossy black, running down from the rim.
-    color.lerp(LAVA, flow(a, r) * .9);
+    color.lerp(ASH.clone().lerp(BASALT_LIGHT, n * .4), smoothstep(CONE.rim * 1.65, CONE.rim * 1.05, r) * .7);
+    // Sulphur on the crater wall catches the vent's light.
+    if (r < CONE.rim) color.copy(CINDER).lerp(SULFUR, noise(a * 1.6 + 4, r * 9) * .65).lerp(EMBER, smoothstep(CONE.rim, CONE.rim * .45, r));
+    // A hot seam near the summit cools to black basalt on the lower slopes.
+    const lava = flow(a, r);
+    color.lerp(LAVA, lava * .94).lerp(EMBER, smoothstep(.68, 1, lava) * smoothstep(.86, .32, r) * (.55 + .45 * n));
     // Green scrub low on the sunny (south, +z) side, in patches; black sand in the coves.
     const scrub = smoothstep(.5, .68, noise(x * 2.6 + seed, z * 2.6) * .7 + noise(x * 6, z * 6) * .3) * smoothstep(.32, .05, up) * (.55 + .45 * smoothstep(-.4, .5, dz)) * smoothstep(.06, .2, inside);
-    color.lerp(SCRUB.clone().lerp(SCRUB_LIGHT, hash(f, 5.1) * .6), scrub * .9 * (1 - flow(a, r)));
+    color.lerp(SCRUB.clone().lerp(SCRUB_LIGHT, hash(f, 5.1) * .6), scrub * .9 * (1 - lava));
     color.lerp(SAND.clone().lerp(SAND_WET, smoothstep(.09, -.02, inside)), cove(a) * smoothstep(.55, .3, inside));
     return color.clone();
   });
@@ -143,7 +145,7 @@ function cactus(x: number, z: number, size: number, seed: number) {
   parts.push(paintFaces(faces(trunk), () => BARK));
   for (let k = 0; k < 7; k++) {
     const pad = new IcosahedronGeometry(1, 0), a = k * 2.4 + seed, tier = k < 4 ? 0 : 1;
-    pad.scale(.032 * size, .04 * size, .01 * size);
+    pad.scale(.04 * size, .05 * size, .016 * size);
     pad.rotateZ((hash(seed, k) - .5) * .8);
     pad.rotateY(a);
     pad.translate(x + Math.cos(a) * .03 * size * (1 - tier * .4), ground + (.15 + .06 * tier) * size, z + Math.sin(a) * .03 * size * (1 - tier * .4));
@@ -294,13 +296,13 @@ export function VolcanicCoast({ level }: { level: number }) {
   </Arriving>;
 }
 
-/** The vent in the crater floor: a dull glow of hot rock (unlit, so it shows), and the steam rising from it. */
+/** The vent in the crater floor: a golden glow of hot rock (unlit, so it shows), and the steam rising from it. */
 function Vent() {
   const glow = useMemo(() => {
     const geometry = new IcosahedronGeometry(1, 1);
-    geometry.scale(CONE.rim * .42, .02, CONE.rim * .42);
-    geometry.translate(CONE.x, TOP + .03 + CONE.height - CONE.crater - .008, CONE.z);
-    const mesh = new Mesh(paintFaces(faces(geometry), (x, _y, z, f) => new Color('#E0642C').lerp(new Color('#7A2A1B'), Math.min(1, Math.hypot(x - CONE.x, z - CONE.z) / (CONE.rim * .42) * .9 + hash(f, 2) * .25))), new MeshBasicMaterial({ vertexColors: true }));
+    geometry.scale(CONE.rim * .57, .02, CONE.rim * .57);
+    geometry.translate(CONE.x, TOP + .03 + CONE.height - CONE.crater + .016, CONE.z);
+    const mesh = new Mesh(paintFaces(faces(geometry), (x, _y, z, f) => new Color('#FFDA56').lerp(new Color('#FA491B'), Math.min(1, Math.hypot(x - CONE.x, z - CONE.z) / (CONE.rim * .57) * .9 + hash(f, 2) * .25))), new MeshBasicMaterial({ vertexColors: true }));
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
@@ -373,7 +375,7 @@ function Steam() {
  * dashes of foam drifting downstream on the island's water clock and riding the waves. `offsets`
  * are the lines' distances from the island's middle across the flow.
  */
-export const CURRENT = { angle: 2.75, speed: .1, radius: 1.85, offsets: [-3, -2.05, -1.25, 1.2, 2, 2.95], reach: 7, width: .055, strength: .24 };
+export const CURRENT = { angle: 2.75, speed: .1, radius: 1.85, offsets: [-3, -2.05, -1.25, 1.2, 2, 2.95], reach: 7, width: .061, strength: .3 };
 
 /** Points along one streamline, `offset` across the flow, in the island's frame (x, z), and how far along it each is. */
 function streamline(offset: number, samples = 48) {

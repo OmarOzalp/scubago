@@ -3,6 +3,8 @@ import React, { act } from 'react';
 import { create } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import { createAudioPlayer } from 'expo-audio';
+import { formatDate } from '@/components/sighting-row';
 import ExploreScreen from '@/app/(tabs)/explore';
 import { forgetKeeping, relieveMemory } from '../explorer-keep';
 import { cardEntryView, EXPLORER, islandView, zoomRange } from '@/lib/explorer-view';
@@ -22,7 +24,13 @@ jest.mock('react-native-gesture-handler', () => {
 const tapScaleAt = (zoom) => 14 / (.42 * zoom);
 jest.mock('../three/tap-target', () => ({ tapScaleAt: (zoom) => 14 / (.42 * zoom) }));
 jest.mock('@/global.css', () => ({}));
-jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => false }));
+jest.mock('expo-audio', () => ({
+  createAudioPlayer: jest.fn(() => ({ play: jest.fn(), remove: jest.fn() })),
+}));
+let mockForeground = true;
+jest.mock('@/hooks/use-scene-active', () => ({ useSceneVisible: () => mockForeground && mockFocused }));
+let mockReduced = false;
+jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => mockReduced }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 20, bottom: 30, left: 0, right: 0 }) }));
 // The screen is a tab: focused (on show) or not (closed, still mounted). A test turns focus on and off, then draws the screen again.
 let mockFocused = true, mockParams = {};
@@ -44,13 +52,14 @@ jest.mock('@/hooks/use-home-preferences', () => ({ useHomePreferences: () => ({ 
 let mockSightings = [];
 jest.mock('@/lib/store', () => ({
   useAppStore: (select) => select({ ready: true }),
+  useSiteById: () => (id) => id === 'blue-corner' ? { name: 'Blue Corner' } : undefined,
   useMySightings: () => mockSightings,
   useMyUserId: () => 'me',
 }));
 
 let root;
 beforeEach(async () => { global.IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); mockSightings = []; mockFocused = true; mockParams = {}; forgetKeeping(); delete process.env.EXPO_PUBLIC_EXPLORER_KEEP; await AsyncStorage.clear(); });
-afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; jest.useRealTimers(); });
+afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; mockReduced = false; jest.useRealTimers(); });
 
 test('the explorer draws the island full screen with its own camera, and its buttons zoom, show the whole ocean and close it', async () => {
   await act(async () => { root = create(<ExploreScreen />); });
@@ -212,12 +221,12 @@ test('with several islands, one compact switcher replaces the island buttons; it
   // The row names the island as the pill does (the diver's own name for Home's, with its habitat as a quiet second line), and the current one is marked selected with a check.
   expect(rows[0].props.accessibilityState).toEqual({ selected: true });
   expect(rows[1].props.accessibilityState).toEqual({ selected: false });
-  const shown = rows.map((row) => row.findAll((n) => n.type === 'Text').map((n) => n.props.children));
-  expect(shown).toEqual([['Home', 'Coral Reef'], ['Kelp Forest']]);
+  const shown = rows.map((row) => row.findAll((n) => n.type === 'Text').map((n) => [n.props.children].flat().join('')));
+  expect(shown).toEqual([['Home', 'Coral Reef', '1 / 87'], ['Kelp Forest', '1 / 15']]);
   expect(rows[0].findAll((n) => n.props.name === 'check' || n.type === 'svg').length + rows[0].findAll((n) => n.props.weight === 'bold').length).toBeGreaterThan(0);
   expect(rows[1].findAll((n) => n.props.weight === 'bold')).toHaveLength(0);
-  const hint = root.root.findAll((node) => typeof node.props.children === 'string' && node.props.children.startsWith('Tap an animal to meet it'));
-  expect(hint[0].props.children).toBe('Tap an animal to meet it.\nPinch to zoom, drag to look around.');
+  expect(texts()).toContain('View all islands');
+  expect(texts().some((text) => text.startsWith('Tap an animal to meet it'))).toBe(false);
 });
 
 test('choosing an island in the switcher sails there and closes the list; the explorer keeps its X, zoom and locate buttons', async () => {
@@ -269,15 +278,15 @@ test('copy budget: the hint reads in at most 13 words; besides the island’s na
   // The demo diver's islands: the guide's one line under the name.
   demoSightings();
   await open();
-  const shown = texts(), line = shown.find((text) => / here · /.test(text));
+  const shown = texts(), line = shown.find((text) => / logged · /.test(text));
   expect(shown).toEqual(['Home', line, expect.stringMatching(/^Tap an animal to meet it/)]);
   expect(words(line)).toBeLessThanOrEqual(5);
   // A meet card: a name, two small chips and two buttons (and the guide's line, the name and nothing else; the hint steps aside).
   await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
   const card = root.root.findByProps({ testID: 'meet-card' });
   const said = card.findAll((node) => node.type === 'Text').map((node) => [node.props.children].flat().join(''));
-  expect(said).toEqual(['Reef Manta Ray', 'Uncommon', expect.stringMatching(/^Logged /), 'Species page', 'See in 3D']);
-  expect(said.reduce((sum, text) => sum + words(text), 0)).toBeLessThanOrEqual(12);
+  expect(said).toEqual(['Reef Manta Ray', 'Uncommon', expect.stringMatching(/^Logged /), expect.stringMatching(/^First seen/), 'Species page', 'See in 3D']);
+  expect(said.filter((text) => !text.startsWith('First seen')).reduce((sum, text) => sum + words(text), 0)).toBeLessThanOrEqual(12);
   expect(texts().filter((text) => !said.includes(text))).toEqual(['Home', line]);
 });
 
@@ -309,6 +318,7 @@ test('a tap on an animal meets it: the camera follows it (never busy), and its c
   expect(explorer.following).toBe(true);
   expect(scene().explorer.busy()).toBe(false);
   expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
+  expect(texts()).toContain(`First seen at Blue Corner · ${formatDate('2026-01-01')}`);
   expect(announce).toHaveBeenLastCalledWith('Reef Manta Ray. Uncommon, logged 2 times.');
   const card = root.root.findByProps({ testID: 'meet-card' });
   for (const target of card.findAll((node) => node.type === 'View' && node.props.accessibilityRole === 'button')) {
@@ -329,6 +339,83 @@ test('a tap on an animal meets it: the camera follows it (never busy), and its c
   announce.mockRestore();
 });
 
+test('a tap follows the swimmer and names its response briefly before restoring the dive memory', async () => {
+  demoSightings();
+  await open();
+  answerFor();
+  const respond = jest.fn().mockReturnValueOnce('somersault').mockReturnValue(null);
+  const leave = scene().poses.onEncounter(respond);
+  const tap = () => act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  await tap();
+  expect(respond).toHaveBeenCalledWith('reef-manta', expect.any(Function));
+  expect(scene().explorer.camera.props.explorer.following).toBe(true);
+  expect(texts()).toContain('Feeding loop');
+  await tap();
+  expect(texts()).toContain('Feeding loop');
+  await act(async () => jest.advanceTimersByTime(3700));
+  expect(texts()).not.toContain('Feeding loop');
+  expect(texts().some((t) => t.startsWith('First seen'))).toBe(true);
+  leave();
+  await tap();
+  expect(respond).toHaveBeenCalledTimes(2);
+});
+
+test('preparing a move keeps the memory visible and taking the camera back cancels outstanding labels', async () => {
+  demoSightings();
+  await open();
+  answerFor();
+  const cancel = jest.fn();
+  let notice;
+  scene().poses.onEncounter((id, notify) => { notice = notify; return null; }, cancel);
+  await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  expect(texts().some(t => t.startsWith('First seen'))).toBe(true);
+  await act(async () => notice('somersault'));
+  expect(texts()).toContain('Feeding loop');
+  cancel.mockClear();
+  await act(async () => scene().explorer.camera.props.explorer.zoomBy(2));
+  expect(cancel).toHaveBeenCalled();
+  await act(async () => notice('manta-leap'));
+  expect(texts()).not.toContain('Leaping clear');
+});
+
+test('another tap on the same preparing animal preserves the original notification', async () => {
+  demoSightings();
+  await open();
+  scene().poses.join({ pose: (_, out) => { out.seen = true; out.wide = true; return true; }, species: () => [] });
+  const respond = jest.fn(() => null);
+  scene().poses.onEncounter(respond);
+  await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  expect(respond).toHaveBeenCalledTimes(1);
+  await act(async () => respond.mock.calls[0][1]('somersault'));
+  expect(texts()).toContain('Feeding loop');
+});
+
+test('landscape keeps the close, inspection and species actions on a short card', async () => {
+  demoSightings();
+  await open();
+  answerFor();
+  const surface = root.root.findAll(n => n.props.collapsable === false && n.props.onLayout)[0];
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 844, height: 390 } } }));
+  await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  expect(root.root.findAllByProps({ testID: 'meet-card' })[0].props.style).toBeDefined();
+  expect(texts()).not.toContain('Uncommon');
+  expect(texts()).toEqual(expect.arrayContaining(['See in 3D', 'Species page']));
+  await pressLabel('Close');
+});
+
+test('Reduce Motion opens the card without asking the animal to move', async () => {
+  mockReduced = true;
+  demoSightings();
+  await open();
+  answerFor();
+  const respond = jest.fn(() => 'somersault');
+  scene().poses.onEncounter(respond);
+  await act(async () => scene().onMeet('reef-manta', 'coral-reef'));
+  expect(respond).not.toHaveBeenCalled();
+  expect(texts()).toContain('Reef Manta Ray');
+});
+
 test('the island guide: one line for the island in view; opened, follow one on show, call one in (it is kept on show at its island, and followed as it comes), or open the area’s set still to find', async () => {
   demoSightings();
   await open();
@@ -341,7 +428,7 @@ test('the island guide: one line for the island in view; opened, follow one on s
   await act(async () => scene().onLineups(new Map([['coral-reef', lineup]])));
   const found = new Set(scene().residents.map((r) => r.species.id)), guide = guideFor('coral-reef', home.residents, lineup, found);
   const chip = once(buttonsLabelled((l) => l.endsWith('Island guide')))[0];
-  expect(chip.props.accessibilityLabel).toBe(`${guide.here} animals here, ${guide.toFind} still to find. Island guide`);
+  expect(chip.props.accessibilityLabel).toBe(`${guide.here} animals logged, ${guide.toFind} still to find. Island guide`);
   await act(async () => chip.props.onPress());
   // Follow one on show.
   const anyone = answerFor();
@@ -447,4 +534,79 @@ test('?follow= is taken once, by the open it came with: back from a page opened 
   await refocus();
   expect(scene().featured).toEqual({ 'coral-reef': ['reef-manta'] });
   expect(explorer.awaiting).toBe(true);
+});
+
+test.each([[1512, 774], [390, 844], [320, 568], [844, 390], [712, 320]])('the ocean overview at %i × %i labels each destination and restores its guide', async (width, height) => {
+  demoSightings();
+  await open();
+  const surface = root.root.find((n) => n.type === 'View' && n.props.collapsable === false && !!n.props.onLayout);
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width, height } } }));
+  const explorer = scene().explorer.camera.props.explorer;
+  await act(async () => { explorer.holdStill(true); });
+  await pressLabel('Show the whole ocean');
+  const tags = () => once(buttonsLabelled((l) => l.startsWith('Visit ')));
+  expect(tags()).toHaveLength(5);
+  const markers = root.root.findAll((n) => n.type === 'View' && n.props.accessibilityLabel?.startsWith('Visit ')).map(styleOf);
+  expect(markers).toHaveLength(5);
+  for (const style of markers) {
+    expect(style.left).toBeGreaterThanOrEqual(0);
+    expect(style.left + style.width).toBeLessThanOrEqual(width);
+    expect(style.top).toBeGreaterThanOrEqual(20);
+    expect(style.top + 58).toBeLessThanOrEqual(height - 30);
+    if (style.top < 20 + 60) expect(style.left + style.width).toBeLessThanOrEqual(width - 170);
+    if (style.top + 58 > height - 30 - 176) expect(style.left + style.width).toBeLessThanOrEqual(width - 60);
+    for (const other of markers) {
+      if (other === style || Math.abs(other.top - style.top) >= 62) continue;
+      expect(style.left + style.width + 4 <= other.left || other.left + other.width + 4 <= style.left).toBe(true);
+    }
+  }
+  expect(buttonsLabelled((l) => l.endsWith('Island guide'))).toHaveLength(0);
+  await act(async () => tags().find(n => n.props.accessibilityLabel.startsWith('Visit Kelp Forest')).props.onPress());
+  expect(tags()).toHaveLength(0);
+  expect(explorer.island).toBe(scene().islands.findIndex((i) => i.key === 'kelp-forest'));
+  expect(once(buttonsLabelled((l) => l.endsWith('Island guide')))).toHaveLength(1);
+});
+
+test('lighting changes keep the same explorer camera and sound requires an explicit tap', async () => {
+  demoSightings();
+  await open();
+  const camera = scene().explorer.camera.props.explorer;
+  expect(scene().explorer.light).toBe('day');
+  await pressLabel('Ocean settings');
+  expect(once(buttonsLabelled((l) => l === 'Ocean sounds'))[0].props.accessibilityState.checked).toBe(false);
+  await pressLabel('Sunset');
+  expect(scene().explorer.light).toBe('sunset');
+  await pressLabel('Night');
+  expect(scene().explorer.light).toBe('night');
+  await pressLabel('Day');
+  expect(scene().explorer.camera.props.explorer).toBe(camera);
+  await pressLabel('Close ocean settings');
+  expect(buttonsLabelled((l) => l === 'Night')).toHaveLength(0);
+});
+
+test('sound stops on backgrounding, leaving Explorer and switching it off from the overview', async () => {
+  demoSightings();
+  await open();
+  expect(createAudioPlayer).not.toHaveBeenCalled();
+  await pressLabel('Ocean settings');
+  await pressLabel('Ocean sounds');
+  await pressLabel('Close ocean settings');
+  const player = () => createAudioPlayer.mock.results.at(-1).value;
+  expect(player().play).toHaveBeenCalledTimes(1);
+  mockForeground = false; await act(async () => root.update(<ExploreScreen />));
+  expect(player().remove).toHaveBeenCalledTimes(1);
+  mockForeground = true; await act(async () => root.update(<ExploreScreen />));
+  expect(createAudioPlayer).toHaveBeenCalledTimes(2);
+  mockFocused = false; await act(async () => root.update(<ExploreScreen />));
+  expect(player().remove).toHaveBeenCalledTimes(1);
+  mockFocused = true; await act(async () => root.update(<ExploreScreen />));
+  const surface = root.root.find((n) => n.type === 'View' && n.props.collapsable === false && !!n.props.onLayout);
+  await act(async () => surface.props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } }));
+  await act(async () => { scene().explorer.camera.props.explorer.holdStill(true); });
+  await pressLabel('Show the whole ocean');
+  await pressLabel('5 islands. Choose an island');
+  await pressLabel('Ocean settings');
+  expect(player().remove).not.toHaveBeenCalled();
+  await pressLabel('Ocean sounds');
+  expect(player().remove).toHaveBeenCalledTimes(1);
 });

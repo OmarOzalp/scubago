@@ -9,7 +9,7 @@ import { blob, fan, hash, lathe, mix, place, Sculpt, tube, v3, type Paint } from
  * the explorer it is a fingertip across. `home` always shows in the explorer; `body` fades in as it
  * zooms in close; `animate` moves them for time t (seconds), cheaply (moving parts, a few vertices).
  */
-export type MacroModel = { home: Group; body: Group; animate: (t: number) => void };
+export type MacroModel = { home: Group; body: Group; animate: (t: number, response?: number) => void };
 
 const color = (hex: string) => new Color(hex);
 /** Every part is drawn from this: MacroLife gives each creature its own underwater copy (prepareUnderwater). */
@@ -97,10 +97,10 @@ function chromodoris(lite: boolean): MacroModel {
   gill.position.set(0, .016, -.05);
   return {
     home, body,
-    animate(t) {
+    animate(t, response = 0) {
       crawl(crawler, t, .03, .022, 70);
-      gill.rotation.z = .12 * Math.sin(t * 1.7);
-      gill.scale.setScalar(1 + .06 * Math.sin(t * 2.3));
+      gill.rotation.z = .12 * Math.sin(t * 1.7) + .7 * response;
+      gill.scale.setScalar(1 + .06 * Math.sin(t * 2.3) - .54 * response);
     },
   };
 }
@@ -132,7 +132,14 @@ function pikachu(lite: boolean): MacroModel {
   for (const side of [-1, 1]) horn(sculpt, v3(side * .014, .012, -.03), .019, .0042, yellow, deep, .6, .35, 5);
   gills(sculpt, 5, .006, .014, color('#E9D25A'));
   mesh(sculpt, crawler);
-  return { home, body, animate(t) { crawl(crawler, t, .022, .018, 80, -1); crawler.rotation.z = .04 * Math.sin(t * 1.3); } };
+  return {
+    home, body,
+    animate(t, response = 0) {
+      crawl(crawler, t, .022, .018, 80, -1);
+      crawler.rotation.z = .04 * Math.sin(t * 1.3);
+      crawler.rotation.x = -.16 * response;
+    },
+  };
 }
 
 /**
@@ -168,7 +175,7 @@ function dancer(lite: boolean): MacroModel {
   const reach = Float32Array.from({ length: positions.count }, (_, i) => Math.hypot(rest[i * 3] / a, rest[i * 3 + 2] / b));
   return {
     home, body,
-    animate(t) {
+    animate(t, response = 0) {
       crawl(crawler, t, .045, .03, 90);
       // The prepared copy of the mantle (MacroLife replaces each mesh's geometry with its own) is the one to move.
       const live = sheet.geometry.attributes.position;
@@ -176,7 +183,7 @@ function dancer(lite: boolean): MacroModel {
         const f = reach[i];
         if (f < .7) continue;
         const th = Math.atan2(rest[i * 3 + 2] / b, rest[i * 3] / a);
-        live.setY(i, rest[i * 3 + 1] + .009 * (f - .7) / .3 * Math.sin(th * 3 - t * 2.2));
+        live.setY(i, rest[i * 3 + 1] + (.009 + response * .013) * (f - .7) / .3 * Math.sin(th * 3 - t * 2.2));
       }
       live.needsUpdate = true;
     },
@@ -230,10 +237,10 @@ function seahorse(lite: boolean): MacroModel {
   pony.position.set(-.07, .19, .01);
   return {
     home, body,
-    animate(t) {
+    animate(t, response = 0) {
       const x = .045 * Math.sin(t * .9) + .015 * Math.sin(t * 2.1), z = .025 * Math.sin(t * .7 + 1);
       sway.rotation.set(x, 0, z); bodySway.rotation.set(x, 0, z);
-      pony.rotation.z = .06 * Math.sin(t * 1.3);
+      pony.rotation.z = .06 * Math.sin(t * 1.3) + .27 * response;
     },
   };
 }
@@ -280,8 +287,8 @@ function pipefish(lite: boolean): MacroModel {
   mesh(sculpt, hover);
   return {
     home, body,
-    animate(t) {
-      hover.position.y = .13 + .008 * Math.sin(t * 1.4);
+    animate(t, response = 0) {
+      hover.position.y = .13 + .008 * Math.sin(t * 1.4) + .046 * response;
       hover.position.x = .13 + .01 * Math.sin(t * .37);
       hover.rotation.y = .5 + .25 * Math.sin(t * .6);
       arms.rotation.y = .05 * Math.sin(t * .5);
@@ -336,8 +343,8 @@ function harlequin(lite: boolean): MacroModel {
   });
   return {
     home, body,
-    animate(t) {
-      claws.forEach((claw, i) => { claw.rotation.x = -.2 + .22 * Math.sin(t * 1.9 + i * 1.3); });
+    animate(t, response = 0) {
+      claws.forEach((claw, i) => { claw.rotation.x = -.2 - .64 * response + .22 * Math.sin(t * 1.9 + i * 1.3); });
       shrimp.position.y = .024 + .003 * Math.sin(t * 2.4);
     },
   };
@@ -381,15 +388,15 @@ function mantis(lite: boolean): MacroModel {
   mesh(sculpt, crawler);
   return {
     home, body,
-    animate(t) {
+    animate(t, response = 0) {
       // Starting partway through a look out, so that it is out when the reef holds still (time 0, with reduced motion).
       const { inside, out, move } = MANTIS_CYCLE, period = inside + out + 2 * move, s = (t + inside + move + 1) % period;
       // How far out (0 in the burrow, 1 all the way out), easing in and out.
       const raw = s < inside ? 0 : s < inside + move ? (s - inside) / move : s < inside + move + out ? 1 : 1 - (s - inside - move - out) / move;
-      const e = raw * raw * (3 - 2 * raw);
+      const e = Math.max(response, raw * raw * (3 - 2 * raw));
       crawler.position.set(0, -.07 * (1 - e) ** .8, -.13 + .23 * e);
       crawler.rotation.x = -.55 * (1 - e);
-      crawler.rotation.y = e > .99 ? .12 * Math.sin(t * .8) : 0;
+      crawler.rotation.y = (e > .99 ? .12 * Math.sin(t * .8) : 0) + .28 * response;
     },
   };
 }
@@ -434,9 +441,9 @@ function lobster(lite: boolean): MacroModel {
   });
   return {
     home, body,
-    animate(t) {
-      feelers[0].rotation.y = .22 * Math.sin(t * .8);
-      feelers[1].rotation.y = .22 * Math.sin(t * .8 + 1.7);
+    animate(t, response = 0) {
+      feelers[0].rotation.y = .22 * Math.sin(t * .8) + .58 * response;
+      feelers[1].rotation.y = .22 * Math.sin(t * .8 + 1.7) - .58 * response;
       feelers.forEach((f, i) => { f.rotation.x = -.06 + .05 * Math.sin(t * 1.1 + i); });
       crawler.position.z = .05 + .01 * Math.sin(t * .23);
     },
@@ -484,7 +491,7 @@ function treeWorms(lite: boolean): MacroModel {
   });
   return {
     home, body,
-    animate(t) {
+    animate(t, response = 0) {
       for (const [i, w] of worms.entries()) {
         const cycle = Math.floor((t + w.phase) / w.period), s = (t + w.phase) % w.period;
         // About half its cycles, a worm ducks into its tube for a moment.
@@ -493,7 +500,7 @@ function treeWorms(lite: boolean): MacroModel {
           const { snap, hidden, unfurl } = WORM_HIDE, r = s - w.from;
           out = r < snap ? 1 - r / snap : r < snap + hidden ? 0 : r < snap + hidden + unfurl ? (r - snap - hidden) / unfurl : 1;
         }
-        const e = out * out * (3 - 2 * out);
+        const e = (1 - response) * out * out * (3 - 2 * out);
         w.worm.scale.set(.35 + .65 * e, .06 + .94 * e, .35 + .65 * e);
         // Turning slowly about its own tube.
         w.worm.quaternion.copy(w.lean).multiply(spin.setFromAxisAngle(UP, t * .25 + i));
@@ -552,9 +559,9 @@ function clam(lite: boolean): MacroModel {
   const flesh = mesh(mantle, seat);
   return {
     home, body,
-    animate(t) {
+    animate(t, response = 0) {
       // A half-close every 30 s or so, held a moment.
-      const s = t % 29, close = s < 1.2 ? s / 1.2 : s < 3.2 ? 1 : s < 5.5 ? 1 - (s - 3.2) / 2.3 : 0, e = close * close * (3 - 2 * close);
+      const s = t % 29, close = s < 1.2 ? s / 1.2 : s < 3.2 ? 1 : s < 5.5 ? 1 - (s - 3.2) / 2.3 : 0, e = Math.max(response, close * close * (3 - 2 * close));
       valves[0].rotation.z = -.16 * e; valves[1].rotation.z = .16 * e;
       flesh.scale.set(1 - .45 * e, (1 + .03 * Math.sin(t * .9)) * (1 - .15 * e), 1);
     },

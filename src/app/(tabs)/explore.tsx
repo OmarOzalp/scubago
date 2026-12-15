@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
+import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,13 @@ import { useDemoBannerHeight } from '@/components/demo/demo-banner';
 import { closeExplorer, rememberOrigin, takeCardEntry } from '@/components/home/explorer-origin';
 import { useMayKeep } from '@/components/home/explorer-keep';
 import { guideFor, IslandGuide, IslandGuideChip } from '@/components/home/island-guide';
+import { IslandArt } from '@/components/home/island-art';
+import { OceanOverview, useOceanOverview } from '@/components/home/ocean-overview';
+import { OceanSettings, useOceanLight } from '@/components/home/ocean-settings';
+import OceanSound from '@/components/home/ocean-sound';
+import { useSceneVisible } from '@/hooks/use-scene-active';
+import type { LightChoice } from '@/lib/ocean-light';
+import { formatDate } from '@/components/sighting-row';
 import { MeetCard } from '@/components/home/meet-card';
 import { SanctuaryScene, type ExplorerScene } from '@/components/home/sanctuary-scene';
 import { ExplorerCamera } from '@/components/home/three/explorer-camera';
@@ -15,15 +22,16 @@ import { WATER } from '@/components/home/three/sanctuary-environment';
 import { tapScaleAt } from '@/components/home/three/tap-target';
 import { useTip } from '@/components/home/use-tip';
 import { Icon, type IconName } from '@/components/icon';
-import { Elevation, OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
+import { Colors, Elevation, OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useHomePreferences } from '@/hooks/use-home-preferences';
 import { CATALOG_BY_ID } from '@/lib/catalog';
+import { ENCOUNTER_LABELS, type Encounter } from '@/lib/encounters';
 import { blankPose, createExplorer, createPoseBoard, EXPLORER, explorerViewKey, islandsByView, seenAt, shownWater, waterReach, type FollowTarget, type PoseBoard } from '@/lib/explorer-view';
 import { AREAS, foundIslands, HOME_ISLAND, ISLAND_PLACES, ISLANDS, isIsland, islandOf, islandResidents } from '@/lib/archipelago';
 import { deriveHome } from '@/lib/home';
 import { perfReport } from '@/lib/perf-report';
 import { macroResidents } from '@/lib/macro-life';
-import { useAppStore, useMySightings, useMyUserId } from '@/lib/store';
+import { useAppStore, useMySightings, useMyUserId, useSiteById } from '@/lib/store';
 import { marineModelFor, swimsInSchool, type Lineup, type MarineModel } from '@/lib/swimming';
 
 /** Ink on the island's water (the scene's own colours, the same in both schemes). */
@@ -44,7 +52,7 @@ const HINT_MS = 7000;
  * smaller things, and back out; a drag moves across the water (and glides on, let go fast), over to
  * the next island; a double tap zooms in on that spot (and back out once as close as it goes);
  * buttons do the same for anyone who can't pinch, and one compact switcher (the island in view, with a chevron) lists the islands to sail to. The
- * label names the island in view. Tapping an animal opens its page, as on Home. The islands, their
+ * label names the island in view. Tapping an animal follows it and invites a response. The islands, their
  * animals and their behavior are Home's; only the camera and the reach of the water are the
  * explorer's (explorer-view.ts).
  *
@@ -56,6 +64,7 @@ export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const full = useWindowSize();
   const mine = useMySightings();
+  const siteById = useSiteById();
   const owner = useMyUserId();
   const ready = useAppStore((s) => s.ready);
   // On show, or closed (still mounted, as a tab is). Closed, the collection is not let in (a level-up or a new island is built when it is next opened,
@@ -118,15 +127,21 @@ export default function ExploreScreen() {
   }, [explorer]));
   // Where it was opened from (the route's `from`, as of this open): closing goes back there.
   useEffect(() => { rememberOrigin(params.from); }, [params.from]);
-  const close = useCallback(() => closeExplorer(), []);
+  const [settings, setSettings] = useState(false);
+  const [mode, setMode] = useState<LightChoice>('day');
+  const [sound, setSound] = useState(false);
+  const visible = useSceneVisible();
+  const light = useOceanLight(mode, visible);
+  if (!focused && settings) setSettings(false);
+  const close = useCallback(() => settings ? setSettings(false) : closeExplorer(), [settings]);
   // The Android back button closes it as its button does (left to the tabs' own back, it would go to Home even from the screen opened over Rewards).
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
     return () => subscription.remove();
-  }, []));
+  }, [close]));
   // The picture kept of this view as it opens (the same islands, level, island and shape of screen), known once the screen is measured and
   // the collection read (until then the islands and level are not the diver's).
-  const pictureKey = ready && size.width > 1 && size.height > 1
+  const pictureKey = light !== 'day' ? undefined : ready && size.width > 1 && size.height > 1
     ? explorerViewKey({ islands: places.map((place) => place.key), level: home.level, opens: places[opening]?.key ?? HOME_ISLAND, width: size.width, height: size.height }) : null;
   // The island in view, named in the label (and marked in the switcher's list); out between two, the archipelago.
   const [over, setOver] = useState(() => explorer.island);
@@ -134,32 +149,56 @@ export default function ExploreScreen() {
   const [choosing, setChoosing] = useState(false);
   if (!focused && choosing) setChoosing(false);
   useEffect(() => explorer.near(setOver), [explorer]);
-  const nameOf = (id: string) => (id === HOME_ISLAND ? saved.preferences.name : AREAS.find((a) => a.id === id)!.name);
+  const destinations = useMemo(() => places.map(({ key, x, z, residents }) => {
+    const area = AREAS.find((a) => a.id === key)!;
+    const name = key === HOME_ISLAND ? saved.preferences.name : area.name;
+    const total = [...CATALOG_BY_ID.keys()].filter((id) => islandOf(id) === key).length;
+    return { name, x, z, total, count: residents.length, habitat: name !== area.name ? area.name : '' };
+  }), [places, saved.preferences.name]);
+  const overviewVisible = useOceanOverview(explorer, focused && places.length > 1);
 
   // Meeting an animal in the water: a tap on it (or a near miss, the scene's tap assist), or the island guide, follows it with its card. Where
   // every animal is (the scene's pose board) and who is on each island (its lineups) come from the scene; an animal met while on show is kept
   // there while it is met (featured), and one called in from those waiting comes on at once, swims in, and is followed as it arrives.
-  const [poses] = useState(createPoseBoard);
+  const [poses] = useState(() => createPoseBoard(explorer.fitsAction));
   const [lineups, setLineups] = useState<ReadonlyMap<string, Lineup>>(NO_LINEUPS);
   const lineupsNow = useRef(lineups);
   useEffect(() => { lineupsNow.current = lineups; });
   const [meeting, setMeeting] = useState<{ id: string; island: string; keep: boolean } | null>(null);
+  const [encounter, setEncounter] = useState<{ id: string; action: Encounter } | null>(null);
+  useEffect(() => {
+    if (!encounter) return;
+    const timer = setTimeout(() => setEncounter(null), 3600);
+    return () => clearTimeout(timer);
+  }, [encounter]);
   // (called in and still to come: the card says it is on its way until the follow begins)
   const [coming, setComing] = useState(false);
   const [guiding, setGuiding] = useState(false);
   // Whether the view is on the animal met (following it, or waiting for it to come), as the explorer says: a finger, the wheel or a button stops a
   // follow (the card stays), and so does the animal leaving every island.
   const [tracking, setTracking] = useState(false);
-  useEffect(() => explorer.tracked(setTracking), [explorer]);
-  if (!focused && (meeting || guiding || coming)) { setMeeting(null); setGuiding(false); setComing(false); }
+  useEffect(() => explorer.tracked(on => {
+    setTracking(on);
+    if (!on) poses.cancelEncounter();
+  }), [explorer, poses]);
+  useEffect(() => {
+    if (!focused || !visible || reduced) poses.cancelEncounter();
+  }, [focused, visible, reduced, poses]);
+  if (!focused && (meeting || guiding || coming)) { setMeeting(null); setEncounter(null); setGuiding(false); setComing(false); }
   const meet = useCallback((id: string, island: string, called = false) => {
+    if (!called && meeting?.id === id && explorer.following && poses.poseOf(id, blankPose())?.wide) {
+      setGuiding(false);
+      return;
+    }
     const onShow = !!lineupsNow.current.get(island)?.shown.some((s) => s.species.id === id) || swimsInSchool(id);
     setMeeting({ id, island, keep: called || onShow });
     setGuiding(false);
     setComing(called);
     explorer.follow(followTarget(poses, id), called);
-  }, [explorer, poses]);
-  const parting = () => { setMeeting(null); setComing(false); explorer.unfollow(); };
+    const action = !called && !reduced ? poses.encounter(id, value => setEncounter({ id, action: value })) : null;
+    setEncounter((last) => action ? { id, action } : !called && last?.id === id ? last : null);
+  }, [explorer, poses, reduced, meeting?.id]);
+  const parting = () => { setMeeting(null); setEncounter(null); setComing(false); explorer.unfollow(); };
   useEffect(() => {
     if (!coming) return;
     const timer = setInterval(() => { if (!explorer.awaiting) setComing(false); }, 400);
@@ -180,11 +219,29 @@ export default function ExploreScreen() {
   }, [meet]));
   const featured = useMemo(() => (meeting?.keep ? { [meeting.island]: [meeting.id] } : undefined), [meeting]);
   const met = meeting ? home.residents.find((r) => r.species.id === meeting.id) : undefined;
+  const firstSite = met && siteById(met.firstSeenSiteId);
+  const memory = met ? `First seen${firstSite ? ` at ${firstSite.name} ·` : ''} ${formatDate(met.firstSeenOn)}` : undefined;
+  const visit = (index: number) => {
+    parting();
+    setChoosing(false);
+    setGuiding(false);
+    explorer.visit(index);
+  };
+  const showOcean = () => {
+    parting();
+    setChoosing(false);
+    setGuiding(false);
+    explorer.showAll();
+  };
   // The island the label names (and the guide is for): the one in view, or, while the view is on an animal met (following it, or waiting for it),
   // its own (a follow takes the view out over its water, which may lie nearer the next island's middle than its own). Once a finger has stopped
   // the follow (the card stays), the island in view again.
   const metAt = meeting && tracking ? places.findIndex((place) => place.key === meeting.island) : -1;
-  const shown = places[metAt >= 0 ? metAt : over];
+  const atMap = overviewVisible && !met;
+  const openSettings = () => { setChoosing(false); setGuiding(false); setSettings(true); };
+  const current = metAt >= 0 ? metAt : over;
+  const shown = places[current];
+  const title = atMap ? `${places.length} islands` : destinations[current]?.name ?? 'Your archipelago';
   // The island guide, for the island in view: who is on show, who waits, and how many are still to find.
   const found = useMemo(() => new Set(home.residents.map((r) => r.species.id)), [home.residents]);
   const guide = shown && isIsland(shown.key) ? guideFor(shown.key, shown.residents, lineups.get(shown.key), found) : null;
@@ -193,6 +250,10 @@ export default function ExploreScreen() {
   // scrolls when a short screen leaves it less room than it needs).
   const controlsBottom = insets.bottom + Space.s5 + (met ? cardHeight + Space.s1 : 0);
   const guideTop = insets.top + Space.s3 + Size.hit + Space.s1;
+  const short = size.height <= 500 && size.width > size.height;
+  useEffect(() => {
+    explorer.followInsets(guideTop + Size.hit, insets.bottom + Space.s4 + (cardHeight || (short ? 88 : 156)));
+  }, [explorer, guideTop, insets.bottom, cardHeight, short]);
   const sheetRoom = Math.max(160, size.height - guideTop - Size.hit - Space.s1 - (controlsBottom + 3 * Size.hit + 2 * Space.s3) - Space.s3);
 
   const gesture = useMemo(() => {
@@ -237,12 +298,13 @@ export default function ExploreScreen() {
   const [water] = useState(() => ({ x: 0, z: 0, halfX: 0, halfZ: 0 }));
   // The scene, made again only when something it shows changes (not each time the screen is drawn for another reason: it is not drawn at all while closed).
   const explorerScene = useMemo<ExplorerScene>(() => ({
+    light,
     camera: <ExplorerCamera explorer={explorer} />, tapScale, reach, zoom: () => explorer.view.zoom, focus: (x, z, zoom) => explorer.focus(x, z, zoom),
     shows: () => shownWater(explorer.frame, explorer.view, water), lookForLife: explorer.lookForLife,
     // What to build first is what the view is over or nears; the picture kept of the view it opens on stands in until the scene is drawn.
     near: () => { const { order, near } = islandsByView(explorer.frame, explorer.view); return { order: order.map((i) => places[i]?.key).filter(Boolean), near }; },
     pictureKey, opening: () => explorer.opening, watch: explorer.watch, busy: () => explorer.touching || explorer.moving,
-  }), [explorer, tapScale, reach, places, pictureKey, water]);
+  }), [explorer, tapScale, reach, places, pictureKey, water, light]);
   const scene = useMemo(() => (
     <SanctuaryScene habitat={habitat} level={home.level} residents={home.residents} islands={places} loading={loading} onInspect={inspect} explorer={explorerScene}
       onMeet={meet} poses={poses} featured={featured} onLineups={setLineups} />
@@ -256,59 +318,84 @@ export default function ExploreScreen() {
 
   // (as big as the window whatever the tab bar does around it: shown, the explorer has no bar, but out of sight it is under one; its size stays what it was drawn at)
   return <GestureHandlerRootView style={[styles.root, { backgroundColor: WATER[habitat], width: full.width, height: full.height }]}>
+    {sound && focused && visible && !loading && <OceanSound habitat={shown?.habitat ?? habitat} />}
+    <View style={styles.fill} pointerEvents={settings ? 'none' : 'auto'} accessibilityElementsHidden={settings}
+      importantForAccessibility={settings ? 'no-hide-descendants' : 'auto'}>
     <GestureDetector gesture={gesture}>
       <View ref={surface} style={styles.fill} onLayout={onLayout} collapsable={false}>
         {mounted && scene}
       </View>
     </GestureDetector>
-    <View style={[styles.top, { paddingTop: insets.top + Space.s3 }]} pointerEvents="box-none">
+    {atMap && !choosing && <OceanOverview explorer={explorer} destinations={destinations}
+      insets={insets} onVisit={visit} />}
+    <View style={[styles.top, { paddingTop: insets.top + Space.s3, paddingLeft: insets.left + Space.s4, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
       {button('close', 'Close the explorer', close)}
       {/* The island in view, by its name alone; with several islands it is the switcher (tap for the list). A very long name is cut short with an ellipsis rather than run on into the buttons either side. */}
       {places.length > 1
         ? <Pressable style={({ pressed }) => [styles.pill, styles.switcher, { opacity: pressed ? 0.7 : 1 }]} accessibilityRole="button" accessibilityState={{ expanded: choosing }} accessibilityLiveRegion="polite"
-          accessibilityLabel={`${shown ? nameOf(shown.key) : 'Your archipelago'}. Choose an island`} onPress={() => setChoosing((value) => !value)} hitSlop={6}>
-          <Text numberOfLines={1} style={[styles.pillText, styles.pillName]}>{shown ? nameOf(shown.key) : 'Your archipelago'}</Text>
+          accessibilityLabel={`${title}. Choose an island`} onPress={() => { setGuiding(false); setChoosing((value) => !value); }} hitSlop={6}>
+          <Icon name="island" size={18} color={OnWater.accent} />
+          <Text numberOfLines={1} style={[styles.pillText, styles.pillName]}>{title}</Text>
           <Icon name={'chevronDown'} size={16} color={ON_WATER} weight="bold" />
         </Pressable>
-        : <View style={styles.pill} accessible accessibilityLabel={`Your island, ${shown ? nameOf(shown.key) : 'your archipelago'}`} accessibilityLiveRegion="polite"><Text numberOfLines={1} style={styles.pillText}>{shown ? nameOf(shown.key) : 'Your archipelago'}</Text></View>}
-      <View style={styles.spacer} />
+        : <View style={styles.pill} accessible accessibilityLabel={`Your island, ${title}`} accessibilityLiveRegion="polite"><Text numberOfLines={1} style={styles.pillText}>{title}</Text></View>}
+      {!atMap && button(light, 'Ocean settings', openSettings)}
     </View>
     {/* The island guide: one line under the island's name, opening who lives there. */}
-    {guide && guide.here > 0 && !choosing && <View style={[styles.guide, { top: guideTop }]} pointerEvents="box-none">
+    {!atMap && guide && guide.here > 0 && !choosing && <View style={[styles.guide, { top: guideTop }]} pointerEvents="box-none">
       <IslandGuideChip data={guide} open={guiding} onPress={() => setGuiding((value) => !value)} />
       {guiding && <IslandGuide data={guide} style={[styles.guideSheet, { maxHeight: sheetRoom }]}
         onFollow={(id) => meet(id, guide.island)} onCallIn={(id) => meet(id, guide.island, true)}
+        onSpecies={(id) => router.push(`/species/${id}`)}
         onFind={(area) => { setGuiding(false); router.push(`/rewards/collections/area-${area}`); }} />}
     </View>}
-    {places.length > 1 && choosing && <View style={[styles.list, { top: insets.top + 64 }]} accessibilityViewIsModal>
-      {places.map((place, i) => {
-        const here = i === over, area = AREAS.find((a) => a.id === place.key)!, name = nameOf(place.key);
-        // Home's island is the diver's own name, with its habitat as a quiet second line when the two differ.
-        const habitat = name !== area.name ? area.name : '';
-        return <Pressable key={place.key} accessibilityRole="button" accessibilityState={{ selected: here }}
-          accessibilityLabel={`${name}${habitat ? `, ${habitat}` : ''}${here ? ', in view' : ''}. Sail there`} onPress={() => { setChoosing(false); explorer.visit(i); }}
-          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
-          <View style={[styles.dot, { backgroundColor: area.color }]} />
-          <View style={styles.rowText}>
-            <Text numberOfLines={1} style={styles.islandText}>{name}</Text>
-            {!!habitat && <Text numberOfLines={1} style={styles.habitatText}>{habitat}</Text>}
-          </View>
-          {here && <Icon name="check" size={18} color={ON_WATER} weight="bold" />}
-        </Pressable>;
-      })}
-    </View>}
-    {met && <View style={[styles.meet, { bottom: insets.bottom + Space.s4 }]} pointerEvents="box-none" onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}>
-      <MeetCard entry={met} onWay={coming} onClose={parting}
+    {places.length > 1 && choosing && <>
+      <Pressable style={[StyleSheet.absoluteFill, { top: guideTop }]} accessible={false} onPress={() => setChoosing(false)} />
+      <ScrollView style={[styles.list, { top: guideTop, maxHeight: Math.max(120, size.height - guideTop - insets.bottom - Space.s4) }]}
+        contentContainerStyle={styles.listContent} accessibilityViewIsModal>
+        {destinations.map(({ name, habitat, count, total }, i) => {
+          const here = !atMap && i === current;
+          return <Pressable key={places[i].key} accessibilityRole="button" accessibilityState={{ selected: here }}
+            accessibilityLabel={`${name}${habitat ? `, ${habitat}` : ''}${here ? ', in view' : ''}. Sail there`}
+            accessibilityValue={{ text: `${count} of ${total} species logged` }} onPress={() => visit(i)}
+            style={({ pressed }) => [styles.row, here && styles.selected, { opacity: pressed ? 0.7 : 1 }]}>
+            <View style={[styles.art, { backgroundColor: WATER[places[i].habitat] }]} pointerEvents="none">
+              <IslandArt habitat={places[i].habitat} level={home.level} />
+            </View>
+            <View style={styles.rowText}>
+              <Text numberOfLines={1} style={styles.islandText}>{name}</Text>
+              {!!habitat && <Text numberOfLines={1} style={styles.habitatText}>{habitat}</Text>}
+              <View style={styles.track}><View style={[styles.progress, { width: `${100 * count / Math.max(1, total)}%` }]} /></View>
+            </View>
+            <Text style={styles.count}>{count} / {total}</Text>
+            {here && <Icon name="check" size={18} color={ON_WATER} weight="bold" />}
+          </Pressable>;
+        })}
+        {atMap ? <Pressable style={styles.row} accessibilityRole="button" accessibilityLabel="Ocean settings" onPress={openSettings}>
+          <Icon name={light} size={22} color={OnWater.accent} />
+          <Text style={styles.islandText}>Ocean settings</Text>
+        </Pressable> : <Pressable style={styles.row} accessibilityRole="button" onPress={showOcean}>
+          <Icon name="map" size={22} color={OnWater.accent} />
+          <Text style={styles.islandText}>View all islands</Text>
+        </Pressable>}
+      </ScrollView>
+    </>}
+    {met && !choosing && <View style={[styles.meet, short && { maxWidth: 720 }, { bottom: insets.bottom + Space.s4 }]} pointerEvents="box-none" onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}>
+      <MeetCard entry={met} memory={memory} landscape={short} onWay={coming} onClose={parting}
+        behaviour={encounter && encounter.id === met.species.id ? ENCOUNTER_LABELS[encounter.action] : undefined}
         onPage={() => router.push(`/species/${met.species.id}`)}
         onInspect={marineModelFor(met.species) ? () => router.push({ pathname: '/inspect', params: { species: met.species.id } }) : undefined} />
     </View>}
     {/* (lifted over the card while it is up) */}
-    <View style={[styles.controls, { paddingBottom: controlsBottom, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
+    {!choosing && <View style={[styles.controls, { paddingBottom: controlsBottom, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
       {button('plus', 'Zoom in', () => explorer.zoomBy(EXPLORER.step))}
       {button('minus', 'Zoom out', () => explorer.zoomBy(1 / EXPLORER.step))}
-      {button('locate', 'Show the whole ocean', () => explorer.showAll())}
+      {button(places.length > 1 ? 'map' : 'locate', 'Show the whole ocean', showOcean)}
+    </View>}
+    {focused && <Hint hidden={!!met || atMap || choosing || guiding || settings} small={small} bottom={insets.bottom + 26} reduced={reduced} />}
     </View>
-    {focused && !met && <Hint small={small} bottom={insets.bottom + 26} reduced={reduced} />}
+    {settings && <OceanSettings top={guideTop} bottom={insets.bottom + Space.s4} mode={mode} sound={sound}
+      onLight={setMode} onSound={() => setSound((value) => !value)} dismiss={() => setSettings(false)} />}
   </GestureHandlerRootView>;
 }
 
@@ -342,7 +429,11 @@ function followTarget(poses: PoseBoard, id: string) {
   const pose = blankPose(), target: FollowTarget = { x: 0, z: 0, heading: 0, length: 1, seen: false, arriving: false, fixed: false };
   return () => {
     if (!poses.poseOf(id, pose)) return null;
-    target.x = pose.x; target.z = seenAt(pose.z, pose.y); target.heading = pose.heading; target.length = pose.length;
+    target.wide = pose.wide;
+    target.actionSpan = pose.actionSpan;
+    target.x = pose.wide ? pose.aimX ?? pose.x : pose.x;
+    target.z = pose.wide ? pose.aimZ ?? pose.z : seenAt(pose.z, pose.y);
+    target.heading = pose.heading; target.length = pose.length;
     target.seen = pose.seen; target.arriving = pose.arriving; target.fixed = pose.kind === 'fixed';
     return target;
   };
@@ -380,14 +471,14 @@ function useHeld<T>(value: T, hold: boolean): T {
 }
 
 /** The hint at the bottom: there each of the first few times the explorer is opened (it is mounted afresh at every open), and fades once it has been read. */
-function Hint({ small, bottom, reduced }: { small: string; bottom: number; reduced: boolean }) {
+function Hint({ small, bottom, reduced, hidden }: { small: string; bottom: number; reduced: boolean; hidden: boolean }) {
   const tip = useTip(HINT_KEY, { times: HINT_TIMES });
   const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const timer = setTimeout(() => Animated.timing(opacity, { toValue: 0, duration: reduced ? 0 : 600, useNativeDriver: Platform.OS !== 'web' }).start(), HINT_MS);
     return () => clearTimeout(timer);
   }, [opacity, reduced]);
-  if (!tip.show) return null;
+  if (hidden || !tip.show) return null;
   return <Animated.View style={[styles.hint, { bottom, opacity }]} pointerEvents="none">
     <Text style={styles.hintText}>{[MEET, small || LOOK].join('\n')}</Text>
   </Animated.View>;
@@ -397,23 +488,27 @@ const styles = StyleSheet.create({
   root: { position: 'absolute', top: 0, left: 0 },
   fill: { flex: 1 },
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: Space.s4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space.s2 },
-  spacer: { width: Size.hit },
   // Everything drawn over the water is one near-opaque panel in the water's own ink, lifted by a soft shadow (no border).
   pill: { flexShrink: 1, minWidth: 0, minHeight: Size.hit, justifyContent: 'center', paddingHorizontal: Space.s4, borderRadius: Radius.pill, backgroundColor: OnWater.panel, boxShadow: Elevation.light.card },
   switcher: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Space.s2 },
   pillName: { flexShrink: 1 },
-  list: { position: 'absolute', alignSelf: 'center', minWidth: 240, maxWidth: '90%', paddingVertical: Space.s1, borderRadius: Radius.lg, backgroundColor: OnWater.panel, boxShadow: Elevation.light.raised },
+  list: { position: 'absolute', alignSelf: 'center', width: 370, maxWidth: '94%', overflow: 'hidden', zIndex: 2, borderRadius: Radius.lg, backgroundColor: OnWater.panel, boxShadow: Elevation.light.raised },
   row: { minHeight: Size.hit, flexDirection: 'row', alignItems: 'center', gap: Space.s3, paddingVertical: Space.s2, paddingHorizontal: Space.s4 },
   rowText: { flex: 1, minWidth: 0 },
   habitatText: { ...TypeScale.footnote, color: OnWater.inkSoft },
-  dot: { width: Space.s2, height: Space.s2, borderRadius: Radius.pill },
+  listContent: { padding: Space.s2 },
+  selected: { backgroundColor: Colors.light.lagoonSoft, borderRadius: Radius.md },
+  art: { width: 46, height: 46, borderRadius: Radius.pill, overflow: 'hidden' },
+  count: { ...TypeScale.footnoteStrong, color: ON_WATER, fontVariant: ['tabular-nums'] },
+  track: { height: 4, marginTop: Space.s1, backgroundColor: Colors.light.wash, borderRadius: Radius.pill },
+  progress: { height: 4, backgroundColor: OnWater.accent, borderRadius: Radius.pill },
   islandText: { ...TypeScale.bodyStrong, color: ON_WATER },
   pillText: { ...TypeScale.headline, color: ON_WATER },
   controls: { position: 'absolute', right: 0, bottom: 0, gap: Space.s3 },
   button: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.panel, boxShadow: Elevation.light.card, alignItems: 'center', justifyContent: 'center' },
   hint: { position: 'absolute', left: Space.s4, right: 76, alignItems: 'center' },
   guide: { position: 'absolute', left: Space.s4, right: Space.s4, alignItems: 'center', gap: Space.s1 },
-  guideSheet: { alignSelf: 'stretch' },
-  meet: { position: 'absolute', left: Space.s4, right: Space.s4 },
+  guideSheet: { width: '100%', maxWidth: 660 },
+  meet: { position: 'absolute', width: '92%', maxWidth: 500, alignSelf: 'center' },
   hintText: { ...TypeScale.subheadStrong, color: ON_WATER, textAlign: 'center', backgroundColor: OnWater.veil, paddingHorizontal: Space.s3, paddingVertical: Space.s2, borderRadius: Radius.md, overflow: 'hidden' },
 });

@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Habitat } from '@/lib/home';
 import { OCEAN } from '@/lib/ocean';
+import type { OceanLight } from '@/lib/ocean-light';
+import { LivingOcean } from './living-ocean';
 import { advanceSwimTime } from '@/lib/swimming';
 import {
   applyOceanPalette, applyRegionPalettes, buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, createWaterMesh,
@@ -48,13 +50,19 @@ export type Ocean = ReturnType<typeof useOcean>;
  * ocean's meshes. The caustics are on at full quality while the quality governor's level keeps them: a phone a little short of GPU
  * time keeps them through its first, small step down in resolution, and gives them up at the next (quality-governor.ts).
  */
-export function WaterSurface({ ocean, active }: { ocean: Ocean; active: boolean }) {
+export function WaterSurface({ ocean, active, light }: { ocean: Ocean; active: boolean; light?: OceanLight }) {
   const elapsed = useRef(0);
+  useLayoutEffect(() => {
+    ocean.uniforms.uOceanLight.value.set(light ? 1 : 0, light === 'sunset' ? 1 : 0, light === 'night' ? 1 : 0);
+  }, [light, ocean]);
   const full = useSceneQuality() === 'full', governor = useGovernor();
   useFrame((_, delta) => {
     elapsed.current = advanceSwimTime(elapsed.current, delta, active);
     setOceanTime(ocean.uniforms, elapsed.current);
     setOceanCaustics(ocean.uniforms, full && (governor?.current().caustics ?? true));
   }, -2);
-  return <>{ocean.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} dispose={null} />)}</>;
+  return <>
+    {ocean.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} dispose={null} />)}
+    {light && <LivingOcean ocean={ocean} night={light === 'night'} />}
+  </>;
 }

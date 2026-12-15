@@ -70,6 +70,10 @@ import { SealCheckIcon } from 'phosphor-react-native/src/icons/SealCheck';
 import { SignatureIcon } from 'phosphor-react-native/src/icons/Signature';
 import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 import { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
+import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
+import { SpeakerSlashIcon } from 'phosphor-react-native/src/icons/SpeakerSlash';
+import { SunIcon } from 'phosphor-react-native/src/icons/Sun';
+import { SunHorizonIcon } from 'phosphor-react-native/src/icons/SunHorizon';
 import { StampIcon } from 'phosphor-react-native/src/icons/Stamp';
 import { StarIcon } from 'phosphor-react-native/src/icons/Star';
 import { ThermometerIcon } from 'phosphor-react-native/src/icons/Thermometer';
@@ -134,6 +138,10 @@ const ICONS = {
   medal: MedalIcon,
   minus: MinusIcon,
   night: MoonStarsIcon,
+  day: SunIcon,
+  sunset: SunHorizonIcon,
+  sound: SpeakerHighIcon,
+  muted: SpeakerSlashIcon,
   directions: NavigationArrowIcon,
   notes: NoteIcon,
   pause: PauseIcon,

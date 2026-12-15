@@ -22,8 +22,7 @@
  * land and the bank's cays and rocks count as land: no body may swim over them. Run it at all three cadences too.
  */
 import { writeFileSync } from 'node:fs';
-import { archipelago, clearFailures, surveyScene, swimScenes } from '../src/test-support/swim-clearance.ts';
-import { explorerFrameZ, islandShown, islandView, shownWater } from '../src/lib/explorer-view.ts';
+import { clearFailures, explorerScene, surveyScene, swimScenes } from '../src/test-support/swim-clearance.ts';
 
 const ISLANDS = ['reef', 'kelp', 'volcanic', 'mangrove', 'wreck'];
 const args = new Map();
@@ -45,14 +44,6 @@ for (const island of islands) if (!ISLANDS.includes(island)) throw new Error(`un
 const SCENES = ['home', 'explorer'];
 const sceneKind = args.get('scene') ?? process.env.SWIM_SCENE ?? 'home';
 if (!SCENES.includes(sceneKind)) throw new Error(`unknown scene ${sceneKind} (${SCENES.join(', ')})`);
-/** The explorer's options for an island at a level: among the others, its own frame, centred, and what a phone's screen shows as it opens there. */
-function explorerScene(shape, level) {
-  const among = archipelago(shape), place = among.islands[among.index];
-  const phone = { width: 390, height: 844, level, islands: among.islands.map((island) => [island.x, island.z]) };
-  const water = shownWater(phone, islandView(phone, place.x, place.z)), seen = { x: 0, top: 0, bottom: 0, cx: 0 };
-  return { explorer: true, frameZ: explorerFrameZ(level), focus: 0, view: (y) => islandShown(water, place.x, place.z, y, seen) };
-}
-
 const f = (n) => n.toFixed(2), pct = (n, of) => `${(100 * n / of).toFixed(0)}%`;
 
 const result = {};
@@ -71,7 +62,7 @@ for (const shape of islands) {
         for (const [name, s] of Object.entries(surveys)) {
           const was = merged[name];
           merged[name] = was
-            ? { ...s, samples: was.samples + s.samples, clipped: was.clipped + s.clipped, clippedSeen: was.clippedSeen + s.clippedSeen, onLand: was.onLand + s.onLand, grazed: was.grazed + s.grazed, settled: was.settled + s.settled, stranded: was.stranded + s.stranded, unseen: was.unseen + s.unseen,
+            ? { ...s, samples: was.samples + s.samples, hidden: was.hidden + s.hidden, hiddenWorst: Math.max(was.hiddenWorst, s.hiddenWorst), clipped: was.clipped + s.clipped, clippedSeen: was.clippedSeen + s.clippedSeen, onLand: was.onLand + s.onLand, grazed: was.grazed + s.grazed, settled: was.settled + s.settled, stranded: was.stranded + s.stranded, unseen: was.unseen + s.unseen,
               worst: Math.max(was.worst, s.worst), leastRoom: Math.min(was.leastRoom, s.leastRoom), jump: Math.max(was.jump, s.jump), tilt: Math.max(was.tilt, s.tilt), where: was.where ?? s.where }
             : s;
         }
@@ -85,8 +76,8 @@ for (const shape of islands) {
       console.log(`    ${name.padEnd(22)} clipped ${s.clipped}/${s.samples} (worst ${f(s.worst)}), on land ${s.onLand}, grazing ${s.grazed}${s.where ? `  e.g. ${s.where}` : ''}`);
     }
     // The animals that are often out of the water's depth or out of the camera's view (the biggest, at the Coral Reef: shelf-water.ts).
-    for (const [name, s] of rows.filter(([, s]) => s.stranded > .05 * s.settled || s.unseen > .05 * s.settled).sort((a, b) => b[1].unseen - a[1].unseen)) {
-      console.log(`    ${name.padEnd(22)} ${pct(s.unseen, s.settled)} out of view, ${pct(s.stranded, s.settled)} in water too shallow for its body`);
+    for (const [name, s] of rows.filter(([, s]) => s.stranded > .05 * s.settled || s.unseen > .05 * s.settled || s.hidden > .01 * s.settled).sort((a, b) => b[1].hidden - a[1].hidden)) {
+      console.log(`    ${name.padEnd(22)} ${pct(s.unseen, s.settled)} out of view, ${pct(s.stranded, s.settled)} in water too shallow for its body, ${(100 * s.hidden / s.settled).toFixed(1)}% hidden in the island (worst ${f(s.hiddenWorst)})`);
     }
     // Where the animals swim: the middle of the body above the drawn seabed ("above"), and below the calm surface ("below"), at the 10th, 50th and 90th percentile.
     const bands = {};

@@ -6,10 +6,10 @@ import { OCEAN } from '@/lib/ocean';
  * Giant kelp's colors: olive-brown stipes, olive-gold blades lightening toward their tips, the
  * yellowish gas floats at their bases, the dark holdfast, and the sunlit golden-tan canopy.
  */
-const STIPE = new Color('#3E3719'), BLADE = new Color('#55461A'), BLADE_DARK = new Color('#463A16'), BLADE_TIP = new Color('#6A5822');
-const FLOAT = new Color('#7A6A2A'), HOLDFAST = new Color('#3A3422'), CANOPY = new Color('#4A3E18'), CANOPY_SUN = new Color('#62521F'), CANOPY_TIP = new Color('#6E6128');
+const STIPE = new Color('#56401A'), BLADE = new Color('#866022'), BLADE_DARK = new Color('#584315'), BLADE_TIP = new Color('#BC902D');
+const FLOAT = new Color('#DAAD49'), HOLDFAST = new Color('#3A3422'), CANOPY = new Color('#735316'), CANOPY_SUN = new Color('#AF7A21'), CANOPY_TIP = new Color('#D5AE45');
 /** The canopy's dense mat of floating fronds under the blades lying on it. */
-const MAT = new Color('#352D12'), MAT_EDGE = new Color('#3F3516');
+const MAT = new Color('#413818'), MAT_EDGE = new Color('#65511D');
 
 export type KelpDetail = {
   /** Blades per unit of a stipe's rise, and at most per stipe. */

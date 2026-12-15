@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import { Vector4 } from 'three';
+import { createPlantFocus } from './plant-focus';
 
 /**
  * The animals swimming round an island, for what makes way for them in the shaders: the kelp parts round them (kelp-forest.tsx) and the
@@ -16,8 +17,11 @@ export const MOVERS = 12;
  * coral, which the fish are used to; the kelp makes way for both). So a long whale parts the kelp (and the fish) along its length rather
  * than shoving everything round its middle.
  */
-export type Movers = { value: Vector4[] };
-export const createMovers = (): Movers => ({ value: Array.from({ length: MOVERS * 2 }, (_, i) => new Vector4(0, i % 2 ? 0 : -100, 0, 0)) });
+export type Movers = { value: Vector4[]; focus: ReturnType<typeof createPlantFocus> };
+export const createMovers = (): Movers => ({
+  value: Array.from({ length: MOVERS * 2 }, (_, i) => new Vector4(0, i % 2 ? 0 : -100, 0, 0)),
+  focus: createPlantFocus(),
+});
 /**
  * One animal in a slot: its middle, heading (radians, as its pose's), half its length and its girth (0 empties the slot), and whether the
  * fish scatter for it (`startles`: 1 or 0, ambient-life.ts `scatters`).
@@ -28,6 +32,7 @@ export function setMover(movers: Movers, slot: number, x: number, y: number, z: 
 }
 /** Empty every slot (the island's swimmers are gone: nothing is left for the kelp to part round or the fish to scatter from). */
 export function clearMovers(movers: Movers) {
+  movers.focus.clear();
   for (let slot = 0; slot < MOVERS; slot++) movers.value[slot * 2].w = 0;
 }
 /** The island's movers, for its kelp, its fish and its swimmers. */

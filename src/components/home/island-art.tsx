@@ -299,10 +299,10 @@ function KelpMat({ x, y, w, seed, depth = 60 }: { x: number; y: number; w: numbe
     <Path d={stipes.join('')} fill="none" stroke="#4E6838" strokeWidth="1.6" opacity=".48" strokeLinecap="round" />
     <Path d={blades.join('')} fill="#7E8A3E" opacity=".48" />
     <Path d={dark.join('')} fill="#5C612F" opacity=".92" />
-    <Path d={gold.join('')} fill="#A39645" opacity=".95" />
+    <Path d={gold.join('')} fill="#B18426" opacity=".95" />
     <Path d={blob(x, y + 1, w * .58, w * .2, seed + 1, 8, .2)} fill="#6E6D2F" />
-    <Path d={blob(x - w * .08, y - 1.4, w * .5, w * .15, seed + 2, 8, .22)} fill="#B7A650" />
-    <Path d={blob(x - w * .2, y - 3, w * .28, w * .06, seed + 4, 6, .2)} fill="#D8CA7E" opacity=".8" />
+    <Path d={blob(x - w * .08, y - 1.4, w * .5, w * .15, seed + 2, 8, .22)} fill="#DDAD45" />
+    <Path d={blob(x - w * .2, y - 3, w * .28, w * .06, seed + 4, 6, .2)} fill="#F2D678" opacity=".8" />
     <Circle cx={x + w * .7} cy={y - 1} r={w * .05 + .7} fill="#E2D690" />
     <Circle cx={x + w * 1.1} cy={y + 2.5} r={w * .04 + .6} fill="#E2D690" />
   </G>;
@@ -350,8 +350,8 @@ function KelpCoast({ id, level, cove }: Art & { cove?: boolean }) {
     <Path d={poly(HEADLAND, 0, 28)} fill="none" stroke={FOAM} strokeWidth="2.6" opacity=".75" strokeLinejoin="round" />
     <Path d={poly(HEADLAND)} fill="#A3AEA6" />
     <Path d={poly(HEADLAND)} fill="none" {...OUTLINE} />
-    <Path d={curve(inset, true)} fill="#A9A874" />
-    <Path d={curve(inset.map(([x, y]): Pt => [cx + (x - cx) * .86, cy + (y - cy) * .82 - 3]), true)} fill="#C2B77B" opacity=".75" />
+    <Path d={curve(inset, true)} fill="#BB923D" />
+    <Path d={curve(inset.map(([x, y]): Pt => [cx + (x - cx) * .86, cy + (y - cy) * .82 - 3]), true)} fill="#F0C862" opacity=".75" />
     <Path d={blob(172, 188, 26, 9, 31, 8, .2)} fill="#6E8B58" opacity=".85" />
     <Path d={blob(262, 190, 30, 9, 32, 8, .2)} fill="#5F8052" opacity=".85" />
     <Path d={blob(222, 175, 20, 6, 33, 8, .2)} fill="#7E9A5E" opacity=".8" />
@@ -361,8 +361,8 @@ function KelpCoast({ id, level, cove }: Art & { cove?: boolean }) {
     {/* the wind-sheared cypresses */}
     {[[194, 186, 1], [246, 180, .84]].map(([x, y, s], i) => <G key={i} transform={`translate(${x} ${y}) scale(${s})`}>
       <Path d="M0 8 Q-3 -6 4 -15" stroke="#6B5640" strokeWidth="3.2" fill="none" strokeLinecap="round" />
-      <Path d={blob(7, -19, 24, 8, 70 + i, 8, .14)} fill="#2F5B46" />
-      <Path d={blob(3, -22, 15, 4.4, 75 + i, 7, .16)} fill="#4F7F5E" opacity=".9" />
+      <Path d={blob(7, -19, 24, 8, 70 + i, 8, .14)} fill="#124936" />
+      <Path d={blob(3, -22, 15, 4.4, 75 + i, 7, .16)} fill="#50975A" opacity=".9" />
     </G>)}
     {cove ? <Palm x={166} y={198} scale={.62} /> : null}
     {level >= 4 && <><Crown x={126} y={198} r={10} tone="#4B7552" seed={81} squash={.6} /><Crown x={278} y={198} r={9} tone="#58805A" seed={82} squash={.6} /></>}
@@ -400,12 +400,12 @@ function VolcanicPinnacle({ id, level }: Art) {
         <Stop offset={1} stopColor={p.deep} stopOpacity={0} />
       </RadialGradient>
       <LinearGradient id={cone} x1={0} y1={0} x2={0} y2={1}>
-        <Stop offset={0} stopColor="#8A5B49" />
-        <Stop offset={.3} stopColor="#5E4A45" />
-        <Stop offset={.7} stopColor="#3A3536" />
-        <Stop offset={1} stopColor="#2A2729" />
+        <Stop offset={0} stopColor="#D96331" />
+        <Stop offset={.3} stopColor="#8B443B" />
+        <Stop offset={.7} stopColor="#45384D" />
+        <Stop offset={1} stopColor="#261F30" />
       </LinearGradient>
-      <LinearGradient id={spire} x1={0} y1={0} x2={1} y2={0}><Stop offset={0} stopColor="#B27A61" /><Stop offset={1} stopColor="#74493D" /></LinearGradient>
+      <LinearGradient id={spire} x1={0} y1={0} x2={1} y2={0}><Stop offset={0} stopColor="#DF8954" /><Stop offset={1} stopColor="#74493D" /></LinearGradient>
     </Defs>
     <Ellipse cx={213} cy={220} rx={level >= 3 ? 200 : 186} ry={level >= 3 ? 150 : 138} fill={`url(#${sea})`} />
     <Path d={blob(212, 226, 134, 74, 51, 10, .07)} fill={lighten(p.shallow, .1)} opacity=".62" />
@@ -445,11 +445,11 @@ function VolcanicPinnacle({ id, level }: Art) {
     <Path d="M198 104 C194 132 184 160 170 206 L177 208 C190 170 204 134 208 106Z" fill="#161417" />
     <Path d="M214 106 C216 140 226 176 244 218 L252 214 C238 176 224 138 220 106Z" fill="#161417" />
     <Path d="M200 106 C196 134 188 160 178 190" stroke="#6D676A" strokeWidth="1" fill="none" opacity=".6" />
-    {/* the crater, with its vent glowing dull red, and ash and sulphur at the rim */}
-    <Ellipse cx={apex.x} cy={apex.y + 2} rx="26" ry="8" fill="#A99F93" />
+    {/* the crater, with its vent glowing gold, and ash and sulphur at the rim */}
+    <Ellipse cx={apex.x} cy={apex.y + 2} rx="26" ry="8" fill="#F0B967" />
     <Ellipse cx={apex.x} cy={apex.y + 2} rx="26" ry="8" fill="none" {...OUTLINE} />
     <Ellipse cx={apex.x} cy={apex.y + 3.4} rx="19" ry="5.4" fill="#2B2326" />
-    <Ellipse cx={apex.x + 2} cy={apex.y + 4} rx="8" ry="2.4" fill="#C2512E" opacity=".85" />
+    <Ellipse cx={apex.x + 2} cy={apex.y + 4} rx="13" ry="3" fill="#FF8122" />
     <Path d={`M${apex.x - 16} ${apex.y + 3} q4 -3 9 -2`} stroke="#D2B94E" strokeWidth="2.2" fill="none" strokeLinecap="round" opacity=".8" />
     {/* the steam, puffing off east on the wind: cumulus puffs, swelling and thinning as they go */}
     <G>
@@ -495,7 +495,7 @@ function LavaIslet({ x, y, scale = 1 }: { x: number; y: number; scale?: number }
  * The Mangroves & Seagrass: a low green cay on its prop roots, in a warm, shallow lagoon of seagrass.
  * ---------------------------------------------------------------------------------------------- */
 
-const MANGROVES = ['#2F6A47', '#3C7C50', '#4B8A55', '#7FA55F', '#A5BD72'];
+const MANGROVES = ['#125739', '#238247', '#4AA542', '#8AC849', '#B6DC53'];
 /** Crowns of the canopy from the back row to the front: x, y, radius, tone. */
 function canopy(): [number, number, number, number][] {
   const rand = rng(7);
@@ -575,15 +575,15 @@ function Mangroves({ id, level }: Art) {
     <Path d={blob(213, 216, 142, 30, 64, 14, .12)} fill="#6A5B45" opacity=".9" />
     <Path d={blob(213, 212, 140, 28, 65, 14, .12)} fill="#8A7A58" />
     <Path d={blob(213, 212, 140, 28, 65, 14, .12)} fill="none" stroke={FOAM} strokeWidth="1.8" opacity=".5" />
-    <Path d="M148 226 C158 218 164 212 176 206" stroke="#44604A" strokeWidth="7" fill="none" strokeLinecap="round" opacity=".7" />
+    <Path d="M148 226 C158 218 164 212 176 206" stroke="#0B907B" strokeWidth="7" fill="none" strokeLinecap="round" opacity=".7" />
     {crowns.map(([x, y, r, tone], i) => <Crown key={i} x={x} y={y} r={r} tone={MANGROVES[tone]} seed={200 + i} squash={.82} lift={.5} />)}
     {/* the prop roots arching out into the water along the front */}
     <Path d={reflections.join('')} fill="#2E6A5F" opacity=".26" />
-    <Path d={roots.join('')} fill="none" stroke="#6E5240" strokeWidth="1.9" strokeLinecap="round" />
-    <Path d={roots.join('')} fill="none" stroke="#A98A68" strokeWidth=".7" strokeLinecap="round" opacity=".75" transform="translate(-.7 -.5)" />
+    <Path d={roots.join('')} fill="none" stroke="#884426" strokeWidth="1.9" strokeLinecap="round" />
+    <Path d={roots.join('')} fill="none" stroke="#CC864B" strokeWidth=".7" strokeLinecap="round" opacity=".75" transform="translate(-.7 -.5)" />
     {level >= 2 && <><StiltTree x={112} y={246} s={.9} seed={401} /><StiltTree x={282} y={254} s={.85} seed={402} /></>}
     {level >= 3 && <><StiltTree x={196} y={262} s={.7} seed={403} /><StiltTree x={342} y={222} s={.62} seed={404} /></>}
-    {level >= 4 && <><Crown x={140} y={178} r={13} tone="#3C7C50" seed={410} squash={.8} /><Crown x={290} y={178} r={13} tone="#4B8A55" seed={411} squash={.8} /></>}
+    {level >= 4 && <><Crown x={140} y={178} r={13} tone="#238247" seed={410} squash={.8} /><Crown x={290} y={178} r={13} tone="#4AA542" seed={411} squash={.8} /></>}
     {/* one of the dead mangroves, bleached silver, standing among the living */}
     <G fill="none" strokeLinecap="round" transform="translate(166 174)">
       <Path d="M0 0 q-1 -9 1 -16 M1 -12 q-7 -4 -10 -11 M1 -12 q6 -5 8 -12 M0 -7 q6 -2 9 -7" stroke="#8C918B" strokeWidth="3" />
@@ -599,10 +599,10 @@ function MangroveIslet({ x, y, scale = 1 }: { x: number; y: number; scale?: numb
   return <G transform={`translate(${x} ${y}) scale(${scale}) translate(-${x} -${y})`}>
     <Ellipse cx={x} cy={y + 2} rx="40" ry="20" fill="#BDE9D5" opacity=".6" />
     <Path d={blob(x, y + 2, 26, 8, 91, 8, .12)} fill="#8A7A58" />
-    <Path d={`M${x - 14} ${y + 2} q-2 7 -1 10 M${x - 4} ${y + 4} q0 6 0 8 M${x + 8} ${y + 3} q2 6 1 9 M${x + 17} ${y + 1} q3 5 3 8`} fill="none" stroke="#6E5240" strokeWidth="1.4" strokeLinecap="round" />
-    <Crown x={x - 10} y={y - 6} r={11} tone="#3C7C50" seed={92} squash={.8} />
-    <Crown x={x + 7} y={y - 8} r={13} tone="#2F6A47" seed={93} squash={.8} />
-    <Crown x={x + 17} y={y - 2} r={9} tone="#4B8A55" seed={94} squash={.8} />
+    <Path d={`M${x - 14} ${y + 2} q-2 7 -1 10 M${x - 4} ${y + 4} q0 6 0 8 M${x + 8} ${y + 3} q2 6 1 9 M${x + 17} ${y + 1} q3 5 3 8`} fill="none" stroke="#884426" strokeWidth="1.4" strokeLinecap="round" />
+    <Crown x={x - 10} y={y - 6} r={11} tone="#238247" seed={92} squash={.8} />
+    <Crown x={x + 7} y={y - 8} r={13} tone="#125739" seed={93} squash={.8} />
+    <Crown x={x + 17} y={y - 2} r={9} tone="#4AA542" seed={94} squash={.8} />
   </G>;
 }
 
@@ -622,25 +622,25 @@ function Steamer() {
     {/* the bow half: hull, rotten deck, deckhouse, the funnel leaning aft, the foremast still up */}
     <Path d={poly(bow)} fill="#9B5C3E" />
     <Path d={poly([[0, -22], [80, -17], [80, -12], [2, -17]])} fill="#6E4A36" />
-    <Path d="M6 -13 L76 -9 M4 -9 L74 -4" stroke="#C57A4A" strokeWidth="1.3" opacity=".6" />
+    <Path d="M6 -13 L76 -9 M4 -9 L74 -4" stroke="#F2984F" strokeWidth="1.3" opacity=".6" />
     <Path d="M12 -12 v10 M22 -12 v13 M34 -11 v13 M46 -11 v13 M58 -10 v13 M68 -9 v11" stroke="#7A4630" strokeWidth="1.5" opacity=".5" />
     <Path d={poly(bow)} fill="none" {...OUTLINE} strokeOpacity={.7} />
     <Path d={poly([[34, -19], [54, -18], [54, -33], [34, -34]])} fill="#D9CFBC" />
-    <Path d={poly([[34, -34], [54, -33], [57, -37], [37, -38]])} fill="#B5624A" />
+    <Path d={poly([[34, -34], [54, -33], [57, -37], [37, -38]])} fill="#D75B32" />
     <Path d="M38 -28 h4 M46 -27 h4" stroke="#3D4A52" strokeWidth="2.4" />
     <Path d={poly([[34, -19], [54, -18], [54, -33], [34, -34]])} fill="none" {...OUTLINE} />
     <Path d={poly([[60, -18], [70, -17], [77, -52], [68, -53]])} fill="#42363B" />
     <Path d={poly([[60, -18], [63, -18], [70, -53], [68, -53]])} fill="#6A5A5C" />
-    <Path d="M66 -36 l9 .6" stroke="#B5624A" strokeWidth="2.4" />
+    <Path d="M66 -36 l9 .6" stroke="#D75B32" strokeWidth="2.4" />
     <Path d="M67.5 -53 h10" stroke="#1F1B1E" strokeWidth="3" />
     <Path d="M13 -21 L11 -56 M4 -46 h14" stroke="#5A4034" strokeWidth="1.6" />
     {/* the break, ragged plates */}
     <Path d="M80 -17 l-4 4 l4 3 l-4 4 l3 4 l-3 5 l8 -3z" fill="#7C432E" />
     {/* the stern half, lower in the water and turned aside, her mainmast broken off short */}
     <G transform="translate(86 7) rotate(11)">
-      <Path d={poly(stern)} fill="#8A4F36" />
+      <Path d={poly(stern)} fill="#AD4425" />
       <Path d={poly([[0, -16], [62, -13], [62, -8], [0, -11]])} fill="#5F4030" />
-      <Path d="M8 -8 L58 -6" stroke="#C57A4A" strokeWidth="1.2" opacity=".55" />
+      <Path d="M8 -8 L58 -6" stroke="#F2984F" strokeWidth="1.2" opacity=".55" />
       <Path d={poly(stern)} fill="none" {...OUTLINE} strokeOpacity={.7} />
       <Path d="M30 -14 l-2 -15 l4 -4 l1 5" stroke="#5A4034" strokeWidth="1.6" fill="none" />
       <Path d="M44 -13 l12 -3 l2 5" stroke="#4A3A34" strokeWidth="1.2" fill="none" />
@@ -654,13 +654,13 @@ function Steamer() {
 }
 
 function Lighthouse({ x, y }: { x: number; y: number }) {
-  const bands = ['#B5382C', '#FBF8F0', '#B5382C', '#FBF8F0'];
+  const bands = ['#EA3024', '#FBF8F0', '#EA3024', '#FBF8F0'];
   return <G transform={`translate(${x} ${y})`}>
     <Ellipse cx="12" cy="1" rx="22" ry="5" fill="#9C8E69" opacity=".3" transform="rotate(-6 12 1)" />
     {/* the keeper's whitewashed hut under its red roof */}
     <Path d="M14 -1 v-11 h16 v11z" fill="#FBF8F0" />
     <Path d="M14 -1 v-11 h5 v11z" fill="#E9E2D0" />
-    <Path d="M12 -12 l10 -8 l10 8z" fill="#B5382C" />
+    <Path d="M12 -12 l10 -8 l10 8z" fill="#EA3024" />
     <Path d="M14 -1 v-11 h16 v11z M12 -12 l10 -8 l10 8z" fill="none" {...OUTLINE} strokeWidth="1" />
     {/* the tower: tapering, white, banded red, a gallery, a lantern and a red cap */}
     {bands.map((c, i) => {
@@ -675,7 +675,7 @@ function Lighthouse({ x, y }: { x: number; y: number }) {
     <Path d="M-8 -56 h16 v-3 h-16z" fill="#3B4650" />
     <Path d="M-4.4 -59 h8.8 v-8 h-8.8z" fill="#FFE9A8" />
     <Path d="M-4.4 -59 h8.8 v-8 h-8.8z M0 -59 v-8" fill="none" stroke={INK} strokeWidth=".9" strokeOpacity=".6" />
-    <Path d="M-7 -67 h14 l-7 -9z" fill="#B5382C" />
+    <Path d="M-7 -67 h14 l-7 -9z" fill="#EA3024" />
     <Path d="M-7 -67 h14 l-7 -9z" fill="none" {...OUTLINE} strokeWidth="1" />
   </G>;
 }
@@ -695,7 +695,7 @@ function Wreck({ id, level }: Art) {
       <RadialGradient id={shelf} cx={.5} cy={.5} rx={.5} ry={.5}>
         <Stop offset={0} stopColor="#F4F0DC" stopOpacity={.95} />
         <Stop offset={.5} stopColor="#B4EBE4" stopOpacity={.9} />
-        <Stop offset={1} stopColor="#4FD0D6" stopOpacity={.85} />
+        <Stop offset={1} stopColor={p.shallow} stopOpacity={.85} />
       </RadialGradient>
       <LinearGradient id={sand} x1={0} y1={0} x2={.7} y2={1}><Stop offset={0} stopColor="#FDF8E6" /><Stop offset={1} stopColor="#E7DABA" /></LinearGradient>
     </Defs>

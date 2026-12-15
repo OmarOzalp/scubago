@@ -171,6 +171,7 @@ function useLineups(places: readonly ScenePlace[], featured: readonly (readonly 
  * zooms in (`zoom`, its points per world unit now).
  */
 export type ExplorerScene = {
+  light?: import('@/lib/ocean-light').OceanLight;
   camera: ReactNode; tapScale: number; zoom: () => number;
   /** How far its water reaches from every island's middle (waterReach in explorer-view.ts: farther on a wide screen). */
   reach: WaterReach;
@@ -637,6 +638,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     life: loading ? 0 : preview ? (i === 0 ? visitors.length : 0) : here.filter((s) => !s.leaving).length,
     content: <>
       {!loading && <MarineSwimmers models={models ?? NO_MODELS} active={active} unseen={picture.unseen} level={level} tapScale={explorer?.tapScale} shape={shapeFor(place.habitat)} upcoming={comingNext[i]}
+        selected={explorer ? featured?.[place.key]?.[0] : undefined}
         world={places.length > 1 ? { islands: places.map(({ x, z, habitat: shores }) => ({ x, z, habitat: shores })), index: i, reach: explorer?.reach } : undefined}
         explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }} swimming={explorer ? { all: swimming, key: place.key } : undefined}
         residents={preview
@@ -647,7 +649,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     </>,
     // The reef's small life comes last (staging.tsx).
     small: explorer && !loading && macroAt(place, i).length > 0
-      ? <MacroLife level={level} species={macroAt(place, i)} shape={shapeFor(place.habitat)} zoom={explorer.zoom} tapScale={explorer.tapScale} active={active}
+      ? <MacroLife level={level} species={macroAt(place, i)} shape={shapeFor(place.habitat)} zoom={explorer.zoom} tapScale={explorer.tapScale} active={active} poses={poses}
         onPress={(id) => meet(id, place.key)} onFocus={(x, z, zoom) => explorer.focus(place.x + x, place.z + z, zoom)} />
       : undefined,
   }));
@@ -682,7 +684,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
         {__DEV__ && <ScenePerformance ready={!!models && !loading} active={active} />}
         {ISLAND_PERF && <IslandPerfProbe />}
         {/* The animals swim inside their island's water, which tints and refracts them. */}
-        <SanctuaryEnvironment habitat={habitat} level={level} active={active} growIn={active && !loading} reach={explorer?.reach} islands={sceneIslands} ready={seabedReady}>
+        <SanctuaryEnvironment habitat={habitat} level={level} active={active} light={explorer?.light} growIn={active && !loading} reach={explorer?.reach} islands={sceneIslands} ready={seabedReady}>
           {explorer?.camera}
         </SanctuaryEnvironment>
         {/* After the environment, so its lights are in the scene. The explorer is a GL context of its own, so it links its programs afresh at every open, all of them once it

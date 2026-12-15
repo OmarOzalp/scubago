@@ -11,6 +11,7 @@
  * then only miss a program (the scene links it as it draws, as it always did), so keep warm-specimens.ts in step with them.
  */
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
   Camera, DirectionalLight, DoubleSide, FrontSide, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, Scene, WebGLRenderer, BufferGeometry,
@@ -25,7 +26,6 @@ import { createTunaGeometry } from '../src/components/home/three/tuna-geometry.t
 import { animalMaterial, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { submerge } from '../src/components/home/three/islet-material.ts';
-import { COAST_KEY, createCoastMaterial, STILL } from '../src/components/home/three/coast-material.ts';
 import { REEF_WIND } from '../src/components/home/three/reef-coast.tsx';
 import { WRECK_WIND } from '../src/components/home/three/wreck-coast.tsx';
 import { MANGROVE_WIND } from '../src/components/home/three/mangrove-coast.tsx';
@@ -37,6 +37,10 @@ import { kindsFor } from '../src/components/home/three/warm-kinds.ts';
 import { drawWarmed, warmNext, warmUp, warmedKinds } from '../src/components/home/three/warm-up.tsx';
 import { ISLAND_PLACES, ISLANDS } from '../src/lib/archipelago.ts';
 import { MOVEMENT } from '../src/lib/marine-motion.ts';
+
+// Use the same tsx module instance as islet-material's internal import. A second
+// ESM instance has a different WeakMap and loses the coast's wind on rising islets.
+const { COAST_KEY, createCoastMaterial, STILL } = createRequire(import.meta.url)('../src/components/home/three/coast-material.ts');
 
 /** A stand-in WebGL2 context: every call answers with something plausible and nothing is drawn. */
 function stubGL(canvas) {

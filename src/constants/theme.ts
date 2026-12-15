@@ -307,10 +307,16 @@ export const Motion = {
  * and the pale veil a one-time tip sits on.
  */
 export const OnWater = {
+  day: { sky: '#8DE5E9', sea: '#078A9D', light: '#FFED9E' },
+  sunset: { sky: '#F6A46E', sea: '#285A73', light: '#FFF3B2' },
+  night: { sky: '#14234F', sea: '#0B5075', light: '#A0FCF3' },
   ink: '#1F4B40',
   veil: 'rgba(255, 255, 255, 0.72)',
   /** A control or toast drawn over the water (the explorer's buttons, a level-up note): nearly opaque, so its text reads on any water. */
   panel: 'rgba(255, 255, 255, 0.92)',
+  /** Island names and their connecting lines over bright shallows. */
+  marker: 'rgba(8, 32, 52, 0.91)',
+  leader: 'rgba(195, 255, 246, 0.7)',
   /** The dark-green ink's quiet partner, for a second line on a panel. */
   inkSoft: '#3F5F55',
   /** The warm accent of a "New" mark on a panel (text and dot). */

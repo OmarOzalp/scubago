@@ -46,6 +46,7 @@ let mockSightings = [];
 jest.mock('@/lib/store', () => ({
   useAppStore: (select) => select({ ready: true }),
   useMySightings: () => mockSightings,
+  useSiteById: () => () => undefined,
   useMyUserId: () => 'me',
 }));
 

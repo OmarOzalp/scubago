@@ -32,10 +32,13 @@ describe('in a tall explorer frame', () => {
     }
     // (before the oval: 30% and 31% on the top and bottom edges, 68% and 51% in the frame's outer tenth; now 11% and 12%, 38% and 29%. Short
     // of the plan's 10% and 25%: at the first level the deep water the big bodies and the reef's rays and turtles keep to lies near the
-    // frame's sides and corners, which a give-way to the oval itself brings only to 8% and 12%, 35% and 26%; docs/marine-navigation.md)
-    expect(edges / seen).toBeLessThan(.13);
-    // (the share sways a few hundredths with any one species' pace: 41% for the big animals since the great white swims faster)
-    expect(outer / seen).toBeLessThan(.42);
+    // frame's sides and corners, which a give-way to the oval itself brings only to 8% and 12%, 35% and 26%; docs/marine-navigation.md. Kept
+    // off the reef where they are drawn as well, not to slip behind its wall (marine-motion.ts, `own`), the big bodies on the far side of the
+    // island have only the water between its crest and the frame's top: 15% now, the reef's 13%)
+    expect(edges / seen).toBeLessThan(.15);
+    // (the share sways a few hundredths with any one species' pace: 41% for the big animals since the great white swims faster, 42% kept off
+    // the reef where they are drawn)
+    expect(outer / seen).toBeLessThan(.43);
   });
 
   it('a body\'s water is the same whatever the frame', () => {

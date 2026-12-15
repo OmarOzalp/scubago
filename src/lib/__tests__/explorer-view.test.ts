@@ -739,7 +739,48 @@ const offPlace = (view: ExplorerView, frame: ExplorerFrame, target: FollowTarget
   return Math.hypot(dx + sx / n * lead, dy + sy / n * lead);
 };
 
-test('following an animal round its island: within 15% of the screen of its place (the middle, less the lead) within 1.5 s, and kept there, zoomed to .45 of the width for its length', () => {
+test('a second tap preserves a developing encounter until a drag takes control', () => {
+  const explorer = opened(PHONE), animal = lapping();
+  animal.target.wide = true;
+  explorer.follow(() => animal.target);
+  const finger = { id: 1, x: 0, y: 0 };
+  explorer.touch([finger], 0);
+  explorer.touch([], 50);
+  expect(explorer.following).toBe(true);
+  explorer.touch([finger], 150);
+  explorer.touch([{ ...finger, x: 50 }], 200);
+  expect(explorer.following).toBe(false);
+});
+
+test('the follow shot leaves water around a whole animal and centres the action above the card after rotation', () => {
+  const explorer = opened(PHONE), animal = lapping(2, .4, 2);
+  explorer.followInsets(96, 196);
+  explorer.follow(() => animal.target);
+  settle(explorer, 360);
+  expect(explorer.view.zoom * 2).toBeCloseTo(390 * .28, 1);
+  animal.target.wide = true;
+  settle(explorer, 360);
+  expect(explorer.view.zoom * 2).toBeCloseTo(390 * .22, 1);
+  explorer.resize({ ...PHONE, width: 844, height: 390 });
+  explorer.followInsets(82, 108);
+  settle(explorer, 360);
+  expect(explorer.view.zoom * 2).toBeCloseTo(200 * .40, 1);
+  const y = 195 + (animal.target.z - explorer.view.z) * explorer.view.zoom / k;
+  expect(y).toBeCloseTo(182, 0);
+  animal.target.actionSpan = 4.4;
+  settle(explorer, 360);
+  expect(explorer.view.zoom * 4.4).toBeCloseTo(200 * .86, 1);
+  expect(explorer.fitsAction(4.4)).toBe(true);
+  expect(explorer.fitsAction(5)).toBe(false);
+  explorer.followInsets(160, 220);
+  expect(explorer.fitsAction(5)).toBe(false);
+  explorer.followInsets(82, 108);
+  animal.target.wide = false;
+  settle(explorer, 360);
+  expect(explorer.view.zoom * 2).toBeCloseTo(200 * .55, 1);
+});
+
+test('following an animal round its island: within 15% of the screen of its place (the middle, less the lead) within 1.5 s, and kept there, zoomed to .28 of the width for its length', () => {
   for (const [frame, pixels] of [[PHONE, 1.25], [PHONE, 3], [TABLET, 2], [{ width: 430, height: 932, level: 3 }, 1.25]] as const) {
     for (const [radius, speed, length] of [[3, .4, 2], [2.4, .25, .85], [3.4, .6, 3]]) {
       const explorer = opened(frame), animal = lapping(radius, speed, length);
@@ -894,7 +935,7 @@ test('a follow that ends on its own past where a finger may take the view (the c
   end('unfollow');
   end('gone');
   // Inside the limits already: the card closing leaves the view where it is (nothing moves).
-  const explorer = opened(PHONE), resting: FollowTarget = { x: -.4, z: 0, heading: Math.PI / 2, length: 2, seen: true, arriving: false };
+  const explorer = opened(PHONE), resting: FollowTarget = { x: -.4, z: 0, heading: Math.PI / 2, length: 1.2, seen: true, arriving: false };
   explorer.follow(() => resting);
   for (let i = 0; i < 600; i++) explorer.step(1 / 60);
   expect(clampView(PHONE, explorer.view)).toEqual(explorer.view);
@@ -969,8 +1010,8 @@ test('one of the reef’s small creatures (fixed: it stays at home) is not follo
   expect(explorer.moving).toBe(true);
   for (let i = 0; i < 600; i++) explorer.step(1 / 60);
   expect(explorer.moving).toBe(false);
-  // (as close as an animal followed would be, within the limits: here, all the way in)
-  const goal = clampView(PHONE, { x: creature.x, z: creature.z, zoom: Math.min(range.max, FOLLOW.fill * PHONE.width / creature.length) });
+  // Macro close-ups retain their original framing.
+  const goal = clampView(PHONE, { x: creature.x, z: creature.z, zoom: Math.min(range.max, .45 * PHONE.width / creature.length) });
   expect(explorer.view.x).toBeCloseTo(goal.x, 3);
   expect(explorer.view.z).toBeCloseTo(goal.z, 3);
   expect(explorer.view.zoom).toBeCloseTo(goal.zoom, 2);

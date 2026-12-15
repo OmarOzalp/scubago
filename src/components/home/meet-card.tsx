@@ -25,8 +25,9 @@ export const loggedTimes = (count: number) => (count === 1 ? 'Logged once' : `Lo
  * `compact` (Home's card, where it lies over the island it is about): one short row of the drawing, the name and the chips, and one of
  * "Follow in the water" with the species page as a plain link beside it; no 3D close-up (the species page has it).
  */
-export function MeetCard({ entry, onClose, onPage, onInspect, onFollow, onWay = false, compact = false, style }: {
-  entry: DexEntry; onClose: () => void; onPage: () => void; onInspect?: () => void; onFollow?: () => void; onWay?: boolean; compact?: boolean; style?: StyleProp<ViewStyle>;
+export function MeetCard({ entry, memory, behaviour, onClose, onPage, onInspect, onFollow, onWay = false, compact = false, landscape = false, style }: {
+  behaviour?: string; landscape?: boolean;
+  entry: DexEntry; memory?: string; onClose: () => void; onPage: () => void; onInspect?: () => void; onFollow?: () => void; onWay?: boolean; compact?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const { species, count } = entry, name = species.commonName, rarity = RARITY_LABEL[species.rarity];
   useEffect(() => {
@@ -34,18 +35,22 @@ export function MeetCard({ entry, onClose, onPage, onInspect, onFollow, onWay = 
   }, [name, rarity, count]);
   // (the drawing on a tile softly tinted with its rarity, as the field guide's cards have it)
   const tile = mix(Colors.light.backgroundElement, RARITY_COLOR[species.rarity], .14);
-  return <View style={[styles.card, compact && styles.compactCard, style]} accessibilityLiveRegion="polite" testID="meet-card">
-    <View style={styles.top}>
-      <View style={[styles.tile, compact && styles.compactTile, { backgroundColor: tile }]}>
+  return <View style={[styles.card, compact && styles.compactCard, landscape && styles.landscape, style]} accessibilityLiveRegion="polite" testID="meet-card">
+    <View style={[styles.top, landscape && styles.side]}>
+      {!landscape && <View style={[styles.tile, compact && styles.compactTile, { backgroundColor: tile }]}>
         <SpeciesArt species={species} width={compact ? COMPACT_ART_WIDTH : ART_WIDTH} paper={tile} />
-      </View>
+      </View>}
       <View style={styles.about}>
         <Text style={styles.name} numberOfLines={compact ? 1 : 2} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{name}</Text>
-        <View style={styles.chips}>
+        {(!landscape || onWay) && <View style={styles.chips}>
           <Tag label={rarity} color={RARITY_COLOR[species.rarity]} text={RARITY_TEXT.light[species.rarity]} accessibilityLabel={`${rarity} species`} />
           <Tag label={loggedTimes(count)} color={OnWater.ink} text={OnWater.ink} />
           {onWay && <Tag label="On its way" color={OnWater.accent} text={OnWater.accent} />}
-        </View>
+        </View>}
+        {behaviour ? <View style={styles.behaviour}>
+          <Icon name="waves" size={16} color={Colors.light.tint} />
+          <Text numberOfLines={2} style={styles.behaviourText}>{behaviour}</Text>
+        </View> : memory && <Text numberOfLines={2} style={styles.memory}>{memory}</Text>}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={4} style={({ pressed }) => [styles.close, { opacity: pressed ? .6 : 1 }]}>
         <Icon name="close" size={20} color={OnWater.inkSoft} weight="bold" />
@@ -54,7 +59,7 @@ export function MeetCard({ entry, onClose, onPage, onInspect, onFollow, onWay = 
     {compact ? <View style={styles.row}>
       {onFollow && <WaterButton title="Follow in the water" icon="explore" primary onPress={onFollow} accessibilityLabel={`Follow the ${name.toLowerCase()} in the water`} />}
       <WaterButton title="Species page" plain={!!onFollow} primary={!onFollow} onPress={onPage} accessibilityLabel={`${name}: species page`} />
-    </View> : <View style={styles.actions}>
+    </View> : <View style={[styles.actions, landscape && styles.side]}>
       {onFollow && <WaterButton title="Follow in the water" icon="explore" primary onPress={onFollow} accessibilityLabel={`Follow the ${name.toLowerCase()} in the water`} />}
       <View style={styles.row}>
         <WaterButton title="Species page" icon="fieldGuide" primary={!onFollow} onPress={onPage} accessibilityLabel={`${name}: species page`} />
@@ -88,10 +93,15 @@ const styles = StyleSheet.create({
     gap: Space.s3, padding: Space.s3, borderRadius: Radius.lg, ...continuous,
     backgroundColor: OnWater.panel, boxShadow: Elevation.light.raised,
   },
+  landscape: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, padding: Space.s2 },
+  side: { flex: 1, minWidth: 0 },
   top: { flexDirection: 'row', alignItems: 'center', gap: Space.s3 },
   tile: { width: ART_WIDTH + Space.s2, height: Size.hit + Space.s5, borderRadius: Radius.md, ...continuous, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   about: { flex: 1, minWidth: 0, gap: Space.s1 },
   name: { ...TypeScale.headline, color: OnWater.ink },
+  memory: { ...TypeScale.footnote, color: OnWater.inkSoft },
+  behaviour: { flexDirection: 'row', alignItems: 'center', gap: Space.s1 },
+  behaviourText: { ...TypeScale.footnoteStrong, color: Colors.light.tint, flexShrink: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s1 },
   close: { width: Size.hit, height: Size.hit, alignSelf: 'flex-start', marginTop: -Space.s1, marginRight: -Space.s1, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: Space.s2 },

@@ -11,11 +11,11 @@ phone a round 44 pt chip with the expand icon, on a website a small panel readin
 of either. The one-time tip over the card says both ways in: "Tap an animal to meet it,
 or the water to dive in." The card's tap is an invisible floor far below the seabed
 (`TapAnywhere`), so any animal's tap target is hit first; a press that moves more than
-`TAP_SLOP` is a drag or the page scrolling, not a tap. (It is not the **Explore** tab, which is the map of dive sites.)
+`TAP_SLOP` is a drag or the page scrolling. The **Sites** tab opens the map of dive sites.
 The islands, their animals and their behavior are Home's: the explorer draws the same
 `SanctuaryScene`, with every island in it, its own camera, water that reaches past every
 edge of the screen, and the reef's small life, too small for the card ([Macro life](#macro-life)). The route is
-`src/app/explore.tsx`; the camera maths, the gestures and every tunable are in
+`src/app/(tabs)/explore.tsx`; the camera maths, the gestures and every tunable are in
 `src/lib/explorer-view.ts` (`EXPLORER`); the camera itself is
 `src/components/home/three/explorer-camera.tsx`.
 
@@ -28,23 +28,60 @@ edge of the screen, and the reef's small life, too small for the card ([Macro li
 | Look around | Drag (let go fast to glide on), with one finger or several | Drag | |
 | See the whole ocean again | Double tap when all the way in | | **⌖** "Show the whole ocean" |
 | Go to another island | Drag across the water to it | Drag | Its name under the label ("Kelp Forest. Sail there") |
-| Meet an animal | Tap it, or just beside it: the view follows it with its card | Click it | Its picture in the island guide ("30 here · 56 to find") |
+| Meet an animal | Tap it, or just beside it: the view follows it with its card | Click it | Its picture in the island guide ("31 logged · 56 to find") |
 | Call one in that waits its turn | | | Its picture in the guide's "Waiting their turn" row |
 | Find the reef's small life | Tap its home (a sea fan, a starfish…) to zoom in on it, then tap the creature to meet it | Click | Its picture in the guide's "On the reef" row |
 
-It opens all the way out: the whole ocean and every animal in view, the water filling
-the screen. Pinch in from there to see the smaller things, and back out: between all
-the way out and all the way in, the zoom is wherever the fingers leave it. Pinched past
-either end, it stretches a little and springs back. A hint
-("Pinch or double-tap to look closer · drag to look around") shows for five seconds,
-with a second line when small creatures live on the reef ("2 small creatures live on
-the reef: zoom in close to find them").
+Explorer opens on the island selected on Home. With multiple islands, tap the map button or
+**View all islands** in the illustrated island switcher for the whole archipelago. When the
+camera settles, the switcher moves to the corner and names appear in the water beside the
+islands, with logged and total species counts. Tap a name to sail there. A label without
+enough room stays hidden. The switcher always lists all discovered islands.
+
+The first three visits show a seven-second hint about meeting animals, zooming and dragging,
+or finding small creatures on the reef. It steps aside for the overview, menus and encounter cards.
+
+## Living ocean
+
+Tap the sun or moon in the upper right of an island to open **Ocean settings**.
+On the full map, open the island switcher and choose **Ocean settings**.
+Day is the default. Pick **Sunset** or **Night** to see the light change without
+moving the camera. **Follow local time** uses the device clock, with day starting
+at 06:00, sunset at 17:00 and night at 20:00. It needs no location access.
+
+**Ocean sounds** starts off. Each habitat has a bundled loop that plays while
+Explorer is visible in the foreground. To regenerate all five tracks, run
+`node scripts/bake-ambience.mjs` with FFmpeg installed.
+
+Plankton, bubbles, birds and butterflies use the water clock, so they stop with
+Reduce Motion or a paused ocean. The particles share one draw across the map,
+and flying wildlife shares another. At night the coast glows and the birds
+and butterflies disappear. Lite mode skips flying wildlife and generates a
+quarter of the particle samples. The quality governor can also reduce the
+particle count and hide flying wildlife without rebuilding the scene.
 
 ## Meeting the animals
 
 A tap on an animal in the explorer meets it: the view glides to it and follows it round its
 island, and a card along the bottom shows it. The island guide, one line under the island's
 name, shows everyone who lives there and calls in those waiting their turn.
+
+**Animal encounters**
+
+- Tapping a visible animal or choosing Follow in the guide invites a response. A manta can
+  loop while feeding, a dolphin can porpoise and a school can scatter and regroup. Zoom in
+  to meet the smaller reef animals, including the clam that closes its shell.
+- Great whites, humpbacks, orcas, mantas and dolphins try their signature move first.
+  A swimmer can spend up to four seconds lining up while its neighbours make room. A
+  shallow shelf may require a shorter dip, and a manta can fit one loop instead of three.
+  When the landing is blocked, the shark can skim the surface or the whale can arch its
+  back. A missed breach leaves the signature available on the next eligible tap.
+- Taking the camera back cancels preparation. A committed jump always lands. An animal
+  already busy can keep going. Calling one in or arriving from Home only starts the follow.
+- When the animal responds, its card names the behaviour for 3.6 seconds, then shows the
+  sighting again. The same animal or school gets at least eight seconds of simulation time
+  between responses. Pausing freezes that clock. With Reduce Motion on, the card still opens
+  and the tap skips the animation.
 
 **Following** (`follow` in `explorer-view.ts`, `FOLLOW`):
 
@@ -54,7 +91,10 @@ name, shows everyone who lives there and calls in those waiting their turn.
 - It keeps a fifth of the screen's shorter side of lead ahead of the animal, along its heading
   as the screen shows it. The animal swims into the middle of the screen rather than out of
   it, and the lead turns with it.
-- The zoom eases so the body fills .45 of the screen's width, within the zoom limits.
+- A swimmer fills up to 28% of the width or 55% of the height clear of the controls
+  and card, subject to zoom limits. The shot widens to 22% or 40% for a display and
+  the lead eases away, keeping the launch and landing together. Fixed reef creatures
+  keep their original close-up. On a short landscape screen the card uses a single row.
 - A followed view may go as far as the water reaches (`waterLimit`), past where a finger may
   take it (`panLimit`). An animal at the edge of its water still comes to the middle. A finger
   landing there carries the view on from where it is, never jumping to the limit, and it
@@ -70,8 +110,7 @@ name, shows everyone who lives there and calls in those waiting their turn.
   it is closed.
 - A double tap on the water zooms in, as ever. On or near an animal the taps meet it instead:
   the second tap's meet starts the follow again, which cancels the double tap's zoom, and the
-  follow zooms in on the animal itself (to .45 of the screen's width), so the view still ends
-  up close, on the animal.
+  follow settles on the whole animal again.
 - With Reduce Motion on, the view jumps to the animal once: no spring, no lead.
 - **Frame rate.** Following draws at the quality governor's touch rate, as a finger does:
   every refresh while the phone has the headroom, and the paced 30 once the JS ladder takes
@@ -100,6 +139,7 @@ bytes); most of what is left is the engine's own boxes for numbers.
 **The meet card** (`meet-card.tsx`):
 
 - The animal's drawing and name first.
+- The first sighting date and the dive site when available.
 - Its rarity and how often it has been logged as two small chips. "On its way" is a third
   chip while one called in swims to the island.
 - Two buttons: Species page (`/species/<id>`) and See in 3D (`/inspect?species=<id>`, only for an
@@ -124,12 +164,9 @@ explorer says which: `tracked`).
 **The island guide** (`island-guide.tsx`):
 
 - A chip under the island's name shows one line for the island in view, such as
-  "30 here · 56 to find". Both are counts of the species that live at the island: "here", every
-  animal in the guide; "to find", the catalog's species of every area whose animals swim there
-  (`islandOf`: the island's own area, and at Home's island the Open Ocean and Black Sand Bay,
-  which have no island of their own) not in the collection yet. On the demo log Home's island has
-  87 such species: 31 logged (30 in the guide, and the hairy squat lobster, which nothing draws in
-  the water) and 56 to find.
+  "31 logged · 56 to find". The first number matches Home, including species with an illustration
+  only. The second counts the remaining species assigned to this island. Home includes Open Ocean
+  and Black Sand Bay. In the demo, the hairy squat lobster is one of the 31 species logged.
 - The chip opens rows of pictures with names:
   - **Swimming now:** tap one to follow it. The tuna the school shows are here too.
   - **Waiting their turn:** those swimming off at the end of their turn are among them (`waitingOf`).
@@ -142,6 +179,7 @@ explorer says which: `tracked`).
     it swims in from beyond the view, the casting director's own pace), and the view waits where it
     is; the follow starting on arrival is what the plan asked for, so this is kept.
   - **On the reef:** the reef's small creatures. Tap one to be taken to it, zoomed in, with its card.
+  - **In the field guide** opens the species page for an animal without a 3D model or reef perch.
 - **Still to find**, under the rows: each area whose species live at the island, with its coloured
   dot and how many of its species are still to find ("Coral Reef 28", "Open Ocean 14", "Black Sand
   Bay 14" at Home's island; one area elsewhere). Each opens that area's set
@@ -524,6 +562,12 @@ mola mola rolled on its side at the frame's edges at 30 and 20 (within half its 
 only stranded readings left are on the Coral Reef, in its own lagoon and over its crest; see
 Known limitations.
 
+The depth map (`depthGrid`, `seabed-depth.ts`) reaches past the whole bank (`bankBox`), not only 9 units
+past the islands' middles: the water shader carries the map's edge texels on forever, so a cay's
+shoal lying across that edge ran off the map as a straight pale band to the edge of the screen when
+zoomed out (the cays are 11 to 15 units out). The map's edge is now open ocean for every set of islands
+(`banks.test.ts`).
+
 ### Under the demo banner
 
 The explorer is the window's size, not laid out by what is around it, so that its scene is
@@ -816,6 +860,9 @@ water a wide screen draws stays within 16-bit indices, and
   A bank shoal placed nearer an island would need both.
 - On the Coral Reef some bodies still spend part of their time over water too shallow for them,
   in the reef's own lagoon and over its crest (`SWIM_SCENE=explorer npm run verify:swim`).
+- At the Coral Reef's last two levels a body held at the top of its frame, which stops growing at 5.04 while the reef grows, turns with
+  its nose toward the reef's wall and is drawn partly behind it about 4% of the time (bottom-dwellers 6%; 1.5-2% at levels 1 to 3:
+  [marine-navigation.md](marine-navigation.md), the places too shallow judged where a body is drawn).
 - The animals still spend more of their time along the frame's top and bottom than the
   plan's 10% (29–51% among the islands, more from level 5, where the frame is lower than the
   level's): see [Its animals](#its-animals).

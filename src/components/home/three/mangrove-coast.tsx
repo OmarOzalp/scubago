@@ -23,14 +23,14 @@ import { holdStill } from './static-matrix';
  * seagrass-meadow.tsx. Drawn in the island group's coordinates (scaled with the level).
  */
 const MUD = new Color('#4F4334'), MUD_WET = new Color('#3A3128'), LITTER = new Color('#65583F'), UNDER = new Color('#4E6A3A');
-const SAND = new Color('#E2D7B0'), SAND_WET = new Color('#C9BC92');
-const LEAF = new Color('#2F5A2E'), LEAF_MID = new Color('#40703A'), LEAF_LIGHT = new Color('#5E8F48'), LEAF_SUN = new Color('#7DA457');
-const BARK = new Color('#6A5D4C'), ROOT = new Color('#7A6B58'), ROOT_WET = new Color('#45392D');
+const SAND = new Color('#FFE7A6'), SAND_WET = new Color('#DEB97D');
+const LEAF = new Color('#0B5039'), LEAF_MID = new Color('#197B3B'), LEAF_LIGHT = new Color('#53AF3C'), LEAF_SUN = new Color('#B7D943');
+const BARK = new Color('#754129'), ROOT = new Color('#A7613D'), ROOT_WET = new Color('#552D27');
 const BIRD = new Color('#F6F5EF'), BILL = new Color('#E2B33A'), LEGS = new Color('#222222');
-const PLANK = new Color('#9C8466'), PLANK_DARK = new Color('#7A6650'), SNAG = new Color('#B8B2A6');
-const CREEK_WATER = new Color('#33544A'), CREEK_SHEEN = new Color('#5E8A7A');
+const PLANK = new Color('#E4AB64'), PLANK_DARK = new Color('#875334'), SNAG = new Color('#B8B2A6');
+const CREEK_WATER = new Color('#086D65'), CREEK_SHEEN = new Color('#56CFAD');
 /** Leaf tints: white mangroves paler and yellower, black and red mangroves darker. */
-const TINTS = [new Color('#7FA352'), new Color('#2A4E2B'), new Color('#4C7A3E')];
+const TINTS = [new Color('#A5C747'), new Color('#09553E'), new Color('#429036')];
 const BANK = { wet: MUD_WET, rock: MUD, light: LITTER };
 /** The mud bank's foot (under the water), its top, and the water's calm surface (OCEAN.surfaceLevel). */
 const FOOT = -.3, TOP = -.145, WATER = -.18;
@@ -62,13 +62,13 @@ const inside = (x: number, z: number) => -shoreDistance([OUTLINE], x, z);
 const CREEK = (() => {
   const mouthAngle = 2.45, outline = outlinePoints(10, SHAPE).map(([x, y]) => [x, -y] as const);
   const [mx, mz] = outline.reduce((best, p) => (angleTo(Math.atan2(p[1], p[0]), mouthAngle) < angleTo(Math.atan2(best[1], best[0]), mouthAngle) ? p : best));
-  const lagoon = { x: -.32, z: -.12, radius: .34 };
+  const lagoon = { x: -.32, z: -.12, radius: .39 };
   const c = [[mx * 1.06, mz * 1.06], [mx * .7 + .14, mz * .7 + .02], [mx * .42 - .12, mz * .42 - .02], [lagoon.x - .06, lagoon.z + .2]];
   const path = Array.from({ length: 17 }, (_, i) => {
     const t = i / 16, u = 1 - t;
     return [0, 1].map((k) => u ** 3 * c[0][k] + 3 * u * u * t * c[1][k] + 3 * u * t * t * c[2][k] + t ** 3 * c[3][k]) as [number, number];
   });
-  return { path, lagoon, width: (t: number) => .085 - .025 * t };
+  return { path, lagoon, width: (t: number) => .12 - .032 * t };
 })();
 /** How far (units) a point lies outside the creek's water: negative in it, its banks just past zero. */
 function creekMargin(x: number, z: number) {
@@ -130,10 +130,10 @@ function ground(seed: number) {
     color.lerp(UNDER, smoothstep(.55, .75, noise(x * 2.4 + seed, z * 2.4)) * smoothstep(.2, .5, d) * .8);
     color.lerp(MUD_WET, smoothstep(.12, 0, d) * .7);
     color.lerp(SAND.clone().lerp(SAND_WET, smoothstep(.15, 0, d)), spit(x, z) * smoothstep(.85, .45, d));
-    // The creek: wet mud on its banks, dark tea-stained water catching a little of the sky.
+    // The creek: wet mud on its banks, green water catching a little of the sky.
     const creek = creekMargin(x, z);
     color.lerp(MUD_WET, smoothstep(.05, .01, creek));
-    if (creek < 0) color.copy(CREEK_WATER).lerp(CREEK_SHEEN, .25 * n + .35 * smoothstep(0, -.12, creek));
+    if (creek < 0) color.copy(CREEK_WATER).lerp(CREEK_SHEEN, .18 * n + .56 * smoothstep(0, -.12, creek));
     return color.clone();
   });
 }
@@ -143,7 +143,7 @@ function crown(x: number, y: number, z: number, size: number, seed: number, lump
   const parts: BufferGeometry[] = [], shade = new Color(), tint = TINTS[Math.floor(hash(seed, 1.3) * TINTS.length)], tone = .6 * hash(seed, 2.9);
   for (let k = 0; k < lumps; k++) {
     const mass = new IcosahedronGeometry(1, 0), a = k * 2.4 + seed, w = (.13 + .06 * hash(seed, k)) * size;
-    mass.scale(w, w * .55, w * .9);
+    mass.scale(w, w * (.5 + .24 * hash(seed, k + 1)), w * .92);
     mass.rotateY(hash(seed, k + 9) * 3);
     const r = k === 0 ? 0 : .09 * size;
     mass.translate(x + Math.cos(a) * r, y + (.02 + .03 * hash(k, seed)) * size, z + Math.sin(a) * r);
@@ -209,7 +209,7 @@ function redMangrove(x: number, z: number, size: number, seed: number, roots: nu
 function egret(x: number, z: number, facing: number) {
   const parts: BufferGeometry[] = [], y = WATER + .045, ca = Math.cos(facing), sa = Math.sin(facing);
   const body = new IcosahedronGeometry(1, 1);
-  body.scale(.016, .016, .034);
+  body.scale(.021, .019, .04);
   body.rotateX(-.3);
   body.rotateY(Math.atan2(ca, sa));
   body.translate(x, y + .02, z);
@@ -217,10 +217,10 @@ function egret(x: number, z: number, facing: number) {
   const forward = (d: number, up: number) => [x + ca * d, y + up, z + sa * d];
   // The neck: an S-curve from the shoulders up to the head.
   parts.push(root(forward(.02, .03), forward(.04, .04), forward(.012, .06), forward(.03, .075), .006, .0045, 4, 4, () => BIRD));
-  const head = new IcosahedronGeometry(.008, 1);
+  const head = new IcosahedronGeometry(.011, 1);
   head.translate(...(forward(.032, .078) as [number, number, number]));
   parts.push(paintFaces(faces(head), () => BIRD));
-  const bill = new CylinderGeometry(0, .0035, .03, 4);
+  const bill = new CylinderGeometry(0, .0045, .036, 4);
   bill.rotateZ(-Math.PI / 2);
   bill.rotateY(-facing);
   bill.translate(...(forward(.05, .076) as [number, number, number]));
@@ -246,12 +246,15 @@ function snag(x: number, z: number, seed: number) {
 
 /** A weathered boardwalk out from the sand spit over the shallows: planks on posts, a rail along one side. */
 function boardwalk(from: number, length: number, angle: number) {
-  const parts: BufferGeometry[] = [], ca = Math.cos(angle), sa = Math.sin(angle), deck = WATER + .07, width = .09;
+  const parts: BufferGeometry[] = [], ca = Math.cos(angle), sa = Math.sin(angle), deck = WATER + .082, width = .125;
   for (let i = 0; i * .03 < length; i++) {
     const d = from + i * .03, x = ca * d, z = sa * d;
     const plank = new CylinderGeometry(.5, .5, 1, 4);
-    plank.scale(.024, .008, width);
-    plank.rotateY(-angle + Math.PI / 4);
+    plank.rotateY(Math.PI / 4);
+    // The last few boards widen into a little birdwatching platform.
+    const lookout = length - i * .03 < .2;
+    plank.scale(.039, .011, width * Math.SQRT2 * (lookout ? 1.9 : 1));
+    plank.rotateY(-angle);
     plank.translate(x, deck, z);
     parts.push(paintFaces(faces(plank), (_x, _y, _z, f) => PLANK.clone().lerp(PLANK_DARK, hash(i, f) * .6)));
     if (i % 5 === 0) {
@@ -284,9 +287,9 @@ export function* mangroveCoastJob(level: number, lite: boolean): Job {
     for (let x = -2.8; x <= 2.8; x += step) {
       const px = x + (Math.round(z / step) % 2) * step / 2 + (hash(x * 3 + 1, z * 7) - .5) * step * .5, pz = z + (hash(z * 5 + 2, x) - .5) * step * .5;
       const d = inside(px, pz);
-      if (d < .16 || spit(px, pz) > .35 || creekMargin(px, pz) < .22 || noise(px * 1.8 + 5, pz * 1.8 - 2) < .16) continue;
+      if (d < .16 || spit(px, pz) > .35 || creekMargin(px, pz) < .28 || noise(px * 1.8 + 5, pz * 1.8 - 2) < .16) continue;
       // Taller inland, so the canopy rises gently toward the island's middle.
-      parts.push(...crown(px, groundAt(px, pz) + .2 + .07 * smoothstep(.2, 1, d) + .04 * hash(px, pz), pz, 1.35 + .35 * hash(pz, px) + .2 * smoothstep(.3, 1, d), Math.round(px * 31 + pz * 17)));
+      parts.push(...crown(px, groundAt(px, pz) + .19 + .14 * smoothstep(.2, 1, d) + .085 * noise(px * 3, pz * 3), pz, 1.35 + .35 * hash(pz, px) + .2 * smoothstep(.3, 1, d), Math.round(px * 31 + pz * 17)));
       yield;
     }
   }
@@ -296,7 +299,7 @@ export function* mangroveCoastJob(level: number, lite: boolean): Job {
     const [ox, oy] = edge[i];
     if (i % 2 && lite) continue;
     const x = ox * (1.02 + .035 * hash(i, 3)), z = -oy * (1.02 + .035 * hash(i, 5));
-    if (spit(x, z) > .3 || creekMargin(x, z) < .12) continue;
+    if (spit(x, z) > .3 || creekMargin(x, z) < .18) continue;
     parts.push(...redMangrove(x, z, 1.05 + .35 * hash(i, 7), i, lite ? 4 : 7));
     yield;
   }
@@ -306,7 +309,7 @@ export function* mangroveCoastJob(level: number, lite: boolean): Job {
   parts.push(...boardwalk(1.55, .85, SPIT.angle - .12));
   yield;
   // Egrets wading off the spit.
-  parts.push(...egret(Math.cos(SPIT.angle) * 2.25, Math.sin(SPIT.angle) * 1.75, 2.4), ...egret(Math.cos(SPIT.angle + .25) * 1.9, Math.sin(SPIT.angle + .25) * 1.6, -.6));
+  parts.push(...egret(2.13, .76, 2.4), ...egret(1.78, 1.15, -.6));
   yield;
   // On the lagoon's far side a few red mangroves stand in its water on their roots (on the near side they
   // would hide it), and an egret fishes at its edge.
