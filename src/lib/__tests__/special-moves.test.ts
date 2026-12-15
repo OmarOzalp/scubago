@@ -84,8 +84,8 @@ test('who does what', () => {
     'great-white-shark': ['great-white-breach'],
     'thresher-shark': ['tail-whip'],
     'reef-manta': ['somersault', 'manta-leap'], 'oceanic-manta': ['somersault', 'manta-leap'],
-    // (Munk's devil ray swims as the generic manta: it leaps, as mobulas do)
-    manta: ['manta-leap'],
+    // Munk's devil ray has its own model now and leaps, as mobulas do.
+    manta: ['manta-leap'], 'munks-devil-ray': ['manta-leap'],
   });
   expect(FLUKES_UP).toEqual(['humpback-whale', 'sperm-whale']);
   // A humpback breaches about one move in three; an orca breaches about one in four.
