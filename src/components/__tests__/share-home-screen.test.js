@@ -14,7 +14,7 @@ jest.mock('@/components/home/sanctuary-scene', () => ({ SanctuaryScene: () => nu
 jest.mock('@/components/home/home-editor', () => ({ HomeEditor: () => null }));
 jest.mock('@/components/home/three/sanctuary-environment', () => ({ WATER: { island: '#88ccc4', kelp: '#88ccc4', volcanic: '#88ccc4', mangrove: '#88ccc4', wreck: '#88ccc4' } }));
 jest.mock('@/hooks/use-home-preferences', () => ({ useHomePreferences: () => ({ loading: false, preferences: { name: 'Kai’s Atoll' }, error: '', saving: false, save: async () => true }) }));
-jest.mock('@/hooks/use-scene-active', () => ({ useSceneActive: () => false }));
+jest.mock('@/hooks/use-scene-active', () => ({ useSceneActive: () => false, useSceneVisible: () => false }));
 jest.mock('@/hooks/use-discovery-moments', () => ({
   useDiscoveryMoments: ({ level }) => ({ now: null, featured: [], waiting: [], level, loading: false, onArrived: () => {}, tag: null, banner: null, note: null, busy: false }),
 }));
