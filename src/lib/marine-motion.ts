@@ -806,6 +806,33 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.1, bob: .01, bobPeriod: 9, weave: .15, weavePeriod: 8, sway: .03,
     pause: { every: 14, hold: 7, slow: .04, burst: 1.5, dash: .4 },
   },
+  // A small devil ray flying in open water on quick wingbeats, banking in tight turns, and leaping clear of the surface now and then.
+  'munks-devil-ray': {
+    cruise: .42, swing: .12, swingPeriod: 14, surge: 0, turnRate: .4, turnEase: .55, bank: 1.5, bankMax: .34, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .45, halfWidth: .55, personalSpace: .2, avoidance: .8, islandClearance: .9, roam: [.2, 1], roamPeriod: 44, patrol: 0,
+    depth: -.02, bob: .06, bobPeriod: 14, leaps: { 'manta-leap': MANTA_LEAP },
+  },
+  // A big round stingray gliding low over the sand and reef, turning slowly, settling now and then to rest.
+  'marbled-ray': {
+    cruise: .26, swing: .15, swingPeriod: 14, surge: 0, turnRate: .4, turnEase: .5, bank: .45, bankMax: .14, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .5, halfWidth: .6, personalSpace: .22, avoidance: .9, islandClearance: .75, roam: [0, .7], roamPeriod: 40, patrol: 0,
+    depth: -.34, bob: .015, bobPeriod: 20, weave: .25, weavePeriod: 12,
+    pause: { every: 28, hold: 10, slow: .05, burst: 1.5, dash: 1 },
+  },
+  // A ray built like a shark, cruising slowly close over the sand, now and then settling to lie still.
+  'giant-guitarfish': {
+    cruise: .3, swing: .1, swingPeriod: 24, surge: 0, turnRate: .34, turnEase: .45, bank: .3, bankMax: .12, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .9, halfWidth: .3, personalSpace: .25, avoidance: .85, islandClearance: .8, roam: [.05, .8], roamPeriod: 50, patrol: .2,
+    depth: -.2, bob: .02, bobPeriod: 22,
+    pause: { every: 36, hold: 8, slow: .1, burst: 1.3, dash: 1.2 },
+  },
+  // An electric ray lies half-buried and still for long spells, then paddles off a short way over the sand.
+  'marbled-electric-ray': {
+    cruise: .16, swing: .1, swingPeriod: 14, surge: 0, turnRate: .5, turnEase: .6, bank: .3, bankMax: .1, bankEase: 1.5, lazyRoll: 0, tilt: 0,
+    halfLength: .22, halfWidth: .26, personalSpace: .15, avoidance: 1, islandClearance: .55, roam: [0, .3], roamPeriod: 30, patrol: 0,
+    depth: -.3, bob: .005, bobPeriod: 12, weave: .15, weavePeriod: 9,
+    pause: { every: 24, hold: 16, slow: .03, burst: 1.4, dash: .5 },
+  },
   // Lies low on the rock and among the kelp for long spells, then cruises off close over the bottom.
   'lingcod': {
     cruise: .16, swing: .25, swingPeriod: 10, surge: 0, turnRate: .9, turnEase: 1, bank: .2, bankMax: .1, bankEase: 2.4, lazyRoll: 0, tilt: 0,
@@ -884,7 +911,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'galapagos-shark': 1.2, 'thresher-shark': 1.1, 'giant-trevally': 1.3, 'lemon-shark': 1.15, tarpon: 1.2,
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
-  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1, 'bluespotted-ribbontail-ray': .9, 'yellow-boxfish': .9, 'clown-triggerfish': 1, 'porcupinefish': .9, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': .9, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1.1, 'yellowhead-jawfish': .9, 'mandarinfish': .9, 'stonefish': 1, 'leaf-scorpionfish': 1, 'giant-frogfish': 1, 'crocodilefish': 1.3, 'flying-gurnard': 1, 'lingcod': 1, 'pygmy-sweeper': 1, 'longnose-hawkfish': 1, 'trumpetfish': .9, 'titan-triggerfish': 1, 'picasso-triggerfish': 1, 'raccoon-butterflyfish': 1, 'bluestreak-cleaner-wrasse': 1.1,
+  'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1, 'bluespotted-ribbontail-ray': .9, 'yellow-boxfish': .9, 'clown-triggerfish': 1, 'porcupinefish': .9, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': .9, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1.1, 'yellowhead-jawfish': .9, 'mandarinfish': .9, 'stonefish': 1, 'leaf-scorpionfish': 1, 'giant-frogfish': 1, 'crocodilefish': 1.3, 'flying-gurnard': 1, 'munks-devil-ray': 1.1, 'marbled-ray': 1, 'giant-guitarfish': 0.9, 'marbled-electric-ray': 0.9, 'lingcod': 1, 'pygmy-sweeper': 1, 'longnose-hawkfish': 1, 'trumpetfish': .9, 'titan-triggerfish': 1, 'picasso-triggerfish': 1, 'raccoon-butterflyfish': 1, 'bluestreak-cleaner-wrasse': 1.1,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from

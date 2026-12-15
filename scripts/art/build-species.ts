@@ -105,6 +105,10 @@ import { buildLeafScorpionfish } from './species/leaf-scorpionfish';
 import { buildGiantFrogfish } from './species/giant-frogfish';
 import { buildCrocodilefish } from './species/crocodilefish';
 import { buildFlyingGurnard } from './species/flying-gurnard';
+import { buildMunksDevilRay } from './species/munks-devil-ray';
+import { buildMarbledRay } from './species/marbled-ray';
+import { buildGiantGuitarfish } from './species/giant-guitarfish';
+import { buildMarbledElectricRay } from './species/marbled-electric-ray';
 import { buildMandarinfish } from './species/mandarinfish';
 import { buildLingcod } from './species/lingcod';
 import { buildPygmySweeper } from './species/pygmy-sweeper';
@@ -211,6 +215,10 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'giant-frogfish': { build: buildGiantFrogfish, scientificName: "Antennarius commerson", reference: "https://www.fishbase.se/summary/Antennarius-commerson.html" },
   'crocodilefish': { build: buildCrocodilefish, scientificName: "Cymbacephalus beauforti", reference: "https://www.fishbase.se/summary/Cymbacephalus-beauforti.html" },
   'flying-gurnard': { build: buildFlyingGurnard, scientificName: "Dactyloptena orientalis", reference: "https://www.fishbase.se/summary/Dactyloptena-orientalis.html" },
+  'munks-devil-ray': { build: buildMunksDevilRay, scientificName: "Mobula munkiana", reference: "https://www.fishbase.se/summary/Mobula-munkiana.html" },
+  'marbled-ray': { build: buildMarbledRay, scientificName: "Taeniurops meyeni", reference: "https://www.fishbase.se/summary/Taeniurops-meyeni.html" },
+  'giant-guitarfish': { build: buildGiantGuitarfish, scientificName: "Glaucostegus typus", reference: "https://www.fishbase.se/summary/Glaucostegus-typus.html" },
+  'marbled-electric-ray': { build: buildMarbledElectricRay, scientificName: "Torpedo marmorata", reference: "https://www.fishbase.se/summary/Torpedo-marmorata.html" },
   'lingcod': { build: buildLingcod, scientificName: "Ophiodon elongatus", reference: "https://www.fishbase.se/summary/Ophiodon-elongatus.html" },
   'mandarinfish': { build: buildMandarinfish, scientificName: "Synchiropus splendidus", reference: "https://www.fishbase.se/summary/Synchiropus-splendidus.html" },
   'yellowhead-jawfish': { build: buildYellowheadJawfish, scientificName: "Opistognathus aurifrons", reference: "https://www.fishbase.se/summary/Opistognathus-aurifrons.html" },
