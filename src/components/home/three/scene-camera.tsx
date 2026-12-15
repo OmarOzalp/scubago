@@ -15,6 +15,34 @@ import { MARINE_SIZE } from './tap-target';
  * it at one end) and tilted by up to `tilt` as it climbs and banks.
  */
 export const CLOSE_UP_POSE = { y: .2, scale: 4.5, yaw: -1.05, turn: .6, tilt: .2 } as const;
+/**
+ * How the user turns the close-up's animal (a drag on it: inspect.tsx; `yaw` about the vertical, all the way round and past, `tilt` nose
+ * up or down about the screen's horizontal): radians per point dragged, and the most it tilts either way. Added to the showreel's own turn
+ * and tilt, about the middle of its body (pivotOffset).
+ */
+export type Turn = { yaw: number; tilt: number };
+export const CLOSE_UP_TURN = { perPoint: .01, tiltPerPoint: .006, tilt: Math.PI / 4, step: Math.PI / 4 };
+/** Turn `turn` by a drag of (`dx`, `dy`) points (right and down turn it so: the near side follows the finger), tilt held to its limit. */
+export function turnBy(turn: Turn, dx: number, dy: number) {
+  turn.yaw += dx * CLOSE_UP_TURN.perPoint;
+  turn.tilt = Math.max(-CLOSE_UP_TURN.tilt, Math.min(CLOSE_UP_TURN.tilt, turn.tilt + dy * CLOSE_UP_TURN.tiltPerPoint));
+}
+/** A point turned as three.js turns an object (Euler XYZ: about z by `c`, then y by `b`, then x by `a`), into `out`. */
+function turned(x: number, y: number, z: number, a: number, b: number, c: number, out: number[]) {
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
+  const xr = x * cc - y * sc, yr = x * sc + y * cc, xt = xr * cb + z * sb, zt = -xr * sb + z * cb;
+  out[0] = xt; out[1] = yr * ca - zt * sa; out[2] = yr * sa + zt * ca;
+}
+const spun = [0, 0, 0], held = [0, 0, 0];
+/**
+ * Where the animal stands, over where it would (its place, scaled `scale`), once the user has turned it (`by`) from the pose the showreel
+ * gives it (`a`, `b`, `c`: its tilt, yaw and roll): the turn is about the middle of its body (`pivot`, its own model's units: a ray's
+ * origin is far up its tail, a shark's two fifths back from its nose), which stays where the showreel's pose puts it. Into `out`.
+ */
+export function pivotOffset(pivot: readonly [number, number, number], scale: number, a: number, b: number, c: number, by: Turn, out: number[]) {
+  turned(pivot[0], pivot[1], pivot[2], a, b, c, held); turned(pivot[0], pivot[1], pivot[2], a + by.tilt, b + by.yaw, c, spun);
+  for (let i = 0; i < 3; i++) out[i] = scale * (held[i] - spun[i]);
+}
 /** Where /inspect's camera stands from the point it looks at: (0, 3.6, 9), as it always has (from (0, 3.8, 9) at the animal, (0, .2, 0)). */
 const INSPECT_FROM = [0, 3.6, 9] as const;
 /**
@@ -55,9 +83,12 @@ export const CLOSE_UP_STROKES = {
  * less sets the zoom), looking at `at`. And its animal's body at rest, in its own model's units (x across it, z along it): the `middle`
  * and `half` the width and length of its outline seen from above, for its shadow.
  */
-export type CloseUpFrame = { across: number; tall: number; at: readonly [number, number, number]; middle: readonly [number, number]; half: readonly [number, number] };
+export type CloseUpFrame = { across: number; tall: number; at: readonly [number, number, number]; middle: readonly [number, number]; half: readonly [number, number];
+  /** The middle of its body at rest in all three (its own model's units), which the user's turn is about (pivotOffset). */
+  pivot: readonly [number, number, number];
+};
 /** The close-up's framing before its animal's size is known: 6 units across the shorter side, looking at where it swims, as /inspect always did. */
-export const INSPECT_FRAME: CloseUpFrame = { across: 6, tall: 6, at: [0, CLOSE_UP_POSE.y, 0], middle: [0, 0], half: [.25, .5] };
+export const INSPECT_FRAME: CloseUpFrame = { across: 6, tall: 6, at: [0, CLOSE_UP_POSE.y, 0], middle: [0, 0], half: [.25, .5], pivot: [0, 0, 0] };
 
 /**
  * The outline of a body (`points`: x, y, z in its own model's units, flat) that framing it needs: the corners of its outline seen from
@@ -97,7 +128,8 @@ export function outlineOf(points: ArrayLike<number>, reach?: { width: number; le
 /**
  * The close-up framed to its animal, from its body at rest (`points`, its own model's units: bodyPoints and outlineOf) and, for an animal
  * with a swim rig of its own, its body over the close-up's strokes (`strokes`: strokePoints, through outlineOf; `cruise` the first of them).
- * Every pose it turns through (CLOSE_UP_POSE: its yaw, `turn` either way of it, tilted up to `tilt`), as the camera shows it, fits within
+ * Every pose it turns through (CLOSE_UP_POSE: its yaw, `turn` either way of it, tilted up to `tilt`, and then turned by the user, all the way
+ * round the middle of its body and tilted up to CLOSE_UP_TURN.tilt either way), as the camera shows it, fits within
  * INSPECT_FILL of the canvas's width and height, and the camera looks at the middle of them all, so the animal sits in the middle of the
  * view rather than wherever its model's origin puts it (a shark's is two fifths of the way back from its nose, a ray's far up its tail:
  * wave 3's close-up, looking at the origin, showed a shark right of the middle, and framed 5 units across it cut off a great white's or a
@@ -108,24 +140,25 @@ export function closeUpFrame(points: ArrayLike<number>, strokes?: { all: ArrayLi
   const { y, scale, yaw, turn, tilt } = CLOSE_UP_POSE, from = Math.hypot(INSPECT_FROM[1], INSPECT_FROM[2]);
   // The camera's up, in the world: on screen, a point goes up with its height over the stage, and down as it comes toward the camera.
   const upY = INSPECT_FROM[2] / from, upZ = -INSPECT_FROM[1] / from;
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  const STEPS = 24, n = Math.floor(points.length / 3);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  const STEPS = 6, SPINS = 24, n = Math.floor(points.length / 3);
   for (let i = 0; i < n; i++) {
-    x0 = Math.min(x0, points[3 * i]); x1 = Math.max(x1, points[3 * i]); z0 = Math.min(z0, points[3 * i + 2]); z1 = Math.max(z1, points[3 * i + 2]);
+    x0 = Math.min(x0, points[3 * i]); x1 = Math.max(x1, points[3 * i]); y0 = Math.min(y0, points[3 * i + 1]); y1 = Math.max(y1, points[3 * i + 1]);
+    z0 = Math.min(z0, points[3 * i + 2]); z1 = Math.max(z1, points[3 * i + 2]);
   }
-  // How far `set` reaches across the view (side) and up it (up), over every turn and tilt (or, `still`, at its yaw alone), taken into `e`.
+  const pivot = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2] as const, where = [0, 0, 0], place = [0, 0, 0];
+  // How far `set` reaches across the view (side) and up it (up), over every turn and tilt, and the user's (all the way round the middle of
+  // its body, tilted either way) (or, `still`, at its yaw alone), taken into `e`.
   const sweep = (set: ArrayLike<number>, e: { left: number; right: number; low: number; high: number }, still = false) => {
-    const count = Math.floor(set.length / 3), tilts = still ? [0] : [-tilt, 0, tilt];
-    for (let k = 0; k <= (still ? 0 : STEPS); k++) {
-      const b = still ? yaw : yaw - turn + 2 * turn * k / STEPS, cb = Math.cos(b), sb = Math.sin(b);
-      for (const a of tilts) for (const c of tilts) {
-        const ca = Math.cos(a), sa = Math.sin(a), cc = Math.cos(c), sc = Math.sin(c);
+    const count = Math.floor(set.length / 3), tilts = still ? [0] : [-tilt, 0, tilt], user = still ? [0] : [-CLOSE_UP_TURN.tilt, 0, CLOSE_UP_TURN.tilt];
+    for (let k = 0; k <= (still ? 0 : STEPS); k++) for (let j = 0; j < (still ? 1 : SPINS); j++) {
+      const b = still ? yaw : yaw - turn + 2 * turn * k / STEPS, by = { yaw: 2 * Math.PI * j / SPINS * (still ? 0 : 1), tilt: 0 };
+      for (const a of tilts) for (const t of user) for (const c of tilts) {
+        by.tilt = t; pivotOffset(pivot, scale, a, b, c, by, place);
         for (let i = 0; i < count; i++) {
-          const px = set[3 * i], py = set[3 * i + 1], pz = set[3 * i + 2];
-          // Turned as three.js turns an object (Euler XYZ: about z, then y, then x), drawn `scale` times its size.
-          const xr = px * cc - py * sc, yr = px * sc + py * cc;
-          const xt = xr * cb + pz * sb, zt = -xr * sb + pz * cb;
-          const wy = scale * (yr * ca - zt * sa), wz = scale * (yr * sa + zt * ca), side = scale * xt, up = wy * upY + wz * upZ;
+          // (drawn `scale` times its size)
+          turned(set[3 * i], set[3 * i + 1], set[3 * i + 2], a + t, b + by.yaw, c, where);
+          const side = scale * where[0] + place[0], wy = scale * where[1] + place[1], wz = scale * where[2] + place[2], up = wy * upY + wz * upZ;
           e.left = Math.min(e.left, side); e.right = Math.max(e.right, side); e.low = Math.min(e.low, up); e.high = Math.max(e.high, up);
         }
       }
@@ -143,7 +176,7 @@ export function closeUpFrame(points: ArrayLike<number>, strokes?: { all: ArrayLi
   return {
     across: 2 * (wide + Math.abs(shift)) / INSPECT_FILL, tall: (all.high - all.low) / INSPECT_FILL,
     at: [middle, y + lift * upY, lift * upZ],
-    middle: [(x0 + x1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (z1 - z0) / 2],
+    middle: [(x0 + x1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (z1 - z0) / 2], pivot,
   };
 }
 

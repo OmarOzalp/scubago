@@ -63,7 +63,7 @@ test('/inspect keeps its own angle, and frames its animal', () => {
   expect(camera.zoom).toBeCloseTo(400 / 6, 9);
   // Framed to its animal (closeUpFrame: close-up-frame.test.ts): looking at the middle of its body from the same angle, its widest across the
   // canvas's width or its tallest up its height, whichever fits less.
-  const frame: CloseUpFrame = { across: 5, tall: 4, at: [.4, .5, -.1], middle: [0, -.1], half: [.25, .5] };
+  const frame: CloseUpFrame = { across: 5, tall: 4, at: [.4, .5, -.1], middle: [0, -.1], half: [.25, .5], pivot: [0, 0, -.1] };
   const framed = pose(true, 390, 650, 1, [0, 3.8, 9], frame).camera;
   expect(framed.looked).toEqual([.4, .5, -.1]);
   expect(framed.position.x).toBeCloseTo(.4, 9); expect(framed.position.y).toBeCloseTo(4.1, 9); expect(framed.position.z).toBeCloseTo(8.9, 9);

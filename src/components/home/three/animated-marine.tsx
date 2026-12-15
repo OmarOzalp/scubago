@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { AnimationMixer, Group, Mesh, Object3D, SkinnedMesh, Vector3, type Material } from 'three';
 import { OceanContext } from './ocean-context';
@@ -10,6 +10,7 @@ import { FLOOR_BIAS, prepareUnderwater, underwaterRimGLSL, underwaterUnveilGLSL,
 import { attachSwimRig, memberLook, steerOf, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
 import { disposeSkeletons } from './skeleton-dispose';
+import { CLOSE_UP_POSE, pivotOffset, type Turn } from './scene-camera';
 import { EXPLORER_MARKS, markOnce, SceneMarksContext, type SceneMarks } from './scene-marks';
 import { IslandFocusContext } from './island-focus';
 import { perfReport } from '@/lib/perf-report';
@@ -138,8 +139,13 @@ export function swimmerOf(model: MarineModel, source: Object3D, { ocean, lite, i
   return { instance: scene, underwater };
 }
 
-export function AnimatedMarine({ model, gltf, lane, active, inspect = false, population = 1, motion, onPress, tapScale = 1, emerge = false }: {
-  model: MarineModel; gltf: GLTF; lane: number; active: boolean; inspect?: boolean; population?: number; motion?: MarineMotion; onPress?: () => void;
+/** (the close-up with no turn of the user's, its animal's pivot at its model's origin, and where its pivot puts it: scratch, written each frame) */
+const NO_TURN: Turn = { yaw: 0, tilt: 0 }, NO_PIVOT = [0, 0, 0] as const, spot = [0, 0, 0];
+
+export function AnimatedMarine({ model, gltf, lane, active, inspect = false, turn, pivot, population = 1, motion, onPress, tapScale = 1, emerge = false }: {
+  model: MarineModel; gltf: GLTF; lane: number; active: boolean; inspect?: boolean;
+  /** The close-up's user turn (scene-camera.tsx's Turn, read every frame), added to the showreel's, about `pivot`: the middle of its body (CloseUpFrame). */
+  turn?: RefObject<Turn>; pivot?: readonly [number, number, number]; population?: number; motion?: MarineMotion; onPress?: () => void;
   /** How much farther the camera has pulled back (the ocean's scale), so tap targets keep their size on screen. */
   tapScale?: number;
   /** Come into view emerging from the deep, head first, where it is (it joined a scene already on show): never popping in. A number is how long it takes (s). */
@@ -233,8 +239,10 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, pop
       } else if (close?.sail !== undefined) d.sail = beat.thrust > .3 ? 0 : close.sail;
       if (model === 'golden-jellyfish') d.effort = close?.effort ?? .6;
       swimRig?.update(dt, d);
-      group.current.position.set(0, .2, 0);
-      group.current.rotation.set(.04 - .15 * beat.climb, -1.05 + beat.yaw, -.04 - Math.max(-.15, Math.min(.15, .8 * m.bank * beat.turn)));
+      const a = .04 - .15 * beat.climb, b = -1.05 + beat.yaw, c = -.04 - Math.max(-.15, Math.min(.15, .8 * m.bank * beat.turn)), by = turn?.current ?? NO_TURN;
+      pivotOffset(pivot ?? NO_PIVOT, CLOSE_UP_POSE.scale, a, b, c, by, spot);
+      group.current.position.set(spot[0], .2 + spot[1], spot[2]);
+      group.current.rotation.set(a + by.tilt, b + by.yaw, c);
       if (!swimRig) mixer.update(dt * Math.max(.4, Math.min(2.2, reelPose.pace * (1 + .6 * Math.max(0, beat.thrust)))));
     } else {
       const pose = swimming ?? sampleSwimPath(next, lane);
