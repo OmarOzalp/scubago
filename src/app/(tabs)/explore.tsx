@@ -13,7 +13,7 @@ import { OceanOverview, useOceanOverview } from '@/components/home/ocean-overvie
 import { OceanSettings, useOceanLight } from '@/components/home/ocean-settings';
 import OceanSound from '@/components/home/ocean-sound';
 import { useSceneVisible } from '@/hooks/use-scene-active';
-import type { LightChoice } from '@/lib/ocean-light';
+import { setLightChoice, useLightChoice } from '@/lib/ocean-light';
 import { formatDate } from '@/components/sighting-row';
 import { MeetCard } from '@/components/home/meet-card';
 import { SanctuaryScene, type ExplorerScene } from '@/components/home/sanctuary-scene';
@@ -128,7 +128,7 @@ export default function ExploreScreen() {
   // Where it was opened from (the route's `from`, as of this open): closing goes back there.
   useEffect(() => { rememberOrigin(params.from); }, [params.from]);
   const [settings, setSettings] = useState(false);
-  const [mode, setMode] = useState<LightChoice>('day');
+  const mode = useLightChoice();
   const [sound, setSound] = useState(false);
   const visible = useSceneVisible();
   const light = useOceanLight(mode, visible);
@@ -395,7 +395,7 @@ export default function ExploreScreen() {
     {focused && <Hint hidden={!!met || atMap || choosing || guiding || settings} small={small} bottom={insets.bottom + 26} reduced={reduced} />}
     </View>
     {settings && <OceanSettings top={guideTop} bottom={insets.bottom + Space.s4} mode={mode} sound={sound}
-      onLight={setMode} onSound={() => setSound((value) => !value)} dismiss={() => setSettings(false)} />}
+      onLight={setLightChoice} onSound={() => setSound((value) => !value)} dismiss={() => setSettings(false)} />}
   </GestureHandlerRootView>;
 }
 

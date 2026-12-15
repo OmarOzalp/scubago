@@ -123,6 +123,6 @@ export function SanctuaryEnvironment({ habitat, level, active, inspect = false, 
       color={night ? '#AFDBFF' : sunset ? '#FFAC62' : '#FFFFFF'} />
     {inspect ? children : !ready ? null : islands
       ? <IslandWorld habitat={habitat} level={level} active={active} growIn={growIn} reach={reach} islands={islands} light={light}>{children}</IslandWorld>
-      : <IslandWorld habitat={habitat} level={level} active={active} growIn={growIn} reach={reach} islands={alone.map((island) => ({ ...island, content: children }))} />}
+      : <IslandWorld habitat={habitat} level={level} active={active} growIn={growIn} reach={reach} islands={alone.map((island) => ({ ...island, content: children }))} light={light} />}
   </>;
 }
