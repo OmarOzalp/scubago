@@ -129,11 +129,11 @@ function middleAt(frame: CloseUpFrame, yaw: number, scale: number, out: Vector2)
 
 /**
  * Lay the animal's shadow under its body (`frame`: its middle and size at rest, scene-camera.tsx) as it is turned now (`yaw`, `scale`): its
- * middle where the turn puts it, thrown a little away from the key light, along its heading. No allocation: it runs every frame.
+ * middle where the turn puts it (and where it stands, `x`, `z`: the user's turn moves it about the pivot of its body), thrown a little away from the key light, along its heading. No allocation: it runs every frame.
  */
-export function layShadow(frame: CloseUpFrame, yaw: number, scale: number, shadow: Vector4, axis: Vector2) {
+export function layShadow(frame: CloseUpFrame, yaw: number, scale: number, shadow: Vector4, axis: Vector2, x = 0, z = 0) {
   const { slant, shadow: share, least } = CLOSE_UP_FLOOR, middle = middleAt(frame, yaw, scale, axis);
-  shadow.set(middle.x + slant[0], middle.y + slant[1], Math.max(least, share[1] * scale * frame.half[0]), Math.max(least, share[0] * scale * frame.half[1]));
+  shadow.set(x + middle.x + slant[0], z + middle.y + slant[1], Math.max(least, share[1] * scale * frame.half[0]), Math.max(least, share[0] * scale * frame.half[1]));
   axis.set(Math.sin(yaw), Math.cos(yaw));
 }
 
@@ -159,7 +159,7 @@ export function CloseUpStage({ active, frame = INSPECT_FRAME, subject }: { activ
     animalKeyInView(camera.matrixWorldInverse, stage.uStageKey.value);
     floorOfView(camera, uniforms.uFloorX.value, uniforms.uFloorZ.value);
     const body = subject?.current?.children[0];
-    layShadow(frame, body ? body.rotation.y : CLOSE_UP_POSE.yaw, body ? body.scale.x : CLOSE_UP_POSE.scale, uniforms.uShadow.value, uniforms.uShadowAxis.value);
+    layShadow(frame, body ? body.rotation.y : CLOSE_UP_POSE.yaw, body ? body.scale.x : CLOSE_UP_POSE.scale, uniforms.uShadow.value, uniforms.uShadowAxis.value, body?.position.x, body?.position.z);
   });
   return <primitive object={mesh} />;
 }
