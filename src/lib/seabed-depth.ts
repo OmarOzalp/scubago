@@ -1,3 +1,4 @@
+import { archipelagoBank, bankBox } from './banks';
 import { OCEAN, reefCrestAt, seabedPatch, type OceanConfig } from './ocean';
 import { coralHeads } from './reef-coast';
 import { createSeabedField, type OceanIsland } from './seabed';
@@ -20,9 +21,13 @@ export const DEPTH = { margin: 9, perUnit: 128 / 18, maxDepth: 4 };
 /** How many texels across (`columns`) and down (`rows`) the depth map of these islands is, and the area it covers. */
 export function depthGrid(islands: readonly OceanIsland[]) {
   const xs = islands.map((i) => i.x), zs = islands.map((i) => i.z);
+  // (and past the bank's cays and rocks, out on the flanks of the chain: the edge texels must be open ocean)
+  const bank = islands.length > 1 ? archipelagoBank(islands) : null, box = bank ? bankBox(bank) : null;
   const x0 = Math.min(...xs) - DEPTH.margin, z0 = Math.min(...zs) - DEPTH.margin;
-  const width = Math.max(...xs) - Math.min(...xs) + 2 * DEPTH.margin, depth = Math.max(...zs) - Math.min(...zs) + 2 * DEPTH.margin;
-  return { x0, z0, width, depth, columns: Math.round(width * DEPTH.perUnit), rows: Math.round(depth * DEPTH.perUnit) };
+  const left = Math.min(x0, box?.x0 ?? Infinity), top = Math.min(z0, box?.z0 ?? Infinity);
+  const right = Math.max(Math.max(...xs) + DEPTH.margin, box?.x1 ?? -Infinity), bottom = Math.max(Math.max(...zs) + DEPTH.margin, box?.z1 ?? -Infinity);
+  const width = right - left, depth = bottom - top;
+  return { x0: left, z0: top, width, depth, columns: Math.round(width * DEPTH.perUnit), rows: Math.round(depth * DEPTH.perUnit) };
 }
 /** How many vertices the water lattice reaching `extent` from these islands has (the length of its shoaling). */
 export function waterVertexCount(islands: readonly OceanIsland[], extent: WaterExtent, config: OceanConfig = OCEAN) {
