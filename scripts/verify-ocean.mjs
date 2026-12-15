@@ -21,9 +21,16 @@ for (let level = 1; level <= 6; level++) {
   const water = createWaterMesh(uniforms, field), seabed = createSeabedMesh(uniforms, field);
   for (const mesh of [water, seabed]) {
     const vertices = mesh.geometry.attributes.position.count, triangles = mesh.geometry.index.count / 3;
-    assert(vertices < 3000, `level ${level}: ${mesh.name} has ${vertices} vertices`);
-    // (the Coral Reef's seabed has rings of its own to pick out its crest)
-    assert(triangles < 6000, `level ${level}: ${mesh.name} has ${triangles} triangles`);
+    if (mesh === seabed) {
+      // The reef wall follows 96 rays. The two islet levels add rings around the outer wall
+      // (seabed-lattice.ts). Pin the shipped topology independently of the water budget.
+      const rings = level >= 5 ? 42 : 32;
+      assert.equal(vertices, 96 * rings, `level ${level}: unexpected reef vertex count`);
+      assert.equal(triangles, 2 * 96 * (rings - 1), `level ${level}: unexpected reef triangle count`);
+    } else {
+      assert(vertices < 3000, `level ${level}: ${mesh.name} has ${vertices} vertices`);
+      assert(triangles < 6000, `level ${level}: ${mesh.name} has ${triangles} triangles`);
+    }
     assert(mesh.geometry.index.array instanceof Uint16Array);
     for (const value of mesh.geometry.attributes.position.array) assert(Number.isFinite(value));
   }
@@ -92,13 +99,23 @@ for (const level of [1, 6]) {
   // Land at every island's middle; the open ocean well off the bank beside each.
   for (const { x, z } of world) assert.equal(depth(x, z)[0], 0, `level ${level}: no land at (${x}, ${z})`);
   for (const { x, z } of world) assert(depth(x + 11, z)[0] > 200, `level ${level}: the open ocean beside (${x}, ${z}) is too shallow (${depth(x + 11, z)[0]})`);
-  // The bank: between neighbours, shallow water (not land, not the open ocean); each cay just dry.
+  // The bank runs along the flanks. Between neighbours the swimming channel must stay clear.
   assert(field.bank, `level ${level}: the islands stand on no bank`);
   const chain = [...world].sort((a, b) => a.z - b.z);
   for (let i = 0; i < chain.length - 1; i++) {
     const mx = (chain[i].x + chain[i + 1].x) / 2, mz = (chain[i].z + chain[i + 1].z) / 2, [d] = depth(mx, mz);
-    assert(d > 0 && d < depth(mx + 11, mz)[0] - 60, `level ${level}: no shallow bank between (${chain[i].x}, ${chain[i].z}) and the next (${d})`);
+    assert.equal(bankDepth(field.bank, mx, mz), Infinity, `level ${level}: bank in the swimming channel`);
+    assert(d > 0, `level ${level}: channel between islands has dried out`);
   }
+  // The surface shader clamps to the outer texels. A shoal there would streak out to the horizon.
+  const { width, height, data } = field.texture.image;
+  for (let row = 0; row < height; row++) {
+    const step = row === 0 || row === height - 1 ? 1 : width - 1;
+    for (let col = 0; col < width; col += step) {
+      assert(data[4 * (row * width + col)] > 200, `level ${level}: shallow ocean edge at ${col}, ${row}`);
+    }
+  }
+  assert(field.bank.cays.length > 2);
   for (const cay of field.bank.cays) assert(depth(cay.x, cay.z)[1] > 0, `level ${level}: the cay at (${cay.x.toFixed(2)}, ${cay.z.toFixed(2)}) is under water`);
   assert(depth(kx + 3, kz + .3)[0] < depth(kx + 11, kz)[0] - 40, `level ${level}: no shelf around the Kelp Forest`);
   // Each island's own water around it, blending between neighbours.

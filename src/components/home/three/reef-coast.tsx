@@ -1,12 +1,12 @@
 import { useContext, useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, CylinderGeometry, DoubleSide, IcosahedronGeometry, Mesh, MeshLambertMaterial, type Material } from 'three';
+import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, DoubleSide, IcosahedronGeometry, Mesh, MeshLambertMaterial, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { islets, outlinePoints, SEABED_PROPS, shoreDistance } from '@/lib/island-outline';
 import { coralHeads, JETTY, jettyLine, type CoralHead, type CoralKind } from '@/lib/reef-coast';
 import { smoothstep } from '@/lib/steering';
 import { boulder, cliffs, delaunay, faces, hash, noise, paintFaces, triangles, type RockColors } from './coast-geometry';
 import { createCoastMaterial, type CoastWind } from './coast-material';
-import { builtOnce, useHeldGeometry } from './geometry-cache';
+import { useHeldGeometry } from './geometry-cache';
 import { meshKey } from './mesh-keys';
 import { useSlicedGeometry, type Job } from './sliced-geometry';
 import { STAGE } from './stager';
@@ -29,13 +29,13 @@ import { holdStill } from './static-matrix';
  * (ReefCorals, from reef-coast.ts). Each level adds to it: corals and a reef rock in the lagoon (levels
  * 2 and 3, SEABED_PROPS), another palm (4), and islets of sand and palms out on the reef (5 and 6).
  */
-const SAND = new Color('#F3ECD6'), SAND_WET = new Color('#D9CDA8'), RUBBLE = new Color('#CDBF9C'), WRACK = new Color('#A89A74');
+const SAND = new Color('#FFF2CD'), SAND_WET = new Color('#E9C891'), RUBBLE = new Color('#CDBF9C'), WRACK = new Color('#A89A74');
 const LITTER = new Color('#8E8A5E'), GRASS = new Color('#A3AE6C');
-const SHRUB = new Color('#6F9663'), SHRUB_LIGHT = new Color('#9DBB86');
-const LEAF = new Color('#3F7A34'), LEAF_MID = new Color('#529140'), LEAF_LIGHT = new Color('#6FA84D'), LEAF_SUN = new Color('#94C45E');
-const FROND = new Color('#4F8A3E'), FROND_LIGHT = new Color('#7DAE55'), FROND_DRY = new Color('#B4A55E'), TRUNK = new Color('#A08A68'), TRUNK_DARK = new Color('#7E6A50');
+const SHRUB = new Color('#33845E'), SHRUB_LIGHT = new Color('#94CF75');
+const LEAF = new Color('#07583F'), LEAF_MID = new Color('#128452'), LEAF_LIGHT = new Color('#42B75F'), LEAF_SUN = new Color('#9BDF60');
+const FROND = new Color('#177647'), FROND_LIGHT = new Color('#94D94A'), FROND_DRY = new Color('#B4A55E'), TRUNK = new Color('#A08A68'), TRUNK_DARK = new Color('#7E6A50');
 const PLANK = new Color('#A98E6C'), PLANK_DARK = new Color('#7C6750');
-const HULL = new Color('#F4F4EF'), HULL_STRIPE = new Color('#2F6FA6'), DECK = new Color('#C9B48E'), CANOPY = new Color('#E3EDF0'), TANK = new Color('#E2C24A');
+const HULL = new Color('#F4F4EF'), HULL_STRIPE = new Color('#2F6FA6'), DECK = new Color('#C9B48E'), CANOPY = new Color('#FF7049'), TANK = new Color('#E2C24A');
 const BEACH: RockColors = { wet: SAND_WET, rock: SAND, light: SAND };
 const BEACH_ROCK: RockColors = { wet: new Color('#6C675C'), rock: new Color('#8D887A'), light: new Color('#ABA594') };
 /** The beach's foot (under the water), the berm's top, and the water's calm surface (OCEAN.surfaceLevel). */
@@ -115,8 +115,8 @@ export function foliage(x: number, y: number, z: number, size: number, seed: num
 }
 const FOREST = [LEAF, LEAF_MID, LEAF_LIGHT, LEAF_SUN] as const;
 /** Pisonia, paler and yellower; she-oak, a darker grey-green. */
-const PISONIA = [new Color('#6A9A43'), new Color('#82B052'), new Color('#9DC466'), new Color('#C0DB84')] as const;
-const SHE_OAK = [new Color('#4A6646'), new Color('#5B7954'), new Color('#76926C'), new Color('#93AC86')] as const;
+const PISONIA = [new Color('#387C35'), new Color('#69B332'), new Color('#9ED94A'), new Color('#D3ED77')] as const;
+const SHE_OAK = [new Color('#084840'), new Color('#09695A'), new Color('#278C71'), new Color('#63BC86')] as const;
 const HEDGE = [SHRUB, SHRUB.clone().lerp(SHRUB_LIGHT, .4), SHRUB_LIGHT, SHRUB_LIGHT.clone().lerp(new Color('#C9D9B8'), .4)] as const;
 
 /** A thin tube along a cubic Bézier from p0 to p3, its radius tapering from r0 to r1, painted by `paint`. */
@@ -180,9 +180,8 @@ function jetty() {
   const parts: BufferGeometry[] = [], { from, to } = jettyLine, ca = Math.cos(JETTY.angle), sa = Math.sin(JETTY.angle), deck = WATER + .06, width = .085;
   for (let i = 0; from + i * .028 < to; i++) {
     const d = from + i * .028, x = ca * d, z = sa * d, landing = d > to - .12;
-    const plank = new CylinderGeometry(.5, .5, 1, 4);
-    plank.scale(.022, .007, landing ? width * 1.8 : width);
-    plank.rotateY(-JETTY.angle + Math.PI / 4);
+    const plank = new BoxGeometry(.026, .009, landing ? width * 1.8 : width);
+    plank.rotateY(-JETTY.angle);
     plank.translate(x, Math.max(deck, groundAt(x, z) + .012), z);
     parts.push(paintFaces(faces(plank), (_x, _y, _z, f) => PLANK.clone().lerp(PLANK_DARK, hash(i, f) * .6)));
     if (i % 5 === 0 && d > from + .1) {
@@ -218,7 +217,7 @@ function diveBoat() {
   for (let i = 1; i < outline.length - 1; i++) positions.push(...top[0], ...top[i + 1], ...top[i]);
   const hull = triangles(positions);
   const shade = new Color();
-  parts.push(place(paintFaces(hull, (_x, y) => (y > WATER + H * .8 ? DECK : y > WATER + H * .45 ? HULL_STRIPE : HULL).clone()), 0, 0));
+  parts.push(place(paintFaces(hull, (_x, y) => (y > H * .8 ? DECK : y > H * .45 ? HULL_STRIPE : HULL).clone()), 0, 0));
   // The stern canopy on four posts, and the wheelhouse ahead of it.
   const canopy = new CylinderGeometry(.5, .5, 1, 4);
   canopy.rotateY(Math.PI / 4);
@@ -231,7 +230,7 @@ function diveBoat() {
   const house = new CylinderGeometry(.5, .5, 1, 4);
   house.rotateY(Math.PI / 4);
   house.scale(.07, .05, .08);
-  parts.push(place(paintFaces(faces(house), (_x, y) => shade.copy(HULL).lerp(HULL_STRIPE, y > WATER + H + .03 ? 0 : .15).clone()), L * .1, H + .025));
+  parts.push(place(paintFaces(faces(house), (_x, y) => shade.copy(HULL).lerp(HULL_STRIPE, y > .018 ? 0 : .15).clone()), L * .1, H + .025));
   // Dive tanks racked down both sides under the canopy.
   for (let k = 0; k < 5; k++) {
     for (const side of [-1, 1]) {
@@ -248,8 +247,9 @@ export function coralGeometry(kind: CoralKind, radius: number, height: number, s
   const pick = (...hexes: string[]) => new Color(hexes[Math.floor(hash(seed, 11) * hexes.length)]);
   if (kind === 'boulder' || kind === 'brain') {
     // A massive dome, sunk a little into the sand: lumpy porites, or a brain coral's maze of ridges.
-    const dome = new IcosahedronGeometry(1, 1), base = kind === 'brain' ? pick('#D8BC6A', '#B7C46E', '#C99A6A') : pick('#C2A066', '#A98E9E', '#9FB07A');
-    const ridge = kind === 'brain' ? base.clone().multiplyScalar(.72) : base.clone().lerp(new Color('#E2D3AE'), .35);
+    const dome = new IcosahedronGeometry(1, 1), base = kind === 'brain' ? pick('#FFB338', '#D2DF51', '#F88044') : pick('#E98758', '#AC65C5', '#84BF63');
+    const ridge = base.clone().lerp(new Color('#FFECA9'), .42);
+    const shadow = base.clone().multiplyScalar(.42);
     const position = dome.attributes.position;
     for (let i = 0; i < position.count; i++) {
       const bump = 1 + (hash(Math.round(position.getX(i) * 9) + seed, Math.round(position.getZ(i) * 9) + Math.round(position.getY(i) * 9)) - .5) * (kind === 'boulder' ? .28 : .1);
@@ -257,10 +257,15 @@ export function coralGeometry(kind: CoralKind, radius: number, height: number, s
     }
     dome.scale(radius, height * 1.25, radius * (.85 + .15 * hash(seed, 2)));
     dome.translate(0, -height * .25, 0);
-    parts.push(paintFaces(faces(dome), (_x, y, _z, f) => shade.copy(base).lerp(ridge, (kind === 'brain' ? hash(f, seed) > .5 ? 1 : 0 : hash(f, seed) * .6)).lerp(new Color('#6E6450'), y < 0 ? .4 : 0).clone()));
+    // Curving ridges and a darker base keep the domes legible through the water at map scale.
+    parts.push(paintFaces(faces(dome), (x, y, z, f) => {
+      const band = Math.sin(12 * x / radius + 2 * Math.sin(5 * z / radius + seed));
+      const light = kind === 'brain' ? smoothstep(-.4, .65, band) : hash(f, seed) * .5;
+      return shade.copy(shadow).lerp(base, smoothstep(0, height * .7, y)).lerp(ridge, light * smoothstep(0, height, y)).clone();
+    }));
   } else if (kind === 'table') {
     // A table coral: a flat, wide plate on a short stalk, its rim tinted.
-    const plateColor = pick('#8DB07A', '#B8A270', '#7FA8A0'), rim = pick('#9A8CD0', '#C9A6DA', '#E2D6A8');
+    const plateColor = pick('#D24B69', '#E98136', '#8547B5'), rim = pick('#FFA0AF', '#FFCF72', '#E6A2FC');
     const stalk = new CylinderGeometry(radius * .12, radius * .2, height * .7, 5);
     stalk.translate(0, height * .35, 0);
     parts.push(paintFaces(faces(stalk), () => plateColor.clone().multiplyScalar(.75)));
@@ -278,29 +283,33 @@ export function coralGeometry(kind: CoralKind, radius: number, height: number, s
     }
   } else if (kind === 'branching') {
     // Staghorn: a thicket of tapering branches spreading up and out, pale at the tips.
-    const body = pick('#D19A6A', '#9A72C0', '#C9B05A', '#7FAE7A', '#C9768C'), tip = new Color('#F2E4C4').lerp(body, .25), count = 8 + Math.floor(hash(seed, 6) * 6);
+    const body = pick('#FF743A', '#9741D4', '#FFC038', '#EA4668', '#F85699'), tip = new Color('#F2E4C4').lerp(body, .25), count = 8 + Math.floor(hash(seed, 6) * 6);
     for (let k = 0; k < count; k++) {
       const a = k * 2.399 + seed, spread = radius * (.3 + .7 * hash(seed, k + 20)), h = height * (.65 + .35 * hash(k, seed + 2));
       const ex = Math.cos(a) * spread, ez = Math.sin(a) * spread;
-      parts.push(tube([0, 0, 0], [ex * .2, h * .45, ez * .2], [ex * .7, h * .8, ez * .7], [ex, h, ez], radius * .09, radius * .04, 4, 3,
+      parts.push(tube([0, 0, 0], [ex * .2, h * .45, ez * .2], [ex * .7, h * .8, ez * .7], [ex, h, ez], radius * .125, radius * .055, 4, 3,
         (y) => shade.copy(body).lerp(tip, smoothstep(h * .55, h, y)).clone()));
     }
   } else {
-    // Soft corals and sea fans: a couple of fans of red or orange, or a purple, lumpy soft coral.
+    // Pleated sea fans lean into the current so their ridges are visible from above.
     const fan = hash(seed, 8) > .45;
     if (fan) {
-      const color = pick('#D8574E', '#E8963E', '#C84A78');
+      const color = pick('#FF5034', '#FF961D', '#F22B79');
       for (let k = 0; k < 2; k++) {
         const a = hash(seed, k + 30) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), positions: number[] = [], steps = 6, r = radius * (k ? .75 : 1);
+        const rim = (u: number, index: number) => {
+          const along = Math.sin(u) * r, bend = Math.cos(u) * r * (index % 2 ? .62 : .4);
+          return [along * ca - bend * sa, Math.cos(u) * height, along * sa + bend * ca];
+        };
         for (let i = 0; i < steps; i++) {
           const u0 = (i / steps - .5) * Math.PI * .9, u1 = ((i + 1) / steps - .5) * Math.PI * .9;
-          const p0 = [Math.sin(u0) * r * ca, Math.cos(u0) * height, Math.sin(u0) * r * sa], p1 = [Math.sin(u1) * r * ca, Math.cos(u1) * height, Math.sin(u1) * r * sa];
+          const p0 = rim(u0, i), p1 = rim(u1, i + 1);
           positions.push(0, 0, 0, ...p0, ...p1, 0, 0, 0, ...p1, ...p0);
         }
         parts.push(paintFaces(triangles(positions), (_x, y, _z, f) => shade.copy(color).lerp(new Color('#F0C9A0'), hash(f, seed) * .25 + smoothstep(height * .6, height, y) * .2).clone()));
       }
     } else {
-      parts.push(...foliage(0, -height * .2, 0, radius * 5.5, seed, [new Color('#7F5A8E'), new Color('#9E6FA8'), new Color('#B98CC0'), new Color('#D2B2D6')], 3, .9));
+      parts.push(...foliage(0, -height * .2, 0, radius * 5.5, seed, [new Color('#682FB1'), new Color('#A547D6'), new Color('#EC76D8'), new Color('#FFADC5')], 3, .9));
     }
   }
   const geometry = mergeGeometries(parts);
@@ -347,7 +356,7 @@ function useCoralMesh(heads: () => readonly CoralHead[], name: string, key: stri
     mesh.raycast = () => {};
     holdStill(mesh);
     // Standing up off the bottom, they take on a little less of the water's color than the sand around them.
-    const look = prepareUnderwater(mesh, ocean ?? undefined, lite, { bias: FLOOR_BIAS, seabed: .32 });
+    const look = prepareUnderwater(mesh, ocean ?? undefined, lite, { bias: FLOOR_BIAS, seabed: .1 });
     material.dispose();
     return { mesh, look };
   }, [geometry, name, ocean, lite]);
@@ -411,8 +420,10 @@ export function* reefCoastJob(lite: boolean): Job {
       const px = x + (Math.round(z / step) % 2) * step / 2 + (hash(x * 3 + 1, z * 7) - .5) * step * .5, pz = z + (hash(z * 5 + 2, x) - .5) * step * .5;
       const d = inside(px, pz);
       if (d < .5 || noise(px * 1.6 + 3, pz * 1.6 - 7) < .28 || angleTo(Math.atan2(pz, px), JETTY.angle) < .12) continue;
-      const kind = hash(px * 5, pz * 3), colors = kind < .55 ? FOREST : kind < .82 ? PISONIA : SHE_OAK;
-      parts.push(...foliage(px, groundAt(px, pz) + .12 + .06 * smoothstep(.5, 1, d) + .03 * hash(px, pz), pz, 1.3 + .4 * hash(pz, px) + .2 * smoothstep(.5, 1, d), Math.round(px * 31 + pz * 17), colors));
+      // Neighbouring crowns share the same colour and height, with taller groves inland.
+      const grove = noise(px * 1.9 + 9, pz * 1.9 - 3);
+      const colors = grove < .35 ? SHE_OAK : grove > .65 ? PISONIA : FOREST;
+      parts.push(...foliage(px, groundAt(px, pz) + .10 + (.06 + .16 * grove) * smoothstep(.5, 1, d) + .055 * hash(px, pz), pz, 1.3 + .4 * hash(pz, px) + .2 * smoothstep(.5, 1, d), Math.round(px * 31 + pz * 17), colors));
       yield;
     }
   }

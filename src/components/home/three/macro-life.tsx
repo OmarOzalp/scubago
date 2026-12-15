@@ -2,6 +2,9 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Box3, Group, Mesh, Vector3, type Material } from 'three';
 import type { IslandShape } from '@/lib/island-outline';
+import { ENCOUNTER_COOLDOWN } from '@/lib/encounters';
+import type { PoseBoard } from '@/lib/explorer-view';
+import { smoothstep } from '@/lib/steering';
 import { MACRO, macroHomes, macroPresence, type MacroKind, type MacroSpecies } from '@/lib/macro-life';
 import { buildMacro } from './macro-creatures';
 import { OceanContext } from './ocean-context';
@@ -30,7 +33,8 @@ const SLANT = 6 / 12.15;
  * on the water like the reef's rocks and anemones, and move only while the scene is `active` (not
  * with reduced motion, nor in the background).
  */
-export function MacroLife({ level, species, zoom, tapScale, active, onPress, onFocus, shape = 'reef' }: {
+export function MacroLife({ level, species, zoom, tapScale, active, onPress, onFocus, poses, shape = 'reef' }: {
+  poses?: PoseBoard;
   level: number; species: readonly MacroSpecies[];
   /** The island they live around (its outline places their homes). */
   shape?: IslandShape;
@@ -64,7 +68,7 @@ export function MacroLife({ level, species, zoom, tapScale, active, onPress, onF
       geometries.forEach((geometry) => geometry.dispose());
       const fading = new Set<Material>();
       model.body.traverse((o) => { if ((o as Mesh).isMesh) fading.add((o as Mesh).material as Material); });
-      return { home, model, root, looks, fading: [...fading], middle, half };
+      return { home, model, root, looks, fading: [...fading], middle, half, responded: -Infinity };
     });
     return {
       creatures,
@@ -73,7 +77,9 @@ export function MacroLife({ level, species, zoom, tapScale, active, onPress, onF
         for (const c of creatures) {
           c.model.body.visible = presence > .01;
           for (const material of c.fading) material.opacity = presence;
-          c.model.animate(t);
+          const age = t - c.responded;
+          const response = age < 3.6 ? smoothstep(.15, .8, age) * (1 - smoothstep(1.7, 3.6, age)) : 0;
+          c.model.animate(t, response);
         }
       },
       dispose() { creatures.forEach((c) => c.looks.forEach((look) => look.dispose())); },
@@ -82,6 +88,15 @@ export function MacroLife({ level, species, zoom, tapScale, active, onPress, onF
   useEffect(() => () => life.dispose(), [life]);
 
   const time = useRef(0);
+  useEffect(() => {
+    if (!active || !poses) return;
+    return poses.onEncounter((id) => {
+      const c = life.creatures.find(({ home }) => home.species === id);
+      if (!c || time.current - c.responded < ENCOUNTER_COOLDOWN) return null;
+      c.responded = time.current;
+      return c.home.kind;
+    });
+  }, [active, life, poses]);
   const [tappable, setTappable] = useState(false);
   useFrame((_, delta) => {
     const presence = macroPresence(zoom());

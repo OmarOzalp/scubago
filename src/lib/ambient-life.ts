@@ -204,7 +204,9 @@ export function ambientShoal(habitat: Habitat, level: number, count: number): Am
  * little up and down; and the way it faces (x, z). The JavaScript twin of the shader's (ambient-fish.tsx).
  */
 export function ambientFishAt(fish: AmbientFish, cloud: AmbientCloud, time: number, out = { x: 0, y: 0, z: 0, hx: 0, hz: 0 }) {
-  const theta = fish.phase + fish.turn * time + .35 * Math.sin(.9 * time + 2 * fish.phase);
+  // The school surges together. Individual turns vary gently without reversing the mill.
+  const pulse = .32 * Math.sin(1.1 * time + fish.cloud * 2.4);
+  const theta = fish.phase + fish.turn * (time + pulse) + .12 * Math.sin(.9 * time + 2 * fish.phase);
   const r = fish.radius * (1 + .18 * Math.sin(1.7 * time + 3 * fish.phase));
   out.x = cloud.x + Math.cos(theta) * r;
   out.y = cloud.y + fish.rise + .03 * Math.sin(1.3 * time + fish.phase);

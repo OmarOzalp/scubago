@@ -155,6 +155,19 @@ const lch = (hex: string) => {
   return { l: 116 * y - 16, c: Math.hypot(a, bb), h: (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360 };
 };
 
+test('the four outer habitats have distinct water at swimming depth and sunlit shallows', () => {
+  const { kelp, volcanic, mangrove, wreck } = OCEAN.palettes;
+  for (const p of [kelp, volcanic, mangrove, wreck]) {
+    expect(lightness(p.shallow) - lightness(p.mid)).toBeGreaterThan(12);
+    expect(lightness(p.mid) - lightness(p.deep)).toBeGreaterThan(12);
+    expect(lightness(p.shallow) - lightness(p.deep)).toBeGreaterThan(36);
+  }
+  // Cold emerald, warm lagoon, clear blue and cobalt, in order of hue.
+  const hues = [mangrove, kelp, wreck, volcanic].map((p) => lch(p.mid).h);
+  for (let i = 1; i < hues.length; i++) expect(hues[i] - hues[i - 1]).toBeGreaterThan(10);
+  expect(lightness(mangrove.mid) - lightness(kelp.mid)).toBeGreaterThan(12);
+});
+
 test('the reef’s crest is one warm family of rock and coral, not a rainbow', () => {
   const { rock, ochre, rose, sage } = OCEAN.reefCrest.coral;
   const all = [...rock, ochre, rose, sage].map(lch);

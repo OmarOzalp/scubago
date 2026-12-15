@@ -279,3 +279,46 @@ console.log('RESULT ' + JSON.stringify({
     sent: [30, 136, 30],
   });
 }, 130000);
+
+test('drift and flight share the water clock and scale down on busy GPUs, at night and in lite mode', () => {
+  const probe = `
+import { act, createElement } from 'react';
+import { create } from 'react-test-renderer';
+import { LivingOcean } from '@/components/home/three/living-ocean';
+import { SceneQualityContext } from '@/components/home/three/scene-quality';
+import { GovernorContext } from '@/components/home/three/governor';
+import { buildDepthField, createOceanUniforms } from '@/components/home/three/ocean-mesh';
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const ocean = { uniforms: createOceanUniforms(), field: buildDepthField(1) };
+let root, notify, full = true;
+const governor = { current: () => ({ caustics: full }), subscribe: fn => { notify = fn; return () => {}; } };
+const scene = (quality, night) => createElement(GovernorContext.Provider, { value: governor },
+  createElement(SceneQualityContext.Provider, { value: quality }, createElement(LivingOcean, { ocean, night })));
+act(() => { root = create(scene('full', false)); });
+const meshes = () => root.root.findAllByType('primitive').map(n => n.props.object);
+const [drift, birds] = meshes();
+const clock = meshes().every(m => m.material.uniforms.uOceanTime === ocean.uniforms.uOceanTime);
+const counts = () => meshes().map(m => m.geometry.drawRange.count);
+const day = counts();
+act(() => { full = false; notify(); });
+const busy = counts();
+act(() => { full = true; root.update(scene('full', true)); });
+const night = counts(), kept = meshes()[0] === drift && meshes()[1] === birds;
+act(() => root.update(scene('lite', false)));
+const lite = counts();
+act(() => root.unmount());
+console.log('RESULT ' + JSON.stringify({ clock, day, busy, kept, night, lite }));
+`;
+  const run = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), ['--eval', probe], { cwd: process.cwd(), encoding: 'utf8', timeout: 120000 });
+  const line = run.stdout.split('\n').find((l) => l.startsWith('RESULT '));
+  if (!line) throw new Error(run.stderr);
+  const { clock, day, busy, kept, night, lite } = JSON.parse(line.slice(7));
+  expect(clock && kept).toBe(true);
+  expect(day[0]).toBeGreaterThan(0);
+  expect(day[1]).toBeGreaterThan(0);
+  expect(busy).toEqual([Math.floor(day[0] / 4), 0]);
+  expect(night).toEqual([day[0], 0]);
+  expect(lite).toHaveLength(1);
+  expect(lite[0]).toBeGreaterThan(0);
+  expect(lite[0]).toBeLessThan(day[0] / 2);
+}, 130000);

@@ -3,6 +3,7 @@ import { ISLAND_PLACES, ISLANDS, type IslandId } from '../archipelago';
 import { archipelagoBank, bankDepth } from '../banks';
 import { shapeFor, shoreDistance, shorePolygons } from '../island-outline';
 import { EXPLORER_WATERS, explorerFrameZ } from '../explorer-view';
+import { depthGrid } from '../seabed-depth';
 import { worldFor } from '../steering';
 
 const islands = (Object.keys(ISLAND_PLACES) as IslandId[]).map((id) => ({ id, x: ISLAND_PLACES[id][0], z: ISLAND_PLACES[id][1] }));
@@ -69,4 +70,16 @@ test('leaving out the shapes that cannot matter gives the very same depth, bit f
   // (the check is worth something: a good part of the points are on the bank's shoals, and most far off them)
   expect(onTheBank).toBeGreaterThan(compared * .05);
   expect(onTheBank).toBeLessThan(compared * .9);
+});
+
+test('the depth map reaches past the whole bank: its edge texels, which the water shader carries on forever, are open ocean (no bands of shallows run off to the edge)', () => {
+  const sets: typeof islands[] = [islands, ...islands.slice(2).map((_, n) => islands.slice(0, n + 2)), [islands[0], islands[3]], [islands[4], islands[1], islands[2]]];
+  for (const set of sets) {
+    const bank = archipelagoBank(set)!, g = depthGrid(set.map((i) => ({ ...i, habitat: ISLANDS[i.id] })));
+    for (let t = 0; t <= 1.0001; t += .002) {
+      for (const [x, z] of [[g.x0 + t * g.width, g.z0], [g.x0 + t * g.width, g.z0 + g.depth], [g.x0, g.z0 + t * g.depth], [g.x0 + g.width, g.z0 + t * g.depth]]) {
+        if (bankDepth(bank, x, z) !== Infinity) throw new Error(`the bank of ${set.length} islands reaches the depth map's edge at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+      }
+    }
+  }
 });

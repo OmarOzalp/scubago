@@ -2,6 +2,7 @@ import { createShoreField, islandScale, seabedProps, shoreDistance, shorePolygon
 import { hullOf, lowestMiddle } from './marine-bodies';
 import { followerLane } from './marine-groups';
 import type { MarinePose } from './marine-motion';
+import type { Encounter } from './encounters';
 import { OCEAN, seabedProfile, shelfStretch } from './ocean';
 import { SWIM_LEVEL } from './ocean-depth';
 import { clamp, ease, smoothstep, wrap } from './steering';
@@ -1091,6 +1092,26 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     /** The rocks the scene draws for them: each moray's two dens, each octopus's rock and each clownfish pair's anemone. */
     get rocks() { return rocks; },
     get(lane: number): MarinePose | undefined { return byLane.get(lane)?.pose; },
+    /** Use the same local routes and hideouts as a spontaneous reef encounter. */
+    encounter(lane: number): Encounter | null {
+      const d = byLane.get(lane);
+      if (!d || d.first || d.leaving !== null || d.alarm || (d.arrival && d.arrival.stage !== 'arrived')) return null;
+      if (d.kind === 'octopus' && ['rest', 'crawl', 'pause'].includes(d.state)) {
+        if (planJet(d)) return 'jet';
+        if (planWalk(d)) return 'crawl';
+      }
+      if (d.kind === 'cuttlefish' && (d.state === 'hover' || d.state === 'cruise') && brace(d, d.heading)) return 'jet';
+      if (d.kind === 'moray' && d.state === 'den') {
+        d.alarm = 1; d.calm = time;
+        set(d, 'retreat');
+        return 'retreat';
+      }
+      if (d.kind === 'clownfish' && d.state === 'hover') {
+        planDart(d);
+        return 'dart';
+      }
+      return null;
+    },
     /** Reef animals never dive; an arriving one fades in (as from the deep), and one deep in its den counts as out of sight. */
     dive(lane: number) {
       const d = byLane.get(lane);

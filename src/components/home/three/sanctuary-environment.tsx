@@ -3,6 +3,7 @@ import type { Object3D } from 'three';
 import type { Habitat } from '@/lib/home';
 import { ambientPopulation } from '@/lib/ambient-life';
 import { OCEAN } from '@/lib/ocean';
+import type { OceanLight } from '@/lib/ocean-light';
 import { AmbientFish } from './ambient-fish';
 import { islandScale } from './island-shape';
 import { ArchipelagoSea } from './archipelago-sea';
@@ -80,7 +81,8 @@ function IslandPlace({ island, ocean, level, growIn }: { island: SceneIsland; oc
 }
 
 /** The ocean and every island in it; `children` go in the ocean itself (the explorer's camera). */
-function IslandWorld({ habitat, level, active, growIn, reach, islands, children }: {
+function IslandWorld({ habitat, level, active, growIn, reach, islands, children, light }: {
+  light?: OceanLight;
   habitat: Habitat; level: number; active: boolean; growIn: boolean; reach?: WaterExtent; islands: readonly SceneIsland[]; children?: ReactNode;
 }) {
   const quality = useSceneQuality();
@@ -88,7 +90,7 @@ function IslandWorld({ habitat, level, active, growIn, reach, islands, children 
   // (the sea between the islands is simply there when every island in it was built before)
   const [builtBefore] = useState(() => islands.every((island) => wasBuilt(builtKey(island.habitat, level, quality))));
   return <OceanContext.Provider value={ocean.uniforms}>
-    <WaterSurface ocean={ocean} active={active} />
+    <WaterSurface ocean={ocean} active={active} light={light} />
     {ocean.field.bank && <SeenContext.Provider value={builtBefore}><Stage at={STAGE.props} grow staged={false}><ArchipelagoSea bank={ocean.field.bank} /></Stage></SeenContext.Provider>}
     {islands.map((island) => <IslandPlace key={island.key} island={island} ocean={ocean} level={level} growIn={growIn} />)}
     {children}
@@ -102,7 +104,8 @@ function IslandWorld({ habitat, level, active, growIn, reach, islands, children 
  * habitat's island alone in the middle, with `children` living there; given, `children` go in the
  * ocean itself.
  */
-export function SanctuaryEnvironment({ habitat, level, active, inspect = false, growIn = false, reach, islands, ready = true, children }: {
+export function SanctuaryEnvironment({ habitat, level, active, inspect = false, growIn = false, reach, islands, ready = true, children, light }: {
+  light?: OceanLight;
   habitat: Habitat; level: number; active: boolean; inspect?: boolean;
   /** The ocean can be built (its seabed's bake is loaded, or there is none to wait for: seabed-assets.ts); until then, only the water's colour. */
   ready?: boolean;
@@ -112,12 +115,14 @@ export function SanctuaryEnvironment({ habitat, level, active, inspect = false, 
   reach?: WaterExtent; islands?: readonly SceneIsland[]; children?: ReactNode;
 }) {
   const alone = useMemo(() => [{ key: habitat, habitat, x: 0, z: 0 }], [habitat]);
+  const night = light === 'night', sunset = light === 'sunset';
   return <>
-    <color attach="background" args={[WATER[habitat]]} />
-    <hemisphereLight args={['#F4F7EC', '#5E8F91', 1.15]} />
-    <directionalLight position={OCEAN.sun} intensity={1.7} />
+    <color attach="background" args={[night ? '#0A213D' : sunset ? '#DE9987' : WATER[habitat]]} />
+    <hemisphereLight args={night ? ['#95B4FF', '#246784', .82] : sunset ? ['#FFD4BD', '#806588', 1.15] : ['#F4F7EC', '#5E8F91', 1.15]} />
+    <directionalLight position={sunset ? [-6, 3, 2] : OCEAN.sun} intensity={night ? .98 : sunset ? 2.2 : 1.7}
+      color={night ? '#AFDBFF' : sunset ? '#FFAC62' : '#FFFFFF'} />
     {inspect ? children : !ready ? null : islands
-      ? <IslandWorld habitat={habitat} level={level} active={active} growIn={growIn} reach={reach} islands={islands}>{children}</IslandWorld>
+      ? <IslandWorld habitat={habitat} level={level} active={active} growIn={growIn} reach={reach} islands={islands} light={light}>{children}</IslandWorld>
       : <IslandWorld habitat={habitat} level={level} active={active} growIn={growIn} reach={reach} islands={alone.map((island) => ({ ...island, content: children }))} />}
   </>;
 }

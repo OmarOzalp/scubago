@@ -1,5 +1,6 @@
 import { breachAirPitch, breachDuration, breachFlight, breachHeight, breachRoll, DOLPHIN_BREACH, GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, PORPOISE, type BreachConfig, type BreachStage } from './breach';
 import { KELP } from './kelp';
+import { ENCOUNTER_COOLDOWN, PREPARE_SECONDS, SIGNATURES, type Encounter } from './encounters';
 import { createShoreField, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
 import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallowSteps, type Hull, type Stance } from './marine-bodies';
 import { followerLane, GROUP_STYLES, type GroupStyle } from './marine-groups';
@@ -9,7 +10,7 @@ import { perfReport } from './perf-report';
 import { DIVE_CYCLE, DIVE_DEPTH, diveIndex, laneOffset, PASS, sampleDive, SOUND, soundingCycle, surfaceShift, SWIM_LEVEL, type Dive } from './ocean-depth';
 import { createReefLife, isReefModel, REEF_THREAT, type MarineHabitat, type ReefVisitor } from './reef-life';
 import { SCHOOL_SHELF, shelfWater, type ShelfInput } from './shelf-water';
-import { ACTS, FLUKES_UP, nextMoveIn, pickMove, SCHEDULE, SPECIAL_MOVES, type Act, type ActId, type ActPose, type LeapMove, type MoveId } from './special-moves';
+import { ACTS, FLUKES_UP, nextMoveIn, pickMove, SCHEDULE, SINGLE_LOOP, SPECIAL_MOVES, type Act, type ActId, type ActPose, type LeapMove, type MoveId } from './special-moves';
 import { finish, type Steps } from './slices';
 import { avoidShallows, createSeabed, edgeSide, FIELD_GRID, openedCells, SURFACE_Y, type OceanIsland, type Seabed, type Shallows } from './seabed';
 import type { WaterExtent } from './seabed-lattice';
@@ -52,6 +53,8 @@ export type MarinePose = {
   rest?: number; jet?: number; ground?: number; tone?: [number, number, number]; hide?: [number, number];
   /** The open water's animals: see above. */
   thrust?: number; intent?: number;
+  /** Additional stroke effort while reacting, independent of ground speed. */
+  kick?: number;
   /** A sailfish's sail, 0 (folded flat for a dash) to 1 (raised in a display); its rig's cruising setting unless set. */
   sail?: number;
   /**
@@ -1236,6 +1239,18 @@ type Animal = {
   cycle: number; leapt: number; waiting: number;
   /** How far into a breath at the surface it is as of its last step (0 to 1: `breathing`), and whether this breath has left its ring yet. */
   breath: number; ringed: boolean;
+  /** An extra breath begun in Explorer, in simulation seconds. */
+  surfaceAt?: number;
+  cueAt?: number;
+  /** Ease out of a visible deep pass for a tap, never out of a sound-out. */
+  riseForTap?: { start: number; end: number };
+  gesture?: { action: Encounter; at: number };
+  invited?: { notify?: (action: Encounter) => void; launched: boolean };
+  /** During a close pass a manta unfurls its lobes and a sailfish raises its sail. */
+  displayAt?: number;
+  rollAt?: number;
+  dashAt?: number;
+  speciesId?: string;
   leap: Leap | null;
   /**
    * A special move under way (special-moves.ts): which, how long it has run (s), the act it plays (null for a leap, which `leap` runs) and
@@ -1431,6 +1446,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * x and z, for arrivals and departures) and where it looks along z when that is not given. Home leaves them out.
    */
   frameZ?: number;
+  /** Whether the selected animal's projected action fits above the Explorer card. */
+  fitsAction?: (span: number) => boolean;
   view?: (y: number) => ShownView;
   focus?: number;
 } = {}) {
@@ -1818,7 +1835,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     };
     const animal: Animal = {
       model: member.model, lane: member.lane, group, m, base, x, z, y, heading, speed: m.cruise, turn: 0, bank: m.tilt * direction, climb: 0, shift, allowance,
-      direction, halfTurn: 0,
+      speciesId: member.speciesId, direction, halfTurn: 0,
       want: 0, brake: 0, lift: 0, follow: 0, followSpeed: m.cruise, busy: 0, spacing: 0, passing: -1, passSince: 0, pressed: 0, passingNext: -1,
       vx: Math.sin(heading) * m.cruise, vz: Math.cos(heading) * m.cruise, swum: m.cruise, stall: 0, stallSince: -Infinity, stallX: x, stallZ: z, anchorX: x, anchorZ: z, anchorAt: time, path: 0, travel: m.cruise, target: m.cruise,
       previous: { x, z, y, heading, bank: m.tilt * direction, pitch: 0, spin: 0, travel: m.cruise, thrust: 0, intent: 0 }, level: y, thrust: 0, intent: 0,
@@ -1921,6 +1938,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const clock = at - a.delay - g.diveShift;
     let dive = sampleDive(clock, lane, population, !!a.base.sounds && soundsOn(g, diveIndex(clock, lane)));
     const D = g.departure;
+    const lift = a.riseForTap;
+    if (lift && !dive.sound && at > lift.start && at < lift.end + 3) {
+      const up = smoothstep(lift.start, lift.start + 2, at) * (1 - smoothstep(lift.end, lift.end + 3, at));
+      dive.depth *= 1 - up; dive.opacity += (1 - dive.opacity) * up;
+      dive.y = SWIM_LEVEL - dive.depth * DIVE_DEPTH;
+    }
     // Rising into view where it lives (an arrival with nowhere out of sight to come in from): up out of the deep over EMERGE_SECONDS.
     const rising = 1 - smoothstep(0, EMERGE_SECONDS, at - a.delay - g.emerged);
     if (rising > dive.depth) dive = { depth: rising, fade: rising, sound: false, surfacing: true, y: SWIM_LEVEL - rising * DIVE_DEPTH, opacity: 1 - smoothstep(0, 1, rising), visible: rising < .995 };
@@ -2092,7 +2115,13 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** Its height with any breath: from its depth up to just below the surface and back (how far into one it is is kept: `breath`). */
   function breathHeight(a: Animal) {
-    const breath = a.breath = breathing(a);
+    let breath = breathing(a);
+    if (a.surfaceAt !== undefined) {
+      const { rise, hold } = a.m.breathe!, t = time - a.surfaceAt;
+      if (t >= 2 * rise + hold) a.surfaceAt = undefined;
+      else breath = Math.max(breath, smoothstep(0, rise, t) * (1 - smoothstep(rise + hold, 2 * rise + hold, t)));
+    }
+    a.breath = breath;
     return breath > 0 ? a.level + (SURFACE - a.m.breathe!.clearance - a.level) * breath : a.level;
   }
   /** Where its dive and breaths start, for an animal joining the scene now. */
@@ -2154,12 +2183,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function leapFits(a: Animal, c: BreachConfig, progress: number, heading: number, into: Leap | null, deciding = progress === 0) {
     const { speed } = breachFlight(c), hx = Math.sin(heading), hz = Math.cos(heading);
-    const rest = (1 - progress) * c.build, runUp = rest * (a.speed + speed) / 2, reach = c.length + c.runOut;
+    const rest = (1 - progress) * c.build, reach = c.length + c.runOut;
+    const selected = !!framing(a.lane);
+    if (selected && options.fitsAction && !options.fitsAction(projectedSpan(a, c))) return false;
+    const runUp = selected ? checkedApproach(a, c, hx, hz, progress) : rest * (a.speed + speed) / 2;
+    if (runUp < 0) return false;
     const ex = a.x + hx * runUp, ez = a.z + hz * runUp;
     if (into) { into.exitX = ex; into.exitZ = ez; into.landX = ex + hx * c.length; into.landZ = ez + hz * c.length; }
-    // Starting out, its whole run-up (a great white's dips deep) keeps over the bottom under it (judged level: tipping up out of the
-    // water it is held up a little and smoothly, where a bottom rising under it or met at its dip would jerk it up).
-    if (deciding && (!runUpClear(a, c, hx, hz, into?.start) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
+    if (deciding && ((!selected && !runUpClear(a, c, hx, hz, into?.start)) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
     // Deciding asks for a little more room than the last check, as the run-up may drift a little.
     const margin = c.islandMargin + (deciding ? .1 : 0), edge = c.frameEdge + (deciding ? -.03 : .02), view = c.view + (deciding ? 0 : .04);
     const { rise, gravity } = breachFlight(c), scale = ocean.world.x / WORLD.x;
@@ -2173,7 +2204,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // (a breach that holds its body steep shows its head above that, most of half its length up: both ends stay in it)
       const air = Math.min(Math.max(t, 0), c.length) / speed, top = c.land === 'side' ? a.base.halfLength * .9 : 0;
       const arc = OCEAN.surfaceLevel + Math.max(0, rise * air - gravity * air * air / 2);
-      if (k >= 0 && Math.max(Math.abs(viewHeight(arc, ez + hz * t, scale, focus)), Math.abs(viewHeight(arc + top, ez + hz * t, scale, focus))) > view) return false;
+      // A selected swimmer has its own tracking camera, centred over the flight.
+      if (k >= 0 && !selected && Math.max(Math.abs(viewHeight(arc, ez + hz * t, scale, focus)), Math.abs(viewHeight(arc + top, ez + hz * t, scale, focus))) > view) return false;
     }
     for (let k = 0; k <= 6; k++) {
       // Where the leap is at this point, and when (s from now): the arc at the leap's speed, the plunge slowing.
@@ -2256,7 +2288,12 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** A leap on the schedule (special-moves.ts) over: its move is too. */
   function leapDone(a: Animal) {
+    if (a.invited?.launched && a.m.breathe) {
+      a.leapt = a.cycle = breathCycle(a).index;
+      a.waiting = -Infinity;
+    }
     a.leap = null; a.bout = null;
+    a.invited = undefined;
     if (a.move && !a.move.act) { a.move = null; if (moving === a) moving = null; }
   }
   /**
@@ -2271,9 +2308,25 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (!L.locked && L.since >= c.lock * c.build) {
         // It may still be turning onto the heading it lined up for: both that and where it points now must fit.
         if (leapFits(a, c, c.lock, a.heading, null) && leapFits(a, c, c.lock, L.heading, L)) L.locked = true;
-        else { L.stage = 'settle'; L.offset = a.y - breathHeight(a); L.since = 0; return; }
+        else {
+          L.stage = 'settle'; L.offset = a.y - breathHeight(a); L.since = 0;
+          if (a.invited && !a.invited.launched) {
+            stopRunUp(a);
+            compactResponse(a, a.invited.notify);
+          }
+          return;
+        }
       }
-      if (L.since >= c.build) { L.stage = 'air'; L.since -= c.build; a.leapt = a.cycle; splash(a.x, a.z, c.splash.exit, a.lane, false, splashSize(a)); }
+      if (L.since >= c.build) {
+        L.stage = 'air'; L.since -= c.build; a.leapt = a.cycle;
+        if (a.invited && a.move && !a.invited.launched) {
+          a.invited.launched = true;
+          if (a.move.id === 'porpoise' && displays.get(displayKey(a)) === 'porpoise') displays.delete(displayKey(a));
+          else rememberDisplay(a, a.move.id);
+          a.invited.notify?.(a.move.id);
+        }
+        splash(a.x, a.z, c.splash.exit, a.lane, false, splashSize(a));
+      }
     } else if (L.stage === 'air') {
       if (L.since >= c.air) { L.stage = 'reentry'; L.since -= c.air; splash(a.x, a.z, c.splash.reentry, a.lane, false, splashSize(a)); }
     } else if (L.stage === 'reentry') {
@@ -2305,6 +2358,31 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const LEAP_FLOOR = .05, PLUNGE_STEEP = 1.5;
   /** How far off its line a plunge may drift (units) as its heading is freed (leapLock): its bottom is judged that far to either side too. */
   const PLUNGE_DRIFT = .25;
+  // In shallow water lift the body before rotating the long tail down.
+  // The nose meets the flight angle as the centre reaches the surface.
+  function approachPitch(c: BreachConfig, height: number, path: number) {
+    if (!c.shallow || path >= 0) return path;
+    const lift = clamp(1 - (SURFACE - height), 0, 1);
+    return path * (.12 + .88 * lift ** 3);
+  }
+  // Trace the selected body's eased acceleration and pitch at the simulation cadence.
+  // Repeat from its actual pose at lock, including the tail as the nose rises.
+  function checkedApproach(a: Animal, c: BreachConfig, hx: number, hz: number, progress: number) {
+    const { speed } = breachFlight(c), heading = Math.atan2(hx, hz);
+    const active = progress > 0 ? a.leap : null;
+    const start = active?.start ?? { y: a.y, speed: (a.y - a.previous.y) / STEP };
+    const from = active?.from ?? a.speed;
+    let pitch = a.pitch, distance = 0;
+    for (let t = active?.since ?? STEP; t < c.build + 1e-6; t += STEP) {
+      const pace = from + (speed - from) * smoothstep(0, .85, t / c.build);
+      distance += pace * STEP;
+      const [height, rate] = breachHeight('build', t, a.level, SURFACE, c, start);
+      pitch += (approachPitch(c, height, -Math.atan2(rate, Math.max(pace, .05))) - pitch) * PITCH_EASE.flying;
+      const floor = lowestMiddle(seabed, a.hull, a.margin, a.x + hx * distance, a.z + hz * distance, heading, pitch, a.bank);
+      if (height + SWIM_LEVEL < floor + LEAP_FLOOR) return -1;
+    }
+    return distance;
+  }
   /** Whether a run-up along (hx, hz) from here keeps over the bottom (by `LEAP_FLOOR`), sampled through it. */
   function runUpClear(a: Animal, c: BreachConfig, hx: number, hz: number, start = { y: a.y, speed: (a.y - a.previous.y) / STEP }) {
     const { speed } = breachFlight(c);
@@ -2352,13 +2430,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function moveFits(a: Animal, act: Act, reach: number, high: number, low = high) {
     const room = act.room;
+    if (framing(a.lane) && options.fitsAction && !options.fitsAction(projectedSpan(a, undefined, act))) return false;
     const hx = Math.sin(a.heading), hz = Math.cos(a.heading), scale = ocean.world.x / WORLD.x;
     for (let k = 0; k <= 4; k++) {
       const t = reach * k / 4, x = a.x + hx * t, z = a.z + hz * t;
       if (field.island(x, z + a.shift, a.allowance).distance < a.base.islandClearance + MOVE_ROOM.margin) return false;
       if (frame(x, z + a.shift, a.world).edge > MOVE_ROOM.edge) return false;
       if (OCEAN.surfaceLevel - seabed.floor(x, z) < room.water) return false;
-      if (Math.max(Math.abs(viewHeight(high, z, scale, focus)), Math.abs(viewHeight(low, z, scale, focus))) > MOVE_ROOM.view) return false;
+      if (!framing(a.lane) && Math.max(Math.abs(viewHeight(high, z, scale, focus)), Math.abs(viewHeight(low, z, scale, focus))) > MOVE_ROOM.view) return false;
     }
     for (const o of everyone) {
       if (o === a || presence(o) < .1) continue;
@@ -2380,8 +2459,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * usual (not arriving or leaving, leaping or hunting) and no dive coming while it lasts; at the surface, at the top of a breath (not the
    * one before a sound-out); at depth, room above it to rise; and room for all of it (moveFits).
    */
-  function moveReady(a: Animal, act: Act) {
-    if (moving || time - lastMoveStart < SCHEDULE.gap || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return false;
+  function moveReady(a: Animal, act: Act, tapped: boolean) {
+    if (moving || (!tapped && time - lastMoveStart < SCHEDULE.gap) || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return false;
     // (from level: an act's own pitch starts there, and one begun nose down or up would snap to it)
     if (Math.abs(a.pitch) > ACT_LEVEL) return false;
     for (const o of a.group.members) if (o.leap || o.move) return false;
@@ -2391,7 +2470,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const b = a.m.breathe;
       if (!b) return false;
       const cycle = breathCycle(a);
-      if (cycle.sounding || a.breath < .999 || cycle.into < b.rise || cycle.into > b.rise + b.hold) return false;
+      if (a.breath < .999 || (!tapped && (cycle.sounding || cycle.into < b.rise || cycle.into > b.rise + b.hold))) return false;
       // (its body's whole height: a spy-hop's middle sinks as it stands up)
       return moveFits(a, act, reach, OCEAN.surfaceLevel + Math.max(act.room.up, highest), OCEAN.surfaceLevel + Math.min(0, lowest));
     }
@@ -2429,34 +2508,61 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const surface = (ACTS as Partial<Record<MoveId, Act>>)[a.pending]?.anchor === 'surface' || (!!leap && leap.trigger !== 'depth' && !leap.repeat);
       a.moveWait = time + (surface ? 2 * (a.m.breathe?.every ?? 0) : 0) + SCHEDULE.window;
     }
-    const act = (ACTS as Partial<Record<MoveId, Act>>)[a.pending], config = a.base.leaps?.[a.pending as LeapMove];
-    if ((!act && !config) || time > a.moveWait) { a.pending = null; a.nextMove = time + retryIn(a); return; }
-    if (!act) { leapMove(a, a.pending as LeapMove, config!); return; }
-    if (Math.round(time / STEP) % 3 || !moveReady(a, act)) return;
-    startMove(a, a.pending, act);
+    if (time > a.moveWait) { a.pending = null; a.nextMove = time + retryIn(a); return; }
+    tryMove(a, a.pending, false);
+  }
+  /** Taps and spontaneous moves use the same room, timing and group checks. */
+  function tryMove(a: Animal, id: MoveId, tapped: boolean) {
+    const act = (ACTS as Partial<Record<MoveId, Act>>)[id];
+    if (!tapped && Math.round(time / STEP) % (act ? 3 : 6)) return;
+    if (!act) {
+      const config = a.base.leaps?.[id as LeapMove];
+      if (config) leapMove(a, id as LeapMove, config, tapped);
+      else if (!tapped) { a.pending = null; a.nextMove = time + retryIn(a); }
+      return;
+    }
+    const choice = moveReady(a, act, tapped) ? act
+      : tapped && id === 'somersault' && moveReady(a, SINGLE_LOOP, true) ? SINGLE_LOOP : null;
+    if (!choice) return;
+    startMove(a, id, choice);
     lastMoveStart = time; a.pending = null;
-    a.nextMove = time + act.duration + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
+    a.nextMove = time + choice.duration + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
   }
   /**
    * A leap on the schedule, once its moment comes: as a breath begins (its first `window` seconds; not the one before a sound-out), or from
    * where it swims (`trigger: 'depth'`, not mid-breath); as for any move, none other under way, its group as usual, no dive while it lasts;
    * then a heading along which all of it fits (leapHeading). From there it runs as any leap does.
    */
-  function leapMove(a: Animal, id: LeapMove, c: BreachConfig) {
-    if (Math.round(time / STEP) % 6 || moving || time - lastMoveStart < SCHEDULE.gap || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return;
+  function leapMove(a: Animal, id: LeapMove, c: BreachConfig, tapped: boolean) {
+    if (moving || (!tapped && time - lastMoveStart < SCHEDULE.gap) || !settled(a) || (a.hunt && a.hunt.phase !== 'normal')) return;
     for (const o of a.group.members) if (o.leap || o.move) return;
-    if (c.repeat) { bout(a, id, c, c.repeat); return; }
+    if (c.repeat) {
+      const single = tapped && displays.get(displayKey(a)) === 'porpoise';
+      bout(a, id, c, tapped ? (single ? [1, 1] : [2, 2]) : c.repeat);
+      // A full porpoising run needs a long stretch of open sea. Near the reef,
+      // ask for a single arc per dolphin, with the same checks through landing.
+      if (tapped && !single && !a.move) bout(a, id, c, [1, 1]);
+      return;
+    }
     if (below(diveOf(a, time)) || below(diveOf(a, time + breachDuration(c) + 1))) return;
     if (c.trigger === 'depth') { if (a.breath > 0) return; } else {
       const b = a.m.breathe, cycle = b && breathCycle(a);
-      if (!cycle || cycle.sounding || cycle.into > c.window || cycle.index === a.leapt || skips(a, cycle.index)) return;
+      if (!cycle || (!tapped && (cycle.sounding || cycle.into > c.window || cycle.index === a.leapt || skips(a, cycle.index)))) return;
     }
-    const leap = newLeap(a, c), heading = leapHeading(a, c, leap);
+    const leap = newLeap(a, c);
+    let heading = leapHeading(a, c, leap);
+    if (heading === null && tapped && (c === GREAT_WHITE_BREACH || c === HUMPBACK_BREACH || c === ORCA_BREACH)) {
+      leap.config = { ...c, shallow: true };
+      heading = leapHeading(a, leap.config, leap);
+    }
     if (heading === null) return;
     leap.heading = heading;
     a.leap = leap;
     // (the breath it leaps from is spent: breathing takes up the next one after, not this one part way through)
-    if (c.trigger !== 'depth' && a.m.breathe) a.cycle = breathCycle(a).index;
+    if (c.trigger !== 'depth' && a.m.breathe) {
+      a.cycle = breathCycle(a).index;
+      if (tapped) { a.leapt = a.cycle; a.surfaceAt = undefined; }
+    }
     a.move = { id, since: 0, act: null, side: leap.side };
     moving = a; lastMoveStart = time; a.pending = null;
     a.nextMove = time + breachDuration(c) + nextMoveIn(a.lane, a.moveCount, seed) / moveRate;
@@ -2525,7 +2631,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const cue = act.splashes[i];
       if (was < cue.at && M.since >= cue.at) moveSplash(a, M.id as ActId, cue.strength, M.side);
     }
-    if (M.since >= act.duration) { a.move = null; if (moving === a) moving = null; }
+    if (M.since >= act.duration) { a.invited = undefined; a.move = null; if (moving === a) moving = null; }
   }
   /** An act's splash: where its flukes come down (behind it), its flipper (beside it, on the side it raised) or its head (at its middle). */
   function moveSplash(a: Animal, id: ActId, strength: number, side: number) {
@@ -2551,12 +2657,18 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (a.level < a.lo) a.level = a.lo;
     a.slope += ((a.level - was) / STEP - a.slope) * ease(3, STEP);
     const L = a.leap;
-    if (!L) return a.move?.act ? actHeight(a) : breathHeight(a);
-    if (L.stage === 'settle') return breathHeight(a) + L.offset * (1 - smoothstep(0, L.config.settle, L.since));
-    a.breath = 0;
-    const [height, rate] = breachHeight(L.stage, L.since, a.level, SURFACE, L.config, L.start);
-    L.rate = rate;
-    return height;
+    if (L && L.stage !== 'settle') {
+      a.breath = 0;
+      const [height, rate] = breachHeight(L.stage, L.since, a.level, SURFACE, L.config, L.start);
+      L.rate = rate;
+      return height;
+    }
+    let height = a.move?.act ? actHeight(a) : breathHeight(a);
+    if (a.gesture?.action === 'fin') {
+      const t = time - a.gesture.at;
+      height = a.level + (SURFACE - hullTop(a.hull, 0, 0) * .7 - a.level) * smoothstep(0, 1.2, t) * (1 - smoothstep(2, 4, t));
+    }
+    return L ? height + L.offset * (1 - smoothstep(0, L.config.settle, L.since)) : height;
   }
   /**
    * A leap's body pitch, from the path it flies (`path`): a nose-first leap follows it; one landing on its side or flat holds its own
@@ -2564,7 +2676,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function leapPitch(a: Animal, path: number) {
     const L = a.leap!, c = L.config;
-    if (!c.land || c.land === 'nose' || L.stage === 'build') return path;
+    if (L.stage === 'build') return approachPitch(c, a.y, path);
+    if (!c.land || c.land === 'nose') return path;
     if (L.stage === 'air') return breachAirPitch(c, L.since / c.air) ?? path;
     return (breachAirPitch(c, 1) ?? 0) * (1 - smoothstep(0, .5, L.since / c.reentry));
   }
@@ -2621,24 +2734,37 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // (after a hunt it cruises a while first: a charge's sprint is its burst)
     if (head.hunt && head.hunt.since < into + PAUSE_REST) return NO_PAUSE;
     const up = 1 - clamp(diveOf(head, time).depth * 4, 0, 1);
+    if (head.dashAt !== undefined) {
+      const age = time - head.dashAt;
+      if (age >= p.dash + 1.6) head.dashAt = undefined;
+      else return { slow: 0, dash: up * smoothstep(0, .4, age) * (1 - smoothstep(p.dash, p.dash + 1.6, age)), side: 1 };
+    }
     return {
       slow: up * smoothstep(0, 1.8, into) * (1 - smoothstep(p.hold, p.hold + .5, into)),
       dash: up * smoothstep(p.hold, p.hold + .4, into) * (1 - smoothstep(p.hold + p.dash, p.hold + p.dash + 1.6, into)),
       side: variation(head.lane, index) < .5 ? 1 : -1,
     };
   }
+  function roomToRoll(a: Animal) {
+    const lo = lowestMiddle(seabed, a.hull, a.margin, a.x, a.z, a.heading, a.pitch, 0), hi = SURFACE_Y - hullTop(a.hull, a.pitch, 0);
+    return hi - lo >= 2 * a.hull.width;
+  }
   /** A barrel roll's progress (rad): now and then (not every time), up in the water and not breathing or leaping. */
   function barrel(a: Animal) {
     const b = a.base.barrel;
     if (!b) return 0;
+    if (a.rollAt !== undefined) {
+      const age = time - a.rollAt;
+      if (age < b.time) return (a.lane % 2 ? -1 : 1) * TAU * smoothstep(0, b.time, age);
+      a.rollAt = undefined;
+    }
     const at = time + a.lane * 3.7, index = Math.floor(at / b.every), into = at - index * b.every;
     // Only where there is water to roll in (its span over the bottom and under the surface), decided as the roll's time comes round:
     // the water under it changes as it swims, and a roll never stops half way round.
     // (judged as the body lies level, whatever it is banked at now: a roll turns it through every angle)
     if (a.rolled.index !== index) {
       a.rolled.index = index;
-      const lo = lowestMiddle(seabed, a.hull, a.margin, a.x, a.z, a.heading, a.pitch, 0), hi = SURFACE_Y - hullTop(a.hull, a.pitch, 0);
-      a.rolled.room = hi - lo >= 2 * a.hull.width;
+      a.rolled.room = roomToRoll(a);
     }
     if (!settled(a) || a.leap || breathing(a) > 0 || !a.rolled.room) return 0;
     if (into > b.time || variation(a.lane + 31, index) > .6 || below(diveOf(a, time - into))) return 0;
@@ -3194,11 +3320,24 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         const round = wx * ux + wz * uz, little = ONWARD_ROUND * Math.hypot(wx, wz);
         if (round < little) { wx += (little - round) * ux; wz += (little - round) * uz; }
       }
+      // When a diver singles out a swimmer the neighbours turn a little early,
+      // leaving water along the approach. Ordinary shore and frame forces still apply.
+      const star = request?.animal ?? (moving?.invited ? moving : undefined);
+      if (star && star.group !== a.group && settled(a) && !a.leap && !a.move && !rushing) {
+        const h = star.leap?.heading ?? star.heading;
+        const dx = px - star.x - Math.sin(h) * .9, dz = pz - star.z - star.shift - Math.cos(h) * .9;
+        const distance = Math.hypot(dx, dz) || .01;
+        const radius = star.base.halfLength + m.halfLength + 1.6;
+        const push = 3.1 * smoothstep(radius + 1, radius * .6, distance) / distance;
+        wx += dx * push; wz += dz * push;
+      }
       // How far to turn. A half turn (a reversal, or anything close to one) keeps to the side with more
       // room while the new course is still nearly behind, so an animal never hesitates between left and
       // right; once the course swings well round to the other side, it takes the short way after all.
       let change = wx * wx + wz * wz > 1e-8 ? wrap(Math.atan2(wx, wz) - a.heading) : 0;
       // Lining up for a leap: the heading it was judged along (the leap checks its room again before it commits).
+      if (request?.animal === a && request.heading !== undefined && a.brake < .75 && wall === 0)
+        change = wrap(change + .8 * wrap(request.heading - a.heading - change));
       if (a.leap?.stage === 'build') change = wrap(a.leap.heading - a.heading);
       if (!a.halfTurn && Math.abs(change) > 2.6) a.halfTurn = halfTurnSide(a);
       // Midway, if its turning circle now runs into the island or the frame and the other side is clear, switch.
@@ -3264,21 +3403,215 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     for (const o of g.members) { o.vx = Math.sin(o.heading) * o.speed; o.vz = Math.cos(o.heading) * o.speed; o.swum = o.speed; }
   }
 
+  // Key by the actual swimmer, not its lane. A later arrival can reuse the same lane.
+  const lastEncounter = new WeakMap<object, number>();
+  // One diver, one invitation. Moving on cancels the search, never a flight in progress.
+  type Notice = (action: Encounter) => void;
+  type Request = { animal: Animal; id: MoveId; until: number; next: number; heading?: number; notify?: Notice };
+  let request: Request | undefined;
+  const displays = new Map<string, MoveId>();
+  const displayKey = (a: Animal) => a.speciesId ?? a.model;
+  const rememberDisplay = (a: Animal, id: MoveId) => displays.set(displayKey(a), id);
+  function stopRunUp(a: Animal) {
+    for (const o of a.group.members) {
+      o.bout = null;
+      if (o.leap?.stage === 'build' && !o.leap.locked) {
+        o.leap.stage = 'settle'; o.leap.since = 0;
+        o.leap.offset = o.y - breathHeight(o);
+      }
+    }
+  }
+  function cancelEncounter() {
+    if (request) {
+      const a = request.animal;
+      a.cueAt = undefined;
+      // Wind an interrupted rise back down from its current height, without a delayed blow.
+      if (a.surfaceAt !== undefined && a.m.breathe) {
+        const { rise, hold } = a.m.breathe, elapsed = time - a.surfaceAt;
+        a.surfaceAt = time - (2 * rise + hold - Math.min(rise, elapsed));
+      }
+      if (a.riseForTap) a.riseForTap.end = time;
+      request = undefined;
+    }
+    if (moving?.invited) {
+      moving.invited.notify = undefined;
+      // After the last clearance check a jump must land. Until then the
+      // swimmer can level out exactly as it does for an obstructed approach.
+      if (!moving.invited.launched && moving.leap?.stage === 'build' && !moving.leap.locked) {
+        stopRunUp(moving);
+        if (moving.riseForTap) moving.riseForTap.end = time;
+      }
+    }
+  }
+  // Bound either screen axis by the body, the exit-to-landing distance and
+  // the projected height above the water (camera slope < .5), plus spray.
+  function projectedSpan(a: Animal, flight?: BreachConfig, act?: Act) {
+    const body = 2 * Math.max(a.base.halfWidth, a.base.halfLength);
+    return body + (flight ? flight.length + flight.apex : act?.room.up ?? 0) + .35;
+  }
+  function actionSpan(lane: number) {
+    const a = byLane.get(lane);
+    return a && projectedSpan(a, a.leap?.config, a.move?.act ?? undefined);
+  }
+  function framing(lane: number) {
+    const a = byLane.get(lane);
+    if (!a || (request?.animal !== a && !a.invited)) return null;
+    return a.leap ?? true;
+  }
+
+  function compactResponse(a: Animal, notify?: Notice): Encounter {
+    const canRise = !below(diveOf(a, time)) && !below(diveOf(a, time + 4)) && !a.hold;
+    let action: Encounter;
+    if (a.model === 'great-white-shark') {
+      action = canRise && a.hi - a.lo > .25 ? 'fin' : 'dash';
+      a.dashAt = time;
+    } else if (a.model === 'reef-manta' || a.model === 'oceanic-manta') {
+      action = 'feeding';
+      a.displayAt = time;
+    } else {
+      action = a.model === 'humpback-whale' ? 'arch' : a.model === 'orca' ? 'glide' : 'pod';
+      for (const o of a.group.members) {
+        const b = o.m.breathe;
+        if (b && canRise && (!o.leap || o.leap.stage === 'settle') && !o.breath && o.surfaceAt === undefined && !below(diveOf(o, time)) &&
+          !below(diveOf(o, time + 2 * b.rise + b.hold))) o.surfaceAt = time;
+      }
+    }
+    a.gesture = { action, at: time };
+    lastEncounter.set(a, time);
+    notify?.(action);
+    return action;
+  }
+
+  function prepare(r: Request): Encounter | null {
+    const a = r.animal;
+    if (!settled(a) || a.group.members.some(o => o.leap || o.move || o.bout) ||
+        (a.hunt && a.hunt.phase !== 'normal') || diveOf(a, time).opacity < .5) {
+      cancelEncounter();
+      return null;
+    }
+    if (allowed(r.id) && a.sunk < .01) tryMove(a, r.id, true);
+    if (a.move) {
+      if (a.riseForTap) a.riseForTap.end = time + (a.move.act?.duration ?? (a.leap ? breachDuration(a.leap.config) * (1 + (a.bout?.left ?? 0)) : 0)) + 1;
+      request = undefined;
+      lastEncounter.set(a, time);
+      a.invited = { notify: r.notify, launched: !!a.move.act };
+      a.moveCount++;
+      if (a.move.act) {
+        rememberDisplay(a, r.id);
+        r.notify?.(r.id);
+      }
+      return r.id;
+    }
+    if (time >= r.until - 1e-6) {
+      if (a.riseForTap) a.riseForTap.end = time + 4;
+      request = undefined;
+      return compactResponse(a, r.notify);
+    }
+    // Bias the ordinary steering toward deeper, clear water. Keep collision avoidance
+    // and terrain constraints in charge. Search at most four times per second.
+    r.next = time + .25;
+    let best = -Infinity;
+    for (const turn of [0, -.45, .45, -.9, .9]) {
+      const h = a.heading + turn, reach = a.base.cruise * 4;
+      const x = a.x + Math.sin(h) * reach, z = a.z + Math.cos(h) * reach;
+      if (frame(x, z + a.shift, a.world).edge > 1.02 || a.free(x, z + a.shift) <= 0) continue;
+      let space = 5;
+      for (const o of everyone) {
+        if (o.group === a.group || presence(o) < .1) continue;
+        const dx = o.x + Math.sin(o.heading) * o.speed * 2 - x, dz = o.z + Math.cos(o.heading) * o.speed * 2 - z;
+        space = Math.min(space, Math.hypot(dx, dz) - o.base.halfWidth);
+      }
+      const clearance = Math.min(3, a.field.island(x, z + a.shift, a.allowance).distance);
+      const score = -seabed.floor(x, z) + space * 1.7 + .7 * clearance - .18 * Math.abs(turn);
+      if (score > best) { best = score; r.heading = h; }
+    }
+    return null;
+  }
+
+  function invite(a: Animal, moves: readonly MoveId[], notify?: Notice): Encounter | null {
+    const previous = displays.get(displayKey(a));
+    a.cueAt = time;
+    lastEncounter.set(a, time);
+    if (previous === 'great-white-breach') {
+      displays.delete(displayKey(a));
+      return compactResponse(a, notify);
+    }
+    const id = previous ? moves[(moves.indexOf(previous) + 1) % moves.length] : moves[0];
+    const surface = id === 'spy-hop' || id === 'tail-slap' || id === 'pec-slap';
+    if (!surface && !a.now.sound) a.riseForTap = { start: time, end: time + PREPARE_SECONDS + 15 };
+    if (surface && !a.breath && !below(diveOf(a, time)) && !below(diveOf(a, time + 4))) a.surfaceAt = time;
+    request = { animal: a, id, until: time + PREPARE_SECONDS, next: time, notify };
+    return prepare(request);
+  }
+
+  function encounter(lane: number | 'school', notify?: Notice): Encounter | null {
+    const head = lane === 'school' ? undefined : byLane.get(lane);
+    const subject = lane === 'school' ? school : head ?? reef?.get(lane);
+    if ((request && request.animal !== head) || (moving?.invited && moving !== head)) cancelEncounter();
+    if (!subject || time - (lastEncounter.get(subject) ?? -Infinity) < ENCOUNTER_COOLDOWN) return null;
+    const action = lane === 'school' ? (school?.scatter() ? 'scatter' : null)
+      : head ? respond(head, notify) : reef?.encounter(lane) ?? null;
+    if (action) lastEncounter.set(subject, time);
+    return action;
+  }
+  function respond(a: Animal, notify?: Notice): Encounter | null {
+    if (a.index !== 0 || !settled(a) || a.surfaceAt !== undefined || a.spin !== 0 || diveOf(a, time).opacity < .5 ||
+      (a.hunt && a.hunt.phase !== 'normal') || a.group.members.some((o) => o.move || o.leap || o.bout)) return null;
+    const moves = SIGNATURES[a.model];
+    if (moves) return invite(a, moves, notify);
+    // Try this species' repertoire now. Never leave an action queued after the diver moves on.
+    for (const id of SPECIAL_MOVES[a.model] ?? []) {
+      if (!allowed(id)) continue;
+      // Several rays share a generic mesh. Only the devil ray uses its leap here.
+      if (a.model === 'manta' && a.speciesId && a.speciesId !== 'munks-devil-ray') continue;
+      tryMove(a, id, true);
+      if (a.move) { a.moveCount++; return id; }
+    }
+    const breath = a.m.breathe;
+    const up = !below(diveOf(a, time));
+    const roll = a.base.barrel;
+    if (roll && a.model === 'california-sea-lion' && up && !a.breath && !below(diveOf(a, time + roll.time)) &&
+      (time + a.lane * 3.7) % roll.every < roll.every - roll.time && roomToRoll(a)) {
+      a.rollAt = time;
+      return 'roll';
+    }
+    if (breath && !breath.float && !roll && up &&
+      !below(diveOf(a, time + breath.rise)) && !below(diveOf(a, time + 2 * breath.rise + breath.hold))) {
+      if (a.breath === 0) { a.surfaceAt = time; return 'breathe'; }
+    }
+    const pause = a.base.pause;
+    if (pause && !pause.sail && pause.burst >= 1.2 && !a.hunt && !a.brake && up && pausing(a).dash < .1) {
+      a.dashAt = time;
+      return 'dash';
+    }
+    // The existing turn planner chooses the roomier side and keeps pod members together.
+    if (a.halfTurn || a.stall) return null;
+    turnAbout(a);
+    if (a.model === 'sailfish') { a.displayAt = time; return 'display'; }
+    return 'turn';
+  }
+
   /** Move every species' animal one fixed step toward its desired direction. */
   function advance() {
     time += STEP;
+    if (request && (time >= request.next || time >= request.until - 1e-6)) prepare(request);
     for (const a of animals) {
       if (a.group.arrival?.stage === 'offstage') { remember(a); continue; }
+      if (a.riseForTap && time > a.riseForTap.end + 3) a.riseForTap = undefined;
       const m = a.m, phase = a.lane * 1.71, hunt = a.hunt?.phase;
-      considerLeap(a);
+      if (a.surfaceAt === undefined && request?.animal !== a && !a.invited && !a.gesture) considerLeap(a);
       if (a.leap) progressLeap(a);
-      considerMove(a);
+      if (a.surfaceAt === undefined && request?.animal !== a && !a.gesture) considerMove(a);
       if (a.move?.act) progressMove(a);
       else if (a.move) a.move.since += STEP;
       remember(a);
       // Turn toward the desired heading: rate-limited and damped, so turns build and settle without overshoot.
       // A charge turns a little more sharply, never like a missile. A leap holds its heading.
-      const agility = hunt === 'charge' ? GREAT_WHITE_HUNT.chargeTurn : a.leap?.stage === 'build' ? LINE_UP : 1;
+      const star = request?.animal ?? (moving?.invited && moving.leap?.stage === 'build' ? moving : undefined);
+      const yielding = star && star !== a && !a.leap && !a.move && settled(a) && (!hunt || hunt === 'normal')
+        ? smoothstep(5, 2, Math.hypot(star.x - a.x, star.z - a.z)) : 0;
+      const agility = hunt === 'charge' ? GREAT_WHITE_HUNT.chargeTurn : a.leap?.stage === 'build' ? (a.invited ? 3.2 : LINE_UP)
+        : request?.animal === a ? 2.2 : 1 + yielding;
       const turnRate = m.turnRate * agility, turnEase = m.turnEase * agility;
       const lock = leapLock(a), wanted = clamp(a.want * turnEase, -turnRate, turnRate) * (1 - lock);
       a.turn += (wanted - a.turn) * ease(turnEase * 3.2 + 10 * lock, STEP);
@@ -3311,6 +3644,15 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         target *= (1 - (1 - m.pause!.slow) * pause.slow) * (1 + (m.pause!.burst - 1) * pause.dash);
         response = pause.dash > .05 ? 2.8 : 1.4;
       }
+      if (request?.animal === a) {
+        const age = PREPARE_SECONDS - (request.until - time);
+        target *= 1 + 1.15 * smoothstep(0, 1, age) * (1 - a.brake);
+      } else if (yielding && star) {
+        // Leave a gap by slowing before crossing the approach, or swimming
+        // through it promptly if already on the way out.
+        const away = (a.x - star.x) * Math.sin(a.heading) + (a.z - star.z) * Math.cos(a.heading);
+        target *= 1 + yielding * (1.45 * smoothstep(-.6, .6, away) - .7);
+      }
       // Floating on its back it only drifts.
       target *= 1 - .85 * floating(a);
       // A special move sets its own pace (a share of its cruise), easing in and out with it.
@@ -3334,7 +3676,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Gentle vertical drift around its place in the water over the bottom (swimHeight); an air-breather
       // rises from there to just below the surface for a breath, or now and then leaps (heights here are
       // above the swimming level, see ocean-depth.ts).
-      settleHeight(a, rise(a, swimHeight(a, m.bob * Math.sin(time * TAU / m.bobPeriod + a.lane * 1.7) + a.lift)));
+      const liningUp = request?.animal === a && request.id === 'somersault';
+      const level = swimHeight(a, liningUp ? 0 : m.bob * Math.sin(time * TAU / m.bobPeriod + a.lane * 1.7) + a.lift);
+      settleHeight(a, rise(a, liningUp ? clamp(level, a.lo, Math.max(a.lo, a.hi - .24)) : level));
       if (m.breathe) ring(a);
       roll(a);
     }
@@ -3441,7 +3785,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const flying = !!head.leap && head.leap.stage !== 'settle';
     // A big course change ahead slows it, which tightens the turn (as for the leaders), and so does the frame ahead.
     const turning = Math.max(.3 * smoothstep(.4, 1.6, Math.abs(a.want)), .4 * smoothstep(.95, 1.05, edgeAhead.edge));
-    const target = (flying ? m.cruise : Math.min(m.cruise * 2.2, head.speed * clamp(1 + forward, .5, 1.9))) * (1 - .4 * wait) * (1 - turning);
+    const giveWay = head.model === 'orca' && (request?.animal === head || (head.invited && flying));
+    const target = (giveWay ? .4 * m.cruise : flying ? m.cruise : Math.min(m.cruise * 2.2, head.speed * clamp(1 + forward, .5, 1.9))) * (1 - .4 * wait) * (1 - turning);
     const leaping = leapSpeed(a);
     a.speed = leaping ?? a.speed + (target - a.speed) * ease(1.6, STEP);
     const fromX = a.x, fromZ = a.z;
@@ -3574,6 +3919,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     for (const key of [...encounters.keys()]) if (lanes.has(Math.floor(key / 4096)) || lanes.has(key % 4096)) encounters.delete(key);
     // (taken away mid-move, it frees the scene for the next one)
     if (moving && gone.has(moving)) moving = null;
+    if (request?.animal.group === g) cancelEncounter();
   }
   /** freeAngle's scratch, made once: each animal's angle round the island and its way round. */
   const joinAngles: number[] = [], joinWays: number[] = [];
@@ -3649,6 +3995,30 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (a.mover) {
         const act = a.move?.act ? a.acting : null;
         pose.arch = act?.arch ?? 0; pose.pec = act?.pec ?? 0; pose.lobtail = act?.lobtail ?? 0; pose.whip = act?.whip ?? 0; pose.feed = act?.feed ?? 0;
+      }
+      if (a.displayAt !== undefined) {
+        const age = time - a.displayAt;
+        if (age >= 4 || a.move?.act || (a.leap && a.leap.stage !== 'settle')) a.displayAt = undefined;
+        else if (a.model === 'sailfish') pose.sail = 1;
+        else pose.feed = smoothstep(0, .8, age) * (1 - smoothstep(2.4, 4, age));
+      }
+      pose.kick = 0;
+      if (a.cueAt !== undefined) {
+        const t = time - a.cueAt;
+        if (t > 1.2) a.cueAt = undefined;
+        else pose.kick = .65 * smoothstep(0, .32, t) * (1 - smoothstep(.32, 1.2, t));
+      }
+      if (a.gesture) {
+        const t = time - a.gesture.at;
+        const beat = smoothstep(0, 1.25, t) * (1 - smoothstep(2, 4, t));
+        const side = a.lane % 2 ? -1 : 1;
+        if (a.gesture.action === 'arch') pose.arch = .8 * beat;
+        if (a.gesture.action === 'feeding' || a.gesture.action === 'glide') {
+          const tilt = a.gesture.action === 'feeding' ? .42 : .8;
+          pose.bank += side * tilt * beat * smoothstep(0, a.base.halfWidth, a.hi - a.lo);
+        }
+        pose.kick += beat * .55;
+        if (t >= 4) a.gesture = undefined;
       }
       // Rocking with the surge, in step with the kelp (the same travelling wave as its shader).
       if (a.base.sway) {
@@ -3758,6 +4128,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
 
   return {
+    encounter, cancelEncounter, framing, actionSpan,
     /** Every animal to draw: each species' own, then its group's followers. */
     swimmers,
     get(lane: number): MarinePose | undefined { return byLane.get(lane)?.pose ?? reef?.get(lane); },
@@ -3947,7 +4318,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     },
     cadence: () => Math.round(1 / STEP),
     step(delta: number, active: boolean) {
-      if (!active) return;
+      if (!active) { cancelEncounter(); return; }
       // A long background frame never teleports the school: at most 0.05 s is simulated per frame.
       accumulator += Math.max(0, Math.min(delta, .05));
       while (accumulator >= STEP) {

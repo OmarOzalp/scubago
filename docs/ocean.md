@@ -259,13 +259,16 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   wide screen: `waterReach` in explorer-view.ts). With the two islands in the explorer, the water
   is about 14,900 vertices and the seabed 9,200; with all five, about 22,300 and 16,000, and on the
   widest screen at most 55,200 and 25,300 (16-bit indices allow 65,536).
-- **From high above.** `uOceanCalm` (0 to 1, set by the explorer's camera as it pulls back over
-  several islands) sees the sea as from high above: the facets soften, the sun's glints gather
-  into broad wind patches drifting across the water (`oceanWind`) instead of repeating along every
-  wave, and small whitecaps fleck the deep water (`oceanWhitecap`). The lite tier
-  gathers its glints the same way. At 0 (the card, and close up) the water is exactly as before.
-
-With one island the maps, meshes and pixels are exactly as they were.
+- **Drifting reflections.** Both quality tiers keep the same wind patches at every
+  Explorer zoom. Up close, `oceanGlint` blends 72% ripples with 28% local wave highlights.
+  As the camera pulls back, `uOceanCalm` rises from 0 to 1 and the ripples take over.
+  The samples move in world space, so the reflections stay on the water while panning.
+  Full quality adds short whitecaps in deep water as the view widens. The Home card
+  keeps its original wave highlights.
+- **Time of day.** `litWater` adjusts the ambient colour of the seabed and surface.
+  Only the surface adds the reflection (`oceanGleam`). At sunset the glints turn amber
+  and the shallows keep their turquoise. Check the wide view at sunset whenever these
+  shaders change. Periodic reflections are particularly visible across open water.
 
 ## The close-up
 

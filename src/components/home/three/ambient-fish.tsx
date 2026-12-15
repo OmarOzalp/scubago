@@ -48,7 +48,8 @@ const FISH_GLSL = /* glsl */ `
   float fishGrow = clamp(uAmbientView.x - aFish.w, 0.0, 1.0);
   if (fishGrow <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // Milling round its cloud's middle, with surges, a little up and down.
-  float fishTheta = aSwim.z + aSwim.w * uOceanTime + .35 * sin(.9 * uOceanTime + 2.0 * aSwim.z);
+  float fishPulse = .32 * sin(1.1 * uOceanTime + aCloud.x * 2.4);
+  float fishTheta = aSwim.z + aSwim.w * (uOceanTime + fishPulse) + .12 * sin(.9 * uOceanTime + 2.0 * aSwim.z);
   float fishR = aSwim.x * (1.0 + .18 * sin(1.7 * uOceanTime + 3.0 * aSwim.z));
   vec3 fishAt = aFish.xyz + vec3(cos(fishTheta) * fishR, aSwim.y + .03 * sin(1.3 * uOceanTime + aSwim.z), sin(fishTheta) * fishR);
   // Out of the way of the animals swimming by (STARTLE), never down into what its cloud is over.

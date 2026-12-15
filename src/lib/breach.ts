@@ -49,7 +49,7 @@ export const DOLPHIN_BREACH = {
  * - `trigger`: what starts it: a breath (the whales and dolphins), or its own time from where it swims (the great white, a manta);
  * - `repeat`: leaps in a row, each straight into the next (porpoising), as a range; one unless set.
  */
-export type BreachConfig = typeof DOLPHIN_BREACH & { twist?: number; land?: 'nose' | 'side' | 'flat'; trigger?: 'breath' | 'depth'; repeat?: readonly [number, number] };
+export type BreachConfig = typeof DOLPHIN_BREACH & { twist?: number; land?: 'nose' | 'side' | 'flat'; trigger?: 'breath' | 'depth'; repeat?: readonly [number, number]; shallow?: boolean };
 
 /**
  * A humpback's breach: from a breath it drives up nearly vertically, about two thirds of it clear of the water (breachClear), twists
@@ -143,6 +143,16 @@ export function breachHeight(stage: BreachStage, t: number, level: number, surfa
   const { rise, gravity } = breachFlight(config);
   if (stage === 'air') return [surface + rise * t - gravity * t * t / 2, rise - gravity * t];
   const duration = stage === 'build' ? config.build : config.reentry, s = Math.min(1, Math.max(0, t / duration));
+  // Concentrate the push nearer takeoff over a shelf. The quartic and quintic
+  // terms give a smaller dip while preserving both endpoint heights and speeds.
+  if (stage === 'build' && config.shallow) {
+    const y = start?.y ?? level, dy = surface - y, m = (start?.speed ?? 0) * duration;
+    const a = 5 * dy - rise * duration, b = dy - a;
+    // Spread the shark's climb over more of the approach without changing either endpoint.
+    const lift = config.trigger === 'depth' ? 20 : 0;
+    return [y + m * s * (1 - s) ** 2 + s ** 4 * (a + b * s) + lift * s ** 5 * (1 - s) ** 2,
+      (m * (1 - s) * (1 - 3 * s) + s ** 3 * (4 * a + 5 * b * s) + lift * s ** 4 * (1 - s) * (5 - 7 * s)) / duration];
+  }
   const [y, slope] = stage === 'build'
     ? hermite(start?.y ?? level, (start?.speed ?? 0) * duration, surface, rise * duration, s)
     : hermite(surface, -rise * duration, level, 0, s);

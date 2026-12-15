@@ -13,7 +13,7 @@ jest.mock('../three/scene-canvas', () => ({ SceneCanvas: ({ children }) => <>{ch
 // The shader warm-up (three/warm-up.tsx loads three.js, which jest can't): a host element that says what it was asked to warm.
 jest.mock('../three/warm-up', () => ({ WarmUp: (props) => <warm {...props} /> }));
 jest.mock('../three/use-marine-models', () => ({ useMarineModels: jest.fn() }));
-jest.mock('@/hooks/use-scene-active', () => ({ useSceneActive: () => true, useSceneVisible: () => true }));
+jest.mock('@/hooks/use-scene-active', () => ({ useSceneActive: (paused) => !paused, useSceneVisible: () => true }));
 jest.mock('../three/scene-camera', () => ({ SceneCamera: () => null }));
 jest.mock('../three/scene-performance', () => ({ ScenePerformance: () => null, FrameReport: () => null }));
 jest.mock('../three/sanctuary-environment', () => ({ WATER: {},
@@ -565,6 +565,27 @@ test('each island’s swimming answers on the pose board for its species (the sc
   await act(async () => root.unmount());
   root = null;
   expect(poses.all()).toEqual([]);
+});
+
+test('Explorer routes a species tap to its own swimming lane only while mounted', async () => {
+  const { createPoseBoard } = require('@/lib/explorer-view');
+  const poses = createPoseBoard(), residents = [logged('whale-shark', 'shark')];
+  const explorer = { camera: null, tapScale: 1, zoom: () => 40, focus: jest.fn() };
+  useMarineModels.mockReturnValue({ models: { 'whale-shark': {} }, failed: false, retry: jest.fn() });
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} poses={poses} explorer={explorer} />); });
+  const { motion, lane } = root.root.findByType('swimmer').props;
+  const before = motion.inspect(lane).direction;
+  expect(poses.encounter('orca')).toBeNull();
+  expect(poses.encounter('whale-shark')).toBe('turn');
+  expect(motion.inspect(lane).direction).toBe(-before);
+  const respond = jest.spyOn(motion, 'encounter');
+  await act(async () => root.update(<SanctuaryScene {...props} residents={residents} poses={poses} explorer={explorer} paused />));
+  expect(poses.encounter('whale-shark')).toBeNull();
+  expect(respond).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+  root = null;
+  expect(poses.encounter('whale-shark')).toBeNull();
+  expect(respond).not.toHaveBeenCalled();
 });
 
 test('an island keeps a featured species on show (an animal met, or called in from those waiting), once its model is there; the lineup is told; island 0’s moments are as before', async () => {

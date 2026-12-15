@@ -188,7 +188,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     const joined = new Map<string, Joined>(present.map((r, i) => [r.id, { lane: r.lane, model: r.model, group: sizes[i], leaving: false }]));
     const members = present.map((r, i): MarineMember => ({ model: r.model, lane: r.lane, group: sizes[i], speciesId: r.id }));
     const arriving = present.filter((r) => waiting.includes(r.id)).map((r) => r.lane);
-    const motion = createMarineMotion(members, level, { school, seed: SEED, leap: LEAP, moves: MOVES, arriving, shape, world, ...explorerOptions(explorer) });
+    const motion = createMarineMotion(members, level, { school, seed: SEED, leap: LEAP, moves: MOVES, arriving, shape, world, fitsAction: poses?.fitsAction, ...explorerOptions(explorer) });
     // A new tuna brings the whole school in, from out of sight (only ever before the scene is shown).
     if (holdable) motion.holdSchool(aspect);
     // Those on the island whose models are still loading (`late`), and those of them that came on show emerging (`emerging`, their lanes).
@@ -365,6 +365,19 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   // what this render had, kept in a ref: nothing is made per frame), and the species on it for a tap no animal took.
   const said = useRef({ residents, motion, schoolIds, school });
   useEffect(() => { said.current = { residents, motion, schoolIds, school }; });
+  const inExplorer = !!explorer;
+  useEffect(() => {
+    if (!active || !poses || !inExplorer) return;
+    return poses.onEncounter((id, notify) => {
+      const { residents: here, motion: swim, schoolIds: tuna, school: schooling } = said.current;
+      if (schooling && tuna.includes(id)) return swim.encounter('school');
+      const resident = here.find((r) => r.id === id && !r.leaving);
+      if (!resident) return null;
+      const result = swim.encounter(resident.lane, notify);
+      // The leap can still be called off. Its actual takeoff supplies the label.
+      return notify && swim.framing(resident.lane) ? null : result;
+    }, motion.cancelEncounter);
+  }, [active, poses, inExplorer, motion]);
   useEffect(() => {
     if (!poses) return;
     return poses.join({
@@ -391,6 +404,21 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
         out.x = middle.x + pose.x; out.y = middle.y + pose.y + dive.y; out.z = middle.z + pose.z; out.heading = pose.heading;
         out.halfLength = m ? m.halfLength : .5; out.halfWidth = m ? m.halfWidth : .5; out.kind = 'swimmer';
         out.length = 2 * Math.max(out.halfLength, out.halfWidth);
+        const shot = swim.framing(lane);
+        out.wide = !!shot;
+        out.actionSpan = shot ? swim.actionSpan(lane) : undefined;
+        if (shot) {
+          // Keep the shot on the waterline through takeoff. Hold the midpoint
+          // through the splash and let the animal swim out of it on recovery.
+          let weight = 0;
+          if (shot !== true) {
+            if (shot.stage === 'build') weight = Math.min(1, shot.since / shot.config.build);
+            else if (shot.stage === 'air') weight = 1;
+            else if (shot.stage === 'reentry') weight = Math.max(0, 1 - shot.since / shot.config.reentry);
+            out.aimX = out.x + (middle.x + (shot.exitX + shot.landX) / 2 - out.x) * weight;
+            out.aimZ = out.z + (middle.z + (shot.exitZ + shot.landZ) / 2 - out.z) * weight;
+          } else { out.aimX = out.x; out.aimZ = out.z; }
+        }
         // (in sight: not faded into the deep, as one sounding out is, nor still out of sight waiting to come)
         out.seen = dive.opacity >= .5 && arrival?.stage !== 'offstage';
         out.arriving = !!arrival && arrival.stage !== 'arrived';

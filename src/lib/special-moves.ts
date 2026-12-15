@@ -137,6 +137,20 @@ function somersault(t: number, out: ActPose) {
   out.feed = into;
   return out;
 }
+/** One close feeding loop where a three-loop path would leave clear water. */
+export const SINGLE_LOOP: Act = {
+  ...ACTS.somersault, duration: 5.6, room: { water: 1.6, up: .19 },
+  pose(t, out) {
+    const s = Math.min(1, Math.max(0, t / this.duration)), angle = TAU * smoothstep(0, 1, s);
+    const feed = smoothstep(0, .23, s) * (1 - smoothstep(.77, 1, s));
+    out.lift = .19 * (1 - Math.cos(angle) - feed);
+    out.pitch = s > 0 && s < 1 ? Math.atan2(-Math.sin(angle), Math.cos(angle)) : null;
+    out.speed = 1 - .9 * feed; out.feed = feed;
+    out.roll = out.arch = out.pec = out.lobtail = out.whip = 0;
+    return out;
+  },
+};
+
 /** The share of the loops turned `t` seconds into the ease-in: from rest to the steady rate (matching it at LOOP_EASE). */
 function ramp(t: number) {
   const u = t / LOOP_EASE;

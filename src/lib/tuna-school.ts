@@ -980,6 +980,17 @@ export function createTunaSchool(initialField: ShoreField, options: {
     lead: lead as Readonly<typeof lead>,
     /** Where a tap selects the school, updated with each published pose (world units; see `hitArea` above). */
     hitArea: hitArea as Readonly<typeof hitArea>,
+    /** A ripple starts in the nearest fish and spreads through the usual neighbour response. */
+    scatter() {
+      if (arrival.held || arrival.entering || state.mood === 'panic') return false;
+      let nearest = 0, distance = Infinity;
+      for (let i = 0; i < n; i++) {
+        const d = norm(x[i] - hitArea.x, z[i] - hitArea.z);
+        if (d < distance) { nearest = i; distance = d; }
+      }
+      panic[nearest] = 1;
+      return true;
+    },
     /** One step of `dt` seconds among `animals`, the large animals as they are now. */
     step(dt: number, animals: readonly SchoolNeighbor[]) {
       if (arrival.held) return;

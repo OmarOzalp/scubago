@@ -21,9 +21,10 @@ import { holdStill } from './static-matrix';
  * in the water off its points. Drawn in the island group's coordinates (scaled with the level, like
  * the sandy island).
  */
-const ROCK_WET = new Color('#4A463E'), ROCK = new Color('#6B6457'), ROCK_LIGHT = new Color('#8A8372');
-const GRASS = new Color('#928A5A'), GRASS_DRY = new Color('#A69C66'), SCRUB = new Color('#66744B'), SCRUB_DARK = new Color('#54633F');
-const CYPRESS = new Color('#3B5536'), CYPRESS_LIGHT = new Color('#4E6B44'), TRUNK = new Color('#4A3F33');
+const ROCK_WET = new Color('#313F4B'), ROCK = new Color('#647377'), ROCK_LIGHT = new Color('#A4B1A4');
+const GRASS = new Color('#BD913B'), GRASS_DRY = new Color('#E6BC58'), SCRUB = new Color('#688532'), SCRUB_DARK = new Color('#37633A');
+const CYPRESS = new Color('#124336'), CYPRESS_LIGHT = new Color('#4F9252'), TRUNK = new Color('#573F2A');
+const POPPY = new Color('#FF7F1D'), POLLEN = new Color('#FFCB45');
 /** The cliffs' foot (below the water surface, so the waves wash it) and top. */
 const FOOT = -.26, TOP = .07;
 
@@ -92,6 +93,21 @@ function hilltop(seed: number) {
   });
 }
 
+/** Drifts of California poppies, each cup open toward the sky. */
+function poppies() {
+  const petals: number[] = [];
+  for (const [cx, cz] of [[-1.25, .26], [-.12, -.68], [.56, -.16], [1.38, -.22]]) {
+    for (let i = 0; i < 12; i++) {
+      const x = cx + (hash(cx, i) - .5) * .44, z = cz + (hash(i, cz) - .5) * .2;
+      if (shoreDistance([OUTLINE], x, z) > -.12) continue;
+      const y = groundAt(x, z) + .008, r = .018 + .023 * hash(x, z);
+      const edge = (k: number) => [x + r * Math.cos(i + k * Math.PI / 2), y + .023, z + r * Math.sin(i + k * Math.PI / 2)];
+      for (let k = 0; k < 4; k++) petals.push(x, y, z, ...edge(k + 1), ...edge(k));
+    }
+  }
+  return paintFaces(triangles(petals), (_x, _y, _z, f) => POPPY.clone().lerp(POLLEN, hash(f, 5)));
+}
+
 /** A Monterey cypress: a short, leaning trunk under a broad, flat-topped, wind-sheared crown of a few dark masses. */
 function cypress(x: number, z: number, size: number, lean: number, seed: number) {
   const parts: BufferGeometry[] = [], shade = new Color(), ground = groundAt(x, z);
@@ -103,10 +119,10 @@ function cypress(x: number, z: number, size: number, lean: number, seed: number)
   // The crown: overlapping flattened masses swept to the lee side.
   for (let k = 0; k < 4; k++) {
     const mass = new IcosahedronGeometry(1, 0);
-    const w = (.13 + .05 * hash(seed, k)) * size;
-    mass.scale(w, w * .38, w * .8);
+    const w = (.15 + .065 * hash(seed, k)) * size;
+    mass.scale(w * 1.15, w * .46, w * .84);
     mass.rotateY(hash(seed, k + 9) * 3);
-    mass.translate(x - lean * (.05 + .08 * k) * size + (hash(seed, k + 3) - .5) * .06 * size, ground + (.2 + .05 * (k % 2)) * size, z + (hash(seed, k + 5) - .5) * .12 * size);
+    mass.translate(x - lean * (.05 + .08 * k) * size + (hash(seed, k + 3) - .5) * .06 * size, ground + (.21 + .065 * (k % 2) + .03 * hash(seed, k)) * size, z + (hash(seed, k + 5) - .5) * .12 * size);
     parts.push(paintFaces(faces(mass), (_x, y, _z, f) => shade.copy(CYPRESS).lerp(CYPRESS_LIGHT, hash(f, k + seed) * .6 + (y > ground + .22 * size ? .3 : 0)).clone()));
   }
   return parts;
@@ -128,7 +144,7 @@ function shoreRocks(seed: number) {
     parts.push(boulder(ROCKS, x, FOOT + .06 + s * .2, z, s, s * .7, s * .85, hash(i, 6.6) * 3, i * 3.7));
   });
   // Sea stacks: tall rocks standing off the headland's points and in the mouth of its bay, their tops well clear of the water.
-  for (const [x, z, s, h] of [[2.32, .78, .17, .34], [-1.95, -1.55, .14, .28], [-3.05, .15, .1, .22], [.3, 1.35, .12, .26]] as const) {
+  for (const [x, z, s, h] of [[2.32, .78, .21, .46], [-1.95, -1.55, .16, .35], [-3.05, .15, .13, .32], [.3, 1.35, .12, .26]] as const) {
     parts.push(boulder(ROCKS, x, FOOT + h * .5, z, s, h, s * .85, x * 3, x * 11));
     parts.push(boulder(ROCKS, x + s * .9, FOOT + .02, z - s * .4, s * .5, s * .4, s * .45, z, z * 7));
   }
@@ -142,12 +158,12 @@ function shoreRocks(seed: number) {
 export function* kelpCoastJob(level: number): Job {
   const parts: BufferGeometry[] = [headland()];
   yield;
-  parts.push(hilltop(1));
+  parts.push(hilltop(1), poppies());
   yield;
   // A grove on the hill at the western end, and a few more along the headland.
-  parts.push(...cypress(-1.55, -.25, 1.7, .9, 1), ...cypress(-1.1, -.7, 1.5, .9, 2), ...cypress(-.7, -.2, 1.3, .9, 3));
+  parts.push(...cypress(-1.55, -.25, 2.05, .86, 1), ...cypress(-1.1, -.7, 1.6, .72, 2), ...cypress(-.7, -.2, 1.18, .82, 3));
   yield;
-  parts.push(...cypress(-2.1, .15, 1.1, .9, 6), ...cypress(.85, -.45, 1.25, .9, 4), ...cypress(1.6, -.55, 1, .9, 5));
+  parts.push(...cypress(-2.1, .15, 1.1, .9, 6), ...cypress(.85, -.45, 1.6, .78, 4), ...cypress(1.6, -.55, 1, .9, 5));
   yield;
   parts.push(...shoreRocks(1));
   yield;
