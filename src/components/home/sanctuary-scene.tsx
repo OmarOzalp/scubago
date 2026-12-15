@@ -638,6 +638,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     life: loading ? 0 : preview ? (i === 0 ? visitors.length : 0) : here.filter((s) => !s.leaving).length,
     content: <>
       {!loading && <MarineSwimmers models={models ?? NO_MODELS} active={active} unseen={picture.unseen} level={level} tapScale={explorer?.tapScale} shape={shapeFor(place.habitat)} upcoming={comingNext[i]}
+        selected={explorer ? featured?.[place.key]?.[0] : undefined}
         world={places.length > 1 ? { islands: places.map(({ x, z, habitat: shores }) => ({ x, z, habitat: shores })), index: i, reach: explorer?.reach } : undefined}
         explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }} swimming={explorer ? { all: swimming, key: place.key } : undefined}
         residents={preview

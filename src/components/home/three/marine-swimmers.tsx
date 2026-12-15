@@ -128,14 +128,14 @@ function explorerOptions(explorer: { frameZ: number; shows?: () => ShownWater; x
  * The animals and the tuna school. A species that swims in a group (marine-groups.ts) is drawn as
  * several animals, all opening its one page; `onSchoolPress` makes the school one tap target too.
  */
-export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, swimming, unseen = false, upcoming, poses, schoolIds = NO_IDS }: {
+export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, swimming, unseen = false, upcoming, poses, selected, schoolIds = NO_IDS }: {
   residents: Resident[]; models: MarineModels; active: boolean; level?: number; onSchoolPress?: () => void;
   /**
    * The scene's pose board (explorer-view.ts createPoseBoard): this island's swimming answers on it for where each of its species is now (its
    * group's leader, in the ocean: its island's place added, the same sums as the "New" tag's), for the explorer to follow one met and a tap no
    * animal took to find the one it nearly hit. `schoolIds`: the species logged here that the tuna school shows, answered for by the school.
    */
-  poses?: PoseBoard; schoolIds?: readonly string[];
+  poses?: PoseBoard; selected?: string; schoolIds?: readonly string[];
   /** Where the explorer keeps every island's swimming, by island (`key`), to find its animals when it zooms toward life (sanctuary-scene.tsx). */
   swimming?: { all: Map<string, MarineMotion>; key: string };
   /**
@@ -329,9 +329,18 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   // Tell the island where the animals are, so its kelp makes way for them and its fish scatter from those swimming through (the first in
   // sight take the slots); gone, they leave nothing behind.
   const movers = useContext(KelpMoversContext);
+  const subject = selected && (shape === 'kelp' || shape === 'mangrove')
+    ? residents.find(r => r.id === selected && !r.leaving) : undefined;
   useEffect(() => () => { if (movers) clearMovers(movers); }, [movers]);
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (!movers || !inView.current) return;
+    if (subject) {
+      const pose = motion.get(subject.lane), m = MOVEMENT[subject.model];
+      if (pose && m) {
+        const dive = motion.dive(subject.lane);
+        movers.focus.follow(subject.id, pose, dive.y, dive.opacity, m.halfLength, m.halfWidth, active ? delta : 1);
+      } else movers.focus.clear();
+    } else movers.focus.release(active ? delta : 1);
     let slot = 0;
     for (const { model, lane } of motion.swimmers) {
       if (slot >= KELP_MOVERS) break;

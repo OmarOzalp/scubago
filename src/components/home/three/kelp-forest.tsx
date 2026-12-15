@@ -7,6 +7,7 @@ import { createKelpMovers, KELP_MOVERS, KelpMoversContext, type KelpMovers } fro
 import { meshKey } from './mesh-keys';
 import { createOceanUniforms, OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
 import { OceanContext } from './ocean-context';
+import { partPlantsGLSL, plantUniformsGLSL } from './plant-focus';
 import { useSceneQuality } from './scene-quality';
 import { underwaterTintGLSL, underwaterVertexGLSL } from './underwater-material';
 import { holdStill } from './static-matrix';
@@ -24,13 +25,17 @@ export function createKelpMaterial(ocean: OceanUniforms, lite = false, movers: K
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   const surge = { value: new Vector4(Math.cos(KELP.current), Math.sin(KELP.current), KELP.surge.reach, Math.PI * 2 / KELP.surge.period) };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, ocean, { uKelpSurge: surge, uKelpMovers: movers });
+    Object.assign(shader.uniforms, ocean, movers.focus.uniforms, { uKelpSurge: surge, uKelpMovers: movers });
     shader.vertexShader = `#define KELP_MOVERS ${KELP_MOVERS}\n${lite ? '#define KELP_LITE\n' : ''}attribute vec4 aKelp;\nattribute vec2 aAnchor;\nuniform vec4 uKelpSurge;\nuniform vec4 uKelpMovers[KELP_MOVERS * 2];\nuniform float uOceanSurface;\nuniform float uOceanDistortion;\nuniform vec2 uOceanEdge;
+${plantUniformsGLSL}
 varying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.waves}\n${shader.vertexShader}`
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         // The surge: a slow swing along the current, travelling through the forest, bending the stipes from the holdfast up.
         vec2 kelpFlow = uKelpSurge.xy, kelpSide = vec2(-kelpFlow.y, kelpFlow.x);
         float kelpSwing = sin(uKelpSurge.w * uOceanTime + aKelp.z * .35 - dot(kelpFlow, position.xz) * .55);
+        // Cooler olive below the canopy, with soft sunlit tips turning in the surge.
+        vColor.rgb *= mix(vec3(.68, 1.18, 1.12), vec3(1.0, 1.06, .96), smoothstep(.15, 1.0, aKelp.x));
+        vColor.rgb *= 1.0 + aKelp.w * (.10 + .08 * kelpSwing);
         transformed.xz += kelpFlow * (uKelpSurge.z * pow(aKelp.x, 1.6) * kelpSwing);
         // The canopy meanders along the surface, more toward its end; the blades flutter.
         transformed.xz += kelpSide * (.035 * aKelp.y * sin(uOceanTime * .55 + aKelp.y * 3.5 + aKelp.z));
@@ -58,13 +63,14 @@ varying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.wav
         // The top of each stipe and its canopy float on the waves (the ocean's, wherever the island lies).
         transformed.y += oceanWave((modelMatrix * vec4(transformed, 1.0)).xz).y * smoothstep(.8, 1.0, aKelp.x);`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vec4 oceanWorld = modelMatrix * vec4(transformed, 1.0);${underwaterVertexGLSL(lite)}`);
+        vec4 oceanWorld = modelMatrix * vec4(transformed, 1.0);${underwaterVertexGLSL(lite)}
+        ${partPlantsGLSL('smoothstep(0.0, .55, aKelp.x)')}`);
     shader.fragmentShader = `uniform vec4 uOceanUnderwater;\nuniform vec3 uOceanCard;\nuniform vec2 uOceanOpacity;\nvarying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.color}\n${shader.fragmentShader}`
       .replace('#include <opaque_fragment>', `${underwaterTintGLSL(lite)}
         outgoingLight = mix(outgoingLight, uOceanCard, vOceanHaze);
         #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => (lite ? 'kelp-v5-lite' : 'kelp-v5');
+  material.customProgramCacheKey = () => (lite ? 'kelp-v6-lite' : 'kelp-v6');
   return material;
 }
 
