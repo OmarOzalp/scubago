@@ -16,7 +16,7 @@ function probe(source: string) {
 }
 
 type Extent = { x0: number; x1: number; y0: number; y1: number };
-type Found = { models: Record<string, { canvases: Record<string, Extent>; rest: Extent }>; pose: { y: number; scale: number; yaw: number; turn: number }; showreel?: number };
+type Found = { models: Record<string, { canvases: Record<string, Extent>; spun: Record<string, Extent>; rest: Extent }>; pose: { y: number; scale: number; yaw: number; turn: number }; showreel?: number };
 
 /**
  * For each animal: its frame (frameCloseUp, from its model as loaded), and its body's reach on the screen (-1 to 1 each way, the canvas's
@@ -30,7 +30,7 @@ import { readFileSync } from 'node:fs';
 import { AnimationMixer, Matrix4, Object3D, OrthographicCamera, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { CLOSE_UP_POSE, fit, frameCloseUp } from '@/components/home/three/scene-camera';
+import { CLOSE_UP_POSE, CLOSE_UP_TURN, fit, frameCloseUp, pivotOffset } from '@/components/home/three/scene-camera';
 import { attachSwimRig } from '@/components/home/three/swim-rig-driver';
 import { MARINE_ART } from '@/lib/marine-art';
 import * as rigs from '@/lib/marine-rigs';
@@ -64,16 +64,18 @@ const TILTS = [[0, 0], [.15, .15], [-.15, -.15], [.15, -.15], [-.15, .15]];
       for (const skin of skins) for (let i = 0; i < skin.geometry.attributes.position.count; i++) { skin.getVertexPosition(i, at).applyMatrix4(skin.matrixWorld); points.push(at.x, at.y, at.z); }
       poses.push(points);
     }
-    const reach = (W, H, yaws, tilts, only) => {
+    const reach = (W, H, yaws, tilts, only, user = [[0, 0]]) => {
       const camera = new OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, .1, 60);
       camera.position.set(0, 3.8, 9);
       fit({ camera, size: { width: W, height: H, top: 0, left: 0 }, invalidate: () => {} }, true, 1, frame);
       camera.updateMatrixWorld(true);
       const view = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), holder = new Object3D(), m = new Matrix4();
       const e = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
-      for (const yaw of yaws) for (const [a, c] of tilts) {
-        // (as animated-marine.tsx's close-up poses it: a touch nose-up and rolled, more as it climbs and banks)
-        holder.position.set(0, CLOSE_UP_POSE.y, 0); holder.rotation.set(.04 + a, yaw, -.04 + c); holder.scale.setScalar(CLOSE_UP_POSE.scale);
+      const spot = [0, 0, 0];
+      for (const yaw of yaws) for (const [a, c] of tilts) for (const [turn, tilt] of user) {
+        // (as animated-marine.tsx's close-up poses it: a touch nose-up and rolled, more as it climbs and banks; then turned by the user about the middle of its body)
+        pivotOffset(frame.pivot, CLOSE_UP_POSE.scale, .04 + a, yaw, -.04 + c, { yaw: turn, tilt }, spot);
+        holder.position.set(spot[0], CLOSE_UP_POSE.y + spot[1], spot[2]); holder.rotation.set(.04 + a + tilt, yaw + turn, -.04 + c); holder.scale.setScalar(CLOSE_UP_POSE.scale);
         holder.updateMatrixWorld(true);
         const q = m.multiplyMatrices(view, holder.matrixWorld).elements;
         for (const points of only ?? poses) for (let i = 0; i < points.length; i += 3) {
@@ -85,7 +87,11 @@ const TILTS = [[0, 0], [.15, .15], [-.15, -.15], [.15, -.15], [-.15, .15]];
     };
     const canvases = {};
     for (const [W, H] of CANVASES) canvases[W + 'x' + H] = reach(W, H, YAWS, TILTS);
-    out[model] = { canvases, rest: reach(390, 650, [CLOSE_UP_POSE.yaw], [[0, 0]], poses.slice(0, 6)) };
+    // (the user's turn: all the way round in 30 degree steps, tilted either way as far as it goes, over the cruise, at the showreel's two ends and its middle)
+    const user = []; for (let k = 0; k < 12; k++) for (const t of [-1, 0, 1]) user.push([k * Math.PI / 6, t * CLOSE_UP_TURN.tilt]);
+    const spun = {};
+    for (const [W, H] of [CANVASES[0], CANVASES[2]]) spun[W + 'x' + H] = reach(W, H, [-.6, 0, .6].map((t) => CLOSE_UP_POSE.yaw + t), TILTS.slice(0, 2), poses.slice(0, 6).filter((_, i) => i % 2 === 0), user);
+    out[model] = { canvases, spun, rest: reach(390, 650, [CLOSE_UP_POSE.yaw], [[0, 0]], poses.slice(0, 6)) };
   }
   console.log('RESULT ' + JSON.stringify({ models: out, pose: CLOSE_UP_POSE, showreel: rigs.SHOWREEL_YAW }));
 })();
@@ -102,15 +108,26 @@ test('every animal stays whole on the screen as it turns, strokes, climbs and ba
   expect(Object.keys(found).length).toBeGreaterThanOrEqual(57);
 });
 
+test('every animal stays whole on the screen however the user turns it, all the way round and tilted either way, on a phone and a desktop', () => {
+  const past: string[] = [];
+  for (const [model, { spun }] of Object.entries(found)) {
+    for (const [canvas, e] of Object.entries(spun)) {
+      if (Math.max(-e.x0, e.x1, -e.y0, e.y1) > 1) past.push(`${model} on ${canvas}: x ${e.x0.toFixed(2)} to ${e.x1.toFixed(2)}, y ${e.y0.toFixed(2)} to ${e.y1.toFixed(2)}`);
+    }
+  }
+  expect(past).toEqual([]);
+});
+
 test('at rest the close-up shows its animal in the middle of a phone, large: a great white across most of its width', () => {
   for (const [model, { rest }] of Object.entries(found)) {
     // In the middle (wave 3's close-up looked at the model's origin: a shark sat a tenth of the width right of the middle).
     expect([model, Math.abs(rest.x0 + rest.x1) / 2 < .1]).toEqual([model, true]);
-    // Large: whatever its shape, more than half the width, as it lies side on and a little toward the viewer.
-    expect([model, (rest.x1 - rest.x0) / 2 > .55]).toEqual([model, true]);
+    // Large: whatever its shape, half the width or more, as it lies side on and a little toward the viewer (the frame holds it turned any way
+    // the user likes: a manta, wider than long, is the smallest).
+    expect([model, (rest.x1 - rest.x0) / 2 > .5]).toEqual([model, true]);
   }
   const shark = found['great-white-shark'].rest;
-  expect((shark.x1 - shark.x0) / 2).toBeGreaterThanOrEqual(.75);
+  expect((shark.x1 - shark.x0) / 2).toBeGreaterThanOrEqual(.72);
 });
 
 test("the close-up's framing turns its animal as animated-marine.tsx does, and through at least the showreel's turns", () => {

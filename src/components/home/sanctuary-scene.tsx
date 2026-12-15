@@ -296,7 +296,7 @@ function FirstFrame({ mark, episode, complete }: { mark: SceneMark; episode: Epi
   return null;
 }
 
-export function SanctuaryScene({ habitat, level, residents, islands, paused = false, loading = false, onInspect, onOpen, moments, explorer, warm, onShown, onMeet, poses: given, featured, onLineups }: {
+export function SanctuaryScene({ habitat, level, residents, islands, paused = false, loading = false, onInspect, onOpen, moments, explorer, light: cardLight, warm, onShown, onMeet, poses: given, featured, onLineups }: {
   habitat: Habitat; level: number; residents: DexEntry[]; paused?: boolean; loading?: boolean; onInspect: (model: MarineModel) => void;
   /**
    * Meet an animal (its species, and the island it swims at, by key) rather than open its page: a tap on it, on the tuna school, on one of the
@@ -333,6 +333,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   /** A tap anywhere on the island that no animal takes (the Home card: open it full screen). */
   onOpen?: () => void;
   moments?: SceneMoments; explorer?: ExplorerScene;
+  /** The light chosen in Ocean settings, for a scene that is not the explorer's (which brings its own: ExplorerScene's `light`). */
+  light?: import('@/lib/ocean-light').OceanLight;
 }) {
   const active = useSceneActive(paused);
   // (an ocean the person stopped on the You screen is paused, not still for Reduce Motion: it can still be photographed)
@@ -403,6 +405,8 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   // While the collection is still being read the level isn't known: nothing is built until it is (an ocean built at the first
   // level would be built again at the level read, and a phone takes seconds over each), and the kept picture, where there is one, covers the wait.
   const card = !explorer && !preview, home = card && habitat === HOME_SHORE;
+  // (Home's kept picture is of its island by day: by sunset or night light it is neither shown nor taken, as the explorer's isn't)
+  const light = explorer ? explorer.light : cardLight === 'day' ? undefined : cardLight, daylit = !light || light === 'day';
   const seabedReady = useSeabedReady(level, oceanIslands, explorer?.reach, !loading);
   const everyoneIn = shownModels.every((model) => !!models?.[model]);
   // The scene is built in steps (stager.ts, staging.tsx): the ocean with the first frame, then the islands in view, one coast (in slices), one
@@ -453,7 +457,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const viewKey = explorer && !preview ? explorer.pictureKey : undefined;
   const picture = useInstantPicture({
     // (the explorer's picture covers the wait for the collection too, as Home's: its key says which islands and level it is of, once they are known)
-    enabled: home || (!!explorer && viewKey !== undefined), level, habitat, loading,
+    enabled: (home && daylit) || (!!explorer && viewKey !== undefined), level, habitat, loading,
     armed: seabedReady && !loading && (failed || everyoneIn) && staged.settled,
     explorer: explorer ? { key: viewKey ?? null } : undefined,
   });
@@ -494,7 +498,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
   const size = useRef({ width: 0, height: 0 });
   const scene = `${level}|${habitat}`;
   useEffect(() => {
-    if (!home || !picture.live || loading || !active || pictured.current.has(scene)) return;
+    if (!home || !daylit || !picture.live || loading || !active || pictured.current.has(scene)) return;
     let timer: ReturnType<typeof setTimeout>;
     const take = () => {
       const { width, height } = size.current;
@@ -509,7 +513,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     };
     timer = setTimeout(take, PICTURE_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [home, picture.live, loading, active, scene, level, habitat, stager]);
+  }, [home, daylit, picture.live, loading, active, scene, level, habitat, stager]);
   // The explorer's, of its opening view, once all in view is built and the view is where it opened: unless one was shown and was good.
   const [pictureLoaded, setPictureLoaded] = useState(false);
   useEffect(() => {
@@ -684,7 +688,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
         {__DEV__ && <ScenePerformance ready={!!models && !loading} active={active} />}
         {ISLAND_PERF && <IslandPerfProbe />}
         {/* The animals swim inside their island's water, which tints and refracts them. */}
-        <SanctuaryEnvironment habitat={habitat} level={level} active={active} light={explorer?.light} growIn={active && !loading} reach={explorer?.reach} islands={sceneIslands} ready={seabedReady}>
+        <SanctuaryEnvironment habitat={habitat} level={level} active={active} light={light} growIn={active && !loading} reach={explorer?.reach} islands={sceneIslands} ready={seabedReady}>
           {explorer?.camera}
         </SanctuaryEnvironment>
         {/* After the environment, so its lights are in the scene. The explorer is a GL context of its own, so it links its programs afresh at every open, all of them once it

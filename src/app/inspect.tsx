@@ -1,8 +1,9 @@
-import { useMemo, useRef, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SceneCanvas as Canvas } from '@/components/home/three/scene-canvas';
 import { SceneBoundary, SceneUnavailable } from '@/components/home/scene-boundary';
-import { frameCloseUp, SceneCamera } from '@/components/home/three/scene-camera';
+import { CLOSE_UP_TURN, frameCloseUp, SceneCamera, turnBy, type Turn } from '@/components/home/three/scene-camera';
 import { useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -32,6 +33,13 @@ export default function InspectScreen() {
   const gltf = model ? models?.[model] : undefined;
   const frame = useMemo(() => (model && gltf ? frameCloseUp(model, gltf.scene) : undefined), [model, gltf]);
   const held = useRef<Group>(null);
+  // How far the user has turned the animal (a drag, or the accessibility actions): read each frame, never state; `redraw` asks for a frame
+  // when the scene is still (Reduce Motion), so a drag still turns it.
+  const turn = useRef<Turn>({ yaw: 0, tilt: 0 }), redraw = useRef<() => void>(undefined);
+  const turning = useMemo(() => Gesture.Pan().runOnJS(true).minDistance(6).onChange((e) => { turnBy(turn.current, e.changeX, e.changeY); redraw.current?.(); }), []);
+  const onAction = useCallback((e: AccessibilityActionEvent) => {
+    turn.current.yaw += (e.nativeEvent.actionName === 'turnRight' ? 1 : -1) * CLOSE_UP_TURN.step; redraw.current?.();
+  }, []);
   // On the web this page is pre-rendered as HTML at build time, when it has no ?species= or ?model=, so the HTML says "No swimming
   // model". The first client render does have them, and React rejects the mismatch (error #418). While hydrating, draw what the HTML
   // had (an empty page); the real page follows at once.
@@ -41,24 +49,26 @@ export default function InspectScreen() {
   if (!model || !about) return <ThemedView style={styles.root}><ThemedText style={styles.empty}>No swimming model is available for this selection.</ThemedText></ThemedView>;
 
   return <ThemedView style={styles.root}>
-    <View style={styles.stage}>
-      {models ? <SceneBoundary><View style={styles.canvas} accessible accessibilityRole="image" accessibilityLabel={`A ${about.name.toLowerCase()} turning slowly in open water`}><Canvas orthographic flat {...(Platform.OS === 'web' ? { dpr: 1.25 } : {})} frameloop={active ? 'always' : 'demand'} fps={60}
+    <GestureHandlerRootView style={styles.stage}>
+      {models ? <SceneBoundary><GestureDetector gesture={turning}><View style={styles.canvas} collapsable={false} accessible accessibilityRole="image" accessibilityLabel={`A ${about.name.toLowerCase()} swimming in open water`}
+        accessibilityHint="You can turn it around to see it from every side" accessibilityActions={[{ name: 'turnLeft', label: 'Turn left' }, { name: 'turnRight', label: 'Turn right' }]} onAccessibilityAction={onAction}><Canvas orthographic flat {...(Platform.OS === 'web' ? { dpr: 1.25 } : {})} frameloop={active ? 'always' : 'demand'} fps={60}
         gl={{ antialias: Platform.OS === 'web' }}
         camera={{ position: [0, 3.8, 9], zoom: 46, near: .1, far: 60 }}
-        onCreated={({ camera }) => camera.lookAt(0, .2, 0)} style={styles.canvas}>
+        onCreated={({ camera, invalidate }) => { camera.lookAt(0, .2, 0); redraw.current = invalidate; }} style={styles.canvas}>
         <SceneCamera inspect frame={frame} />
         <SanctuaryEnvironment habitat="lagoon" level={1} active={active} inspect />
-        <group ref={held}><AnimatedMarine model={model} gltf={models[model]!} lane={0} active={active} inspect /></group>
+        <group ref={held}><AnimatedMarine model={model} gltf={models[model]!} lane={0} active={active} inspect turn={turn} pivot={frame?.pivot} /></group>
         <CloseUpStage active={active} frame={frame} subject={held} />
-      </Canvas></View></SceneBoundary> : failed
+      </Canvas></View></GestureDetector></SceneBoundary> : failed
         ? <SceneUnavailable onRetry={retry} />
         : <ActivityIndicator color={OnWater.ink} style={styles.center} accessibilityLabel="Loading the 3D model" />}
-    </View>
+    </GestureHandlerRootView>
     <View style={[styles.caption, { backgroundColor: theme.background }]}>
       <ThemedText type="title" accessibilityRole="header">{about.name}</ThemedText>
       <ThemedText type="callout" themeColor="textSecondary">
         {about.caption}
       </ThemedText>
+      <ThemedText type="footnote" themeColor="textSecondary">Drag to turn it around</ThemedText>
       {params.preview === '1' && <ThemedText type="footnoteStrong" themeColor="textSecondary">Preview only. Nothing in your collection changes.</ThemedText>}
     </View>
   </ThemedView>;

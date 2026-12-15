@@ -6,6 +6,7 @@ import { HomeEditor } from '@/components/home/home-editor';
 import { rememberCardEntry } from '@/components/home/explorer-origin';
 import { homeColumns } from '@/components/home/home-layout';
 import { MeetCard } from '@/components/home/meet-card';
+import { useOceanLight } from '@/components/home/ocean-settings';
 import { useOceanAhead } from '@/components/home/ocean-ahead';
 import { useTip } from '@/components/home/use-tip';
 import { SanctuaryScene } from '@/components/home/sanctuary-scene';
@@ -27,7 +28,7 @@ import { OnWater, Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useLayout } from '@/hooks/use-layout';
 import { useDiscoveryMoments } from '@/hooks/use-discovery-moments';
 import { useHomePreferences } from '@/hooks/use-home-preferences';
-import { useSceneActive } from '@/hooks/use-scene-active';
+import { useSceneActive, useSceneVisible } from '@/hooks/use-scene-active';
 import { useTheme } from '@/hooks/use-theme';
 import { CATALOG_BY_ID } from '@/lib/catalog';
 import { milestoneName, nextMilestone } from '@/lib/dives';
@@ -36,6 +37,7 @@ import { cardZoom } from '@/lib/explorer-view';
 import { deriveHome } from '@/lib/home';
 import { useAppStore, useMyDives, useMySightings, useMyUserId, useNextDiveNumber } from '@/lib/store';
 import { macroResidents } from '@/lib/macro-life';
+import { useLightChoice } from '@/lib/ocean-light';
 import { captureScene, HERO_SNAPSHOT } from '@/lib/scene-snapshot';
 import { noneSwim, type MarineModel } from '@/lib/swimming';
 
@@ -162,6 +164,8 @@ export default function HomeScreen() {
   // Home's island is named by the diver (a pencil beside the title renames it); any other island is named for its habitat.
   // (the island the card shows: on a switch to one still to build, the title changes as its picture does, not before: SanctuaryScene's onShown)
   const [drawn, setDrawn] = useState<string>(habitat);
+  // The light chosen in the explorer's Ocean settings (day, sunset, night or the local time), on Home's island too.
+  const light = useOceanLight(useLightChoice(), useSceneVisible());
   const titled = drawn === habitat ? island : islands.find((id) => ISLANDS[id] === drawn) ?? island;
   const title = titled === HOME_ISLAND ? saved.preferences.name : AREAS.find((a) => a.id === titled)!.name;
   // A website lays Home out for the window: the island card beside a side column (homeColumns). The tree is the same at
@@ -194,7 +198,7 @@ export default function HomeScreen() {
       {/* The island, as big as the page is wide: tap it (or an animal on it) to explore. */}
       <View style={[styles.hero, { backgroundColor: WATER[habitat] }, desktop && [styles.heroCard, { width: columns.hero }, !columns.beside && styles.centred]]}>
         <View ref={card}>
-          <SanctuaryScene habitat={habitat} level={moments.level} residents={here} loading={loading} paused={editing || loading} onInspect={inspect} onOpen={swimming ? explore : undefined} warm={shores} onShown={setDrawn}
+          <SanctuaryScene habitat={habitat} level={moments.level} residents={here} loading={loading} paused={editing || loading} onInspect={inspect} onOpen={swimming ? explore : undefined} warm={shores} onShown={setDrawn} light={light}
             onMeet={cardMode ? meetOnHome : undefined}
             moments={{ featured: moments.featured, waiting: moments.waiting, now: moments.now, onArrived: moments.onArrived, tag: moments.tag, banner: moments.banner, note: moments.note, busy: moments.busy }} />
           {/* A screen reader can't tap the picture of the island: the whole island is one button for it. */}
