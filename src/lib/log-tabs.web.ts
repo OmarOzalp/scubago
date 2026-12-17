@@ -43,6 +43,12 @@ export function oneTabAtATime<T>(name: string, task: () => Promise<T>, { busy }:
   return locks.request(name, { ifAvailable: true }, (lock) => (lock ? task() : busy));
 }
 
+/** Runs `task` once no other tab is running one under `name`, waiting its turn. */
+export function inTurn<T>(name: string, task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? locks.request(name, task) : task();
+}
+
 export function reloadPage(): void {
   window.location.reload();
 }

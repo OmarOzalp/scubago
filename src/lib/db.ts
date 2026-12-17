@@ -4,6 +4,7 @@ import { generateDemoSightings } from '@/lib/demo';
 import { columnsToDive, DIVE_DATA_COLUMNS, diveToColumns } from '@/lib/dive-rows';
 import { DatabaseBusyError, type LogDatabase } from '@/lib/log-database';
 import { openLogDatabase } from '@/lib/log-engine';
+import { inTurn } from '@/lib/log-tabs';
 import { copyOldWebLog } from '@/lib/old-web-log';
 import type { Dive, DiveSignature, DiveSite, Sighting, SightingStatus, Visibility } from '@/lib/types';
 
@@ -55,7 +56,8 @@ const SIGHTING_COLUMNS_V6: [name: string, definition: string][] = [
 async function getDb(): Promise<LogDatabase> {
   if (!db) {
     const opened = await openLogDatabase();
-    await migrate(opened);
+    // On the web every tab opens the same log: two migrating it at once would both add the same column.
+    await inTurn('scubago.migrate', () => migrate(opened));
     await copyOldWebLog(opened, migrate).catch((e) => {
       if (e instanceof DatabaseBusyError) throw e;
       // An old log that can't be read mustn't lock the diver out: open the new one, try again next load.

@@ -90,4 +90,23 @@ describe('the web log engine', () => {
       .catch(() => undefined);
     expect(writes).toBe(afterSetup + 2);
   });
+  it('two tabs reading then writing in transactions at once never lose an update', async () => {
+    const [a, b, c] = await Promise.all([openTestWebLog('tx-two-tabs'), openTestWebLog('tx-two-tabs'), openTestWebLog('tx-two-tabs')]);
+    await a.execAsync('CREATE TABLE IF NOT EXISTS c (k TEXT PRIMARY KEY, n INTEGER NOT NULL)');
+    await a.runAsync(`INSERT INTO c VALUES ('x', 0)`);
+    const bump = async (d: typeof a) => {
+      for (let i = 0; i < 25; i++) {
+        await d.withTransactionAsync(async () => {
+          const row = await d.getFirstAsync<{ n: number }>(`SELECT n FROM c WHERE k = 'x'`);
+          await new Promise((r) => setTimeout(r, 1));
+          await d.runAsync(`UPDATE c SET n = ? WHERE k = 'x'`, row!.n + 1);
+        });
+      }
+    };
+    const reads = async () => {
+      for (let i = 0; i < 25; i++) await c.getAllAsync('SELECT * FROM c');
+    };
+    await Promise.all([bump(a), bump(b), reads()]);
+    expect(await c.getFirstAsync('SELECT n FROM c')).toEqual({ n: 50 });
+  }, 60_000);
 });

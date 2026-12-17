@@ -49,6 +49,7 @@ const deps = (over: Partial<Parameters<typeof copyOldWebLog>[2]> = {}) => ({
   hasOldStore: async () => true,
   openOld: jest.fn(openOldLog),
   waitMs: 1000,
+  limitMs: 5000,
   ...over,
 });
 
@@ -137,10 +138,35 @@ describeSqlite('copying the old web log into IndexedDB', () => {
     expect(await marked(target)).toBe(true);
   });
 
-  it('a file still in use reads as busy', async () => {
+  it('an old log that can’t be opened is an error, not busy (busy would keep the diver out)', async () => {
     const target = await newLog();
-    const inUse = Object.assign(new Error('The object can not be modified in this way.'), { name: 'NoModificationAllowedError' });
-    await expect(copyOldWebLog(target, migrate, deps({ openOld: jest.fn(() => Promise.reject(inUse)) }))).rejects.toBeInstanceOf(DatabaseBusyError);
+    // expo-sqlite's worker passes on only the message (WorkerChannel.ts).
+    const refused = new Error("Failed to execute 'createSyncAccessHandle' on 'FileSystemFileHandle': Access Handles cannot be created");
+    const copying = copyOldWebLog(target, migrate, deps({ openOld: jest.fn(() => Promise.reject(refused)) }));
+    await expect(copying).rejects.toBe(refused);
+    expect(await marked(target)).toBe(false);
+  });
+
+  it('closes the old log afterwards, whether or not the copy worked', async () => {
+    const closes = jest.fn(async () => undefined);
+    const withClose = (open: () => Promise<LogDatabase>) => async () => Object.assign(await open(), { closeAsync: closes });
+    await copyOldWebLog(await newLog(), migrate, deps({ openOld: jest.fn(withClose(openOldLog)) }));
+    expect(closes).toHaveBeenCalledTimes(1);
+
+    const unreadable = async () => Object.assign(Object.create(await openOldLog()), { getAllAsync: () => Promise.reject(new Error('unreadable')) }) as LogDatabase;
+    await expect(copyOldWebLog(await newLog(), migrate, deps({ openOld: jest.fn(withClose(unreadable)) }))).rejects.toThrow('unreadable');
+    expect(closes).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up on an old log that never answers, and never writes late', async () => {
+    const target = await newLog();
+    let answer!: (d: LogDatabase) => void;
+    const late = new Promise<LogDatabase>((r) => (answer = r));
+    await expect(copyOldWebLog(target, migrate, deps({ openOld: jest.fn(() => late), limitMs: 50 }))).rejects.toThrow(/too long/);
+    expect(await marked(target)).toBe(false);
+    answer(await openOldLog());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await contents(target)).toEqual({ sightings: [], sites: [] });
     expect(await marked(target)).toBe(false);
   });
 });

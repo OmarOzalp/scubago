@@ -35,7 +35,7 @@ export function StorageProblem() {
           busy
             ? 'Close your other ScubaGo tabs so this one can bring your log across, then try again.'
             : web
-              ? 'This browser didn’t let ScubaGo open your log here. Reload the page, or try another browser.'
+              ? `This browser didn’t let ScubaGo open your log here${__DEV__ ? ` (${problem})` : ''}. Reload the page, or try another browser.`
               : `Nothing has been lost, but the app couldn’t read it just now${__DEV__ ? ` (${problem})` : ''}. Try again, or restart the app.`
         }>
         <Button title={trying ? 'Trying…' : 'Try again'} icon="sync" onPress={retry} disabled={trying} style={styles.button} />

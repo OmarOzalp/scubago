@@ -202,9 +202,14 @@ export const useAppStore = create<StoreState>((set, get) => {
     if (problem) throw new Error(problem);
   };
 
-  /** Web: what another tab writes shows here, and a sign-in or sign-out in another tab reloads this one. */
-  const followOtherTabs = () => {
-    onLogChanged(() => void reload().catch((e) => console.warn('could not show another tab’s change', e)));
+  /**
+   * Web: a sign-in or sign-out in another tab reloads this one. Followed from the moment this tab
+   * knows who is signed in here (not before: its own session restore would look like a change).
+   */
+  let followingAccounts = false;
+  const followAccounts = () => {
+    if (followingAccounts) return;
+    followingAccounts = true;
     onAccountChanged((userId) => {
       if (userId !== (get().user?.id ?? null)) reloadPage();
     });
@@ -327,6 +332,8 @@ export const useAppStore = create<StoreState>((set, get) => {
         void forgetDemo();
       }
       perfMark('store-ready');
+      // Web: what another tab writes shows here too.
+      onLogChanged(() => void reload().catch((e) => console.warn('could not show another tab’s change', e)));
       // Sightings from before the dive log become past pages (once; new sightings always have a page).
       try {
         await bindLoose();
@@ -337,8 +344,7 @@ export const useAppStore = create<StoreState>((set, get) => {
       try {
         await restoreSession();
       } finally {
-        // Only now: until this tab has its own session back, another tab's account says nothing new.
-        followOtherTabs();
+        followAccounts(); // signed out here (a restored session started following in onSignedIn)
       }
     },
 
@@ -577,6 +583,7 @@ export const useAppStore = create<StoreState>((set, get) => {
       if (get().demo) await get().leaveDemo();
       set({ user });
       announceAccountChanged(user.id);
+      followAccounts();
       await claimLocalSightings(user.id, user.username);
       await claimSeenBadges(LOCAL_USER_ID, user.id);
       await reload();

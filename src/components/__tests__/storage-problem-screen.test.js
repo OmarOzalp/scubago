@@ -39,7 +39,8 @@ const tryAgain = () => root.root.findAll((n) => n.props.title === 'Try again' &&
 test('on the web, a refused log says to reload or try another browser, and "Try again" reloads the page', async () => {
   jest.replaceProperty(Platform, 'OS', 'web');
   await render('The operation failed for an unknown transient reason');
-  expect(texts()).toContain('This browser didn’t let ScubaGo open your log here. Reload the page, or try another browser.');
+  // In development the browser's own words come along, for whoever is debugging.
+  expect(texts()).toContain('This browser didn’t let ScubaGo open your log here (The operation failed for an unknown transient reason). Reload the page, or try another browser.');
   await act(async () => tryAgain().props.onPress());
   expect(reload).toHaveBeenCalledTimes(1);
   expect(mockState.init).not.toHaveBeenCalled();
