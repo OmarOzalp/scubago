@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 
 /** Default username derived from the auth uid; user-editable someday. */
 export function usernameForUser(userId: string): string {
@@ -7,6 +7,8 @@ export function usernameForUser(userId: string): string {
 
 /** Rethrow as a real `Error` (Supabase's `AuthError` already is one; this only matters for tests/mocks). */
 function toError(e: unknown): Error {
+  // No answer from the server: the browser's own words ("Load failed", "Failed to fetch") mean nothing to a diver.
+  if (isAuthRetryableFetchError(e)) return new Error('Couldn’t reach ScubaGo. Check your connection and try again.');
   if (e instanceof Error) return e;
   const message = typeof e === 'object' && e !== null && 'message' in e ? String((e as { message: unknown }).message) : String(e);
   return new Error(message);

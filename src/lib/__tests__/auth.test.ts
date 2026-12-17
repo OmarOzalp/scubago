@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import {
   ConfirmEmailError,
   authLinkFromUrl,
@@ -96,6 +97,12 @@ describe('createAccount', () => {
   it('points an existing email to sign-in', async () => {
     const { client } = fakeClient({ signUp: { data: { user: null }, error: { message: 'User already registered' } } });
     await expect(createAccount(client, 'a@b.co', 'pw123456')).rejects.toThrow(/Sign in instead/);
+  });
+
+  it('says the server could not be reached instead of the browser\'s "Load failed"', async () => {
+    // Safari's words when the request never got an answer (offline, or the project is paused).
+    const { client } = fakeClient({ signUp: { data: { user: null }, error: new AuthRetryableFetchError('Load failed', 0) } });
+    await expect(createAccount(client, 'new@b.co', 'pw123456')).rejects.toThrow('Couldn’t reach ScubaGo. Check your connection and try again.');
   });
 
   it('refuses to sign in half-way when the project requires email confirmation', async () => {

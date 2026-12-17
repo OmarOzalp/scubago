@@ -23,8 +23,11 @@ export class DatabaseBusyError extends Error {
   }
 }
 
-/** How a browser reports that another tab has the file (if the lock was missing or bypassed). */
-const FILE_IN_USE = /createSyncAccessHandle|NoModificationAllowed|Invalid VFS state/;
+/**
+ * How a browser reports that another tab has the file (if the lock was missing or bypassed). Not
+ * expo-sqlite's "Invalid VFS state": that only means an earlier try failed, for whatever reason.
+ */
+const FILE_IN_USE = /createSyncAccessHandle|NoModificationAllowed/;
 
 /**
  * Every exported function runs through this queue, one at a time. The app has one connection, and
