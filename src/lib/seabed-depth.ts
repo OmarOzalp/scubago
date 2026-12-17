@@ -1,5 +1,6 @@
 import { archipelagoBank, bankBox } from './banks';
-import { OCEAN, reefCrestAt, seabedPatch, type OceanConfig } from './ocean';
+import { shoreDistance } from './island-outline';
+import { OCEAN, reefCrestAt, reefShape, seabedPatch, shelfStretch, type OceanConfig } from './ocean';
 import { coralHeads } from './reef-coast';
 import { createSeabedField, type OceanIsland } from './seabed';
 import { bakedDepth, bakedRegions, bakedShoaling, whenBakesClear } from './seabed-bake';
@@ -216,12 +217,38 @@ function* makeWaterVertexSteps(level: number, islands: readonly OceanIsland[], p
   const baked = config === OCEAN ? bakedShoaling(level, islands, extent) : undefined;
   const positions: number[] = [], indices: number[] = [];
   const shoaling: number[] | Float32Array = baked && baked.length === cols * rows ? baked : [];
+  // The depth map can't distinguish the two sides of a shallow reef. Give the
+  // moving breakers a signed distance to each front, including the reef passes.
+  const { shores, reefs } = createSeabedField(level, islands, config);
+  // Only measure nearby vertices. Allow an extra facet around each active
+  // band so interpolation never reaches the offshore sentinel inside a wave.
+  const radiusSquared = shores.map((polygons, n) => {
+    let squared = 0;
+    for (const poly of polygons) for (let i = 0; i < poly.length; i += 2) {
+      squared = Math.max(squared, poly[i] ** 2 + poly[i + 1] ** 2);
+    }
+    return (Math.sqrt(squared) + (reefs[n] ? 4 : 1.5) + 1.5 * s) ** 2;
+  });
+  const surf = new Float32Array(cols * rows * 3);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const edge = r === 0 || c === 0 || r === rows - 1 || c === cols - 1;
       const jx = edge ? 0 : (hash(c, r) - .5) * .36 * s, jz = edge ? 0 : (hash(r, c + 17) - .5) * .36 * s;
       const x = box.x0 + c * s + (r % 2) * s / 2 + jx, z = box.z0 + r * h + jz;
+      const k = positions.length;
       positions.push(x, 0, z);
+      surf[k] = surf[k + 1] = 4;
+      for (let n = 0; n < islands.length; n++) {
+        const dx = x - islands[n].x, dz = z - islands[n].z;
+        if (dx * dx + dz * dz > radiusSquared[n]) continue;
+        const d = shoreDistance(shores[n], dx, dz);
+        surf[k] = Math.min(surf[k], d);
+        if (reefs[n] && d < 4) {
+          const { shift, groove, open } = reefShape(dx, dz, config);
+          surf[k + 1] = d / shelfStretch(dx, dz, config) - shift - groove - (config.reefCrest.edge - .08);
+          surf[k + 2] = 1 - open;
+        }
+      }
       if (shoaling !== baked) (shoaling as number[]).push(Math.min(1, Math.max(0, profile(x, z).wet / config.waveShoaling)));
     }
     // (a row of the seabed's depths takes a phone a few milliseconds; a baked one's, hardly any)
@@ -236,5 +263,5 @@ function* makeWaterVertexSteps(level: number, islands: readonly OceanIsland[], p
     }
     if (r % 8 === 7) yield;
   }
-  return { positions, shoaling, indices };
+  return { positions, shoaling, surf, indices };
 }

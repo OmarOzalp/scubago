@@ -11,9 +11,14 @@ jest.mock('expo-audio', () => ({
 }));
 jest.mock('@/assets/audio/island.mp3', () => 1);
 jest.mock('@/assets/audio/kelp.mp3', () => 2);
+jest.mock('@/assets/audio/volcanic.mp3', () => 3);
+jest.mock('@/assets/audio/mangrove.mp3', () => 4);
+jest.mock('@/assets/audio/wreck.mp3', () => 5);
+jest.mock('@/assets/audio/zen-shore.mp3', () => 6);
+jest.mock('@/assets/audio/zen-deep.mp3', () => 7);
 
 let root;
-beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); });
+beforeEach(() => { createAudioPlayer.mockClear(); global.IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; jest.useRealTimers(); });
 
 function Light({ visible }) {
@@ -49,3 +54,13 @@ test('only one looping player lives at a time and it is released on leaving the 
   await act(async () => root.update(null));
   expect(second.remove).toHaveBeenCalledTimes(1);
 });
+
+
+test.each([['island', 1, 6], ['kelp', 2, 7], ['volcanic', 3, 7], ['mangrove', 4, 6], ['wreck', 5, 7]])(
+  'Zen keeps the %s soundtrack and adds its matching water layer',
+  async (habitat, track, layer) => {
+    await act(async () => { root = create(<OceanSound habitat={habitat} zen />); });
+    expect(createAudioPlayer.mock.calls).toEqual([[track], [layer]]);
+    for (const { value } of createAudioPlayer.mock.results) expect(value.loop).toBe(true);
+  }
+);

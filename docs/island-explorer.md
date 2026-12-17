@@ -50,8 +50,8 @@ moving the camera. **Follow local time** uses the device clock, with day startin
 at 06:00, sunset at 17:00 and night at 20:00. It needs no location access.
 
 **Ocean sounds** starts off. Each habitat has a bundled loop that plays while
-Explorer is visible in the foreground. To regenerate all five tracks, run
-`node scripts/bake-ambience.mjs` with FFmpeg installed.
+Explorer is visible in the foreground. Zen Mode adds a second layer.
+See [Zen Mode](zen-mode.md) for the recordings, credits and rebuild steps.
 
 Plankton, bubbles, birds and butterflies use the water clock, so they stop with
 Reduce Motion or a paused ocean. The particles share one draw across the map,

@@ -1,5 +1,6 @@
 import { CARD_FOCUS_Z, oceanScale, VIEW_SPAN, VIEW_ZOOM, WORLD, worldFor } from './steering';
 import type { Encounter } from './encounters';
+import type { MarineMotion } from './marine-motion';
 
 /**
  * The island explorer's camera (src/app/explore.tsx): the island camera's angle (cardCamera in
@@ -627,6 +628,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     return island ? islandView(frame, island[0], island[1]) : overview(frame);
   };
   let view = opening(), goal: ExplorerView | null = null;
+  let zen: ReturnType<typeof createZenDrift> | undefined;
   // Whether the view is still where it opened (nothing has moved it yet), and how long (s) it is still held where Home's card showed the island
   // before easing to where it opens (reopen's `card`).
   let untouched = true, holding = 0;
@@ -992,6 +994,28 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
       const [x, z] = islandsOf(frame)[island] ?? islandsOf(frame)[0];
       head(islandView(frame, x, z));
     },
+    startZen(index: number) {
+      settle();
+      stop();
+      lastTap = null;
+      untouched = false;
+      const [x, z] = islandsOf(frame)[index] ?? islandsOf(frame)[0];
+      zen = createZenDrift(x, z);
+      // Ease out of a nearby close-up, but don't travel across other islands from the map.
+      if (still || Math.hypot(view.x - x, view.z - z) > 5 * oceanScale(frame.level)) {
+        view = islandView(frame, x, z);
+      }
+      report(true);
+      moved();
+      return zen;
+    },
+    endZen() {
+      if (!zen) return;
+      zen = undefined;
+      view = clampView(frame, view);
+      report(true);
+      moved();
+    },
     /**
      * Open on an island (its index in the frame's) after all, straight there: as `start`, for when the
      * islands are known only once the explorer is already open. Nothing happens once the view has moved.
@@ -1010,6 +1034,7 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
      * is over (EXPLORER.enterHold), eases there; it is still "opening" all the while. Held still (reduced motion), or not measured yet, straight there.
      */
     reopen(island?: number, card?: CardEntry | null) {
+      zen = undefined;
       opensAt = island !== undefined && islandsOf(frame)[island] ? island : undefined;
       untouched = true;
       goal = null; vx = 0; vz = 0; holding = 0; follow = null; fingers = []; trail = []; pending = null; pinched = false; tap = null; lastTap = null;
@@ -1033,6 +1058,16 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
     step(dt: number) {
       settle();
       const t = Math.max(0, Math.min(dt, .1));
+      if (zen) {
+        if (!still) {
+          const { range, sea } = measure();
+          view = zen.step(frame, view, t, range);
+          const bounds = waterLimit(frame, view.zoom, followLimit, sea);
+          view.x = clamp(view.x, bounds.cx - bounds.x, bounds.cx + bounds.x);
+          view.z = clamp(view.z, bounds.cz - bounds.z, bounds.cz + bounds.z);
+        }
+        return view;
+      }
       // (opened from Home's card: held where the card showed the island while the fade from Home plays)
       if (holding > 0) { holding -= t; if (holding > 0) return view; }
       // (an animal called in is waited for while an eased move or a glide goes on)
@@ -1089,3 +1124,48 @@ export function createExplorer(initial: ExplorerFrame, start?: number) {
   };
 }
 export type Explorer = ReturnType<typeof createExplorer>;
+
+// Run at the normal ocean frame rate. All coordinates stay relative to one island.
+export function createZenDrift(x: number, z: number) {
+  let motion: MarineMotion | undefined;
+  let paused = false, phase = 0, linger = 0, lookX = 0, lookZ = 0, pairSpan = 0;
+  return {
+    pause(value: boolean) { paused = value; },
+    connect(swim: MarineMotion) {
+      motion = swim;
+      swim.watchPairs(true);
+      return () => {
+        swim.watchPairs(false);
+        if (motion === swim) motion = undefined;
+      };
+    },
+    step(frame: ExplorerFrame, from: ExplorerView, dt: number, range: ReturnType<typeof zoomRange>) {
+      if (paused || dt <= 0) return from;
+      const s = oceanScale(frame.level);
+      const pair = motion?.pair();
+      const a = pair && motion?.get(pair.first), b = pair && motion?.get(pair.second);
+      if (a && b) {
+        lookX = (a.x + b.x) * .5;
+        const az = seenAt(a.z, a.y), bz = seenAt(b.z, b.y);
+        lookZ = (az + bz) * .5;
+        // Keep room for both bodies as the camera catches up, especially on a narrow phone.
+        const halfX = Math.max(Math.abs(x + a.x - from.x), Math.abs(x + b.x - from.x));
+        const halfZ = Math.max(Math.abs(z + az - from.z), Math.abs(z + bz - from.z));
+        const short = Math.min(frame.width, frame.height);
+        const needed = 2 * short * Math.max((halfX + 1.25) / frame.width, (halfZ + 1.25) / (frame.height * EXPLORER.depthStretch));
+        pairSpan = clamp(needed, 7.6 * s, 10.6 * s);
+        linger = 2.8;
+      } else linger = Math.max(0, linger - dt);
+      const watching = linger > 0;
+      phase += dt * (watching ? .12 : 1);
+      const dx = watching ? clamp(lookX * .78, -3 * s, 3 * s) : s * (1.35 * Math.sin(phase * .068) + .36 * Math.sin(phase * .13));
+      const dz = watching ? clamp(lookZ * .78, -2.9 * s, 2.9 * s) : s * (.95 * Math.sin(phase * .089) + .48 * Math.cos(phase * .041));
+      const span = watching ? pairSpan : s * (10.1 + .45 * Math.sin(phase * .055));
+      const zoom = clamp(Math.min(frame.width, frame.height) / span, range.min, range.max);
+      const ease = 1 - Math.exp(-dt * (watching ? .48 : .24));
+      const dxStep = (x + dx - from.x) * ease, dzStep = (z + dz - from.z) * ease;
+      const limit = Math.min(1, .62 * s * dt / Math.max(1e-6, Math.hypot(dxStep, dzStep)));
+      return { x: from.x + dxStep * limit, z: from.z + dzStep * limit, zoom: from.zoom + (zoom - from.zoom) * ease * .68 };
+    },
+  };
+}

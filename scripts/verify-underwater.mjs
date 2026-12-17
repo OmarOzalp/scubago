@@ -4,12 +4,12 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { Box3, CircleGeometry, Color, DoubleSide, Group, Matrix3, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, oceanDepthAt, setOceanDepthMap, surfaceOver } from '../src/components/home/three/ocean-mesh.ts';
 import { DEPTH } from '../src/lib/seabed-depth.ts';
-import { ANIMAL_KEY, animalGrade, animalLook, CLOSE_UP, closeUpUniforms, gradeOf, NO_GRADE, PROP_LOOK } from '../src/components/home/three/animal-shading.ts';
 import { animalMaterial, CLOSE_UP_KEY, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/three/school-hit-area.ts';
@@ -27,6 +27,11 @@ import { SEAGRASS, seagrassTufts } from '../src/lib/seagrass.ts';
 import { OCEAN, waveSlope, waveSlopeTerms } from '../src/lib/ocean.ts';
 
 const ocean = createOceanUniforms('island');
+// tsx loads the app's internal TS dependencies via require. Reuse that same
+// module instance so the loader and the shader share the look-to-grade WeakMap.
+const { ANIMAL_KEY, animalGrade, animalLook, CLOSE_UP, closeUpUniforms, gradeOf, NO_GRADE, PROP_LOOK } =
+  createRequire(import.meta.url)('../src/components/home/three/animal-shading.ts');
+
 const MODELS = ['shark', 'manta', 'reef-fish', 'whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
   'day-octopus', 'giant-cuttlefish', 'giant-moray', 'great-barracuda', 'sailfish', 'california-sea-lion', 'spotted-eagle-ray', 'golden-jellyfish', 'clownfish',
   'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'leatherback-turtle', 'oceanic-manta',

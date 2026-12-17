@@ -98,6 +98,23 @@ export default function CreditsScreen() {
         />
       </Section>
 
+      <Section title="Explorer and Zen Mode sounds">
+        <Card style={styles.card}>
+          <ThemedText>
+            ScubaGo uses Oceanwavescrushing by Luftrum and Water on Rocks by Dsw4 under CC BY 3.0. We slowed, filtered, layered and looped the recordings to create each island’s sound.
+          </ThemedText>
+          <ThemedText>
+            The U.S. National Park Service recorded the surf at Olympic National Park and the humpback whales and orcas at Glacier Bay National Park and Preserve.
+          </ThemedText>
+        </Card>
+        <Links links={[
+          { label: 'Oceanwavescrushing by Luftrum', url: 'https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg' },
+          { label: 'Water on Rocks by Dsw4', url: 'https://commons.wikimedia.org/wiki/File:Water_on_Rocks.ogg' },
+          { label: 'Creative Commons Attribution 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+          { label: 'National Park Service Sound Gallery', url: 'https://www.nps.gov/subjects/sound/gallery.htm' },
+        ]} />
+      </Section>
+
       <Section title="Species photographs">
         <Card>
           <ThemedText>

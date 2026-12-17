@@ -171,6 +171,7 @@ function useLineups(places: readonly ScenePlace[], featured: readonly (readonly 
  * zooms in (`zoom`, its points per world unit now).
  */
 export type ExplorerScene = {
+  zen?: { key: string; drift: ReturnType<typeof import('@/lib/explorer-view').createZenDrift> };
   light?: import('@/lib/ocean-light').OceanLight;
   camera: ReactNode; tapScale: number; zoom: () => number;
   /** How far its water reaches from every island's middle (waterReach in explorer-view.ts: farther on a wide screen). */
@@ -643,6 +644,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
     content: <>
       {!loading && <MarineSwimmers models={models ?? NO_MODELS} active={active} unseen={picture.unseen} level={level} tapScale={explorer?.tapScale} shape={shapeFor(place.habitat)} upcoming={comingNext[i]}
         selected={explorer ? featured?.[place.key]?.[0] : undefined}
+        zen={explorer?.zen?.key === place.key ? explorer.zen.drift : undefined}
         world={places.length > 1 ? { islands: places.map(({ x, z, habitat: shores }) => ({ x, z, habitat: shores })), index: i, reach: explorer?.reach } : undefined}
         explorer={explorer && { frameZ: explorerFrameZ(level), shows: explorer.shows, x: place.x, z: place.z }} swimming={explorer ? { all: swimming, key: place.key } : undefined}
         residents={preview

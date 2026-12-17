@@ -12,6 +12,8 @@ import { IslandArt } from '@/components/home/island-art';
 import { OceanOverview, useOceanOverview } from '@/components/home/ocean-overview';
 import { OceanSettings, useOceanLight } from '@/components/home/ocean-settings';
 import OceanSound from '@/components/home/ocean-sound';
+import { ZenMode } from '@/components/home/zen-mode';
+import { useOceanPaused } from '@/lib/ocean-pause';
 import { useSceneVisible } from '@/hooks/use-scene-active';
 import { setLightChoice, useLightChoice } from '@/lib/ocean-light';
 import { formatDate } from '@/components/sighting-row';
@@ -130,10 +132,19 @@ export default function ExploreScreen() {
   const [settings, setSettings] = useState(false);
   const mode = useLightChoice();
   const [sound, setSound] = useState(false);
+  const [zen, setZen] = useState<ExplorerScene['zen']>();
+  const [zenPaused, setZenPaused] = useState(false);
+  const oceanPaused = useOceanPaused();
   const visible = useSceneVisible();
   const light = useOceanLight(mode, visible);
   if (!focused && settings) setSettings(false);
-  const close = useCallback(() => settings ? setSettings(false) : closeExplorer(), [settings]);
+  const exitZen = useCallback(() => setZen(undefined), []);
+  if (zen && (!focused || !places.some(place => place.key === zen.key))) setZen(undefined);
+  useEffect(() => {
+    if (zen) zen.drift.pause(!visible || zenPaused || oceanPaused || loading);
+    else explorer.endZen();
+  }, [explorer, zen, visible, zenPaused, oceanPaused, loading]);
+  const close = useCallback(() => zen ? exitZen() : settings ? setSettings(false) : closeExplorer(), [zen, exitZen, settings]);
   // The Android back button closes it as its button does (left to the tabs' own back, it would go to Home even from the screen opened over Rewards).
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
@@ -241,6 +252,15 @@ export default function ExploreScreen() {
   const openSettings = () => { setChoosing(false); setGuiding(false); setSettings(true); };
   const current = metAt >= 0 ? metAt : over;
   const shown = places[current];
+  const zenIndex = zen ? places.findIndex(place => place.key === zen.key) : shown ? current : opening;
+  const startZen = () => {
+    parting();
+    setSettings(false);
+    setChoosing(false);
+    setGuiding(false);
+    setZenPaused(false);
+    setZen({ key: places[zenIndex].key, drift: explorer.startZen(zenIndex) });
+  };
   const title = atMap ? `${places.length} islands` : destinations[current]?.name ?? 'Your archipelago';
   // The island guide, for the island in view: who is on show, who waits, and how many are still to find.
   const found = useMemo(() => new Set(home.residents.map((r) => r.species.id)), [home.residents]);
@@ -279,7 +299,7 @@ export default function ExploreScreen() {
   // The web: the mouse wheel (and a trackpad's pinch, which arrives as a wheel with ctrl held) zooms about the pointer.
   const surface = useRef<ViewInstance>(null);
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web' || zen) return;
     const node = surface.current as unknown as HTMLElement | null;
     if (!node?.addEventListener) return;
     const wheel = (event: WheelEvent) => {
@@ -289,7 +309,7 @@ export default function ExploreScreen() {
     };
     node.addEventListener('wheel', wheel, { passive: false });
     return () => node.removeEventListener('wheel', wheel);
-  }, [explorer]);
+  }, [explorer, zen]);
 
   // The reef's small life shows only up close: say it is there to find.
   const hiding = places.reduce((sum, place) => sum + macroResidents(place.residents).length, 0);
@@ -298,17 +318,17 @@ export default function ExploreScreen() {
   const [water] = useState(() => ({ x: 0, z: 0, halfX: 0, halfZ: 0 }));
   // The scene, made again only when something it shows changes (not each time the screen is drawn for another reason: it is not drawn at all while closed).
   const explorerScene = useMemo<ExplorerScene>(() => ({
-    light,
+    light, zen,
     camera: <ExplorerCamera explorer={explorer} />, tapScale, reach, zoom: () => explorer.view.zoom, focus: (x, z, zoom) => explorer.focus(x, z, zoom),
     shows: () => shownWater(explorer.frame, explorer.view, water), lookForLife: explorer.lookForLife,
     // What to build first is what the view is over or nears; the picture kept of the view it opens on stands in until the scene is drawn.
     near: () => { const { order, near } = islandsByView(explorer.frame, explorer.view); return { order: order.map((i) => places[i]?.key).filter(Boolean), near }; },
     pictureKey, opening: () => explorer.opening, watch: explorer.watch, busy: () => explorer.touching || explorer.moving,
-  }), [explorer, tapScale, reach, places, pictureKey, water, light]);
+  }), [explorer, tapScale, reach, places, pictureKey, water, light, zen]);
   const scene = useMemo(() => (
-    <SanctuaryScene habitat={habitat} level={home.level} residents={home.residents} islands={places} loading={loading} onInspect={inspect} explorer={explorerScene}
+    <SanctuaryScene habitat={habitat} level={home.level} residents={home.residents} islands={places} loading={loading} paused={!!zen && (zenPaused || !visible)} onInspect={inspect} explorer={explorerScene}
       onMeet={meet} poses={poses} featured={featured} onLineups={setLineups} />
-  ), [habitat, home.level, home.residents, places, loading, explorerScene, meet, poses, featured]);
+  ), [habitat, home.level, home.residents, places, loading, explorerScene, meet, poses, featured, zen, zenPaused, visible]);
   const button = (icon: IconName, label: string, onPress: () => void) => (
     <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
       style={({ pressed }) => [styles.button, { opacity: pressed ? 0.7 : 1 }]}>
@@ -318,14 +338,15 @@ export default function ExploreScreen() {
 
   // (as big as the window whatever the tab bar does around it: shown, the explorer has no bar, but out of sight it is under one; its size stays what it was drawn at)
   return <GestureHandlerRootView style={[styles.root, { backgroundColor: WATER[habitat], width: full.width, height: full.height }]}>
-    {sound && focused && visible && !loading && <OceanSound habitat={shown?.habitat ?? habitat} />}
-    <View style={styles.fill} pointerEvents={settings ? 'none' : 'auto'} accessibilityElementsHidden={settings}
-      importantForAccessibility={settings ? 'no-hide-descendants' : 'auto'}>
+    {!zen && sound && focused && visible && !loading && <OceanSound habitat={shown?.habitat ?? habitat} />}
+    <View style={styles.fill} pointerEvents={settings || zen ? 'none' : 'auto'} accessibilityElementsHidden={settings || !!zen}
+      importantForAccessibility={settings || zen ? 'no-hide-descendants' : 'auto'}>
     <GestureDetector gesture={gesture}>
       <View ref={surface} style={styles.fill} onLayout={onLayout} collapsable={false}>
         {mounted && scene}
       </View>
     </GestureDetector>
+    {!zen && <>
     {atMap && !choosing && <OceanOverview explorer={explorer} destinations={destinations}
       insets={insets} onVisit={visit} />}
     <View style={[styles.top, { paddingTop: insets.top + Space.s3, paddingLeft: insets.left + Space.s4, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
@@ -393,8 +414,13 @@ export default function ExploreScreen() {
       {button(places.length > 1 ? 'map' : 'locate', 'Show the whole ocean', showOcean)}
     </View>}
     {focused && <Hint hidden={!!met || atMap || choosing || guiding || settings} small={small} bottom={insets.bottom + 26} reduced={reduced} />}
+    </>}
     </View>
+    {zen && places[zenIndex] && <ZenMode name={destinations[zenIndex].name} bottom={insets.bottom}
+      habitat={places[zenIndex].habitat} visible={focused && visible && !loading} reduced={reduced}
+      paused={zenPaused} onPause={() => setZenPaused(value => !value)} exit={exitZen} />}
     {settings && <OceanSettings top={guideTop} bottom={insets.bottom + Space.s4} mode={mode} sound={sound}
+      island={destinations[zenIndex]?.name} startZen={!loading && places[zenIndex] ? startZen : undefined}
       onLight={setLightChoice} onSound={() => setSound((value) => !value)} dismiss={() => setSettings(false)} />}
   </GestureHandlerRootView>;
 }

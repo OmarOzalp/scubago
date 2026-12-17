@@ -18,9 +18,10 @@ export function useOceanLight(choice: LightChoice, visible: boolean) {
 
 const labels = { day: 'Day', sunset: 'Sunset', night: 'Night' };
 
-export function OceanSettings({ top, bottom, mode, sound, onLight, onSound, dismiss }: {
+export function OceanSettings({ top, bottom, mode, sound, onLight, onSound, dismiss, startZen, island }: {
   top: number; bottom: number; mode: LightChoice; sound: boolean; onLight: (light: LightChoice) => void;
   onSound: () => void; dismiss: () => void;
+  startZen?: () => void; island?: string;
 }) {
   return <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={dismiss}>
     <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={dismiss} />
@@ -58,12 +59,25 @@ export function OceanSettings({ top, bottom, mode, sound, onLight, onSound, dism
           <Text style={styles.optionText}>Ocean sounds</Text>
           <Text style={styles.label}>{sound ? 'On' : 'Off'}</Text>
         </Pressable>
+        {startZen && <Pressable accessibilityRole="button" accessibilityLabel="Start Zen Mode"
+          accessibilityHint="Watch this island with ocean sounds. Tap the water for controls."
+          onPress={startZen} style={styles.zen}>
+          <Icon name="waves" size={24} color={OnWater.night.light} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.zenTitle}>Start Zen Mode</Text>
+            <Text style={styles.zenDetail} numberOfLines={1}>{island} · With sound</Text>
+          </View>
+          <Icon name="play" size={20} color={OnWater.panel} />
+        </Pressable>}
       </ScrollView>
     </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
+  zen: { flexDirection: 'row', alignItems: 'center', gap: Space.s3, padding: Space.s3, marginBottom: Space.s2, backgroundColor: OnWater.marker, borderRadius: Radius.md },
+  zenTitle: { ...TypeScale.subheadStrong, color: OnWater.panel },
+  zenDetail: { ...TypeScale.footnoteStrong, color: OnWater.night.light },
   panel: { flexShrink: 1, alignSelf: 'center', width: 340, maxWidth: '94%', backgroundColor: OnWater.panel, borderRadius: Radius.lg, boxShadow: Elevation.light.raised, overflow: 'hidden' },
   inside: { paddingHorizontal: Space.s4, paddingVertical: Space.s2, gap: Space.s1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.s2 },

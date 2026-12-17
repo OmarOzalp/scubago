@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, LinearFilter, Matrix4, Mesh, RGBAFormat, ShaderMaterial,
+  BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, LinearFilter, Matrix4, Mesh, RGBAFormat, ShaderMaterial,
   Uint16BufferAttribute, UnsignedByteType, Vector2, Vector3, Vector4, type Camera,
 } from 'three';
 import type { Habitat } from '@/lib/home';
@@ -8,6 +8,7 @@ import type { OceanIsland } from '@/lib/seabed';
 import { DEPTH, depthTexels, OCEAN_REGIONS, waterVertices } from '@/lib/seabed-depth';
 import type { WaterExtent } from '@/lib/seabed-lattice';
 import { animalKeyInView } from './animal-shading';
+import { createRippleMap } from './ocean-ripples';
 import { holdStill } from './static-matrix';
 
 /**
@@ -88,6 +89,7 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     // How far the view has pulled back over the archipelago (0 close up, 1 all the way out).
     // Wind patches remain at every zoom. Distance softens facets and brings in whitecaps.
     uOceanCalm: { value: 0 },
+    uOceanRipples: { value: createRippleMap() },
     uOceanDepthMap: { value: null as DataTexture | null },
     // Lite tier: the static seabed-and-water colors baked per level (display values), plus display-space sky and card.
     uOceanLiteMap: { value: null as DataTexture | null },
@@ -495,13 +497,16 @@ const WIND_VERTEX = /* glsl */ `
 ${NOISE_GLSL}
 uniform vec3 uOceanLight;
 uniform float uOceanCalm;
+varying vec3 vSurf;
 varying float vWind;
 varying float vRipple;
+attribute vec3 aSurf;
 void oceanWind(vec2 p) {
-  vWind = 1.0;
+  vSurf = aSurf;
+  vWind = .42;
   vRipple = 0.0;
   if (uOceanLight.x == 0.0) return;
-  vec2 drift = vec2(.11, .05) * uOceanTime;
+  vec2 drift = vec2(.061, .028) * uOceanTime;
   vec2 crosswind = mat2(.8, .6, -.6, .8) * p;
   float gust = oceanNoise(p * .085 + drift) * .67 + oceanNoise(crosswind * .26 - drift * 1.3) * .33;
   vWind = smoothstep(.31, .79, gust);
@@ -527,11 +532,76 @@ vec3 litWater(vec3 rgb) {
   return rgb;
 }`;
 const GLINT_FRAGMENT = /* glsl */ `
+varying vec3 vSurf;
 varying float vWind;
 varying float vRipple;
+uniform sampler2D uOceanRipples;
+uniform float uOceanTime;
+// The longer wavelets bend with the gusts. They move across the island's
+// coordinate system so a pan, rotation of the phone or pinch never shifts the sea.
+vec4 wavelets(vec2 p) {
+  vec2 q = mat2(.94, -.34, .34, .94) * p;
+  q += vec2(.47, -.32) * vWind;
+  return texture2D(uOceanRipples, q * vec2(.053, .12) - vec2(.0021, .005) * uOceanTime);
+}
+uniform vec2 uOceanFoamParams;
+// Both surfaces use the same moving wave face for offshore whitecaps.
+// Fade out unresolved crests when the map is small.
+float whitecap(float tilt, float swell, float detail) {
+  return smoothstep(.22, .38, tilt) * smoothstep(.46, .67, swell) * smoothstep(.48, .70, detail);
+}
+
+// x = beach distance, y = distance from the reef edge, z = reef coverage.
+// Break obliquely in sections, with the reef leading the beach by two seconds.
+// Each front disappears before its clock wraps. Return foam and trough shadow.
+vec2 breakers(vec2 p, vec4 swell) {
+  float shore = vSurf.x, reef = vSurf.y;
+  float pixel = min(.055, .32 * fwidth(shore));
+  float reefPixel = min(.055, .32 * fwidth(reef));
+  vec2 uv = p * .63 + swell.rg * .045 + vec2(.006, .017) * uOceanTime;
+  vec4 film = texture2D(uOceanRipples, uv);
+  float foam = 0.0, shadow = 0.0;
+  float tear = .078 * (swell.r - .5) + .032 * (film.b - .5) + .021 * (film.r - .5);
+  float period = 6.2;
+  if (shore < .88 && shore > -.2) {
+    float delay = dot(p, vec2(.916, .206)) + .47 * sin(dot(p, vec2(2.65, .94)))
+      + .17 * sin(dot(p, vec2(-.61, 3.5))) + .29 * sin(.32 * uOceanTime - 2.1 * p.x);
+    float age = period * (fract((uOceanTime + delay - .38) / period + .48) - .48);
+    float reach = smoothstep(-2.97, -1.92, age) * (1.0 - smoothstep(1.74, 2.91, age));
+    float t = age - .65;
+    // The incoming wave slows at the sand, then drains away more gently.
+    float line = -.10 + (t < 0.0 ? .119 * t * t : .32 * smoothstep(0.0, 2.81, t));
+    float d = shore - line + tear + .037 * sin(dot(p, vec2(8.5, 7.2)) + .46 * uOceanTime);
+    float lip = smoothstep(-.017 - pixel, .005 + pixel, d) * (1.0 - smoothstep(.006 - pixel, .052 + pixel, d));
+    float tail = smoothstep(.0, .024, d) * (1.0 - smoothstep(.036, .13 + .16 * film.b, d));
+    float wet = smoothstep(-.2, -.067, shore) * (1.0 - smoothstep(.34, .88, shore));
+    float strength = reach * wet * (1.0 - .52 * smoothstep(.52, 1.37, age));
+    foam = strength * (lip + tail * (.16 + .94 * film.a)) * (.48 + .74 * swell.b);
+    shadow = strength * (1.0 - smoothstep(.0, .095, abs(d + .04)));
+  }
+  if (abs(reef) < .73 && vSurf.z > .0) {
+    float delay = dot(p, vec2(1.003, .008)) + .68 * sin(dot(p, vec2(2.17, 1.33))) + .49 * sin(.42 * uOceanTime + p.x);
+    float age = period * (fract((uOceanTime + delay + 1.6) / period + .5) - .5);
+    float d = reef + .36 * age + tear;
+    float lip = smoothstep(-.019 - reefPixel, .005 + reefPixel, d) * (1.0 - smoothstep(.025 - reefPixel, .074 + reefPixel, d));
+    float tail = smoothstep(.0, .04, d) * (1.0 - smoothstep(.04, .33, d));
+    float strength = vSurf.z * smoothstep(-.73, -.22, reef) * (1.0 - smoothstep(.11, .61, reef));
+    foam = max(foam, strength * (lip + .77 * film.a * tail));
+    shadow = max(shadow, strength * (1.0 - smoothstep(.0, .14, abs(d + .035))));
+  }
+  return vec2(foam, shadow);
+}
+// Cool sky in the troughs, pale reflected light on the raised faces. Keep
+// transmitted light (and thus animal visibility) independent of this ripple.
+vec3 skyLight(vec3 rgb, float tilt, float swell, float water) {
+  float light = .48 * tilt + .32 * swell + .20 * vWind;
+  float shade = (light - .25) * water;
+  vec3 sky = mix(vec3(.33, .88, 1.), vec3(1., .64, .39), uOceanLight.y);
+  return rgb * (1.0 + .32 * shade) + sky * (.061 * shade + .021 * water) * (1.0 - .63 * uOceanLight.z);
+}
 vec3 oceanGleam(vec3 sun, float glint) {
-  if (uOceanLight.y > .5) return vec3(1., .64, .29) * (glint * 2.4 + .055 * vWind);
-  if (uOceanLight.z > .5) return vec3(.36, .75, 1.) * (glint * .78 + .022 * vWind);
+  if (uOceanLight.y > .5) return vec3(1., .69, .39) * (glint * 1.8 + .023 * vWind);
+  if (uOceanLight.z > .5) return vec3(.48, .81, 1.) * (glint * .82 + .014 * vWind);
   return sun * glint;
 }`;
 
@@ -546,7 +616,6 @@ varying vec3 vSmoothNormal;
 varying float vWave;
 varying float vClipY;
 varying float vReflection;
-varying float vFoamBreak;
 void main() {
   vec3 p = position;
   vec3 w = oceanWave(p.xz) * aShoaling;
@@ -565,8 +634,6 @@ void main() {
   float facing = clamp(dot(normalize(vSmoothNormal), toCamera), 0.0, 1.0);
   float fresnel = uOceanReflection.z + (1.0 - uOceanReflection.z) * pow(1.0 - facing, uOceanReflection.y);
   vReflection = uOceanReflection.x * clamp(fresnel + .22 * smoothstep(-.4, 1.0, vClipY), 0.0, 1.0);
-  // Slowly drifting gaps in the shore foam.
-  vFoamBreak = .55 + .45 * sin(world.x * 5.0 + uOceanTime * .6) * sin(world.z * 6.0 - uOceanTime * .45);
   oceanWind(world.xz);
 }`;
 
@@ -579,40 +646,13 @@ ${regionGlsl(regions)}
 uniform vec3 uOceanSun; uniform vec3 uOceanFoam;
 uniform float uOceanShoreClear; uniform float uOceanFacet;
 uniform vec3 uOceanSpecular; uniform vec3 uOceanSpecularDir; uniform vec3 uOceanSunDir;
-uniform vec2 uOceanFoamParams; uniform vec2 uOceanEdge; uniform float uOceanCalm; uniform float uOceanTime;
+uniform vec2 uOceanEdge; uniform float uOceanCalm;
 varying vec3 vWorld;
 varying vec3 vSmoothNormal;
 varying float vWave;
 varying float vClipY;
 varying float vReflection;
-varying float vFoamBreak;
-${NOISE_GLSL}
 ${WIND_GLINT}
-// Short wind-driven whitecaps. Vary their heading, length and brightness and leave
-// gaps between gusts. Keep each crest inside its cell for the whole of its lifetime.
-float oceanWhitecap(vec2 p) {
-  vec2 cell = floor(p * .9), local = fract(p * .9) - .5;
-  float seed = oceanHash(cell), life = fract(uOceanTime * (.07 + .05 * seed) + seed * 7.0);
-  if (seed < .46 || life >= .33) return 0.0;
-  vec2 at = vec2(oceanHash(cell + 3.1), oceanHash(cell + 7.7)) - .5;
-  vec2 d = local - at * .54;
-  d.y += d.x * (.31 + .84 * at.y) - (life - .16) * .27;
-  float crest = 1.0 - smoothstep(.0, 1.0, length(d * vec2(6.2 + 3.6 * at.x, 18.0)));
-  return crest * smoothstep(0.0, .08, life) * (1.0 - smoothstep(.17, .33, life));
-}
-// The swell breaking on the Coral Reef's crest: each set of waves rolls along the reef as a pulse of
-// white water, torn into streaks that drift with it.
-float oceanSurf(vec2 p, float strength) {
-  if (strength <= 0.0) return 0.0;
-  float set = .5 + .5 * sin(uOceanTime * 1.25 - dot(p, vec2(.9, .6)) * 1.4 + oceanNoise(p * .7) * 5.0);
-  float torn = oceanNoise(p * 5.0 + vec2(uOceanTime * .35, -uOceanTime * .2)) * .6 + oceanNoise(p * 13.0 - uOceanTime * .6) * .4;
-  // Between sets the white water never quite clears: a broken line always marks the crest. (The strength steps from texel to texel of the
-  // depth map, coarser than the crest's grooves: scaling the white by it as it is drew a staircase of flat white blocks along the crest when
-  // zoomed in, so the torn water dithers it first. The dither shrinks with the strength below a quarter, so the white still falls to
-  // nothing where the strength does, with no edge where the reef ends; on average it stays within 7% of the undithered white.)
-  float s = clamp(strength + (torn - .5) * .6 * min(1.0, strength * 4.0), 0.0, 1.0);
-  return s * max(smoothstep(.55, .85, torn) * .55, smoothstep(.25, .7, torn * .7 + set * .5));
-}
 void main() {
   // One normal per facet keeps the low-poly character as the waves move.
   vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
@@ -625,38 +665,56 @@ void main() {
   float shore = smoothstep(0.0, uOceanShoreClear, wet);
   // Out over deep water, where the animals swim, the facets and glints calm (OCEAN.deepCalm): a quiet backdrop for them.
   float deepCalm = 1.0 - ${OCEAN.deepCalm.amount.toFixed(2)} * smoothstep(${OCEAN.deepCalm.from.toFixed(2)}, ${OCEAN.deepCalm.to.toFixed(2)}, depthAt.x);
-  // Facets tilted toward the sun read a little brighter, away a little darker.
-  float facet = clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 14.0, -1.0, 1.0) * (1.0 - .45 * uOceanCalm) * deepCalm;
+  // A shorter cross sea breaks up the long crests. Use the first sample to
+  // refract the second and rotate each slope back into the same world frame.
+  vec4 swell = wavelets(vWorld.xz);
+  vec2 crossUv = mat2(.82, .57, -.57, .82) * vWorld.xz * vec2(.127, .24);
+  vec4 chop = texture2D(uOceanRipples, crossUv + swell.rg * .018 + vec2(.0034, -.0094) * uOceanTime);
+  vec2 slope = mat2(.94, .34, -.34, .94) * ((swell.rg - .5) * vec2(.63, 1.));
+  slope += mat2(.82, -.57, .57, .82) * ((chop.rg - .5) * vec2(.4, .64));
+  float rough = (.79 + .38 * vWind) * smoothstep(.0, .29, wet);
+  float tilt = dot(slope, vec2(-.6, .8)) * rough;
+  float facet = clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 10.0, -1.0, 1.0) * (1.0 - .45 * uOceanCalm) * deepCalm;
   vec3 color = mix(oceanWaterColorIn(water, depthAt.x) * (1.0 + uOceanFacet * facet), water.sky, vReflection);
   // Soft daylight on the few facets tipped furthest toward the sun; the smooth wave normal
   // rounds off each highlight so facets catch the light without sparkling.
-  vec3 glintNormal = normalize(mix(n, normalize(vSmoothNormal), uOceanSpecular.z));
+  vec3 glintNormal = mix(n, vSmoothNormal, uOceanSpecular.z);
+  glintNormal.xz = glintNormal.xz * (.74 - .55 * uOceanCalm) + slope * (.102 * rough);
+  glintNormal = normalize(glintNormal);
   float glint = pow(max(dot(glintNormal, uOceanSpecularDir), 0.0), uOceanSpecular.y);
-  glint = uOceanSpecular.x * deepCalm * oceanGlint(glint);
+  float catchLight = smoothstep(.17, .50, tilt) * (.38 + .62 * vWind);
+  // Pinpoints form where two moving ridges meet. Their edges soften with the
+  // screen footprint, then the mip levels take over as the view widens.
+  float crest = .52 * chop.g + .48 * swell.g;
+  float blur = min(.18, fwidth(crest) * .55);
+  float glitter = smoothstep(.66 - blur, .87 + blur, crest) * smoothstep(.045, .32, tilt);
+  glint = uOceanSpecular.x * deepCalm * (oceanGlint(glint) * (.38 + .85 * chop.r)
+    + (2.35 - .53 * uOceanCalm) * catchLight + 4.1 * glitter * (.42 + .58 * vWind));
   // Clear in the shallows, richer farther out, so the life below stays visible.
   float alpha = (mix(water.clarity.y, water.clarity.z, smoothstep(0.0, uOceanStops.y, depthAt.x)) + vReflection * .45) * shore;
-  // A thin, broken line of foam that rides up and down the sand with the waves.
-  float foam = uOceanFoamParams.x * vFoamBreak * smoothstep(-.004, .004, wet) * (1.0 - smoothstep(0.0, uOceanFoamParams.y, wet));
-  // Whitecaps out over deep water, as the view pulls back.
-  float cap = uOceanCalm > 0.0 ? oceanWhitecap(vWorld.xz) * uOceanCalm * smoothstep(1.4, 2.4, depthAt.x) * (.16 + .63 * vWind) : 0.0;
-  foam = max(foam, cap * .85);
-  foam = max(foam, oceanSurf(vWorld.xz, oceanReefOf(depthTexel).y) * (1.0 - smoothstep(.06, .22, depthAt.x)));
-  foam = min(1.0, foam * (1.0 + .18 * uOceanLight.x + .65 * uOceanLight.z));
+  vec2 surf = breakers(vWorld.xz, swell);
+  float cap = whitecap(tilt, swell.b, chop.b) * smoothstep(1.25, 2.4, depthAt.x);
+  // Keep a small trace at the wet edge, including the bank's tiny cays.
+  float lace = .24 + .76 * chop.a;
+  float rim = lace * smoothstep(-.004, .004, wet) * (1.0 - smoothstep(.0, uOceanFoamParams.y, wet));
+  float foam = .87 * smoothstep(.13, .51, max(cap, surf.x * uOceanFoamParams.x / .6));
+  foam = max(foam, uOceanFoamParams.x * .44 * rim);
+  color *= 1.0 - vec3(.43, .18, .08) * surf.y;
   color = mix(color, uOceanFoam, foam);
-  alpha = max(alpha, foam);
+  alpha = max(alpha, max(foam, .38 * surf.y));
   float edge = 1.0 - ${hazeGLSL('abs(vClipY)')};
   alpha *= edge;
   // Premultiplied: the surface transmits what is below and adds its own light on top. Blending
   // happens on display values, so the highlight (uOceanSun is display-space) is added as is.
   vec3 surface = litWater(linearToOutputTexel(vec4(color, 1.0)).rgb);
-  surface = mix(surface, vec3(.04, .98, .91), uOceanLight.z * foam);
+  surface = skyLight(surface, tilt * 2.25, mix(swell.b, chop.b, .32), smoothstep(.04, .42, wet) * (1.0 - foam));
+  surface = mix(surface, vec3(.17, .83, .85), uOceanLight.z * foam * (.36 + .45 * lace));
   gl_FragColor = vec4(surface * alpha + oceanGleam(uOceanSun, glint) * (edge * shore), alpha);
 }`;
 
 // Lite tier: one opaque backdrop instead of seabed + surface. Waves still move the facets: lighting is
 // evaluated per vertex (the facet shade held flat across each triangle, highlights blended smoothly
-// between vertices), and each pixel only reads the baked colors. No derivatives, color-space
-// conversion or blending per pixel.
+// between vertices). One filtered slope sample adds detail over the baked colors.
 const LITE_VERTEX = /* glsl */ `
 ${WAVE_GLSL}
 ${WIND_VERTEX}
@@ -665,6 +723,7 @@ uniform float uOceanSurface; uniform vec3 uOceanReflection; uniform vec3 uOceanS
 uniform vec3 uOceanSpecular; uniform vec3 uOceanSpecularDir; uniform float uOceanFacet; uniform vec4 uOceanDepthArea;
 attribute float aShoaling;
 varying vec2 vMapUv;
+varying vec2 vWaterPoint;
 varying float vClipY;
 varying vec2 vReflectionGlint;
 flat varying float vFacet;
@@ -678,6 +737,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
   vClipY = gl_Position.y / gl_Position.w;
   vMapUv = (world.xz - uOceanDepthArea.xy) / uOceanDepthArea.zw;
+  vWaterPoint = world.xz;
   oceanWind(world.xz);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
   vec3 toCamera = normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]));
@@ -695,6 +755,7 @@ ${LIGHT_FRAGMENT}
 ${GLINT_FRAGMENT}
 uniform sampler2D uOceanLiteMap; uniform vec3 uOceanSun; uniform vec3 uOceanSkyDisplay; uniform vec3 uOceanCardDisplay; uniform vec2 uOceanEdge;
 varying vec2 vMapUv;
+varying vec2 vWaterPoint;
 varying float vClipY;
 varying vec2 vReflectionGlint;
 flat varying float vFacet;
@@ -705,7 +766,16 @@ void main() {
   float deepCalm = 1.0 - ${OCEAN.deepCalm.amount.toFixed(2)} * smoothstep(${LITE_CALM[0].toFixed(3)}, ${LITE_CALM[1].toFixed(3)}, baked.a);
   vec3 color = baked.rgb * (1.0 + vFacet * baked.a * deepCalm);
   color = mix(color, uOceanSkyDisplay, vReflectionGlint.x * .7 * water);
-  color = litWater(color) + oceanGleam(uOceanSun, vReflectionGlint.y * deepCalm) * water;
+  vec4 swell = wavelets(vWaterPoint);
+  float tilt = dot(swell.rg - .5, vec2(-.27, .96));
+  float flash = smoothstep(.17, .5, tilt) * (.044 + .085 * vWind + .14 * smoothstep(.76, .96, swell.g));
+  color = skyLight(litWater(color), tilt * .62, swell.b, water * .45);
+  color += oceanGleam(uOceanSun, (vReflectionGlint.y * .7 + flash) * deepCalm) * water;
+  vec2 surf = breakers(vWaterPoint, swell);
+  float cap = whitecap(tilt, swell.b, vWind) * smoothstep(.2, .26, baked.a);
+  float foam = .87 * smoothstep(.13, .51, max(cap, surf.x * uOceanFoamParams.x / .6));
+  color *= 1.0 - vec3(.23, .10, .04) * surf.y;
+  color = mix(color, litWater(vec3(.97, .99, 1.)), foam);
   vec3 surface = mix(color, uOceanCardDisplay, ${hazeGLSL('abs(vClipY)')});
   float rim = water * (1.0 - smoothstep(.11, .23, baked.a));
   gl_FragColor = vec4(surface + uOceanLight.z * rim * vec3(.0, .24, .19), 1.0);
@@ -787,7 +857,12 @@ void main() {
   // does the crest's coral, whose grain is its texture: lit a facet at a time, its triangles would read as flat polygons of colour)
   sand *= 1.0 + uOceanSeabed.y * (1.0 - .7 * reef) * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 6.0, -1.0, 1.0);
   // Sunlight the waves focus dances over the sand of the shallows, under water only, fading as it deepens (none worked out where it has faded to almost nothing).
-  if (uOceanCaustics.x > 0.0 && depthAt.y > 0.0 && depthAt.x < 3.0 * uOceanCaustics.w) sand *= 1.0 + uOceanCaustics.x * oceanCaustics(vWorld.xz, uOceanTime) * smoothstep(0.0, .05, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
+  if (uOceanCaustics.x > 0.0 && depthAt.y > 0.0 && depthAt.x < 3.0 * uOceanCaustics.w) {
+    float focus = oceanCaustics(vWorld.xz, uOceanTime);
+    float sun = 1.0 - .34 * uOceanLight.y - .77 * uOceanLight.z;
+    // The focused bands borrow light from adjacent sand. Let the web soften at night.
+    sand *= 1.0 + sun * uOceanCaustics.x * (1.15 * focus - .18) * smoothstep(0.0, .08, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
+  }
   // Seen through the water's own hue (Beer-Lambert: red fades first), so the shallows glow aqua rather than milky.
   sand *= exp(-max(depthAt.y, 0.0) * water.absorb);
   // The deeper the seabed, the more it disappears into the water color.
@@ -795,6 +870,10 @@ void main() {
   // wall it takes the water's colour as the sand does once it is a little under, so the wall fades evenly into the blue)
   float fade = (1.0 - exp(-depthAt.x / water.clarity.x)) * (1.0 - ${OCEAN.reefCrest.clear.toFixed(2)} * reef * wallClear);
   vec3 color = mix(sand, oceanWaterColorIn(water, depthAt.x), fade);
+  // Cooler, darker water on the seaward face of the shelf. Preserve the
+  // pale lagoon, the crest itself and the open-water colour behind swimmers.
+  float shelf = smoothstep(.24, 1.1, depthAt.x) * (1.0 - smoothstep(1.1, 2.9, depthAt.x));
+  color *= vec3(1.0) - vec3(.24, .12, .045) * shelf * (1.0 - reef);
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = vec4(litWater(linearToOutputTexel(vec4(color, 1.0)).rgb), 1.0);
 }`;
@@ -803,9 +882,10 @@ void main() {
 /** A jittered triangle lattice: irregular low-poly facets instead of a visible grid, `extent` units each way from every island's middle. */
 function waterLattice(field: DepthField, config: OceanConfig, extent: WaterExtent) {
   // (its vertices are worked out in seabed-depth.ts, where their shoaling can be built ahead of time)
-  const { positions, shoaling, indices } = waterVertices(field.level, field.islands, field.profile, config, extent);
+  const { positions, shoaling, surf, indices } = waterVertices(field.level, field.islands, field.profile, config, extent);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('aSurf', new BufferAttribute(surf, 3));
   geometry.setAttribute('aShoaling', new Float32BufferAttribute(shoaling, 1));
   geometry.setIndex(new Uint16BufferAttribute(indices, 1));
   geometry.computeBoundingSphere();
