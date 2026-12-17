@@ -7,6 +7,8 @@
  * Every openDatabaseAsync call opens a fresh in-memory database; `onOpen` (if set) runs first,
  * so a test can lay down an older schema to migrate.
  */
+import { it } from '@jest/globals';
+
 /* eslint-disable @typescript-eslint/no-require-imports -- loaded lazily, so Node < 22.5 can still run the other tests */
 export const hasNodeSqlite = (() => {
   try {
@@ -16,6 +18,12 @@ export const hasNodeSqlite = (() => {
     return false;
   }
 })();
+
+/**
+ * `it` for a test that reaches the raw Node database (sqliteHooks.onOpen or .last). Skipped in the
+ * "web-log" test project, where the suites run on the web engine instead (web-log-engine-setup.ts).
+ */
+export const rawDbIt = ((globalThis as { __SCUBAGO_WEB_LOG__?: boolean }).__SCUBAGO_WEB_LOG__ ? it.skip : it) as typeof it;
 
 /**
  * Shared through globalThis: jest.isolateModules gives each test "phone" its own copy of this

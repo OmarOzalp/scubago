@@ -10,7 +10,7 @@ import { AppState } from 'react-native';
 import { SITES } from '@/data/sites';
 import { localIsoDate } from '@/lib/sighting-edit';
 import { FakeServer } from '@/test-support/fake-supabase';
-import { hasNodeSqlite } from '@/test-support/node-sqlite';
+import { hasNodeSqlite, rawDbIt } from '@/test-support/node-sqlite';
 
 jest.mock('expo-sqlite', () => require('@/test-support/node-sqlite').expoSqliteMock());
 jest.mock('@/lib/supabase', () => ({
@@ -187,7 +187,7 @@ describeSqlite('the demo log', () => {
       expect(app().dives.map((d) => d.id)).toEqual(before.dives.map((d) => d.id));
     });
 
-    it('is not put back into it by a reload either, and the leftover flag goes', async () => {
+    rawDbIt('is not put back into it by a reload either, and the leftover flag goes', async () => {
       const { DEMO_MODE_KEY } = require('@/lib/demo-mode') as typeof import('@/lib/demo-mode');
       const { app, storage } = await launch({
         before: async (storage) => {

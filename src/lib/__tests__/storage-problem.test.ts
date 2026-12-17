@@ -1,23 +1,44 @@
 /**
- * When the log can't be opened (on the web: ScubaGo open in another tab), the app says so and can
- * try again, rather than crashing or showing an empty log.
+ * When the log can't be opened, the app says why and can try again, rather than crashing or showing
+ * an empty log. On the web "busy" means a tab of the version before the IndexedDB log still holds
+ * the old copy, which must come across first (old-web-log.web.ts).
  */
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories and fresh module copies need require() */
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { hasNodeSqlite } from '@/test-support/node-sqlite';
 
 jest.mock('expo-sqlite', () => require('@/test-support/node-sqlite').expoSqliteMock());
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
 
-const claim = { granted: false };
-jest.mock('@/lib/db-lock', () => ({ claimDatabase: async () => claim.granted }));
-
 type Store = typeof import('@/lib/store');
 
-function freshStore(): Store {
+/** A fresh store whose engine fails with each of `failures` in turn ('busy': DatabaseBusyError), then opens normally. */
+function storeFailingWith(failures: (Error | 'busy')[], copyFailure?: Error | 'busy'): Store {
   let store!: Store;
   jest.isolateModules(() => {
+    jest.doMock('@/lib/old-web-log', () => {
+      const { DatabaseBusyError } = require('@/lib/log-database');
+      return {
+        copyOldWebLog: async () => {
+          if (copyFailure === 'busy') throw new DatabaseBusyError();
+          if (copyFailure) throw copyFailure;
+        },
+      };
+    });
+    jest.doMock('@/lib/log-engine', () => {
+      // The error class from this store's own module copy, so the store recognises it.
+      const { DatabaseBusyError } = require('@/lib/log-database');
+      const { expoSqliteMock } = require('@/test-support/node-sqlite');
+      return {
+        openLogDatabase: async () => {
+          const failure = failures.shift();
+          if (failure === 'busy') throw new DatabaseBusyError();
+          if (failure) throw failure;
+          return expoSqliteMock().openDatabaseAsync();
+        },
+      };
+    });
     store = require('@/lib/store');
   });
   return store;
@@ -25,108 +46,37 @@ function freshStore(): Store {
 
 const describeSqlite = hasNodeSqlite ? describe : describe.skip;
 
-describeSqlite('a log that is open elsewhere', () => {
-  afterEach(() => {
-    claim.granted = false;
-  });
-
+describeSqlite('a log that can’t be opened', () => {
   it('is reported as busy, not as an empty log, and opens on "try again" once free', async () => {
-    const { useAppStore } = freshStore();
+    const { useAppStore } = storeFailingWith(['busy']);
     await expect(useAppStore.getState().init()).resolves.toBeUndefined();
     expect(useAppStore.getState().storageProblem).toBe('busy');
     expect(useAppStore.getState().ready).toBe(false);
 
-    claim.granted = true;
     await useAppStore.getState().init();
     expect(useAppStore.getState().storageProblem).toBeNull();
     expect(useAppStore.getState().ready).toBe(true);
   });
 
-  it('reports a browser that refuses the file itself as busy too', async () => {
-    claim.granted = true;
-    let store!: Store;
-    jest.isolateModules(() => {
-      jest.doMock('expo-sqlite', () => ({
-        openDatabaseAsync: async () => {
-          const e = new Error("Failed to execute 'createSyncAccessHandle' on 'FileSystemFileHandle'");
-          e.name = 'NoModificationAllowedError';
-          throw e;
-        },
-      }));
-      store = require('@/lib/store');
-    });
-    await store.useAppStore.getState().init();
-    expect(store.useAppStore.getState().storageProblem).toBe('busy');
+  it('opens the new web log even when the old one can’t be copied (the copy is tried again next time)', async () => {
+    const { useAppStore } = storeFailingWith([], new Error('disk went away'));
+    await useAppStore.getState().init();
+    expect(useAppStore.getState().storageProblem).toBeNull();
+    expect(useAppStore.getState().ready).toBe(true);
   });
 
-  it('does not blame another tab when the browser refused storage and "try again" finds it half set up', async () => {
-    // Safari's Private Browsing has no file storage. The first try fails with the browser's reason;
-    // expo-sqlite's worker is left half set up, so every later try fails with "Invalid VFS state".
-    claim.granted = true;
-    const reasons = ['The operation failed for an unknown transient reason', 'Invalid VFS state'];
-    let store!: Store;
-    jest.isolateModules(() => {
-      jest.doMock('expo-sqlite', () => ({
-        openDatabaseAsync: async () => {
-          throw new Error(reasons.shift() ?? 'Invalid VFS state');
-        },
-      }));
-      store = require('@/lib/store');
-    });
-    await store.useAppStore.getState().init();
-    expect(store.useAppStore.getState().storageProblem).not.toBe('busy');
-    await store.useAppStore.getState().init();
-    expect(store.useAppStore.getState().storageProblem).not.toBe('busy');
+  it('is busy while a tab of the previous version still holds the old web log', async () => {
+    const { useAppStore } = storeFailingWith([], 'busy');
+    await useAppStore.getState().init();
+    expect(useAppStore.getState().storageProblem).toBe('busy');
   });
-});
 
-describe('the browser tab lock', () => {
-  type Locks = { request: (name: string, options: { ifAvailable: boolean }, cb: (lock: object | null) => unknown) => Promise<unknown> };
-  const withLocks = (locks: Locks | undefined, run: (claimDatabase: () => Promise<boolean>) => Promise<void>) => async () => {
-    const nav = globalThis.navigator as unknown as { locks?: Locks };
-    const before = nav.locks;
-    Object.defineProperty(nav, 'locks', { value: locks, configurable: true });
-    delete (globalThis as { __scubagoDatabaseClaim?: unknown }).__scubagoDatabaseClaim;
-    try {
-      let claimDatabase!: () => Promise<boolean>;
-      jest.isolateModules(() => {
-        claimDatabase = jest.requireActual<typeof import('@/lib/db-lock.web')>('@/lib/db-lock.web').claimDatabase;
-      });
-      await run(claimDatabase);
-    } finally {
-      Object.defineProperty(nav, 'locks', { value: before, configurable: true });
-      delete (globalThis as { __scubagoDatabaseClaim?: unknown }).__scubagoDatabaseClaim;
-    }
-  };
-
-  it(
-    'lets the first tab in and keeps the lock',
-    withLocks({ request: async (_n, _o, cb) => cb({}) }, async (claimDatabase) => {
-      expect(await claimDatabase()).toBe(true);
-      expect(await claimDatabase()).toBe(true);
-    }),
-  );
-
-  it(
-    'turns a second tab away, then lets it in once the first has gone',
-    withLocks(
-      (() => {
-        let held = true;
-        setTimeout(() => (held = false), 0);
-        return { request: async (_n: string, _o: { ifAvailable: boolean }, cb: (lock: object | null) => unknown) => cb(held ? null : {}) };
-      })(),
-      async (claimDatabase) => {
-        expect(await claimDatabase()).toBe(false);
-        await new Promise((r) => setTimeout(r, 5));
-        expect(await claimDatabase()).toBe(true);
-      },
-    ),
-  );
-
-  it(
-    'opens as before in a browser without Web Locks',
-    withLocks(undefined, async (claimDatabase) => {
-      expect(await claimDatabase()).toBe(true);
-    }),
-  );
+  it('does not call a broken engine busy, however often it is tried', async () => {
+    // expo-sqlite's web worker, once its storage failed, says "Invalid VFS state" on every later try.
+    const { useAppStore } = storeFailingWith([new Error('The operation failed for an unknown transient reason'), new Error('Invalid VFS state')]);
+    await useAppStore.getState().init();
+    expect(useAppStore.getState().storageProblem).not.toBe('busy');
+    await useAppStore.getState().init();
+    expect(useAppStore.getState().storageProblem).toBe('Invalid VFS state');
+  });
 });

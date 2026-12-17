@@ -32,6 +32,7 @@ import {
 import { isFirstOfSpecies } from '@/lib/dex';
 import { bindPastSightings, cleanDive, nextDiveNumber, validateDive } from '@/lib/dives';
 import { discardKeptPhoto } from '@/lib/photo-files';
+import { announceAccountChanged, onAccountChanged, onLogChanged, oneTabAtATime, reloadPage } from '@/lib/log-tabs';
 import { asSeenBy, isLocalPhoto } from '@/lib/privacy';
 import { applyEdit, canEditSighting, cleanCustomName, localIsoDate, privacyChoice, validateSightingInput, type SightingInput } from '@/lib/sighting-edit';
 import { getSupabase } from '@/lib/supabase';
@@ -201,8 +202,24 @@ export const useAppStore = create<StoreState>((set, get) => {
     if (problem) throw new Error(problem);
   };
 
-  // One sync at a time, retried with backoff until the outbox is empty (sync-scheduler.ts).
-  const scheduler = createSyncScheduler(async () => {
+  /**
+   * Web: a sign-in or sign-out in another tab reloads this one. Followed from the moment this tab
+   * knows who is signed in here (not before: its own session restore would look like a change).
+   */
+  let followingAccounts = false;
+  const followAccounts = () => {
+    if (followingAccounts) return;
+    followingAccounts = true;
+    onAccountChanged((userId) => {
+      if (userId !== (get().user?.id ?? null)) reloadPage();
+    });
+  };
+
+  // One sync at a time, retried with backoff until the outbox is empty (sync-scheduler.ts). On the
+  // web, one tab at a time too: a tab turned away tries again later; the other tab's changes reach it.
+  const scheduler = createSyncScheduler(() => oneTabAtATime('scubago.sync', syncOnce, { busy: { ok: false } }));
+
+  async function syncOnce(): Promise<{ ok: boolean }> {
     // The demo log never syncs (and the demo is only on signed out).
     if (get().demo) return { ok: true };
     const client = getSupabase();
@@ -224,7 +241,7 @@ export const useAppStore = create<StoreState>((set, get) => {
       // Sightings from an older version of the app on another phone get their pages here.
       if (await bindLoose().catch(() => false)) void scheduler.request();
     }
-  });
+  }
 
   /**
    * Put the diver's sightings that belong to no page (logged before dives, or by an older version of
@@ -253,6 +270,32 @@ export const useAppStore = create<StoreState>((set, get) => {
       today: localIsoDate(new Date()),
     });
     if (problem) throw new Error(problem);
+  };
+
+  /** Restore a persisted session, then sync in the background. */
+  const restoreSession = async () => {
+    const client = getSupabase();
+    if (!client) return;
+    // Back in the app (often back online too): send whatever is waiting.
+    AppState.addEventListener('change', (state) => {
+      if (state === 'active') void scheduler.wake();
+    });
+    try {
+      const sessionUid = await getSessionUserId(client);
+      if (!sessionUid) return;
+      // Set the user from the persisted session immediately, before any network call —
+      // offline launch must not leave a signed-in user looking local. Provisional
+      // username; refined below once the network is reachable. Safe because username
+      // is never pushed — it comes from the profiles embed on pull.
+      await get().onSignedIn({ id: sessionUid, username: usernameForUser(sessionUid) });
+      try {
+        set({ user: { id: sessionUid, username: await ensureProfile(client, sessionUid) } });
+      } catch (e) {
+        console.warn('profile fetch failed; using derived username', e);
+      }
+    } catch (e) {
+      console.warn('session restore failed; staying local', e);
+    }
   };
 
   return {
@@ -289,6 +332,8 @@ export const useAppStore = create<StoreState>((set, get) => {
         void forgetDemo();
       }
       perfMark('store-ready');
+      // Web: what another tab writes shows here too.
+      onLogChanged(() => void reload().catch((e) => console.warn('could not show another tab’s change', e)));
       // Sightings from before the dive log become past pages (once; new sightings always have a page).
       try {
         await bindLoose();
@@ -296,28 +341,10 @@ export const useAppStore = create<StoreState>((set, get) => {
         console.warn('could not bind past sightings into pages', e);
       }
 
-      // Restore a persisted session, then sync in the background.
-      const client = getSupabase();
-      if (!client) return;
-      // Back in the app (often back online too): send whatever is waiting.
-      AppState.addEventListener('change', (state) => {
-        if (state === 'active') void scheduler.wake();
-      });
       try {
-        const sessionUid = await getSessionUserId(client);
-        if (!sessionUid) return;
-        // Set the user from the persisted session immediately, before any network call —
-        // offline launch must not leave a signed-in user looking local. Provisional
-        // username; refined below once the network is reachable. Safe because username
-        // is never pushed — it comes from the profiles embed on pull.
-        await get().onSignedIn({ id: sessionUid, username: usernameForUser(sessionUid) });
-        try {
-          set({ user: { id: sessionUid, username: await ensureProfile(client, sessionUid) } });
-        } catch (e) {
-          console.warn('profile fetch failed; using derived username', e);
-        }
-      } catch (e) {
-        console.warn('session restore failed; staying local', e);
+        await restoreSession();
+      } finally {
+        followAccounts(); // signed out here (a restored session started following in onSignedIn)
       }
     },
 
@@ -555,6 +582,8 @@ export const useAppStore = create<StoreState>((set, get) => {
       // Signing in ends the demo first (the screens that sign in ask before they do): the account's log takes over.
       if (get().demo) await get().leaveDemo();
       set({ user });
+      announceAccountChanged(user.id);
+      followAccounts();
       await claimLocalSightings(user.id, user.username);
       await claimSeenBadges(LOCAL_USER_ID, user.id);
       await reload();
@@ -575,6 +604,7 @@ export const useAppStore = create<StoreState>((set, get) => {
       }
       const { sightings, dives } = get();
       set({ user: null, syncProblem: null, ...forViewer({ sightings, dives }, LOCAL_USER_ID) });
+      announceAccountChanged(null);
       // The device may be shared: what the server has goes from it. Changes still waiting stay,
       // out of sight, until the diver signs back in.
       if (owner) {
@@ -591,6 +621,7 @@ export const useAppStore = create<StoreState>((set, get) => {
       await deleteRemoteAccount(client, owner.id);
       await deleteLocalUserData(owner.id);
       set({ user: null, ...forViewer(await loadAll(), LOCAL_USER_ID) });
+      announceAccountChanged(null);
     },
 
     enterDemo: async () => {

@@ -15,8 +15,10 @@ describe('the web log engine', () => {
   it('binds like expo-sqlite: undefined is NULL, true is 1, and big integers stay whole', async () => {
     const d = await openTestWebLog();
     await d.execAsync(table);
-    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', 'a', undefined, true, 1734400000123);
-    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', ['c', undefined, false, -1734400000123]);
+    // A stray undefined (from untyped data) must still be NULL.
+    const missing = undefined as unknown as null;
+    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', 'a', missing, true, 1734400000123);
+    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', ['c', missing, false, -1734400000123]);
     expect(await d.getFirstAsync('SELECT s, u, b, big FROM t WHERE s = ?', 'a')).toEqual({ s: 'a', u: null, b: 1, big: 1734400000123 });
     expect(await d.getFirstAsync('SELECT s, u, b, big FROM t WHERE s = ?', ['c'])).toEqual({ s: 'c', u: null, b: 0, big: -1734400000123 });
   });
@@ -88,4 +90,23 @@ describe('the web log engine', () => {
       .catch(() => undefined);
     expect(writes).toBe(afterSetup + 2);
   });
+  it('two tabs reading then writing in transactions at once never lose an update', async () => {
+    const [a, b, c] = await Promise.all([openTestWebLog('tx-two-tabs'), openTestWebLog('tx-two-tabs'), openTestWebLog('tx-two-tabs')]);
+    await a.execAsync('CREATE TABLE IF NOT EXISTS c (k TEXT PRIMARY KEY, n INTEGER NOT NULL)');
+    await a.runAsync(`INSERT INTO c VALUES ('x', 0)`);
+    const bump = async (d: typeof a) => {
+      for (let i = 0; i < 25; i++) {
+        await d.withTransactionAsync(async () => {
+          const row = await d.getFirstAsync<{ n: number }>(`SELECT n FROM c WHERE k = 'x'`);
+          await new Promise((r) => setTimeout(r, 1));
+          await d.runAsync(`UPDATE c SET n = ? WHERE k = 'x'`, row!.n + 1);
+        });
+      }
+    };
+    const reads = async () => {
+      for (let i = 0; i < 25; i++) await c.getAllAsync('SELECT * FROM c');
+    };
+    await Promise.all([bump(a), bump(b), reads()]);
+    expect(await c.getFirstAsync('SELECT n FROM c')).toEqual({ n: 50 });
+  }, 60_000);
 });
