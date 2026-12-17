@@ -57,7 +57,7 @@ stays visible. It adds:
 
 - a restrained Fresnel sky reflection that grows slightly toward the far water;
 - soft sun highlights on only the few facets tilted toward the sun (`specular`);
-- a thin, broken foam line at the waterline (`foam`).
+- short offshore whitecaps, rolling reef breaks and a thin wash that drains off the beach.
 
 Out over deep water, where the animals swim, the facets and glints calm by up to 55%
 (`deepCalm`, from 1.2 to 2.6 deep; lite reads the depth from its baked opacity), so
@@ -260,11 +260,24 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   is about 14,900 vertices and the seabed 9,200; with all five, about 22,300 and 16,000, and on the
   widest screen at most 55,200 and 25,300 (16-bit indices allow 65,536).
 - **Drifting reflections.** Both quality tiers keep the same wind patches at every
-  Explorer zoom. Up close, `oceanGlint` blends 72% ripples with 28% local wave highlights.
-  As the camera pulls back, `uOceanCalm` rises from 0 to 1 and the ripples take over.
-  The samples move in world space, so the reflections stay on the water while panning.
-  Full quality adds short whitecaps in deep water as the view widens. The Home card
-  keeps its original wave highlights.
+  Explorer zoom. The 128×128 texture in `ocean-ripples.ts` packs two surface slopes,
+  a broad swell and the edges of foam bubbles into 64 KiB. Each ocean owns its GPU texture
+  and the CPU bytes are shared. Filtering averages out short ripples as the view
+  pulls back. These samples move in world space, so panning keeps reflections on the water.
+  Full quality combines two directions and speeds, bends one with the other and uses
+  the slopes for sky reflections, glints and short offshore whitecaps. Lite uses one
+  wave direction. Both sample the same tile at a finer scale for foam.
+- **Breaking waves.** The water lattice carries distances to the nearest shore and
+  the coral crest, plus how much reef is present at a pass (`aSurf`). These values
+  are computed once with the lattice. A wave breaks in sections on the reef, then
+  reaches the sand and pulls back over a 6.2-second cycle. The two graphics settings
+  share the same timing, so switching quality keeps the wave in place. The animation
+  uses the existing ocean clock and adds no render pass. It leaves the waves that
+  move animals unchanged.
+- **Shelf light.** The full seabed darkens the seaward slope as the sand falls away.
+  Sunlight focused onto the sand leaves softer shadows between bright bands. The
+  effect fades at sunset and again under moonlight. The quality governor can still
+  switch it off.
 - **Time of day.** `litWater` adjusts the ambient colour of the seabed and surface.
   Only the surface adds the reflection (`oceanGleam`). At sunset the glints turn amber
   and the shallows keep their turquoise. Check the wide view at sunset whenever these
@@ -392,7 +405,7 @@ On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Forc
 | Deeper underwater visibility | raise `underwater.visibility` | raise `underwater.clearDepth`; lower `tintStrength` |
 | More or less reflection | `reflection.strength` | `specular.strength` for the facet highlights |
 | Crisper or softer facets | `facetShading` | `specular.softness` (0 = crisp, 1 = smooth) |
-| Less shore foam | `foam.strength` (0 disables it) | `foam.depth` for the band width |
+| Less shore foam | `foam.strength` (0 disables beach and reef foam) | `foam.depth` for the residual waterline |
 | Subtler caustics | `caustics.strength` (0 disables them) | `caustics.depth` to keep them nearer the surface; `caustics.scale` for finer cells |
 | Glossier or duller animals | the species' `SHEEN` (strength, sharpness) in `animal-shading.ts` | `ANIMAL_LOOK` for every other animal; its last term is the rim |
 | Animals that pop more or sit deeper in the water | `underwater.unveil` (keep it near .6, or they sit on the water) | a model's `GRADE` brightness and contrast; `underwater.hazeShare` |

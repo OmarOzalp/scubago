@@ -2998,6 +2998,65 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** Whether a leader keeps its place in the cast round the island (SPACING): swimming about as usual, not leaping, hunting or stalled. */
   const spreads = (a: Animal) => settled(a) && !a.leap && (!a.hunt || a.hunt.phase === 'normal') && a.stall === 0;
+
+  // A chance meeting in Zen Mode. Ease two compatible swimmers into step, or
+  // let one dip under the other as they pass. Keep their independent lanes,
+  // avoidance, turn limits and bottom clearance in charge of actual movement.
+  type Pair = { first: number; second: number; kind: 'escort' | 'crossing' };
+  let watching = false, selected: string | undefined, nextPair = 0;
+  let together: { lanes: Pair; a: Animal; b: Animal; start: number; duration: number; strength: number; passSide: number } | null = null;
+  function watchPairs(enabled: boolean, species?: string) {
+    if (!enabled || (species && together && (displayKey(together.a) === species || displayKey(together.b) === species))) together = null;
+    if (enabled && !watching) nextPair = Math.max(nextPair, time + 2);
+    watching = enabled;
+    selected = species;
+  }
+  const freeToMeet = (a: Animal) => spreads(a) && displayKey(a) !== selected && !a.move && !a.gesture && !a.halfTurn &&
+    !a.hold && !a.now.depth && a.stance.kind !== 'bottom' && !a.m.breathe?.float &&
+    a.surfaceAt === undefined && a.rollAt === undefined && a.dashAt === undefined && !a.spin && !a.bout && a.speed > .1;
+  function meetNearby(leaping: boolean) {
+    if (moving || request || leaping) { together = null; return; }
+    if (together) {
+      const { a, b, start, duration } = together;
+      const age = time - start;
+      if (age >= duration || !freeToMeet(a) || !freeToMeet(b) || Math.hypot(a.x - b.x, a.z - b.z) > 4.8) {
+        together = null;
+      } else together.strength = smoothstep(0, 1.8, age) * smoothstep(duration, duration - 2.5, age);
+      return;
+    }
+    if (time < nextPair) return;
+    nextPair = time + 1;
+    for (const a of animals) {
+      if (!freeToMeet(a)) continue;
+      const hx = Math.sin(a.heading), hz = Math.cos(a.heading);
+      for (const b of animals) {
+        if (a === b || !freeToMeet(b)) continue;
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const gap = Math.hypot(dx, dz), behind = -(dx * hx + dz * hz);
+        if (gap > 3.6 || gap < a.m.halfWidth + b.m.halfWidth + .2) continue;
+        const alignment = Math.cos(a.heading - b.heading);
+        const escort = a.direction === b.direction;
+        if (escort) {
+          // A smaller swimmer can come up alongside a larger one, or wait
+          // just ahead as it draws level. Keep both within their normal pace.
+          if (a.base.halfLength < b.base.halfLength || alignment < .55 || behind < -1.25 || behind > 2.5 ||
+            b.m.cruise < a.m.cruise * .85 || b.m.cruise > a.m.cruise * 2.8) continue;
+        } else {
+          // A converging pair, with the lower animal yielding in depth.
+          if (alignment > -.5 || behind > -.5 || a.worldY < b.worldY || b.y - b.lo < .18) continue;
+          const vx = b.speed * Math.sin(b.heading) - a.speed * hx, vz = b.speed * Math.cos(b.heading) - a.speed * hz;
+          const passing = -(dx * vx + dz * vz) / (vx * vx + vz * vz);
+          if (passing < 1.5 || passing > 5 || Math.hypot(dx + vx * passing, dz + vz * passing) > a.m.halfWidth + b.m.halfWidth + .65) continue;
+        }
+        const duration = escort ? 12 : 8;
+        if (below(diveOf(a, time + duration)) || below(diveOf(b, time + duration))) continue;
+        const lanes: Pair = { first: a.lane, second: b.lane, kind: escort ? 'escort' : 'crossing' };
+        together = { lanes, a, b, start: time, duration, strength: 0, passSide: 0 };
+        nextPair = time + duration + 24 + variation(a.lane + seed * 11, b.lane + Math.floor(time)) * 20;
+        return;
+      }
+    }
+  }
   /** How far behind a leader its group reaches (units): its own half length, or its last follower's tail. */
   const tailOf = (a: Animal) => {
     let tail = a.base.halfLength;
@@ -3114,6 +3173,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // Each keeps the pace it has while a leap is under way: the leap's room was judged with everyone going on as they were.
     let leaping = false;
     for (const o of everyone) if (o.leap && o.leap.stage !== 'settle') { leaping = true; break; }
+    if (watching) meetNearby(leaping);
     // (the school round the island besides the leaders, by angle, for CAROUSEL's crowding, never the reef's own animals; and whether one
     // hunts it)
     const schoolAngle = card && school ? Math.atan2(school.state.centerZ, school.state.centerX) : 0;
@@ -3220,6 +3280,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         const wait = behind && a.passing !== other.lane ? smoothstep(.1, .45, shortfall) * smoothstep(length + 2.5, length + .6, gap) * o.presence : 0;
         if (wait > follow) { follow = wait; followSpeed = o.speed; }
       }
+      if (together?.lanes.kind === 'crossing') {
+        if (a === together.a) lift = Math.max(lift, .2 * together.strength);
+        if (a === together.b) lift = Math.min(lift, -.34 * together.strength);
+      }
       a.lift = part(a, lift);
       a.follow = follow; a.followSpeed = followSpeed; a.busy = laneWeight;
       let target = self.band;
@@ -3243,8 +3307,20 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // (and out to sea as hard as it can while the bottom lifts it more than its back may stand out of the water: RIDING_OUT)
       // (an open-water animal, that is: a bottom-dweller lives on the bottom and a reef fish in the shallows wherever they are)
       const riding = a.stance.kind === 'open' ? smoothstep(0, RIDING_OUT, a.lo - a.hi - POKE * hullTop(a.hull, a.pitch, a.bank + a.spin)) : 0;
+      // Fan out along the same sides the passing planner picked, then bank
+      // back toward the usual lanes. Leave tighter turns to avoidance below.
+      if (together?.lanes.kind === 'crossing' && (a === together.a || a === together.b)) {
+        const pair = together;
+        if (!pair.passSide) pair.passSide = side(animals.indexOf(pair.a), animals.indexOf(pair.b));
+        target += (a === pair.a ? 1 : -1) * pair.passSide * pair.strength * .48;
+      }
       const radial = clamp((target - here.distance) * 1.1 + riding * 1.3, -.7, .6);
       let rx = tx + radial * here.nx, rz = tz + radial * here.nz;
+      if (together?.lanes.kind === 'escort' && together.b === a) {
+        const lead = together.a, weight = .7 * together.strength;
+        rx += (Math.sin(lead.heading) - rx) * weight;
+        rz += (Math.cos(lead.heading) - rz) * weight;
+      }
       if (m.weave) {
         const w = m.weave * Math.sin(time * TAU / (m.weavePeriod ?? 10) + a.lane * 2.3), c = Math.cos(w), sw = Math.sin(w);
         [rx, rz] = [rx * c + rz * sw, -rx * sw + rz * c];
@@ -3608,6 +3684,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
 
   function encounter(lane: number | 'school', notify?: Notice): Encounter | null {
     const head = lane === 'school' ? undefined : byLane.get(lane);
+    if (together && (head === together.a || head === together.b)) together = null;
     const subject = lane === 'school' ? school : head ?? reef?.get(lane);
     if ((request && request.animal !== head) || (moving?.invited && moving !== head)) cancelEncounter();
     if (!subject || time - (lastEncounter.get(subject) ?? -Infinity) < ENCOUNTER_COOLDOWN) return null;
@@ -3688,6 +3765,14 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Keeping its place in the cast round the island (SPACING) eases it off, or on, but never past the top of its own cruising pace.
       const usual = paced * (1 - .3 * a.brake) * (1 - turning), spaced = usual * (1 + (a.spacing > 0 ? SPACING.faster : SPACING.slower) * a.spacing);
       let target = a.spacing > 0 ? Math.max(usual, Math.min(spaced, m.cruise * (1 + m.swing + .08) * (1 + m.surge))) : spaced, response = 1.2;
+      if (together?.lanes.kind === 'escort' && together.b === a) {
+        const lead = together.a;
+        const behind = (lead.x - a.x) * Math.sin(lead.heading) + (lead.z - a.z) * Math.cos(lead.heading);
+        const pace = clamp(lead.speed + .3 * (behind - .25), .5 * m.cruise, 1.25 * m.cruise);
+        target += (pace * (1 - turning) - target) * together.strength * (1 - a.brake) * (1 - a.follow);
+      } else if (together?.lanes.kind === 'crossing' && together.b === a) {
+        target *= 1 - .25 * together.strength;
+      }
       // A charge lines up on the school first, then accelerates hard; afterwards it slows back to its cruise gradually.
       if (hunt === 'charge') { target = m.cruise * (1 + (GREAT_WHITE_HUNT.chargeSpeed - 1) * smoothstep(.7, .25, Math.abs(a.want))); response = 1.6; }
       else if (hunt === 'exit') response = .45;
@@ -3976,6 +4061,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** Take a group off the island (the lists are made again by `roster()`), with any pass it was in. */
   function drop(g: Group) {
+    if (together && (together.a.group === g || together.b.group === g)) together = null;
     const gone = new Set(g.members), lanes = new Set(g.members.map((a) => a.lane));
     for (const list of [animals, followers]) for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
     for (const key of [...encounters.keys()]) if (lanes.has(Math.floor(key / 4096)) || lanes.has(key % 4096)) encounters.delete(key);
@@ -4191,6 +4277,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
 
   return {
     encounter, cancelEncounter, framing, actionSpan,
+    watchPairs,
+    pair: (): Readonly<Pair> | null => together?.lanes ?? null,
     /** Every animal to draw: each species' own, then its group's followers. */
     swimmers,
     get(lane: number): MarinePose | undefined { return byLane.get(lane)?.pose ?? reef?.get(lane); },
@@ -4290,6 +4378,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const head = byLane.get(lane), g = head?.group;
       if (!head && reef?.get(lane)) return reef.depart(lane, how);
       if (!head || !g || head.index !== 0 || g.departure) return false;
+      if (together && (head === together.a || head === together.b)) together = null;
       if (how.instant || g.arrival?.stage === 'offstage' || g.members.every((a) => presence(a) < .01)) { drop(g); roster(); return true; }
       if (g.arrival && g.arrival.stage !== 'arrived') settle(g);
       if (head.hunt) { head.hunt.phase = 'normal'; head.hunt.since = 0; }

@@ -128,7 +128,7 @@ function explorerOptions(explorer: { frameZ: number; shows?: () => ShownWater; x
  * The animals and the tuna school. A species that swims in a group (marine-groups.ts) is drawn as
  * several animals, all opening its one page; `onSchoolPress` makes the school one tap target too.
  */
-export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, swimming, unseen = false, upcoming, poses, selected, schoolIds = NO_IDS }: {
+export function MarineSwimmers({ residents, models, active, level = 1, school = false, onSchoolPress, schoolSpecies = [], arrivals, tapScale, shape = 'reef', world, explorer, swimming, unseen = false, upcoming, poses, selected, zen, schoolIds = NO_IDS }: {
   residents: Resident[]; models: MarineModels; active: boolean; level?: number; onSchoolPress?: () => void;
   /**
    * The scene's pose board (explorer-view.ts createPoseBoard): this island's swimming answers on it for where each of its species is now (its
@@ -136,6 +136,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
    * animal took to find the one it nearly hit. `schoolIds`: the species logged here that the tuna school shows, answered for by the school.
    */
   poses?: PoseBoard; selected?: string; schoolIds?: readonly string[];
+  zen?: ReturnType<typeof import('@/lib/explorer-view').createZenDrift>;
   /** Where the explorer keeps every island's swimming, by island (`key`), to find its animals when it zooms toward life (sanctuary-scene.tsx). */
   swimming?: { all: Map<string, MarineMotion>; key: string };
   /**
@@ -239,6 +240,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   useEffect(() => { motion.setLevel(level); }, [motion, level]);
   // The explorer's list of every island's swimming (for zooming toward life) has this one's while it swims.
   const all = swimming?.all, key = swimming?.key;
+  useEffect(() => zen?.connect(motion), [zen, motion]);
   useEffect(() => {
     if (!all || key === undefined) return;
     all.set(key, motion);

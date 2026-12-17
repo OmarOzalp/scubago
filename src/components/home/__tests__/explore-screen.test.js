@@ -24,8 +24,9 @@ jest.mock('react-native-gesture-handler', () => {
 const tapScaleAt = (zoom) => 14 / (.42 * zoom);
 jest.mock('../three/tap-target', () => ({ tapScaleAt: (zoom) => 14 / (.42 * zoom) }));
 jest.mock('@/global.css', () => ({}));
+jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 jest.mock('expo-audio', () => ({
-  createAudioPlayer: jest.fn(() => ({ play: jest.fn(), remove: jest.fn() })),
+  createAudioPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn(), remove: jest.fn() })),
 }));
 let mockForeground = true;
 jest.mock('@/hooks/use-scene-active', () => ({ useSceneVisible: () => mockForeground && mockFocused }));
@@ -584,7 +585,47 @@ test('lighting changes keep the same explorer camera and sound requires an expli
   expect(buttonsLabelled((l) => l === 'Night')).toHaveLength(0);
 });
 
+test('Zen Mode pauses both layers and the view together, then restores Explorer on exit', async () => {
+  demoSightings();
+  await open();
+  const camera = scene().explorer.camera.props.explorer;
+  await pressLabel('Ocean settings');
+  await pressLabel('Start Zen Mode');
+  expect(scene().explorer.zen.key).toBe('coral-reef');
+  expect(buttonsLabelled(l => l === 'Zoom in')).toHaveLength(0);
+  const players = createAudioPlayer.mock.results.map(r => r.value);
+  expect(players).toHaveLength(2);
+  for (const player of players) {
+    expect(player.loop).toBe(true);
+    expect(player.play).toHaveBeenCalledTimes(1);
+  }
+  await act(async () => { jest.advanceTimersByTime(6000); });
+  await pressLabel('Show Zen controls');
+  await pressLabel('Pause Zen Mode');
+  expect(scene().paused).toBe(true);
+  for (const player of players) expect(player.pause).toHaveBeenCalledTimes(1);
+  await pressLabel('Resume Zen Mode');
+  mockForeground = false;
+  await act(async () => root.update(<ExploreScreen />));
+  expect(scene().paused).toBe(true);
+  for (const player of players) expect(player.pause).toHaveBeenCalledTimes(2);
+  mockForeground = true;
+  await act(async () => root.update(<ExploreScreen />));
+  expect(scene().paused).toBe(false);
+  expect(createAudioPlayer).toHaveBeenCalledTimes(2);
+  for (const player of players) expect(player.play).toHaveBeenCalledTimes(3);
+  await pressLabel('Zen sounds');
+  expect(scene().paused).toBe(false);
+  for (const player of players) expect(player.pause).toHaveBeenCalledTimes(3);
+  await pressLabel('Exit Zen Mode');
+  expect(scene().explorer.zen).toBeUndefined();
+  expect(scene().explorer.camera.props.explorer).toBe(camera);
+  expect(buttonsLabelled(l => l === 'Zoom in').length).toBeGreaterThan(0);
+  for (const player of players) expect(player.remove).toHaveBeenCalledTimes(1);
+});
+
 test('sound stops on backgrounding, leaving Explorer and switching it off from the overview', async () => {
+  createAudioPlayer.mockClear();
   demoSightings();
   await open();
   expect(createAudioPlayer).not.toHaveBeenCalled();

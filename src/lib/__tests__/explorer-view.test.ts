@@ -5,6 +5,7 @@ import {
   TAP_ASSIST, tapBody, waterLimit, waterReach, zoomAbout, zoomRange, type ExplorerFrame, type ExplorerView, type Finger, type FollowTarget,
 } from '../explorer-view';
 import { CARD_FOCUS_Z, oceanScale, WORLD } from '../steering';
+import { createMarineMotion } from '../marine-motion';
 
 const PHONE: ExplorerFrame = { width: 390, height: 844, level: 1 };
 const TABLET: ExplorerFrame = { width: 1180, height: 820, level: 6 };
@@ -18,6 +19,59 @@ const middle = (fingers: readonly Finger[]) => ({ x: fingers.reduce((s, f) => s 
 const spread = (fingers: readonly Finger[]) => { const m = middle(fingers); return fingers.reduce((s, f) => s + Math.hypot(f.x - m.x, f.y - m.y), 0) / fingers.length; };
 const settle = (explorer: ReturnType<typeof createExplorer>, frames = 120) => { for (let i = 0; i < frames; i++) explorer.step(1 / 60); };
 const opened = (frame: ExplorerFrame) => { const explorer = createExplorer(frame); explorer.resize(frame); return explorer; };
+
+test('Zen stays at one island through a long drift and pauses in place without catch-up', () => {
+  const frame: ExplorerFrame = { ...PHONE, islands: [[0, 0], [-1.6, -24.8]] };
+  const explorer = opened(frame);
+  const zen = explorer.startZen(1);
+  const start = { ...explorer.view };
+  let maxDistance = 0, maxSpeed = 0;
+  for (let i = 0; i < 18000; i++) {
+    const before = explorer.view;
+    const view = explorer.step(1 / 30);
+    maxDistance = Math.max(maxDistance, Math.hypot(view.x + 1.6, view.z + 24.8));
+    maxSpeed = Math.max(maxSpeed, 30 * Math.hypot(view.x - before.x, view.z - before.z));
+  }
+  expect(maxDistance).toBeLessThan(3);
+  expect(maxSpeed).toBeLessThanOrEqual(.621);
+  expect(explorer.view).not.toEqual(start);
+  zen.pause(true);
+  const frozen = { ...explorer.view };
+  settle(explorer);
+  expect(explorer.view).toEqual(frozen);
+  zen.pause(false);
+  expect(Math.abs(explorer.step(600).x - frozen.x)).toBeLessThan(.063);
+  explorer.holdStill(true);
+  const still = { ...explorer.view };
+  settle(explorer);
+  expect(explorer.view).toEqual(still);
+  explorer.endZen();
+  explorer.visit(0);
+  expect(explorer.view).toEqual(islandView(frame, 0, 0));
+});
+
+test('the camera eases closer during a crossing, lingers, then returns to a wider view', () => {
+  const explorer = opened(PHONE);
+  const zen = explorer.startZen(0);
+  const motion = createMarineMotion([
+    { model: 'humpback-whale', lane: 0 }, { model: 'bottlenose-dolphin', lane: 2 },
+  ], 4, { seed: .37, cadence: 30, frameZ: explorerFrameZ(4), focus: 0, moves: { only: [] }, leap: 0 });
+  const disconnect = zen.connect(motion);
+  settle(explorer, 1200);
+  const idle = explorer.view.zoom;
+  for (let i = 0; i < 22 * 30; i++) motion.step(1 / 30, true);
+  expect(motion.pair()?.kind).toBe('crossing');
+  settle(explorer, 360);
+  const closer = explorer.view.zoom;
+  expect(closer).toBeGreaterThan(idle * 1.2);
+  disconnect();
+  expect(motion.pair()).toBeNull();
+  settle(explorer, 120);
+  expect(explorer.view.zoom).toBeGreaterThan(closer);
+  settle(explorer, 1200);
+  expect(explorer.view.zoom).toBeLessThan(closer * .9);
+});
+
 /** A small deterministic random number generator, so a failing case can be replayed. */
 const random = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 

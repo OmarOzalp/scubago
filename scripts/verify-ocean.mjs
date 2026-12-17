@@ -1,5 +1,6 @@
 /** Build the real ocean meshes and depth map for every level and check their budgets and shape. */
 import assert from 'node:assert/strict';
+import { LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import {
   buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, createWaterMesh, waterColorAt,
 } from '../src/components/home/three/ocean-mesh.ts';
@@ -16,6 +17,24 @@ const sampler = (field, data) => (x, z) => {
 };
 
 const uniforms = createOceanUniforms('island');
+// A card and Explorer can be mounted simultaneously, then disposed independently.
+const ripple = uniforms.uOceanRipples.value, other = createOceanUniforms('kelp').uOceanRipples.value;
+assert.notEqual(ripple, other);
+assert.equal(ripple.image.data, other.image.data);
+assert.equal(ripple.wrapS, RepeatWrapping);
+assert.equal(ripple.wrapT, RepeatWrapping);
+assert.equal(ripple.minFilter, LinearMipmapLinearFilter);
+assert(ripple.generateMipmaps);
+assert.equal(ripple.image.data.byteLength, 64 * 1024);
+for (const channel of [0, 1]) {
+  const samples = ripple.image.data.filter((_, i) => i % 4 === channel);
+  const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+  assert(Math.abs(mean - 127.5) < 1, 'the average slope should be flat even in the last mip level');
+  assert(samples.some(v => v > 200) && samples.some(v => v < 55), 'the surface should catch light from both sides');
+}
+const film = ripple.image.data.filter((_, i) => i % 4 === 3);
+assert(film.some(v => v > 230) && film.filter(v => v === 0).length > film.length / 2, 'foam needs thin bright edges and clear gaps');
+other.dispose();
 for (let level = 1; level <= 6; level++) {
   const field = buildDepthField(level);
   const water = createWaterMesh(uniforms, field), seabed = createSeabedMesh(uniforms, field);
@@ -38,15 +57,23 @@ for (let level = 1; level <= 6; level++) {
   const position = water.geometry.attributes.position, shoaling = water.geometry.attributes.aShoaling;
   const reach = (x, z) => { const d = shoreDistance(field.polygons, x, z); return d > 0 ? d / shelfStretch(x, z) : d; };
   const crest = (x, z) => reefCrestAt(x, z, reach(x, z)).coral;
-  let calmed = 0;
+  const breakers = water.geometry.attributes.aSurf;
+  assert.equal(breakers.count, position.count);
+  let calmed = 0, passes = 0, fronts = 0;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), z = position.getZ(i), distance = shoreDistance(field.polygons, x, z), value = shoaling.getX(i);
     assert(value >= 0 && value <= 1);
+    if (distance < 1.5) assert(Math.abs(breakers.getX(i) - distance) < .00001, 'wash must follow the island and islets');
+    if (Math.abs(breakers.getY(i)) < .22) {
+      if (breakers.getZ(i) < .2) passes++;
+      if (breakers.getZ(i) > .8 && crest(x, z) > .5) fronts++;
+    }
     if (distance < 0) assert.equal(value, 0, `level ${level}: waves over dry land`);
     if (distance > 1.6 && crest(x, z) === 0 && field.profile(x, z).wet > OCEAN.waveShoaling) assert.equal(value, 1, `level ${level}: open water is flattened`);
     if (crest(x, z) > .5 && field.profile(x, z).wet < .1) { assert(value < .6, `level ${level}: full waves over the reef crest`); calmed++; }
   }
   assert(calmed > 20, `level ${level}: no waves calmed by the reef crest (${calmed})`);
+  assert(fronts > 20 && passes > 0, `level ${level}: reef breakers must leave open passes`);
   // Offshore, the seabed stays under water, and well under it past the shelf, but for the reef's crest
   // rising almost to the surface (never through it).
   const floor = seabed.geometry.attributes.position;
@@ -72,6 +99,7 @@ for (let level = 1; level <= 6; level++) {
   // Lite tier: one opaque backdrop over the same lattice, colored from a baked map.
   const lite = createLiteOceanMesh(uniforms, field), map = buildLiteOceanMap(field);
   assert.equal(lite.geometry.attributes.position.count, position.count);
+  assert.deepEqual(lite.geometry.attributes.aSurf.array, breakers.array);
   assert.equal(lite.material.depthTest, false);
   assert.equal(lite.material.transparent, false);
   const baked = sampler(field, map.image.data);
@@ -124,6 +152,18 @@ for (const level of [1, 6]) {
   assert(between[0] > 40 && between[2] > 40, `level ${level}: no blend between the reef's water and the volcano's (${between})`);
   // The world's seabed and water: within 16-bit indices, finite, and the seabed under water offshore of every island.
   const water = createWaterMesh(uniforms, field, OCEAN, EXPLORER.reach), seabed = createSeabedMesh(uniforms, field, EXPLORER.reach);
+  const { position, aSurf } = water.geometry.attributes;
+  for (const island of world) {
+    let coast = 0;
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), z = position.getZ(i);
+      if (Math.hypot(x - island.x, z - island.z) > 5 || Math.abs(aSurf.getX(i)) > .6) continue;
+      assert(Math.abs(shoreDistance(field.polygons, x, z) - aSurf.getX(i)) < .00001, island.habitat);
+      if (island.habitat !== 'island') assert.equal(aSurf.getZ(i), 0);
+      coast++;
+    }
+    assert(coast > 10, `missing beach wash at ${island.habitat}`);
+  }
   for (const mesh of [water, seabed]) {
     assert(mesh.geometry.attributes.position.count < 65536, `level ${level}: ${mesh.name} has too many vertices for 16-bit indices`);
     for (const value of mesh.geometry.attributes.position.array) assert(Number.isFinite(value));
