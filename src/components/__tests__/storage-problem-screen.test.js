@@ -36,19 +36,20 @@ async function render(problem) {
 const texts = () => root.root.findAll((n) => typeof n.children?.[0] === 'string').map((n) => n.children.join(''));
 const tryAgain = () => root.root.findAll((n) => n.props.title === 'Try again' && typeof n.props.onPress === 'function')[0];
 
-test('on the web, a refused log points to Private Browsing and "Try again" reloads the page', async () => {
+test('on the web, a refused log says to reload or try another browser, and "Try again" reloads the page', async () => {
   jest.replaceProperty(Platform, 'OS', 'web');
   await render('The operation failed for an unknown transient reason');
-  expect(texts().join(' ')).toMatch(/Private Browsing/);
+  expect(texts()).toContain('This browser didn’t let ScubaGo open your log here. Reload the page, or try another browser.');
   await act(async () => tryAgain().props.onPress());
   expect(reload).toHaveBeenCalledTimes(1);
   expect(mockState.init).not.toHaveBeenCalled();
 });
 
-test('on the web, "Try again" reloads when another tab has the log too', async () => {
+test('on the web, while an old-version tab holds the log, it asks to close other tabs, and "Try again" reloads', async () => {
   jest.replaceProperty(Platform, 'OS', 'web');
   await render('busy');
-  expect(texts()).toContain('ScubaGo is open in another tab');
+  expect(texts()).toContain('ScubaGo has been updated');
+  expect(texts()).toContain('Close your other ScubaGo tabs so this one can bring your log across, then try again.');
   await act(async () => tryAgain().props.onPress());
   expect(reload).toHaveBeenCalledTimes(1);
 });

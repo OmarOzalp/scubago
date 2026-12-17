@@ -8,9 +8,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppStore } from '@/lib/store';
 
 /**
- * Covers the app when the log can't be opened, so nothing pretends the log is empty. On the web
- * that means ScubaGo is open in another tab, or the browser gives it no storage (Safari's Private
- * Browsing). There "Try again" reloads the page: after a refusal, expo-sqlite's worker stays broken.
+ * Covers the app when the log can't be opened, so nothing pretends the log is empty. On the web,
+ * "busy" means a tab still running the version before the IndexedDB log holds the old copy, which
+ * this tab must bring across first (old-web-log.web.ts). There "Try again" reloads the page.
  */
 export function StorageProblem() {
   const theme = useTheme();
@@ -30,12 +30,12 @@ export function StorageProblem() {
     <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.background }]}>
       <ProblemPanel
         icon={busy ? 'logbook' : 'warning'}
-        title={busy ? 'ScubaGo is open in another tab' : 'Your log couldn’t be opened'}
+        title={busy ? 'ScubaGo has been updated' : 'Your log couldn’t be opened'}
         message={
           busy
-            ? 'Your log can only be open in one tab at a time, which keeps it safe. Close the other tab, then try again here.'
+            ? 'Close your other ScubaGo tabs so this one can bring your log across, then try again.'
             : web
-              ? `This browser didn’t let ScubaGo open your log here${__DEV__ ? ` (${problem})` : ''}. A Private Browsing tab can’t keep one, so open ScubaGo in a regular tab. Otherwise, try again.`
+              ? 'This browser didn’t let ScubaGo open your log here. Reload the page, or try another browser.'
               : `Nothing has been lost, but the app couldn’t read it just now${__DEV__ ? ` (${problem})` : ''}. Try again, or restart the app.`
         }>
         <Button title={trying ? 'Trying…' : 'Try again'} icon="sync" onPress={retry} disabled={trying} style={styles.button} />
