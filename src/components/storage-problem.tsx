@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { ProblemPanel } from '@/components/error-screen';
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -10,7 +9,8 @@ import { useAppStore } from '@/lib/store';
 
 /**
  * Covers the app when the log can't be opened, so nothing pretends the log is empty. On the web
- * that usually means ScubaGo is open in another tab; "Try again" opens it once that tab is closed.
+ * that means ScubaGo is open in another tab, or the browser gives it no storage (Safari's Private
+ * Browsing). There "Try again" reloads the page: after a refusal, expo-sqlite's worker stays broken.
  */
 export function StorageProblem() {
   const theme = useTheme();
@@ -19,7 +19,9 @@ export function StorageProblem() {
   const [trying, setTrying] = useState(false);
   if (!problem) return null;
   const busy = problem === 'busy';
+  const web = Platform.OS === 'web';
   const retry = async () => {
+    if (web) return window.location.reload();
     setTrying(true);
     await init();
     setTrying(false);
@@ -32,14 +34,11 @@ export function StorageProblem() {
         message={
           busy
             ? 'Your log can only be open in one tab at a time, which keeps it safe. Close the other tab, then try again here.'
-            : `Nothing has been lost, but the app couldn’t read it just now${__DEV__ ? ` (${problem})` : ''}. Try again, or restart the app.`
+            : web
+              ? `This browser didn’t let ScubaGo open your log here${__DEV__ ? ` (${problem})` : ''}. A Private Browsing tab can’t keep one, so open ScubaGo in a regular tab. Otherwise, try again.`
+              : `Nothing has been lost, but the app couldn’t read it just now${__DEV__ ? ` (${problem})` : ''}. Try again, or restart the app.`
         }>
         <Button title={trying ? 'Trying…' : 'Try again'} icon="sync" onPress={retry} disabled={trying} style={styles.button} />
-        {busy && Platform.OS === 'web' ? (
-          <ThemedText type="footnote" themeColor="textSecondary" style={styles.center}>
-            Or reload this page once the other tab is closed.
-          </ThemedText>
-        ) : null}
       </ProblemPanel>
     </View>
   );
@@ -55,8 +54,5 @@ const styles = StyleSheet.create({
   button: {
     alignSelf: 'stretch',
     marginTop: Space.s2,
-  },
-  center: {
-    textAlign: 'center',
   },
 });

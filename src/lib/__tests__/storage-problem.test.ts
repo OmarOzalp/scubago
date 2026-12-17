@@ -58,6 +58,26 @@ describeSqlite('a log that is open elsewhere', () => {
     await store.useAppStore.getState().init();
     expect(store.useAppStore.getState().storageProblem).toBe('busy');
   });
+
+  it('does not blame another tab when the browser refused storage and "try again" finds it half set up', async () => {
+    // Safari's Private Browsing has no file storage. The first try fails with the browser's reason;
+    // expo-sqlite's worker is left half set up, so every later try fails with "Invalid VFS state".
+    claim.granted = true;
+    const reasons = ['The operation failed for an unknown transient reason', 'Invalid VFS state'];
+    let store!: Store;
+    jest.isolateModules(() => {
+      jest.doMock('expo-sqlite', () => ({
+        openDatabaseAsync: async () => {
+          throw new Error(reasons.shift() ?? 'Invalid VFS state');
+        },
+      }));
+      store = require('@/lib/store');
+    });
+    await store.useAppStore.getState().init();
+    expect(store.useAppStore.getState().storageProblem).not.toBe('busy');
+    await store.useAppStore.getState().init();
+    expect(store.useAppStore.getState().storageProblem).not.toBe('busy');
+  });
 });
 
 describe('the browser tab lock', () => {
