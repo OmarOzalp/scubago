@@ -7,6 +7,7 @@
     "@expo-google-fonts/figtree": "^0.4.1",
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo/ui": "~58.0.23",
+    "@journeyapps/wa-sqlite": "2.0.11",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-three/fiber": "^9.7.0",
     "@supabase/supabase-js": "^2.112.3",
@@ -53,6 +54,7 @@
     "@types/three": "^0.186.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "fake-indexeddb": "^6.2.9",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.12",
     "react-test-renderer": "19.3.0",
@@ -92,6 +94,7 @@
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {
+      "\\.wasm$": "<rootDir>/src/test-support/wasm-asset.js",
       "\\.bin$": "<rootDir>/src/test-support/bin-asset.js",
       "^@/global\\.css$": "<rootDir>/src/test-support/empty-module.js",
       "^@react-native-async-storage/async-storage$": "@react-native-async-storage/async-storage/jest/async-storage-mock",
@@ -99,9 +102,24 @@
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|phosphor-react-native))",
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|phosphor-react-native|@journeyapps))",
       "/node_modules/react-native-reanimated/plugin/",
       "/node_modules/@react-native/babel-preset/"
-    ]
+    ],
+    "transform": {
+      "/node_modules/@journeyapps/.+\\.m?js$": [
+        "babel-jest",
+        {
+          "presets": [
+            "expo/internal/babel-preset"
+          ],
+          "caller": {
+            "name": "metro",
+            "bundler": "jest",
+            "platform": "web"
+          }
+        }
+      ]
+    }
   }
 }
