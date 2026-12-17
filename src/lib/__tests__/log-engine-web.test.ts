@@ -15,8 +15,10 @@ describe('the web log engine', () => {
   it('binds like expo-sqlite: undefined is NULL, true is 1, and big integers stay whole', async () => {
     const d = await openTestWebLog();
     await d.execAsync(table);
-    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', 'a', undefined, true, 1734400000123);
-    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', ['c', undefined, false, -1734400000123]);
+    // A stray undefined (from untyped data) must still be NULL.
+    const missing = undefined as unknown as null;
+    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', 'a', missing, true, 1734400000123);
+    await d.runAsync('INSERT INTO t (s, u, b, big) VALUES (?, ?, ?, ?)', ['c', missing, false, -1734400000123]);
     expect(await d.getFirstAsync('SELECT s, u, b, big FROM t WHERE s = ?', 'a')).toEqual({ s: 'a', u: null, b: 1, big: 1734400000123 });
     expect(await d.getFirstAsync('SELECT s, u, b, big FROM t WHERE s = ?', ['c'])).toEqual({ s: 'c', u: null, b: 0, big: -1734400000123 });
   });

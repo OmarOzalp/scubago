@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { SITES } from '@/data/sites';
 import { localIsoDate, shiftIsoDate } from '@/lib/sighting-edit';
 import { FakeServer } from '@/test-support/fake-supabase';
-import { hasNodeSqlite, sqliteHooks } from '@/test-support/node-sqlite';
+import { hasNodeSqlite, rawDbIt, sqliteHooks } from '@/test-support/node-sqlite';
 
 jest.mock('expo-sqlite', () => require('@/test-support/node-sqlite').expoSqliteMock());
 jest.mock('@/lib/supabase', () => ({
@@ -160,7 +160,7 @@ describeSqlite('the dive log in the app', () => {
     await expect(app().deleteDive('d-not-mine')).rejects.toThrow('This dive isn’t in your log.');
   });
 
-  it('on first launch with the dive log, earlier sightings become pages: one per site and day, oldest first', async () => {
+  rawDbIt('on first launch with the dive log, earlier sightings become pages: one per site and day, oldest first', async () => {
     sqliteHooks.onOpen = (raw) => {
       raw.exec(`
         CREATE TABLE sightings (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
@@ -188,7 +188,7 @@ describeSqlite('the dive log in the app', () => {
 
   // One page in an odd shape (a hand-edited or half-written row) blocked the whole log behind "Your log
   // couldn't be opened (Invalid time value)": the app now opens, and only the odd values are left out.
-  it('a page whose stored values are unreadable does not stop the log opening', async () => {
+  rawDbIt('a page whose stored values are unreadable does not stop the log opening', async () => {
     const { db } = await openApp();
     sqliteHooks.last.exec(`
       INSERT INTO dives (id, user_id, number, site_id, dived_on, max_depth_m, kinds, signature_name, signed_at, remote_signatures, created_at)

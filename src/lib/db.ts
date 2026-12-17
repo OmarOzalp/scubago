@@ -1,10 +1,10 @@
-import * as SQLite from 'expo-sqlite';
-
 import { SITES } from '@/data/sites';
 import { CATALOG_BY_ID } from '@/lib/catalog';
-import { claimDatabase } from '@/lib/db-lock';
 import { generateDemoSightings } from '@/lib/demo';
 import { columnsToDive, DIVE_DATA_COLUMNS, diveToColumns } from '@/lib/dive-rows';
+import { DatabaseBusyError, type LogDatabase } from '@/lib/log-database';
+import { openLogDatabase } from '@/lib/log-engine';
+import { copyOldWebLog } from '@/lib/old-web-log';
 import type { Dive, DiveSignature, DiveSite, Sighting, SightingStatus, Visibility } from '@/lib/types';
 
 /** Bump to regenerate demo data on next launch (e.g. after seed data changes). */
@@ -13,21 +13,9 @@ const DEMO_VERSION = '1';
 /** How long a confirmed deletion is remembered, so a stale copy can't bring the sighting back. */
 const TOMBSTONE_DAYS = 30;
 
-let db: SQLite.SQLiteDatabase | null = null;
+let db: LogDatabase | null = null;
 
-/** The log is open in another browser tab (the web build allows one at a time). */
-export class DatabaseBusyError extends Error {
-  constructor() {
-    super('ScubaGo is open in another tab.');
-    this.name = 'DatabaseBusyError';
-  }
-}
-
-/**
- * How a browser reports that another tab has the file (if the lock was missing or bypassed). Not
- * expo-sqlite's "Invalid VFS state": that only means an earlier try failed, for whatever reason.
- */
-const FILE_IN_USE = /createSyncAccessHandle|NoModificationAllowed/;
+export { DatabaseBusyError };
 
 /**
  * Every exported function runs through this queue, one at a time. The app has one connection, and
@@ -35,7 +23,7 @@ const FILE_IN_USE = /createSyncAccessHandle|NoModificationAllowed/;
  * sync is merging could land inside the sync's transaction and be rolled back with it.
  */
 let queue: Promise<unknown> = Promise.resolve();
-function exclusive<T>(task: (d: SQLite.SQLiteDatabase) => Promise<T>): Promise<T> {
+function exclusive<T>(task: (d: LogDatabase) => Promise<T>): Promise<T> {
   const run = queue.then(async () => task(await getDb()));
   queue = run.catch(() => undefined);
   return run;
@@ -64,22 +52,22 @@ const SIGHTING_COLUMNS_V6: [name: string, definition: string][] = [
   ['photo_private', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
-async function getDb(): Promise<SQLite.SQLiteDatabase> {
+async function getDb(): Promise<LogDatabase> {
   if (!db) {
-    if (!(await claimDatabase())) throw new DatabaseBusyError();
-    try {
-      db = await openAndMigrate();
-    } catch (e) {
-      db = null;
-      throw e instanceof Error && FILE_IN_USE.test(`${e.name} ${e.message}`) ? new DatabaseBusyError() : e;
-    }
+    const opened = await openLogDatabase();
+    await migrate(opened);
+    await copyOldWebLog(opened, migrate).catch((e) => {
+      if (e instanceof DatabaseBusyError) throw e;
+      // An old log that can't be read mustn't lock the diver out: open the new one, try again next load.
+      console.warn('ScubaGo: the earlier web log could not be brought across yet.', e);
+    });
+    db = opened;
   }
   return db;
 }
 
-/** Opens the database and brings its tables up to date. */
-async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync('scubago.db');
+/** Brings a log's tables up to date (any engine's: the web's copy step migrates the old log with it too). */
+export async function migrate(db: LogDatabase): Promise<void> {
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS meta (
@@ -175,7 +163,6 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
     if (!cols.some((c) => c.name === 'dive_id')) await db.execAsync('ALTER TABLE sightings ADD COLUMN dive_id TEXT');
     await db.execAsync('CREATE INDEX IF NOT EXISTS idx_sightings_dive ON sightings(dive_id); PRAGMA user_version = 7;');
   }
-  return db;
 }
 
 /** A page of the diver's log, with the same outbox columns as sightings (synced, remote, deleted, version). */
@@ -288,7 +275,7 @@ function rowToUserSite(row: any): DiveSite {
   };
 }
 
-async function insertSightingRow(d: SQLite.SQLiteDatabase, s: Sighting): Promise<void> {
+async function insertSightingRow(d: LogDatabase, s: Sighting): Promise<void> {
   await d.runAsync(
     `INSERT OR REPLACE INTO sightings
        (id, user_id, username, species_id, site_id, sighted_on, notes, photo_uri, is_demo, synced, created_at, custom_name,
@@ -306,7 +293,7 @@ const diveValues = (dive: Dive) => {
   return DIVE_DATA_COLUMNS.map((c) => (c === 'from_sightings' ? (cols[c] ? 1 : 0) : (cols[c] as string | number | null)));
 };
 
-async function insertDiveRow(d: SQLite.SQLiteDatabase, dive: Dive): Promise<void> {
+async function insertDiveRow(d: LogDatabase, dive: Dive): Promise<void> {
   await d.runAsync(
     `INSERT OR REPLACE INTO dives (id, user_id, created_at, updated_at, synced, ${DIVE_DATA_COLUMNS.join(', ')})
      VALUES (?, ?, ?, ?, ?, ${DIVE_DATA_COLUMNS.map(() => '?').join(', ')})`,
@@ -336,7 +323,7 @@ export interface LocalData {
 
 const DIVES_BEFORE = 'dives_before:';
 
-async function readAll(d: SQLite.SQLiteDatabase): Promise<LocalData> {
+async function readAll(d: LogDatabase): Promise<LocalData> {
   const sightingRows = await d.getAllAsync<any>(`SELECT * FROM sightings WHERE deleted = 0`);
   const deletionRows = await d.getAllAsync<any>(
     `SELECT id, user_id, sync_error FROM sightings WHERE deleted = 1 AND synced = 0`,

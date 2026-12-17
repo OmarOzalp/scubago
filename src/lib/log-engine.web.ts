@@ -12,11 +12,12 @@ import wasmUrl from '@journeyapps/wa-sqlite/dist/wa-sqlite-async.wasm';
 import { IDBBatchAtomicVFS } from '@journeyapps/wa-sqlite/src/examples/IDBBatchAtomicVFS.js';
 
 import type { LogDatabase, SQLParam, SQLParams } from '@/lib/log-database';
+import { announceLogChanged } from '@/lib/log-tabs';
 
 const INT32 = 2 ** 31;
 
 /** As expo-sqlite binds: undefined as NULL (wa-sqlite would keep the old value), true as 1, whole numbers as integers. */
-function bindable(v: SQLParam): SQLiteCompatibleType {
+function bindable(v: SQLParam | undefined): SQLiteCompatibleType {
   if (v === undefined) return null;
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (typeof v === 'number' && Number.isSafeInteger(v) && (v >= INT32 || v < -INT32)) return BigInt(v);
@@ -70,12 +71,12 @@ export async function createLogDatabase(module: unknown, idbName: string, { onWr
 
   return {
     execAsync: (sql) => run(sql),
-    runAsync: async (sql, ...params) => {
+    runAsync: async (sql: string, ...params: SQLParams) => {
       await run(sql, paramsOf(params));
       return { changes: sqlite3.changes(db), lastInsertRowId: Number(sqlite3.last_insert_id(db)) };
     },
-    getAllAsync: (sql, ...params) => all(sql, params),
-    getFirstAsync: async (sql, ...params) => (await all<any>(sql, params))[0] ?? null,
+    getAllAsync: (sql: string, ...params: SQLParams) => all(sql, params),
+    getFirstAsync: async (sql: string, ...params: SQLParams) => (await all<any>(sql, params))[0] ?? null,
     withTransactionAsync: async (task) => {
       // IMMEDIATE takes the write lock up front, so two tabs never deadlock upgrading a read.
       await run('BEGIN IMMEDIATE');
@@ -98,5 +99,5 @@ export async function createLogDatabase(module: unknown, idbName: string, { onWr
 /** Opens the web log (IndexedDB database `scubago`), loading SQLite's wasm from the bundled asset. */
 export async function openLogDatabase(): Promise<LogDatabase> {
   const module = await SQLiteESMFactory({ locateFile: () => wasmUrl });
-  return createLogDatabase(module, 'scubago');
+  return createLogDatabase(module, 'scubago', { onWrite: announceLogChanged });
 }

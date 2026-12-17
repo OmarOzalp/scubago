@@ -7,7 +7,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { FakeServer, type FakeDevice } from '@/test-support/fake-supabase';
-import { hasNodeSqlite, sqliteHooks } from '@/test-support/node-sqlite';
+import { hasNodeSqlite, rawDbIt, sqliteHooks } from '@/test-support/node-sqlite';
 import { applyEdit, canEditSighting } from '@/lib/sighting-edit';
 import { photoObjectPath, PHOTO_BUCKET, ownPhotoPath } from '@/lib/sync';
 import type { Sighting } from '@/lib/types';
@@ -425,7 +425,7 @@ describeSqlite('editing and deleting sightings offline', () => {
 });
 
 describeSqlite('the local database upgrade', () => {
-  it('keeps existing sightings and remembers which ones the server already has', async () => {
+  rawDbIt('keeps existing sightings and remembers which ones the server already has', async () => {
     sqliteHooks.onOpen = (raw) => {
       raw.exec(`
         CREATE TABLE sightings (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
@@ -472,7 +472,7 @@ describeSqlite('the local database upgrade', () => {
     }
   });
 
-  it('forgets confirmed deletions after 30 days, never pending ones', async () => {
+  rawDbIt('forgets confirmed deletions after 30 days, never pending ones', async () => {
     let db!: Db;
     jest.isolateModules(() => {
       db = require('@/lib/db');

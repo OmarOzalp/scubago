@@ -69,7 +69,7 @@
     "web": "expo start --web",
     "build:web": "tsx scripts/check-public-env.ts --web && expo export --platform web --clear && tsx scripts/site-head.ts dist",
     "lint": "expo lint",
-    "test": "jest",
+    "test": "jest && jest -c jest.web-log.config.js",
     "verify:marine": "tsx scripts/verify-marine.mjs",
     "verify:underwater": "tsx scripts/verify-underwater.mjs",
     "verify:ocean": "tsx scripts/verify-ocean.mjs",
