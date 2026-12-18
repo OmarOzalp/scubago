@@ -546,35 +546,48 @@ varying float vRipple;
 uniform sampler2D uOceanRipples;
 uniform float uOceanTime;
 ${SURFACE_DRIFT}
+// Bend both the reflections and the foam in the moving water's frame.
+// This breaks up parallel streaks without changing the speed of the current.
+vec2 surfacePatch(vec2 p) {
+  vec2 q = surfaceDrift(p);
+  return q + vec2(.52, .45) * sin(q.yx * vec2(.56, .49) + q * vec2(.15, -.20));
+}
 // The longer wavelets bend with the gusts. They move across the island's
 // coordinate system so a pan, rotation of the phone or pinch never shifts the sea.
 vec4 wavelets(vec2 p) {
-  vec2 q = mat2(.94, -.34, .34, .94) * surfaceDrift(p);
+  vec2 q = mat2(.94, -.34, .34, .94) * surfacePatch(p);
   q += vec2(.47, -.32) * vWind;
   return texture2D(uOceanRipples, q * vec2(.053, .12));
 }
 uniform vec2 uOceanFoamParams;
+// Mix both coordinates before choosing timing or shape. A linear phase offset
+// makes crests on successive diagonals light up together.
+vec3 capRandom(vec2 cell, float cycle) {
+  vec3 h = fract(vec3(cell, cycle) * vec3(.1531, .3379, .2197));
+  h += dot(h, h.yzx + 33.33);
+  return fract((h.xxy + h.yxx) * h.zyx);
+}
 // Travel with the wind. Each patch gets its own clock, and a different
 // position, length and curl each time a wave breaks. The frame keeps moving
 // through the fade so even the last bubbles don't hang in one place.
 float whitecap(vec2 p, vec4 swell, vec4 film) {
-  vec2 q = mat2(.94, -.34, .34, .94) * surfaceDrift(p);
-  vec2 grid = q * vec2(.49, .72);
+  vec2 grid = surfacePatch(p) * vec2(.49, .72);
   vec2 cell = floor(grid), local = fract(grid) - .5;
-  float seed = fract(52.982 * fract(dot(cell, vec2(.06711, .00584))));
-  float clock = uOceanTime / (8.0 + 3.5 * seed) + seed * 13.7;
+  vec3 timing = capRandom(cell, -1.0);
+  float clock = uOceanTime / (8.0 + 3.5 * timing.x) + timing.y;
   float age = fract(clock);
   float life = smoothstep(.0, .14, age) * (1.0 - smoothstep(.17, .43, age));
   if (life <= .0) return .0;
-  vec2 rand = fract(vec2(19.17, 37.63) * (seed + .317 * floor(clock))) - .5;
-  vec2 d = local - vec2(.29, .42) * rand;
-  float span = (.23 + .17 * rand.y) * (.38 + .62 * smoothstep(.01, .17, age));
-  float arc = d.y + d.x * (.70 * d.x + .58 * rand.x) - .05 * (age - .18);
+  vec3 shape = capRandom(cell, floor(clock) + 1.0) - .5;
+  vec2 d = local - vec2(.39, .50) * shape.xy;
+  float span = (.15 + .16 * timing.z) * (.38 + .62 * smoothstep(.01, .17, age));
+  float arc = d.y + d.x * (.70 * d.x - .24 + 1.04 * shape.z) - .05 * (age - .18);
   arc += .097 * (swell.r - .5) + .051 * (film.g - .5);
   float lip = 1.0 - smoothstep(.009, .065, abs(arc));
   float wake = smoothstep(-.14, -.015, arc) * (1.0 - smoothstep(-.015, .01, arc));
   float broken = smoothstep(.18, .66, .63 * film.b + .37 * swell.g);
   float edge = 1.0 - smoothstep(.41, 1.0, abs(d.x) / span);
+  edge *= 1.0 - smoothstep(.42, .50, max(abs(local.x), abs(local.y)));
   float froth = wake * (.21 + .72 * film.a + .38 * film.r);
   return life * edge * (.52 + .48 * vWind) * (lip * broken + froth);
 }

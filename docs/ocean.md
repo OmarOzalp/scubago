@@ -270,7 +270,9 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
 - **Whitecaps.** The main swell, glints and foam travel on one current in world
   space. Smaller ripples cross it and bubbles fall slightly behind the crest.
   Each crest builds and dissolves over about 3.4 to 4.9 seconds. The next crest
-  varies in position, length and curvature.
+  varies in position, length and angle. Neighboring patches have independent
+  start times and periods, and the foam and reflections follow the same
+  gently curved paths to break up diagonal rows.
   Both graphics settings use the ocean clock, so pausing holds the foam in place.
 - **Breaking waves.** The water lattice carries distances to the nearest shore and
   the coral crest, plus how much reef is present at a pass (`aSurf`). These values
