@@ -267,9 +267,10 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   Full quality combines two directions and speeds, bends one with the other and uses
   the slopes for sky reflections and glints. Lite uses one
   wave direction. Both sample the same tile at a finer scale for foam.
-- **Whitecaps.** A patch moves with the wind while a short crest spreads across
-  it, curls and leaves a broken wake. Each crest builds and dissolves over about
-  2.6 to 3.9 seconds. The next crest varies in position, length and curvature.
+- **Whitecaps.** The main swell, glints and foam travel on one current in world
+  space. Smaller ripples cross it and bubbles fall slightly behind the crest.
+  Each crest builds and dissolves over about 3.4 to 4.9 seconds. The next crest
+  varies in position, length and curvature.
   Both graphics settings use the ocean clock, so pausing holds the foam in place.
 - **Breaking waves.** The water lattice carries distances to the nearest shore and
   the coral crest, plus how much reef is present at a pass (`aSurf`). These values
