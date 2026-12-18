@@ -34,6 +34,7 @@ jest.mock('../three/animated-marine', () => ({ AnimatedMarine: ({ model, onPress
 // What Home's card showed last (home-start.ts): nothing kept, unless a test keeps something.
 let mockKept = null;
 jest.mock('../home-start', () => ({ ...jest.requireActual('../home-start'), useHomeScene: () => mockKept, rememberHomeScene: jest.fn(), rememberHomePicture: jest.fn() }));
+jest.mock('../three/visiting-marlin', () => ({ VisitingMarlin: () => null }));
 jest.mock('../three/tuna-school-mesh', () => ({ TunaSchoolMesh: ({ onPress }) => <school onPress={onPress} /> }));
 jest.mock('../three/marine-splashes', () => ({ MarineSplashes: () => null }));
 jest.mock('../three/marine-shadows', () => ({ MarineShadows: () => null }));

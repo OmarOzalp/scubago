@@ -17,10 +17,15 @@ export const MOVERS = 12;
  * coral, which the fish are used to; the kelp makes way for both). So a long whale parts the kelp (and the fish) along its length rather
  * than shoving everything round its middle.
  */
-export type Movers = { value: Vector4[]; focus: ReturnType<typeof createPlantFocus> };
+export type Movers = {
+  value: Vector4[]; focus: ReturnType<typeof createPlantFocus>;
+  /** Target shoal x/z and incoming direction, then flight and split amounts. */
+  bait: Vector4; flight: Vector4;
+};
 export const createMovers = (): Movers => ({
   value: Array.from({ length: MOVERS * 2 }, (_, i) => new Vector4(0, i % 2 ? 0 : -100, 0, 0)),
   focus: createPlantFocus(),
+  bait: new Vector4(0, 0, 0, 0), flight: new Vector4(0, 0, 0, 0),
 });
 /**
  * One animal in a slot: its middle, heading (radians, as its pose's), half its length and its girth (0 empties the slot), and whether the
@@ -33,6 +38,7 @@ export function setMover(movers: Movers, slot: number, x: number, y: number, z: 
 /** Empty every slot (the island's swimmers are gone: nothing is left for the kelp to part round or the fish to scatter from). */
 export function clearMovers(movers: Movers) {
   movers.focus.clear();
+  movers.flight.set(0, 0, 0, 0);
   for (let slot = 0; slot < MOVERS; slot++) movers.value[slot * 2].w = 0;
 }
 /** The island's movers, for its kelp, its fish and its swimmers. */

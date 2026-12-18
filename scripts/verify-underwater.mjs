@@ -15,6 +15,9 @@ import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/unde
 import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/three/school-hit-area.ts';
 import { createSchoolMaterial } from '../src/components/home/three/school-material.ts';
 import { createTunaGeometry } from '../src/components/home/three/tuna-geometry.ts';
+import { marlinGeometry } from '../src/components/home/three/visiting-marlin.tsx';
+import { createAmbientMaterial, createAmbientUniforms } from '../src/components/home/three/ambient-fish.tsx';
+import { createMovers, clearMovers } from '../src/components/home/three/kelp-movers.ts';
 import { MARINE_SIZE, MIN_TAP, TAP_SHAPES, tapTarget } from '../src/components/home/three/tap-target.ts';
 import { disposeSkeletons } from '../src/components/home/three/skeleton-dispose.ts';
 import { oceanScale, VIEW_SPAN } from '../src/lib/steering.ts';
@@ -27,6 +30,33 @@ import { SEAGRASS, seagrassTufts } from '../src/lib/seagrass.ts';
 import { OCEAN, waveSlope, waveSlopeTerms } from '../src/lib/ocean.ts';
 
 const ocean = createOceanUniforms('island');
+
+// The marlin shares the school's head-first coordinate system. Fish receive
+// the island's live escape direction and regroup when its swimmers go away.
+{
+  const body = marlinGeometry();
+  body.computeBoundingBox();
+  assert.equal(body.boundingBox.max.z, .5);
+  assert.equal(body.boundingBox.min.z, -.5);
+  for (const attribute of Object.values(body.attributes)) {
+    assert.equal(attribute.count, body.attributes.position.count);
+    assert(attribute.array.every(Number.isFinite));
+  }
+  for (const index of body.index.array) assert(index < body.attributes.position.count);
+  body.dispose();
+  for (const lite of [true, false]) {
+    const movers = createMovers();
+    const material = createAmbientMaterial(ocean, lite, createAmbientUniforms(movers));
+    const shader = { ...ShaderLib.lambert, uniforms: {} };
+    material.onBeforeCompile(shader);
+    assert.equal(shader.uniforms.uBait.value, movers.bait);
+    movers.flight.set(1, .8, 0, 0);
+    assert.equal(shader.uniforms.uFlight.value.y, .8);
+    clearMovers(movers);
+    assert.equal(shader.uniforms.uFlight.value.length(), 0);
+    material.dispose();
+  }
+}
 // tsx loads the app's internal TS dependencies via require. Reuse that same
 // module instance so the loader and the shader share the look-to-grade WeakMap.
 const { ANIMAL_KEY, animalGrade, animalLook, CLOSE_UP, closeUpUniforms, gradeOf, NO_GRADE, PROP_LOOK } =

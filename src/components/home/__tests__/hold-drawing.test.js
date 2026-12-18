@@ -20,6 +20,7 @@ jest.mock('../three/scene-camera', () => ({ SceneCamera: () => null }));
 jest.mock('../three/scene-performance', () => ({ ScenePerformance: () => null, FrameReport: () => null }));
 jest.mock('../three/sanctuary-environment', () => ({ WATER: {}, SanctuaryEnvironment: () => null }));
 jest.mock('../three/animated-marine', () => ({ AnimatedMarine: () => null }));
+jest.mock('../three/visiting-marlin', () => ({ VisitingMarlin: () => null }));
 jest.mock('../three/tuna-school-mesh', () => ({ TunaSchoolMesh: () => null }));
 jest.mock('../three/marine-splashes', () => ({ MarineSplashes: () => null }));
 jest.mock('../three/marine-shadows', () => ({ MarineShadows: () => null }));

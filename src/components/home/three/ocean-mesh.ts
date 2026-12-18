@@ -542,23 +542,44 @@ uniform float uOceanTime;
 vec4 wavelets(vec2 p) {
   vec2 q = mat2(.94, -.34, .34, .94) * p;
   q += vec2(.47, -.32) * vWind;
-  return texture2D(uOceanRipples, q * vec2(.053, .12) - vec2(.0021, .005) * uOceanTime);
+  return texture2D(uOceanRipples, q * vec2(.053, .12) - vec2(.003, .011) * uOceanTime);
 }
 uniform vec2 uOceanFoamParams;
-// Both surfaces use the same moving wave face for offshore whitecaps.
-// Fade out unresolved crests when the map is small.
-float whitecap(float tilt, float swell, float detail) {
-  return smoothstep(.22, .38, tilt) * smoothstep(.46, .67, swell) * smoothstep(.48, .70, detail);
+// Travel with the wind. Each patch gets its own clock, and a different
+// position, length and curl each time a wave breaks. The frame keeps moving
+// through the fade so even the last bubbles don't hang in one place.
+float whitecap(vec2 p, vec4 swell, vec4 film) {
+  vec2 q = mat2(.94, -.34, .34, .94) * p;
+  q.y -= .29 * uOceanTime;
+  vec2 grid = q * vec2(.49, .72);
+  vec2 cell = floor(grid), local = fract(grid) - .5;
+  float seed = fract(52.982 * fract(dot(cell, vec2(.06711, .00584))));
+  float clock = uOceanTime / (6.0 + 3.0 * seed) + seed * 13.7;
+  float age = fract(clock);
+  float life = smoothstep(.0, .105, age) * (1.0 - smoothstep(.16, .43, age));
+  if (life <= .0) return .0;
+  vec2 rand = fract(vec2(19.17, 37.63) * (seed + .317 * floor(clock))) - .5;
+  vec2 d = local - vec2(.29, .42) * rand;
+  float span = (.23 + .17 * rand.y) * (.38 + .62 * smoothstep(.01, .17, age));
+  float arc = d.y + d.x * (.70 * d.x + .58 * rand.x) - .15 * (age - .18);
+  arc += .097 * (swell.r - .5) + .051 * (film.g - .5);
+  float lip = 1.0 - smoothstep(.009, .065, abs(arc));
+  float wake = smoothstep(-.14, -.015, arc) * (1.0 - smoothstep(-.015, .01, arc));
+  float broken = smoothstep(.18, .66, .63 * film.b + .37 * swell.g);
+  float edge = 1.0 - smoothstep(.41, 1.0, abs(d.x) / span);
+  float froth = wake * (.21 + .72 * film.a + .38 * film.r);
+  return life * edge * (.52 + .48 * vWind) * (lip * broken + froth);
 }
 
 // x = beach distance, y = distance from the reef edge, z = reef coverage.
 // Break obliquely in sections, with the reef leading the beach by two seconds.
-// Each front disappears before its clock wraps. Return foam and trough shadow.
-vec2 breakers(vec2 p, vec4 swell) {
+// Each front disappears before its clock wraps. Return shore foam, trough
+// shadow and offshore whitecaps. Both quality tiers share the same foam tile.
+vec3 breakers(vec2 p, vec4 swell, float offshore) {
   float shore = vSurf.x, reef = vSurf.y;
   float pixel = min(.055, .32 * fwidth(shore));
   float reefPixel = min(.055, .32 * fwidth(reef));
-  vec2 uv = p * .63 + swell.rg * .045 + vec2(.006, .017) * uOceanTime;
+  vec2 uv = p * .63 + swell.rg * .045 + vec2(.042, -.137) * uOceanTime;
   vec4 film = texture2D(uOceanRipples, uv);
   float foam = 0.0, shadow = 0.0;
   float tear = .078 * (swell.r - .5) + .032 * (film.b - .5) + .021 * (film.r - .5);
@@ -575,7 +596,7 @@ vec2 breakers(vec2 p, vec4 swell) {
     float lip = smoothstep(-.017 - pixel, .005 + pixel, d) * (1.0 - smoothstep(.006 - pixel, .052 + pixel, d));
     float tail = smoothstep(.0, .024, d) * (1.0 - smoothstep(.036, .13 + .16 * film.b, d));
     float wet = smoothstep(-.2, -.067, shore) * (1.0 - smoothstep(.34, .88, shore));
-    float strength = reach * wet * (1.0 - .52 * smoothstep(.52, 1.37, age));
+    float strength = reach * wet * (1.0 - .82 * smoothstep(.12, 1.37, age));
     foam = strength * (lip + tail * (.16 + .94 * film.a)) * (.48 + .74 * swell.b);
     shadow = strength * (1.0 - smoothstep(.0, .095, abs(d + .04)));
   }
@@ -589,7 +610,7 @@ vec2 breakers(vec2 p, vec4 swell) {
     foam = max(foam, strength * (lip + .77 * film.a * tail));
     shadow = max(shadow, strength * (1.0 - smoothstep(.0, .14, abs(d + .035))));
   }
-  return vec2(foam, shadow);
+  return vec3(foam, shadow, offshore > .0 ? offshore * whitecap(p, swell, film) : .0);
 }
 // Cool sky in the troughs, pale reflected light on the raised faces. Keep
 // transmitted light (and thus animal visibility) independent of this ripple.
@@ -692,12 +713,11 @@ void main() {
     + (2.35 - .53 * uOceanCalm) * catchLight + 4.1 * glitter * (.42 + .58 * vWind));
   // Clear in the shallows, richer farther out, so the life below stays visible.
   float alpha = (mix(water.clarity.y, water.clarity.z, smoothstep(0.0, uOceanStops.y, depthAt.x)) + vReflection * .45) * shore;
-  vec2 surf = breakers(vWorld.xz, swell);
-  float cap = whitecap(tilt, swell.b, chop.b) * smoothstep(1.25, 2.4, depthAt.x);
+  vec3 surf = breakers(vWorld.xz, swell, smoothstep(1.25, 2.4, depthAt.x));
   // Keep a small trace at the wet edge, including the bank's tiny cays.
   float lace = .24 + .76 * chop.a;
   float rim = lace * smoothstep(-.004, .004, wet) * (1.0 - smoothstep(.0, uOceanFoamParams.y, wet));
-  float foam = .87 * smoothstep(.13, .51, max(cap, surf.x * uOceanFoamParams.x / .6));
+  float foam = .87 * smoothstep(.13, .51, max(surf.z, surf.x * uOceanFoamParams.x / .6));
   foam = max(foam, uOceanFoamParams.x * .44 * rim);
   color *= 1.0 - vec3(.43, .18, .08) * surf.y;
   color = mix(color, uOceanFoam, foam);
@@ -771,9 +791,8 @@ void main() {
   float flash = smoothstep(.17, .5, tilt) * (.044 + .085 * vWind + .14 * smoothstep(.76, .96, swell.g));
   color = skyLight(litWater(color), tilt * .62, swell.b, water * .45);
   color += oceanGleam(uOceanSun, (vReflectionGlint.y * .7 + flash) * deepCalm) * water;
-  vec2 surf = breakers(vWaterPoint, swell);
-  float cap = whitecap(tilt, swell.b, vWind) * smoothstep(.2, .26, baked.a);
-  float foam = .87 * smoothstep(.13, .51, max(cap, surf.x * uOceanFoamParams.x / .6));
+  vec3 surf = breakers(vWaterPoint, swell, smoothstep(.2, .26, baked.a));
+  float foam = .87 * smoothstep(.13, .51, max(surf.z, surf.x * uOceanFoamParams.x / .6));
   color *= 1.0 - vec3(.23, .10, .04) * surf.y;
   color = mix(color, litWater(vec3(.97, .99, 1.)), foam);
   vec3 surface = mix(color, uOceanCardDisplay, ${hazeGLSL('abs(vClipY)')});

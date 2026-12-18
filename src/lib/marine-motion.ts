@@ -4,6 +4,7 @@ import { ENCOUNTER_COOLDOWN, PREPARE_SECONDS, SIGNATURES, type Encounter } from 
 import { createShoreField, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
 import { hullOf, hullTop, landReach, lowestMiddle, marginOf, POKE, shallowClearOf, stanceOf, tooShallowSteps, type Hull, type Stance } from './marine-bodies';
 import { followerLane, GROUP_STYLES, type GroupStyle } from './marine-groups';
+import { createPursuits, type Pursuit } from './marine-pursuits';
 import { SWIM_RIGS, type SwimRigModel } from './marine-rigs';
 import { OCEAN } from './ocean';
 import { perfReport } from './perf-report';
@@ -1508,6 +1509,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * x and z, for arrivals and departures) and where it looks along z when that is not given. Home leaves them out.
    */
   frameZ?: number;
+  /** Explorer's spontaneous hunts. Home and isolated motion studies stay quiet. */
+  pursuits?: boolean;
   /** Whether the selected animal's projected action fits above the Explorer card. */
   fitsAction?: (span: number) => boolean;
   view?: (y: number) => ShownView;
@@ -1524,6 +1527,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   /** The bare bottom as it is drawn, with the big things on it (the steamer), for the animals that lie on it: the reef's own (reef-life.ts). */
   const underReef = (x: number, z: number) => seabed.exact(x, z) + Math.max(0, seabed.solid(x, z) - seabed.ground(x, z));
   const seed = options.seed ?? 0;
+  const hunts = options.pursuits && (shape === 'reef' || shape === 'kelp') ? createPursuits<Animal>(shape, level, seed) : null;
   // The reef's animals keep to the reef (reef-life.ts); everything here is the open water's, which pays them no attention.
   const onReef = (m: MarineMember) => (MOVEMENT[m.model].habitat ?? 'open-water') !== 'open-water' && isReefModel(m.model);
   const members = everyMember.filter((m) => !onReef(m));
@@ -2791,7 +2795,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const NO_PAUSE = { slow: 0, dash: 0, side: 1 }, PAUSE_REST = 10;
   function pausing(a: Animal) {
     const p = a.base.pause, head = a.group.members[0];
-    if (!p || !settled(head) || (head.hunt && head.hunt.phase !== 'normal') || head.leap) return NO_PAUSE;
+    if (!p || !settled(head) || (head.hunt && head.hunt.phase !== 'normal') || head.leap || hunts?.current()?.hunter === head) return NO_PAUSE;
     const at = time + head.lane * 5.3, index = Math.floor(at / p.every), into = at - index * p.every;
     // (after a hunt it cruises a while first: a charge's sprint is its burst)
     if (head.hunt && head.hunt.since < into + PAUSE_REST) return NO_PAUSE;
@@ -3014,6 +3018,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const freeToMeet = (a: Animal) => spreads(a) && displayKey(a) !== selected && !a.move && !a.gesture && !a.halfTurn &&
     !a.hold && !a.now.depth && a.stance.kind !== 'bottom' && !a.m.breathe?.float &&
     a.surfaceAt === undefined && a.rollAt === undefined && a.dashAt === undefined && !a.spin && !a.bout && a.speed > .1;
+  const freeToHunt = (a: Animal) => freeToMeet(a) && a.breath < .25 && !below(diveOf(a, time + 2));
   function meetNearby(leaping: boolean) {
     if (moving || request || leaping) { together = null; return; }
     if (together) {
@@ -3173,7 +3178,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // Each keeps the pace it has while a leap is under way: the leap's room was judged with everyone going on as they were.
     let leaping = false;
     for (const o of everyone) if (o.leap && o.leap.stage !== 'settle') { leaping = true; break; }
-    if (watching) meetNearby(leaping);
+    hunts?.step(time, animals, freeToHunt, seabed, !!(moving || request || leaping || together));
+    const chase = hunts?.current();
+    if (watching && !chase) meetNearby(leaping);
     // (the school round the island besides the leaders, by angle, for CAROUSEL's crowding, never the reef's own animals; and whether one
     // hunts it)
     const schoolAngle = card && school ? Math.atan2(school.state.centerZ, school.state.centerX) : 0;
@@ -3284,6 +3291,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         if (a === together.a) lift = Math.max(lift, .2 * together.strength);
         if (a === together.b) lift = Math.min(lift, -.34 * together.strength);
       }
+      if (chase?.prey === a) lift = Math.min(lift, -.52 * chase.dodge);
+      if (chase?.hunter === a) lift += (chase.prey ? -.26 + .43 * chase.dodge : -.23) * chase.strength;
       a.lift = part(a, lift);
       a.follow = follow; a.followSpeed = followSpeed; a.busy = laneWeight;
       let target = self.band;
@@ -3339,6 +3348,15 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         // It has picked out the school: it swings toward it before the rush.
         const dx = school.state.centerX - a.x, dz = school.state.centerZ - a.z, d = Math.hypot(dx, dz) || 1e-6;
         rx += dx / d * 2; rz += dz / d * 2;
+      }
+
+      if (chase?.hunter === a) {
+        const dx = chase.aimX - a.x, dz = chase.aimZ - a.z;
+        const lead = 2.35 * chase.strength / Math.max(.4, Math.hypot(dx, dz));
+        rx += dx * lead; rz += dz * lead;
+      } else if (chase?.prey === a) {
+        const cut = chase.side * chase.dodge * 1.8;
+        rx += chase.hz * cut; rz -= chase.hx * cut;
       }
 
       // Island and islets: if its course would bring it inside its clearance within a few seconds (coast
@@ -3684,6 +3702,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
 
   function encounter(lane: number | 'school', notify?: Notice): Encounter | null {
     const head = lane === 'school' ? undefined : byLane.get(lane);
+    if (head) hunts?.cancel(head);
     if (together && (head === together.a || head === together.b)) together = null;
     const subject = lane === 'school' ? school : head ?? reef?.get(lane);
     if ((request && request.animal !== head) || (moving?.invited && moving !== head)) cancelEncounter();
@@ -3738,9 +3757,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (a.group.arrival?.stage === 'offstage') { remember(a); continue; }
       if (a.riseForTap && time > a.riseForTap.end + 3) a.riseForTap = undefined;
       const m = a.m, phase = a.lane * 1.71, hunt = a.hunt?.phase;
-      if (a.surfaceAt === undefined && request?.animal !== a && !a.invited && !a.gesture) considerLeap(a);
+      const chase = hunts?.current();
+      const pursuing = chase?.hunter === a, evading = chase?.prey === a;
+      if (!pursuing && !evading && a.surfaceAt === undefined && request?.animal !== a && !a.invited && !a.gesture) considerLeap(a);
       if (a.leap) progressLeap(a);
-      if (a.surfaceAt === undefined && request?.animal !== a && !a.gesture) considerMove(a);
+      if (!pursuing && !evading && a.surfaceAt === undefined && request?.animal !== a && !a.gesture) considerMove(a);
       if (a.move?.act) progressMove(a);
       else if (a.move) a.move.since += STEP;
       remember(a);
@@ -3749,7 +3770,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const star = request?.animal ?? (moving?.invited && moving.leap?.stage === 'build' ? moving : undefined);
       const yielding = star && star !== a && !a.leap && !a.move && settled(a) && (!hunt || hunt === 'normal')
         ? smoothstep(5, 2, Math.hypot(star.x - a.x, star.z - a.z)) : 0;
-      const agility = hunt === 'charge' ? GREAT_WHITE_HUNT.chargeTurn : a.leap?.stage === 'build' ? (a.invited ? 3.2 : LINE_UP)
+      const agility = evading ? 1 + 1.25 * chase.dodge : pursuing ? 1 + .45 * chase.strength
+        : hunt === 'charge' ? GREAT_WHITE_HUNT.chargeTurn : a.leap?.stage === 'build' ? (a.invited ? 3.2 : LINE_UP)
         : request?.animal === a ? 2.2 : 1 + yielding;
       const turnRate = m.turnRate * agility, turnEase = m.turnEase * agility;
       const lock = leapLock(a), wanted = clamp(a.want * turnEase, -turnRate, turnRate) * (1 - lock);
@@ -3772,6 +3794,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
         target += (pace * (1 - turning) - target) * together.strength * (1 - a.brake) * (1 - a.follow);
       } else if (together?.lanes.kind === 'crossing' && together.b === a) {
         target *= 1 - .25 * together.strength;
+      }
+      if (pursuing || evading) {
+        const burst = evading ? 1.45 * chase.dodge : chase.strength * (chase.kind === 'dash' ? 1.32 : chase.kind === 'herd' ? .83 : 1.06);
+        target += m.cruise * burst * (1 - a.brake) * (1 - a.follow) * (1 - turning);
+        response = 2.4;
       }
       // A charge lines up on the school first, then accelerates hard; afterwards it slows back to its cruise gradually.
       if (hunt === 'charge') { target = m.cruise * (1 + (GREAT_WHITE_HUNT.chargeSpeed - 1) * smoothstep(.7, .25, Math.abs(a.want))); response = 1.6; }
@@ -4061,6 +4088,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   }
   /** Take a group off the island (the lists are made again by `roster()`), with any pass it was in. */
   function drop(g: Group) {
+    hunts?.cancel(g.members[0]);
     if (together && (together.a.group === g || together.b.group === g)) together = null;
     const gone = new Set(g.members), lanes = new Set(g.members.map((a) => a.lane));
     for (const list of [animals, followers]) for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
@@ -4137,7 +4165,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       pose.effort = .65 + .35 * pose.pace;
       if (a.base.pause?.sail) {
         const pause = pausing(a);
-        pose.sail = pause.dash > .05 ? 0 : pause.slow > .05 ? 1 : undefined;
+        pose.sail = hunts?.current()?.hunter === a || pause.dash > .05 ? 0 : pause.slow > .05 ? 1 : undefined;
       }
       if (a.base.breathe?.float) pose.rest = floating(a);
       if (a.mover) {
@@ -4278,6 +4306,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   return {
     encounter, cancelEncounter, framing, actionSpan,
     watchPairs,
+    pursuit: (): Readonly<Pursuit> | null => hunts?.current() ?? null,
     pair: (): Readonly<Pair> | null => together?.lanes ?? null,
     /** Every animal to draw: each species' own, then its group's followers. */
     swimmers,
@@ -4378,6 +4407,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const head = byLane.get(lane), g = head?.group;
       if (!head && reef?.get(lane)) return reef.depart(lane, how);
       if (!head || !g || head.index !== 0 || g.departure) return false;
+      hunts?.cancel(head);
       if (together && (head === together.a || head === together.b)) together = null;
       if (how.instant || g.arrival?.stage === 'offstage' || g.members.every((a) => presence(a) < .01)) { drop(g); roster(); return true; }
       if (g.arrival && g.arrival.stage !== 'arrived') settle(g);
@@ -4448,6 +4478,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     setLevel(next: number) {
       if (next === current) return;
       current = next;
+      hunts?.resize(next);
       field = createShoreField(next, shape);
       rebuild();
       reef?.setLevel(next);

@@ -23,6 +23,7 @@ import { useSceneQuality } from './scene-quality';
 import { STAGE } from './stager';
 import { useSteps } from './staging';
 import { TunaSchoolMesh } from './tuna-school-mesh';
+import { VisitingMarlin } from './visiting-marlin';
 import { onScreen } from './view-cull';
 import { EXPLORER_MARKS, SceneMarksContext } from './scene-marks';
 import { perfReport } from '@/lib/perf-report';
@@ -121,7 +122,7 @@ function explorerOptions(explorer: { frameZ: number; shows?: () => ShownWater; x
   const { frameZ, shows, x, z } = explorer;
   // (one answer, written over: an animal swimming off asks every step)
   const seen = { x: 0, top: 0, bottom: 0, cx: 0 };
-  return { frameZ, focus: 0, ...(shows ? { view: (y: number): ShownView => islandShown(shows(), x, z, y, seen) } : {}) };
+  return { frameZ, pursuits: true, focus: 0, ...(shows ? { view: (y: number): ShownView => islandShown(shows(), x, z, y, seen) } : {}) };
 }
 
 /**
@@ -336,6 +337,17 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   useEffect(() => () => { if (movers) clearMovers(movers); }, [movers]);
   useFrame((_, delta) => {
     if (!movers || !inView.current) return;
+    const chase = motion.pursuit();
+    if (chase?.bait) {
+      movers.bait.set(chase.bait.x, chase.bait.z, chase.hx, chase.hz);
+      movers.flight.set(chase.run, chase.split, 0, 0);
+    } else if (active && (movers.flight.x || movers.flight.y)) {
+      // A tap or a dive can interrupt a chase. Let scattered fish swim
+      // back into formation rather than snapping back on that frame.
+      const recover = Math.exp(-3 * Math.min(delta, .05));
+      movers.flight.multiplyScalar(recover);
+      if (movers.flight.x + movers.flight.y < .001) movers.flight.set(0, 0, 0, 0);
+    }
     if (subject) {
       const pose = motion.get(subject.lane), m = MOVEMENT[subject.model];
       if (pose && m) {
@@ -459,6 +471,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
     {/* Their soft shadows on the sand of the shallows (full quality). */}
     {!lite && <MarineShadows motion={motion} count={motion.swimmers.length} inView={inView} />}
     <MarineSplashes motion={motion} lite={lite} />
+    {explorer && shape === 'reef' && !none && <VisitingMarlin motion={motion} lite={lite} inView={inView} />}
     {motion.school && <TunaSchoolMesh school={motion.school} onPress={onSchoolPress} inView={inView} />}
     </group>
     {morays + octopuses > 0 && <ReefRocks level={level} morays={morays} octopuses={octopuses} shape={shape} />}

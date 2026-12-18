@@ -125,6 +125,11 @@ function baitBall(level: number, angle: number, polygons: Float32Array[]): Omit<
   return null;
 }
 
+/** The first bait ball is visible even at the widest Explorer zoom. */
+export function reefBait(level: number) {
+  return baitBall(level, AMBIENT.bait.angles[0], shorePolygons(level, 24, 'reef'));
+}
+
 /** The places the clouds gather at, the first the likeliest to be seen (the biggest, nearest the island), in the island's frame. */
 function cloudsFor(shape: IslandShape, level: number): Omit<AmbientCloud, 'palette'>[] {
   const polygons = shorePolygons(level, 24, shape);

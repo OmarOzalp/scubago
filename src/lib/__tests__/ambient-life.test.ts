@@ -275,7 +275,7 @@ console.log('RESULT ' + JSON.stringify({
   const line = run.stdout.split('\n').find((l) => l.startsWith('RESULT '));
   if (!line) throw new Error(`the fish could not be built:\n${run.stderr}`);
   expect(JSON.parse(line.slice(7))).toEqual({
-    instances: 136, triangles: 10, picture: true, order: 1, tap: true, bounds: true, clock: true, time: true, home: 30, close: 136, key: 'ambient-fish-v1', transparent: false,
+    instances: 136, triangles: 10, picture: true, order: 1, tap: true, bounds: true, clock: true, time: true, home: 30, close: 136, key: 'ambient-fish-v2', transparent: false,
     sent: [30, 136, 30],
   });
 }, 130000);

@@ -23,6 +23,7 @@ jest.mock('@react-three/fiber', () => ({
   useThree: (select) => select({ size: { width: 420, height: 390 }, invalidate: () => {}, camera: {}, get: () => mockRenderer }),
 }));
 jest.mock('../three/animated-marine', () => ({ AnimatedMarine: () => null }));
+jest.mock('../three/visiting-marlin', () => ({ VisitingMarlin: () => null }));
 jest.mock('../three/tuna-school-mesh', () => ({ TunaSchoolMesh: () => null }));
 jest.mock('../three/marine-splashes', () => ({ MarineSplashes: () => null }));
 jest.mock('../three/marine-shadows', () => ({ MarineShadows: () => null }));

@@ -1143,8 +1143,14 @@ export function createZenDrift(x: number, z: number) {
       if (paused || dt <= 0) return from;
       const s = oceanScale(frame.level);
       const pair = motion?.pair();
+      const chase = motion?.pursuit();
       const a = pair && motion?.get(pair.first), b = pair && motion?.get(pair.second);
-      if (a && b) {
+      if (chase) {
+        lookX = chase.x;
+        lookZ = chase.z;
+        pairSpan = 9.4 * s;
+        linger = 2.8;
+      } else if (a && b) {
         lookX = (a.x + b.x) * .5;
         const az = seenAt(a.z, a.y), bz = seenAt(b.z, b.y);
         lookZ = (az + bz) * .5;

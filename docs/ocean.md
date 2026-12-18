@@ -265,8 +265,12 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   and the CPU bytes are shared. Filtering averages out short ripples as the view
   pulls back. These samples move in world space, so panning keeps reflections on the water.
   Full quality combines two directions and speeds, bends one with the other and uses
-  the slopes for sky reflections, glints and short offshore whitecaps. Lite uses one
+  the slopes for sky reflections and glints. Lite uses one
   wave direction. Both sample the same tile at a finer scale for foam.
+- **Whitecaps.** A patch moves with the wind while a short crest spreads across
+  it, curls and leaves a broken wake. Each crest builds and dissolves over about
+  2.6 to 3.9 seconds. The next crest varies in position, length and curvature.
+  Both graphics settings use the ocean clock, so pausing holds the foam in place.
 - **Breaking waves.** The water lattice carries distances to the nearest shore and
   the coral crest, plus how much reef is present at a pass (`aSurf`). These values
   are computed once with the lattice. A wave breaks in sections on the reef, then

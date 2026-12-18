@@ -33,6 +33,7 @@ jest.mock('../three/staging', () => {
 jest.mock('../three/animated-marine', () => ({ AnimatedMarine: ({ model, lane, emerge }) => <swimmer {...{ model, lane, emerge }} /> }));
 let mockKept = null;
 jest.mock('../home-start', () => ({ ...jest.requireActual('../home-start'), useHomeScene: () => mockKept, rememberHomeScene: jest.fn(), rememberHomePicture: jest.fn(), rememberExplorerPicture: jest.fn() }));
+jest.mock('../three/visiting-marlin', () => ({ VisitingMarlin: () => null }));
 jest.mock('../three/tuna-school-mesh', () => ({ TunaSchoolMesh: () => <school /> }));
 jest.mock('../three/marine-splashes', () => ({ MarineSplashes: () => null }));
 jest.mock('../three/marine-shadows', () => ({ MarineShadows: () => null }));

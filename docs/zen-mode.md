@@ -4,6 +4,22 @@ In Explorer, choose an island and open **Ocean settings → Start Zen Mode**. Th
 
 The camera stays near the chosen island. When two compatible swimmers naturally come close, they can swim alongside one another or separate in depth as they pass. The camera eases toward them, lingers for a few seconds and drifts back. Meetings depend on which residents are swimming. Reduce Motion and the existing ocean animation preference still apply.
 
+## Underwater pursuits
+
+Explorer and Zen Mode share the same hunts. Zen gently follows the action on
+the chosen island. In regular Explorer the camera stays under your control.
+
+- At the Kelp Forest, great whites and orcas can rush a nearby harbor seal or
+  California sea lion. The two swimmers separate in depth as the prey escapes.
+- At the Coral Reef, dolphins sweep in from one side of the baitfish and
+  sailfish charge directly at them. The shoal splits and gathers again.
+  A blue marlin can also visit from deeper water when there is room to pass.
+  It is scenery and never adds a sighting to the dive log.
+
+Pursuits depend on the swimmers present and the space between them. Only one
+pursuit runs per island at a time. No resident is lost. Tapping a participant
+gives its individual encounter priority.
+
 ## Sound credits
 
 All five island mixes use [Oceanwavescrushing by Luftrum](https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg) and [Water on Rocks by Dsw4](https://commons.wikimedia.org/wiki/File:Water_on_Rocks.ogg), both licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). ScubaGo uses excerpts, changes playback speed, filters short splashes, layers the recordings and crossfades the loop boundaries.

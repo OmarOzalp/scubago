@@ -35,10 +35,11 @@ export function createFishGeometry() {
 }
 
 /** The fish's uniforms: how many are drawn and how big (shown, Home's size, how far to the close-up size), the island's movers, and the surface over each cloud. */
-type AmbientUniforms = { uAmbientView: { value: Vector4 }; uAmbientMovers: Movers; uAmbientVeil: { value: Vector4[] } };
-export const createAmbientUniforms = (movers: Movers = createMovers()): AmbientUniforms => ({
+type AmbientUniforms = ReturnType<typeof createAmbientUniforms>;
+export const createAmbientUniforms = (movers: Movers = createMovers()) => ({
   uAmbientView: { value: new Vector4(AMBIENT.home.fish, AMBIENT.home.size, 0, 0) },
   uAmbientMovers: movers,
+  uBait: { value: movers.bait }, uFlight: { value: movers.flight },
   uAmbientVeil: { value: Array.from({ length: AMBIENT.clouds }, () => new Vector4(0, 0, 0, 0)) },
 });
 
@@ -52,11 +53,22 @@ const FISH_GLSL = /* glsl */ `
   float fishTheta = aSwim.z + aSwim.w * (uOceanTime + fishPulse) + .12 * sin(.9 * uOceanTime + 2.0 * aSwim.z);
   float fishR = aSwim.x * (1.0 + .18 * sin(1.7 * uOceanTime + 3.0 * aSwim.z));
   vec3 fishAt = aFish.xyz + vec3(cos(fishTheta) * fishR, aSwim.y + .03 * sin(1.3 * uOceanTime + aSwim.z), sin(fishTheta) * fishR);
-  // Out of the way of the animals swimming by (STARTLE), never down into what its cloud is over.
-  fishAt += ambientStartle(fishAt, aCloud.y);
   // Banked into its turn (its back toward the cloud's middle), so a fish seen from above shows its flank as it goes round, and flashes.
   vec3 fishAhead = vec3(-sin(fishTheta), 0.0, cos(fishTheta)) * sign(aSwim.w);
   vec3 fishUp = vec3(0.0, ${glsl(Math.cos(AMBIENT.bank))}, 0.0) - vec3(cos(fishTheta), 0.0, sin(fishTheta)) * ${glsl(Math.sin(AMBIENT.bank))};
+  // The shoal surges ahead, forks around the hunter and reforms over its
+  // original feeding ground. Each fish keeps a side throughout the pass.
+  if (uFlight.x + uFlight.y > .0 && distance(aFish.xz, uBait.xy) < .01) {
+    float flank = mod(aFish.w, 2.0) < .5 ? -1.0 : 1.0;
+    vec2 side = vec2(uBait.w, -uBait.z) * flank;
+    float spread = uFlight.y * (.32 + .35 * fract(aSwim.z));
+    vec2 escape = uBait.zw * uFlight.x * (.43 + .25 * fract(aSwim.z * 2.1)) + side * spread;
+    fishAt.xz += escape;
+    fishAt.y -= spread * (.12 + .28 * fract(aSwim.z * 3.0));
+    fishAhead = normalize(fishAhead + vec3(escape.x, .08 * uFlight.y, escape.y) * 3.2);
+    fishUp = normalize(mix(fishUp, vec3(.0, 1., .0), max(uFlight.x, uFlight.y)));
+  }
+  fishAt += ambientStartle(fishAt, aCloud.y);
   vec3 fishSide = cross(fishUp, fishAhead);
   // Its tail beats.
   vec3 fishBody = transformed;
@@ -67,6 +79,7 @@ const FISH_GLSL = /* glsl */ `
   vFishVeil = uAmbientVeil[int(aCloud.x)];`;
 
 const STARTLE_GLSL = /* glsl */ `
+uniform vec4 uBait, uFlight;
 uniform vec4 uAmbientMovers[AMBIENT_MOVERS * 2];
 vec3 ambientStartle(vec3 p, float floorY) {
   vec3 push = vec3(0.0);
@@ -110,7 +123,7 @@ varying vec3 vFishTint;\nvarying vec4 vFishVeil;\nvarying float vOceanDepth;\nva
       // (the surface over each fish's cloud, worked out on the CPU: vFishVeil)
       .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>${lite ? '' : underwaterUnveilGLSL(glsl(AMBIENT.unveil), 'vFishVeil.a', 'vFishVeil.rgb')}`);
   };
-  material.customProgramCacheKey = () => (lite ? 'ambient-fish-v1-lite' : 'ambient-fish-v1');
+  material.customProgramCacheKey = () => (lite ? 'ambient-fish-v2-lite' : 'ambient-fish-v2');
   return material;
 }
 
@@ -147,7 +160,7 @@ export function AmbientFish({ habitat, level, count, movers }: { habitat: Habita
     shoal.clouds.forEach((c) => middle.add(new Vector3(c.x, c.y, c.z)));
     middle.divideScalar(Math.max(1, shoal.clouds.length));
     const reach = shoal.clouds.reduce((most, c) => Math.max(most, middle.distanceTo(new Vector3(c.x, c.y, c.z)) + c.inner), 0);
-    geometry.boundingSphere = new Sphere(middle, reach + .9);
+    geometry.boundingSphere = new Sphere(middle, reach + 1.6);
     const uniforms = createAmbientUniforms(movers);
     const material = createAmbientMaterial(water, lite, uniforms);
     const mesh = new Mesh(geometry, material);
