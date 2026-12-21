@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import React, { act } from 'react';
+import { StyleSheet } from 'react-native';
 import { create } from 'react-test-renderer';
 import { router } from 'expo-router';
 import { TabBar as JournalTabBar } from '@/components/ui/tab-bar';
@@ -28,23 +29,26 @@ const render = async (index = 0) => {
 const labels = () => root.root.findAll((n) => n.type === 'Text' && typeof n.props.children === 'string').map((n) => n.props.children);
 const style = (text) => Object.assign({}, ...[root.root.findAll((n) => n.type === 'Text' && n.props.children === text)[0].props.style].flat());
 
-test('the tabs read Home, Sites, Log, Logbook, Field guide, and the explorer has no button', async () => {
+test('the tabs read Home, Sites, Log a dive, Logbook, Field guide, and the explorer has no button', async () => {
   await render();
-  expect(labels()).toEqual(['Home', 'Sites', 'Log', 'Logbook', 'Field guide']);
+  expect(labels()).toEqual(['Home', 'Sites', 'Log a dive', 'Logbook', 'Field guide']);
 });
 
-test('Log is a button that opens the log, and its label is not drawn like the selected tab (tint), but like the others', async () => {
+test('Log a dive is a button that opens the log, not a tab: only the open section has the heavier line and is read as selected', async () => {
   await render(0);
   const log = root.root.findAll((n) => n.props.accessibilityLabel === 'Log a dive' && typeof n.props.onPress === 'function')[0];
   expect(log.props.accessibilityRole).toBe('button');
   await act(async () => log.props.onPress());
   expect(router.push).toHaveBeenCalledWith('/log/new');
-  expect(style('Home').color).toBe(Colors.light.tint);
-  expect(style('Log').color).not.toBe(Colors.light.tint);
-  expect(style('Log').color).toBe(style('Sites').color);
-  expect(style('Log').fontFamily).toBe(style('Home').fontFamily);
-  // Every label is 13 (footnoteStrong): the selected one is told apart by colour and its filled icon.
-  for (const t of ['Home', 'Sites', 'Log', 'Logbook', 'Field guide']) expect(style(t).fontSize).toBe(13);
+  expect(style('Home').color).toBe(Colors.light.text);
+  expect(style('Sites').color).toBe(Colors.light.textSecondary);
+  const tabs = root.root.findAll((n) => n.props.accessibilityRole === 'tab' && typeof n.props.onPress === 'function');
+  expect(tabs.filter((n) => n.props['aria-selected']).map((n) => n.props.accessibilityLabel)).toEqual(['Home']);
+  // The open section's line: 2 high, over one tab only.
+  const lines = root.root.findAll((n) => typeof n.type === 'string' && n.props.style && StyleSheet.flatten(n.props.style).height === 2);
+  expect(lines).toHaveLength(1);
+  // Every label is 14 (footnoteStrong).
+  for (const t of ['Home', 'Sites', 'Log a dive', 'Logbook', 'Field guide']) expect(style(t).fontSize).toBe(14);
 });
 
 test('no bar over the explorer', async () => {

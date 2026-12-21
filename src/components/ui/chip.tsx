@@ -4,8 +4,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { isHovered, usePressScale } from '@/components/ui/press';
 import { useScreenGutter } from '@/components/ui/screen';
-import { Colors, OnFill, Radius, Size, Space, TypeScale } from '@/constants/theme';
-import { useSchemeName, useTheme } from '@/hooks/use-theme';
+import { Colors, Radius, Size, Space, TypeScale } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 export type ChipProps = {
   label: string;
@@ -29,16 +29,14 @@ export type ChipProps = {
 };
 
 /**
- * The one chip: a 36 pill (44 to hit). Off: the surface colour with a hairline; on: filled with the ink
- * colour (navy in light, pale in dark) and the label reversed out of it.
+ * The one chip: a 36 slip (44 to hit). Off: ruled round in the page's own lines; on: lighter stock with a sepia edge and its words
+ * in ink. Never a block of ink: the darkest thing on a page is what is written there.
  */
 export function Chip({ label, selected, onPress, count, dot, accessibilityLabel, accessibilityHint, testID, onLayout, role = 'button', scheme: fixed }: ChipProps) {
   const own = useTheme();
-  const ownScheme = useSchemeName();
-  const scheme = fixed ?? ownScheme;
   const theme = fixed ? Colors[fixed] : own;
   const scale = usePressScale();
-  const ink = selected ? OnFill[scheme].ink : theme.text;
+  const ink = selected ? theme.text : theme.textSecondary;
   return (
     <Pressable
       onPress={onPress}
@@ -56,15 +54,15 @@ export function Chip({ label, selected, onPress, count, dot, accessibilityLabel,
         style={[
           styles.pill,
           selected
-            ? { backgroundColor: theme.text, borderColor: theme.text }
-            : { backgroundColor: isHovered(state) ? theme.hover : theme.backgroundElement, borderColor: isHovered(state) ? theme.textTertiary : theme.cardBorder },
+            ? { backgroundColor: theme.backgroundElement, borderColor: theme.field }
+            : { backgroundColor: isHovered(state) ? theme.hover : fixed ? theme.background : 'transparent', borderColor: isHovered(state) ? theme.textTertiary : theme.rule },
         ]}>
         {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
         <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.label, { color: ink }]}>
           {label}
         </Text>
         {count !== undefined ? (
-          <Text maxFontSizeMultiplier={1.4} style={[styles.count, { color: selected ? ink : theme.textSecondary }]}>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.count, { color: theme.textSecondary }]}>
             {count}
           </Text>
         ) : null}

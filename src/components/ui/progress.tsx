@@ -9,7 +9,7 @@ export type ProgressBarProps = {
   fraction: number;
   /** Where the fill starts when it appears, 0 to 1 (default 0): a bar that moved fills from the old value to the new one. */
   from?: number;
-  /** The fill; turquoise by default. */
+  /** The line; sepia by default. */
   color?: string;
   accessibilityLabel: string;
   /** The real figures, for screen readers (e.g. 4 of 8 species). */
@@ -17,15 +17,20 @@ export type ProgressBarProps = {
   now: number;
 };
 
-/** A 6-high pill track (backgroundSelected) that fills in turquoise, eased in once when it appears (from `from`, default empty) (not under Reduce Motion). */
+/**
+ * One quiet line: a pale rule, inked in as far as it has got, eased in once when it appears (not under Reduce Motion). Given `from`,
+ * the step just gained is red (red means new).
+ */
 export function ProgressBar({ fraction, from = 0, color, accessibilityLabel, max, now }: ProgressBarProps) {
   const theme = useTheme();
   const reduced = useReducedMotion();
-  const width = `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%` as const;
+  const share = (n: number) => `${Math.round(Math.max(0, Math.min(1, n)) * 100)}%` as const;
+  const width = share(fraction);
+  const gained = from > 0 && from < fraction;
   const grow: ViewStyle = reduced
     ? {}
     : ({
-        animationName: { from: { width: `${Math.round(Math.max(0, Math.min(1, from)) * 100)}%` } },
+        animationName: { from: { width: share(from) } },
         animationDuration: '900ms',
         animationDelay: '200ms',
         animationTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -39,9 +44,9 @@ export function ProgressBar({ fraction, from = 0, color, accessibilityLabel, max
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={now}
-      style={{ height: Size.progress, borderRadius: Radius.pill, backgroundColor: theme.backgroundSelected, overflow: 'hidden' }}>
-      <Animated.View style={[{ height: '100%', width, borderRadius: Radius.pill, backgroundColor: color ?? theme.progress }, grow]} />
+      style={{ height: Size.progress, borderRadius: Radius.sm, backgroundColor: theme.backgroundSelected, overflow: 'hidden' }}>
+      <Animated.View style={[{ height: '100%', width, borderRadius: Radius.sm, backgroundColor: gained ? theme.stamp : (color ?? theme.progress) }, grow]} />
+      {gained ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: share(from), backgroundColor: color ?? theme.progress }} /> : null}
     </View>
   );
 }
-

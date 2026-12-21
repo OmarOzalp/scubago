@@ -19,12 +19,15 @@ describe('the type scale', () => {
     expect(TextStyles.label.letterSpacing ?? 0).toBeLessThanOrEqual(0.1);
   });
 
-  test('the old names are drawn as styles of the v2 scale, and only titles and figures are serif', () => {
+  test('the old names are drawn as styles of the scale; Fell is for titles, and italics for names in Latin and what somebody wrote', () => {
     expect(TextStyles.small).toEqual(TextStyles.subhead);
     expect(TextStyles.heading).toEqual(TextStyles.headline);
     expect(TextStyles.default).toEqual(TextStyles.body);
-    const serif = Object.entries(TextStyles).filter(([, s]) => /^Fraunces/.test(s.fontFamily)).map(([name]) => name).sort();
-    expect(serif).toEqual(['display', 'figure', 'hero', 'number', 'scientific', 'subtitle', 'title']);
+    const named = (face) => Object.entries(TextStyles).filter(([, s]) => face.test(s.fontFamily)).map(([name]) => name).sort();
+    expect(named(/^IMFell/)).toEqual(['display', 'hero', 'section', 'subtitle', 'title']);
+    expect(named(/^Alegreya_/)).toEqual(['note', 'scientific']);
+    // Everything else is Alegreya Sans, with figures as tall as capitals and all one width.
+    for (const [name, s] of Object.entries(TextStyles)) if (/^AlegreyaSans/.test(s.fontFamily)) expect([name, s.fontVariant]).toEqual([name, ['lining-nums', 'tabular-nums']]);
   });
 });
 

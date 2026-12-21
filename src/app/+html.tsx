@@ -4,7 +4,7 @@ import type { PropsWithChildren } from 'react';
 import { PageColor } from '@/constants/page-color';
 import { Breakpoints, Colors } from '@/constants/theme';
 
-const FocusRing = { light: Colors.light.tint, dark: Colors.dark.tint };
+const FocusRing = { light: Colors.light.stamp, dark: Colors.dark.stamp };
 
 // The HTML shell for the web build (`npx expo export --platform web`). Besides
 // Expo's defaults it adds what a phone needs to install ScubaGo from the
@@ -54,12 +54,12 @@ export default function Root({ children }: PropsWithChildren) {
   );
 }
 
-// The page colour before the app starts; a visible ring for whatever the keyboard reaches (the app's own
+// The page's paper before the app starts (the tiles of ui/paper.web.tsx); a visible ring for whatever the keyboard reaches (the app's own
 // fields draw their own); and, in a window wider than a phone, the pre-rendered page (drawn for a phone) kept
 // hidden until the app has laid it out for the width and marked <html data-layout> (src/app/_layout.tsx).
 const responsiveBackground = `
-body { background-color: ${PageColor.light}; }
-@media (prefers-color-scheme: dark) { body { background-color: ${PageColor.dark}; } }
+body { background: ${PageColor.light} url(/paper/page-light.jpg) 0 0 / 256px 150px; }
+@media (prefers-color-scheme: dark) { body { background: ${PageColor.dark} url(/paper/page-dark.jpg) 0 0 / 256px 150px; } }
 :focus-visible { outline: 2px solid ${FocusRing.light} !important; outline-offset: 2px; }
 @media (prefers-color-scheme: dark) { :focus-visible { outline-color: ${FocusRing.dark} !important; } }
 input:focus-visible, textarea:focus-visible { outline: none !important; }

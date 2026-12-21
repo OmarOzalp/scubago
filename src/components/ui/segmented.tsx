@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Elevation, Radius, Size, TypeScale } from '@/constants/theme';
-import { continuous } from '@/components/ui/surface';
-import { useSchemeName, useTheme } from '@/hooks/use-theme';
+import { isHovered } from '@/components/ui/press';
+import { Radius, Size, Space, TypeScale } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 export type SegmentedProps<T extends string> = {
   /** `accessibilityLabel` is read instead of the label when the label is short for what it says ("Badges 18/51"). */
@@ -15,13 +15,18 @@ export type SegmentedProps<T extends string> = {
   kind?: 'tabs' | 'choice';
 };
 
-/** Track and thumb: a sunken 40 track, the chosen segment a white thumb with a card shadow. 44 to hit. */
+/**
+ * Views of one page (`tabs`): words on a ruled line, the open one in ink with the line drawn heavier under it. A setting (`choice`):
+ * boxes side by side, the chosen one on lighter stock with a sepia edge. 44 to hit.
+ */
 export function Segmented<T extends string>({ options, value, onChange, accessibilityLabel, kind = 'tabs' }: SegmentedProps<T>) {
   const theme = useTheme();
-  const scheme = useSchemeName();
   const choice = kind === 'choice';
   return (
-    <View accessibilityRole={choice ? 'radiogroup' : 'tablist'} accessibilityLabel={accessibilityLabel} style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
+    <View
+      accessibilityRole={choice ? 'radiogroup' : 'tablist'}
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.row, choice ? styles.boxes : { borderBottomWidth: 1, borderBottomColor: theme.rule }]}>
       {options.map((opt) => {
         const selected = opt.value === value;
         return (
@@ -33,11 +38,12 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
             accessibilityState={choice ? { checked: selected } : { selected }}
             aria-checked={choice ? selected : undefined}
             aria-selected={choice ? undefined : selected}
-            // The thumb is 34; 5 more above and below make it 44 to hit.
-            hitSlop={{ top: 5, bottom: 5 }}
-            style={[
+            style={(state) => [
               styles.segment,
-              selected && { backgroundColor: theme.backgroundElement, boxShadow: Elevation[scheme].card,...(Elevation[scheme].cardBorder ? { borderColor: theme.cardBorder } : null) },
+              choice
+                ? [styles.box, { borderColor: selected ? theme.field : theme.rule, backgroundColor: selected ? theme.backgroundElement : isHovered(state) ? theme.hover : 'transparent' }]
+                : { borderBottomColor: selected ? theme.textSecondary : 'transparent' },
+              state.pressed && styles.pressed,
             ]}>
             <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.label, { color: selected ? theme.text : theme.textSecondary }]}>
               {opt.label}
@@ -50,22 +56,30 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
 }
 
 const styles = StyleSheet.create({
-  track: {
+  row: {
     flexDirection: 'row',
-    minHeight: Size.segmented,
-    borderRadius: Radius.md,
-    ...continuous,
-    padding: 3,
-    gap: 3,
   },
+  boxes: {
+    gap: Space.s2,
+  },
+  // The heavier line sits on the rule itself.
   segment: {
     flex: 1,
+    minHeight: Size.hit,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderRadius: Radius.md - 3,
+    paddingHorizontal: Space.s1,
+    borderBottomWidth: 2,
+    marginBottom: -1,
+  },
+  box: {
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderBottomWidth: 1,
+    marginBottom: 0,
+    borderRadius: Radius.md,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   label: {
     ...TypeScale.subheadStrong,

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
+import { TitleText } from '@/components/ui/figures';
 import { Button, type ButtonVariant } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { IconTile } from '@/components/ui/list';
@@ -21,7 +22,7 @@ export type NoticeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** A banner the diver can close: sunSoft fill, radius md, an icon, callout text. */
+/** A slip the diver can put away: a warm fill, an icon, callout text. */
 export function Notice({ children, icon = 'info', tone = 'note', onDismiss, dismissLabel = 'Close this note', style }: NoticeProps) {
   const theme = useTheme();
   const danger = tone === 'danger';
@@ -44,16 +45,16 @@ export type EmptyStateProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Nothing here yet: a 56 icon tile, a headline, one line, one button. Centred, no box round it. */
+/** Nothing here yet: a drawn sign, a Fell title, one line, one button. Centred, no box round it. */
 export function EmptyState({ icon, title, message, action, style }: EmptyStateProps) {
   const theme = useTheme();
   return (
     <View style={[styles.empty, style]}>
       <IconTile icon={icon} size={56} />
       <View style={styles.emptyText}>
-        <Text accessibilityRole="header" style={[TypeScale.headline, styles.center, { color: theme.text }]}>
+        <TitleText accessibilityRole="header" style={[TypeScale.title, styles.center, { color: theme.text }]}>
           {title}
-        </Text>
+        </TitleText>
         {message ? <Text style={[TypeScale.callout, styles.center, { color: theme.textSecondary }]}>{message}</Text> : null}
       </View>
       {action ? <Button title={action.title} onPress={action.onPress} variant={action.variant ?? 'primary'} icon={action.icon} size="md" style={styles.emptyButton} /> : null}

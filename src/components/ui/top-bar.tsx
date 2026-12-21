@@ -1,14 +1,14 @@
-import { Image } from 'expo-image';
 import { Link, router, useIsFocused, usePathname, type Href } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
+import { Paper } from '@/components/ui/paper';
 import { isHovered, isPlainClick } from '@/components/ui/press';
-import { OnFill, Radius, Size, Space, TopBarHeight, TypeScale } from '@/constants/theme';
+import { Radius, Size, Space, TopBarHeight, TypeScale } from '@/constants/theme';
 import { useLayout } from '@/hooks/use-layout';
-import { useSchemeName, useTheme } from '@/hooks/use-theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useGoToSection } from '@/lib/sections';
 import { useAppStore } from '@/lib/store';
 
@@ -32,14 +32,11 @@ export function sectionOf(pathname: string): string | null {
   return null;
 }
 
-/** The app's own address for the static web logo (public/icon-192.png): the manta on lagoon. */
-const LOGO = { uri: '/icon-192.png' };
-
 /**
- * The web's top bar at medium and wide (docs/design.md, "On the web"): a white bar with a hairline under it,
- * the ScubaGo mark, the four sections as links (the current one in tint, underlined by a bar), and on the
- * right the coral "Log a dive" button and the diver's own button (their initial once signed in). It stays at
- * the top while the page scrolls under it. The island explorer has no bar: it is the whole window.
+ * The web's top bar at medium and wide (docs/design.md, "On the web"): the page's own paper over a ruled line, ScubaGo's name in
+ * Fell beside its islet, the four sections as links (the current one in ink with the line drawn heavier under it), and on the
+ * right the red "Log a dive" slip and the diver's own button (their initial once signed in). It stays at the top while the page
+ * scrolls under it. The island explorer has no bar: it is the whole window.
  */
 export function TopBar() {
   const theme = useTheme();
@@ -52,11 +49,12 @@ export function TopBar() {
   if (pathname === '/explore') return null;
   const current = sectionOf(pathname);
   return (
-    <View role="banner" style={[styles.bar, { backgroundColor: theme.backgroundElement, borderBottomColor: theme.rule }]}>
+    <View role="banner" style={[styles.bar, { backgroundColor: theme.background, borderBottomColor: theme.rule }]}>
+      <Paper />
       <View style={[styles.inner, { maxWidth: maxWidth + 2 * gutter, paddingHorizontal: gutter }]}>
         <LinkToSection href="/">
           <Pressable accessibilityLabel="ScubaGo, home" style={styles.brand}>
-            <Image source={LOGO} style={styles.logo} accessibilityIgnoresInvertColors />
+            <Icon name="islet" size={30} color={theme.textSecondary} />
             {wide ? <Text style={[TypeScale.title, { color: theme.text }]}>ScubaGo</Text> : null}
           </Pressable>
         </LinkToSection>
@@ -66,7 +64,7 @@ export function TopBar() {
           ))}
         </View>
         <View style={styles.end}>
-          <Button title="Log a dive" variant="log" size="md" icon="plus" onPress={() => router.push('/log/new')} />
+          <Button title="Log a dive" variant="log" size="md" icon="nib" onPress={() => router.push('/log/new')} />
           <AccountButton current={pathname === '/you'} />
         </View>
       </View>
@@ -95,7 +93,7 @@ function LinkToSection({ href, children }: { href: Href & string; children: Reac
   );
 }
 
-/** A section of the site in the bar: its name, in tint and underlined when it is the current one. */
+/** A section of the site in the bar: its name, in ink and underlined when it is the current one. */
 function SectionLink({ href, label, current }: { href: Href & string; label: string; current: boolean }) {
   const theme = useTheme();
   return (
@@ -106,11 +104,11 @@ function SectionLink({ href, label, current }: { href: Href & string; label: str
           return (
             <>
               <View style={[styles.linkPill, { backgroundColor: hover && !current ? theme.hover : 'transparent' }]}>
-                <Text numberOfLines={1} style={[TypeScale.bodyStrong, { color: current ? theme.tint : hover ? theme.text : theme.textSecondary }]}>
+                <Text numberOfLines={1} style={[TypeScale.bodyStrong, { color: current || hover ? theme.text : theme.textSecondary }]}>
                   {label}
                 </Text>
               </View>
-              <View style={[styles.underline, { backgroundColor: current ? theme.tint : 'transparent' }]} />
+              <View style={[styles.underline, { backgroundColor: current ? theme.textSecondary : 'transparent' }]} />
             </>
           );
         }}
@@ -119,10 +117,9 @@ function SectionLink({ href, label, current }: { href: Href & string; label: str
   );
 }
 
-/** The diver's own page: their initial on lagoon once signed in, a person otherwise. */
+/** The diver's own page: their initial in a ruled box once signed in, a person otherwise. */
 function AccountButton({ current }: { current: boolean }) {
   const theme = useTheme();
-  const scheme = useSchemeName();
   const user = useAppStore((s) => s.user);
   const initial = user?.username?.trim().charAt(0).toUpperCase();
   const onPress = (e: { preventDefault: () => void; nativeEvent?: unknown }) => {
@@ -138,15 +135,13 @@ function AccountButton({ current }: { current: boolean }) {
           <View
             style={[
               styles.avatar,
-              initial
-                ? { backgroundColor: theme.action }
-                : { backgroundColor: isHovered(state) || current ? theme.backgroundSelected : theme.hover },
-              current && { borderColor: theme.tint, borderWidth: 2 },
+              { backgroundColor: isHovered(state) || current ? theme.backgroundSelected : 'transparent' },
+              (initial || current) && { borderColor: current ? theme.field : theme.rule, borderWidth: 1 },
             ]}>
             {initial ? (
-              <Text style={[TypeScale.bodyStrong, { color: OnFill[scheme].action }]}>{initial}</Text>
+              <Text style={[TypeScale.section, { color: theme.text }]}>{initial}</Text>
             ) : (
-              <Icon name="account" size={Size.icon} color={theme.text} />
+              <Icon name="account" size={Size.iconBar} color={theme.textSecondary} />
             )}
           </View>
         )}
@@ -158,7 +153,7 @@ function AccountButton({ current }: { current: boolean }) {
 const styles = StyleSheet.create({
   bar: {
     height: TopBarHeight,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
     zIndex: 10,
   },
   inner: {
@@ -174,11 +169,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.s2,
     minHeight: Size.hit,
-  },
-  logo: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.sm,
   },
   links: {
     flex: 1,
@@ -201,9 +191,7 @@ const styles = StyleSheet.create({
     left: Space.s3,
     right: Space.s3,
     bottom: 0,
-    height: 3,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
+    height: 2,
   },
   end: {
     flexDirection: 'row',
@@ -219,7 +207,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 36,
     height: 36,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

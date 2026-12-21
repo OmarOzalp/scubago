@@ -87,9 +87,16 @@ import { WavesIcon } from 'phosphor-react-native/src/icons/Waves';
 import { WindIcon } from 'phosphor-react-native/src/icons/Wind';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
 
+import { IsletIcon, NibIcon, OpenBookIcon, PlateFishIcon, SitePinIcon } from '@/components/journal/ink-icons';
 import { useTheme } from '@/hooks/use-theme';
 
 const ICONS = {
+  // The journal's own (journal/ink-icons.tsx): the sections, and the nib that logs a dive.
+  islet: IsletIcon,
+  sitePin: SitePinIcon,
+  nib: NibIcon,
+  openBook: OpenBookIcon,
+  plateFish: PlateFishIcon,
   home: HouseIcon,
   airplane: AirplaneTiltIcon,
   anchor: AnchorIcon,

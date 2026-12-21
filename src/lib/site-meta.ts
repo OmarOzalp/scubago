@@ -165,12 +165,11 @@ export function addressOfFile(file: string): string {
 }
 
 /**
- * The faces worth fetching before the app's scripts: the titles (Fraunces 600) and Figtree's reading,
- * row and button weights. The rest (Fraunces 500 and its italic, Figtree 800, Courier Prime's stamps)
- * load when a page uses them; preloaded, all eight (452 KB of TTF) went ahead of the scripts the page
- * needs to work.
+ * The faces worth fetching before the app's scripts: the titles (IM Fell English) and Alegreya Sans's reading
+ * and row weights. The rest (Alegreya and its italic, Alegreya Sans 800's stamps) load when a page uses them;
+ * preloaded, all of them went ahead of the scripts the page needs to work.
  */
-export const FIRST_PAINT_FONTS = ['Fraunces_600SemiBold', 'Figtree_500Medium', 'Figtree_600SemiBold', 'Figtree_700Bold'] as const;
+export const FIRST_PAINT_FONTS = ['IMFellEnglish_400Regular', 'AlegreyaSans_500Medium', 'AlegreyaSans_700Bold'] as const;
 
 /** A pre-rendered page's HTML without the font preloads the first paint does not need. */
 export function withFirstPaintFonts(html: string): string {

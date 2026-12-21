@@ -70,7 +70,7 @@ export function DemoBanner({ top = 0, onLayout }: { top?: number; onLayout?: (ev
         </View>
         <View style={styles.actions}>
           <Button title="Sign in" variant="plain" size="md" onPress={() => router.push('/auth')} accessibilityHint="Asks to leave the demo first" style={styles.action} />
-          <Button title="Start your own log" variant="primary" size="md" onPress={() => void startOwnLog(goToSection)} accessibilityHint="Closes the demo. Nothing from it is kept" style={styles.action} />
+          <Button title="Start your own log" variant="secondary" size="md" onPress={() => void startOwnLog(goToSection)} accessibilityHint="Closes the demo. Nothing from it is kept" style={styles.action} />
         </View>
       </View>
     </View>
@@ -79,7 +79,7 @@ export function DemoBanner({ top = 0, onLayout }: { top?: number; onLayout?: (ev
 
 const styles = StyleSheet.create({
   frame: { flex: 1 },
-  banner: { paddingBottom: Space.s1, paddingHorizontal: Space.s4, borderBottomWidth: StyleSheet.hairlineWidth },
+  banner: { paddingBottom: Space.s1, paddingHorizontal: Space.s4, borderBottomWidth: 1 },
   // One line on a wide window; on a phone the buttons go under the message.
   row: { width: '100%', maxWidth: MaxContentWidth * 2, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Space.s4, rowGap: 0 },
   message: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, paddingVertical: Space.s1, flexShrink: 1 },

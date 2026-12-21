@@ -3,25 +3,26 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
+import { Paper } from '@/components/ui/paper';
 import { usePressScale } from '@/components/ui/press';
-import { Elevation, OnFill, Size, Space, TabBarHeight, TypeScale } from '@/constants/theme';
+import { Elevation, OnFill, Radius, Size, Space, TabBarHeight, TypeScale } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 
 const TAB_ICONS: Record<string, IconName> = {
-  index: 'home',
-  map: 'map',
-  logbook: 'logbook',
-  'field-guide': 'fieldGuide',
+  index: 'islet',
+  map: 'sitePin',
+  logbook: 'openBook',
+  'field-guide': 'plateFish',
 };
 
-/** The coral "Log" button sits in the middle of the bar, after this tab. */
+/** The red "Log a dive" slip sits in the middle of the bar, after this tab. */
 const LOG_AFTER = 'map';
 /** The tab the bar has no button for: the island explorer (src/app/(tabs)/explore.tsx), which stays mounted when it is closed. */
 const HIDDEN_TAB = 'explore';
 
 /**
- * The tab bar: a white bar with a hairline on top, four tabs (24 icons, 13 labels; the current one in tint
- * with a filled icon) and the raised coral Log circle in the middle.
+ * The foot of the page: the page's own paper under a ruled line, four sections with their drawn signs (the open one inked heavier,
+ * with the line drawn heavier over it), and the red slip that logs a dive standing up out of the middle.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const theme = useTheme();
@@ -32,8 +33,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
       accessibilityRole="tablist"
       style={[
         styles.bar,
-        { backgroundColor: theme.backgroundElement, borderTopColor: theme.rule, paddingBottom: Math.max(insets.bottom, 6), minHeight: TabBarHeight + insets.bottom },
+        { backgroundColor: theme.background, borderTopColor: theme.rule, paddingBottom: Math.max(insets.bottom, 6), minHeight: TabBarHeight + insets.bottom },
       ]}>
+      <Paper />
       <View style={styles.row}>
         {state.routes.map((route, index) => {
           if (route.name === HIDDEN_TAB) return null;
@@ -82,7 +84,7 @@ function Tab({
   onLongPress: () => void;
 }) {
   const theme = useTheme();
-  const colour = focused ? theme.tint : theme.textSecondary;
+  const colour = focused ? theme.text : theme.textSecondary;
   return (
     <Pressable
       onPress={onPress}
@@ -93,6 +95,7 @@ function Tab({
       accessibilityLabel={accessibilityLabel ?? label}
       testID={testID}
       style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.6 : 1 }]}>
+      {focused ? <View style={[styles.open, { backgroundColor: theme.textSecondary }]} /> : null}
       <View style={styles.iconSlot}>
         <Icon name={icon} size={Size.iconBar} color={colour} weight={focused ? 'fill' : 'regular'} />
       </View>
@@ -113,11 +116,11 @@ function LogDiveButton() {
       accessibilityRole="button"
       accessibilityLabel="Log a dive"
       style={({ pressed }) => [styles.tab, styles.logTab, scale(pressed)]}>
-      <View style={[styles.logCircle, { backgroundColor: theme.log, borderColor: theme.backgroundElement, boxShadow: Elevation[scheme].raised }]}>
-        <Icon name="plus" size={26} color={OnFill[scheme].log} weight="bold" />
+      <View style={[styles.logSlip, { backgroundColor: theme.log, boxShadow: Elevation[scheme].raised }]}>
+        <Icon name="nib" size={Size.iconBar} color={OnFill[scheme].log} />
       </View>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.label, { color: theme.textSecondary }]}>
-        Log
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.label, { color: theme.text }]}>
+        Log a dive
       </Text>
     </Pressable>
   );
@@ -125,7 +128,7 @@ function LogDiveButton() {
 
 const styles = StyleSheet.create({
   bar: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     paddingTop: Space.s2,
   },
   row: {
@@ -151,16 +154,22 @@ const styles = StyleSheet.create({
     ...TypeScale.footnoteStrong,
     lineHeight: 16,
   },
-  // The circle (56) rises 28 above the icons (28), so all five labels line up; it stands 20 above the bar
+  // The open section's line, on the bar's own rule.
+  open: {
+    position: 'absolute',
+    top: -Space.s2 - 1,
+    width: 28,
+    height: 2,
+  },
+  // The slip (40 high) rises 12 above the icons (28), so all five labels line up; it stands 4 above the bar
   // (less than TabBarOverhang, the room tab screens leave under their content).
   logTab: {
-    marginTop: -(Size.tabBarLog - 28),
+    marginTop: -12,
   },
-  logCircle: {
+  logSlip: {
     width: Size.tabBarLog,
-    height: Size.tabBarLog,
-    borderRadius: Size.tabBarLog / 2,
-    borderWidth: 3,
+    height: Size.iconButton,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -3,6 +3,7 @@ import { useNavigationState } from 'expo-router/react-navigation';
 import { createContext, use, useEffect, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { TitleText } from '@/components/ui/figures';
 import { IconButton } from '@/components/ui/icon-button';
 import { TopBar } from '@/components/ui/top-bar';
 import { useSurface } from '@/components/ui/surface';
@@ -116,9 +117,9 @@ function Dialog({ name, navigation, options, desktop, under, children }: { name:
         {desktop ? (
           <View style={[styles.header, { borderBottomColor: theme.rule }]}>
             <View style={styles.side}>{options.headerLeft?.({ tintColor: theme.text, canGoBack: under }) ?? null}</View>
-            <Text accessibilityRole="header" numberOfLines={1} style={[TypeScale.headline, styles.title, { color: theme.text }]}>
+            <TitleText accessibilityRole="header" numberOfLines={1} style={[TypeScale.section, styles.title, { color: theme.text }]}>
               {title}
-            </Text>
+            </TitleText>
             <View style={[styles.side, styles.end]}>
               {options.headerRight?.({ tintColor: theme.text, canGoBack: under }) ?? null}
               <IconButton icon="close" on="bar" accessibilityLabel="Close" onPress={() => close(navigation)} />

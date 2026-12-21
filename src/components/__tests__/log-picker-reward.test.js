@@ -151,7 +151,7 @@ describe('the animals step: picture cards', () => {
     await goToAnimals();
     for (const card of checkboxes().slice(0, 4)) {
       const species = CATALOG.find((s) => s.commonName === card.props.accessibilityLabel);
-      expect(flat(card.findByProps({ testID: 'rarity-dot' }).props.style).backgroundColor).toBe(RARITY_COLOR[species.rarity]);
+      expect(flat(card.findByProps({ testID: 'rarity-edge' }).props.style).backgroundColor).toBe(RARITY_COLOR[species.rarity]);
     }
   });
 
