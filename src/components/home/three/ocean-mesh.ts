@@ -578,20 +578,23 @@ float whitecap(vec2 p, vec4 swell, vec4 film) {
   vec3 timing = capRandom(cell, -1.0);
   float clock = uOceanTime / (8.0 + 3.5 * timing.x) + timing.y;
   float age = fract(clock);
-  float life = smoothstep(.0, .14, age) * (1.0 - smoothstep(.17, .43, age));
+  // They break where the wind is up, and not in every patch there: a few here, none there.
+  float life = smoothstep(.0, .14, age) * (1.0 - smoothstep(.17, .43, age)) * smoothstep(.08, .46, vWind) * step(timing.z, .86);
   if (life <= .0) return .0;
   vec3 shape = capRandom(cell, floor(clock) + 1.0) - .5;
   vec2 d = local - vec2(.39, .50) * shape.xy;
-  float span = (.15 + .16 * timing.z) * (.38 + .62 * smoothstep(.01, .17, age));
+  float span = (.17 + .26 * timing.z) * (.38 + .62 * smoothstep(.01, .17, age));
   float arc = d.y + d.x * (.70 * d.x - .24 + 1.04 * shape.z) - .05 * (age - .18);
   arc += .097 * (swell.r - .5) + .051 * (film.g - .5);
-  float lip = 1.0 - smoothstep(.009, .065, abs(arc));
-  float wake = smoothstep(-.14, -.015, arc) * (1.0 - smoothstep(-.015, .01, arc));
+  // A soft bright lip, thinning to nothing at its ends, over a wide wake of lace it leaves behind.
+  float ends = 1.0 - smoothstep(.0, 1.0, abs(d.x) / span);
+  float lip = 1.0 - smoothstep(.0, .012 + .05 * ends, abs(arc));
+  float wake = smoothstep(-.24, -.015, arc) * (1.0 - smoothstep(-.015, .012, arc));
   float broken = smoothstep(.18, .66, .63 * film.b + .37 * swell.g);
-  float edge = 1.0 - smoothstep(.41, 1.0, abs(d.x) / span);
+  float edge = smoothstep(.0, .6, ends);
   edge *= 1.0 - smoothstep(.42, .50, max(abs(local.x), abs(local.y)));
-  float froth = wake * (.21 + .72 * film.a + .38 * film.r);
-  return life * edge * (.52 + .48 * vWind) * (lip * broken + froth);
+  float lace = smoothstep(.22, .78, .62 * film.a + .38 * film.r);
+  return life * edge * (.52 + .48 * vWind) * (1.15 * lip * broken + .86 * wake * lace);
 }
 
 // x = beach distance, y = distance from the reef edge, z = reef coverage.
@@ -621,7 +624,7 @@ vec3 breakers(vec2 p, vec4 swell, float offshore) {
     float tail = smoothstep(.0, .024, d) * (1.0 - smoothstep(.036, .13 + .16 * film.b, d));
     float wet = smoothstep(-.2, -.067, shore) * (1.0 - smoothstep(.34, .88, shore));
     float strength = reach * wet * (1.0 - .82 * smoothstep(.12, 1.37, age));
-    foam = strength * (lip + tail * (.16 + .94 * film.a)) * (.48 + .74 * swell.b);
+    foam = strength * (lip * (.5 + .75 * film.a) + tail * (.14 + 1.05 * film.a)) * (.48 + .74 * swell.b);
     shadow = strength * (1.0 - smoothstep(.0, .095, abs(d + .04)));
   }
   if (abs(reef) < .73 && vSurf.z > .0) {
@@ -631,15 +634,15 @@ vec3 breakers(vec2 p, vec4 swell, float offshore) {
     float lip = smoothstep(-.019 - reefPixel, .005 + reefPixel, d) * (1.0 - smoothstep(.025 - reefPixel, .074 + reefPixel, d));
     float tail = smoothstep(.0, .04, d) * (1.0 - smoothstep(.04, .33, d));
     float strength = vSurf.z * smoothstep(-.73, -.22, reef) * (1.0 - smoothstep(.11, .61, reef));
-    foam = max(foam, strength * (lip + .77 * film.a * tail));
+    foam = max(foam, strength * (lip * (.46 + .8 * film.a) + 1.05 * film.a * tail));
     shadow = max(shadow, strength * (1.0 - smoothstep(.0, .14, abs(d + .035))));
   }
   return vec3(foam, shadow, offshore > .0 ? offshore * whitecap(p, swell, film) : .0);
 }
 float foamCover(vec3 surf) {
-  float wash = .87 * smoothstep(.13, .51, surf.x * uOceanFoamParams.x / .6);
+  float wash = .88 * smoothstep(.05, .6, surf.x * uOceanFoamParams.x / .6);
   // Let the last traces of an offshore crest fade into the moving reflection.
-  return max(wash, .80 * smoothstep(.065, .59, surf.z));
+  return max(wash, .8 * smoothstep(.02, .62, surf.z));
 }
 // Cool sky in the troughs, pale reflected light on the raised faces. Keep
 // transmitted light (and thus animal visibility) independent of this ripple.

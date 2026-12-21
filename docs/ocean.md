@@ -124,7 +124,7 @@ by the ocean's first layer (the seabed, or the lite backdrop, drawn before any a
 **Vivid animals.** Three things make the animals pop out of the darker sea:
 
 - *The unveil.* The surface layer veils whatever is under it in about a third of the
-  water's colour. An animal's shader lays on beforehand 60% of what that layer will take
+  water's colour. An animal's shader lays on beforehand 75% of what that layer will take
   away (`underwater.unveil`, after its colour conversion: `(c - v S) / (1 - v)`), with the
   surface's colour and opacity over that animal worked out on the CPU before each draw
   (`surfaceOver`: the depth map read as the shaders read it, clearing at the waterline as
@@ -138,12 +138,13 @@ by the ocean's first layer (the seabed, or the lite backdrop, drawn before any a
 - *A grade per model* (`GRADE` in `animal-shading.ts`, beside `SHEEN`): saturation,
   contrast about the model's own back (the up-facing surface by area, as the camera sees
   it), brightness, and how much of the water's own colour it takes with depth (its share
-  of the tint: 1 all of it). Paler grey sharks, the humpback and the orca take 1.25
-  contrast and 1.12 brightness; slate-backed sharks 1.1 and 1.5; the whale shark, whose
-  back is as dark as the deep water, 1.1 and 2.7; the manta and the sperm whale 1.25 and
-  1.15; the colourful fish and turtles 1.15 to 1.25 saturation and .7 of the water's tint,
-  so their colour keeps its hue deeper down. A grade only, never a recolour, so the field
-  guide's markings stay true. A reef animal's colour states (reef-life.ts) go on top of it
+  of the tint: 1 all of it). The paler grey sharks, the whales, the dolphins and the seals take
+  1.55 contrast, 1.05 brightness and 1.25 saturation; the slate-backed sharks 1.45, 1.3 and
+  1.3; the whale shark, whose back is as dark as the deep water, 1.6, 2.2 and 1.3 (at 2.7 its
+  whole back went a pale grey and lost its spots); the manta and the sperm whale 1.4, 1.1 and
+  1.2. All of them take .7 of the water's tint. The colourful fish and turtles take 1.15 to
+  1.25 saturation and half of the water's tint, so their colour keeps its hue deeper down.
+  A grade only, never a recolour, so the field guide's markings stay true. A reef animal's colour states (reef-life.ts) go on top of it
   and keep their own average shade. (Less of the tint does not part a dark back from the
   water: at an animal's depth the tint is a paler blue than the deep water seen from
   above, so it only darkens it toward the water's shade. Light does.)
@@ -269,6 +270,8 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   wave direction. Both sample the same tile at a finer scale for foam.
 - **Whitecaps.** The main swell, glints and foam travel on one current in world
   space. Smaller ripples cross it and bubbles fall slightly behind the crest.
+  They break only where a gust is up, and not in every patch there: a soft bright lip,
+  thinning to nothing at its ends, that leaves a wide wake of lace behind it.
   Each crest builds and dissolves over about 3.4 to 4.9 seconds. The next crest
   varies in position, length and angle. Neighboring patches have independent
   start times and periods, and the foam and reflections follow the same
@@ -277,7 +280,9 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
 - **Breaking waves.** The water lattice carries distances to the nearest shore and
   the coral crest, plus how much reef is present at a pass (`aSurf`). These values
   are computed once with the lattice. A wave breaks in sections on the reef, then
-  reaches the sand and pulls back over a 6.2-second cycle. The two graphics settings
+  reaches the sand and pulls back over a 6.2-second cycle. The foam tile breaks its lip
+  into lace, so the surf along the reef is a broken line of white water and not a drawn
+  outline. The two graphics settings
   share the same timing, so switching quality keeps the wave in place. The animation
   uses the existing ocean clock and adds no render pass. It leaves the waves that
   move animals unchanged.
@@ -393,7 +398,7 @@ keeps the palette, halo, waves and animal tinting, but:
   drawn as a single opaque layer over the wave lattice;
 - facet shading is held flat per triangle and highlights are evaluated per vertex;
 - animals skip the per-vertex wave math and take the surface tint in their own shader
-  (40% of it, where full quality unveils 60% of its separate layer);
+  (40% of it, where full quality unveils 75% of its separate layer);
 - no caustics and no animal shadows (the animals keep their light, sheen and rim).
 
 On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Force a tier with
@@ -415,7 +420,7 @@ On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Forc
 | Less shore foam | `foam.strength` (0 disables beach and reef foam) | `foam.depth` for the residual waterline |
 | Subtler caustics | `caustics.strength` (0 disables them) | `caustics.depth` to keep them nearer the surface; `caustics.scale` for finer cells |
 | Glossier or duller animals | the species' `SHEEN` (strength, sharpness) in `animal-shading.ts` | `ANIMAL_LOOK` for every other animal; its last term is the rim |
-| Animals that pop more or sit deeper in the water | `underwater.unveil` (keep it near .6, or they sit on the water) | a model's `GRADE` brightness and contrast; `underwater.hazeShare` |
+| Animals that pop more or sit deeper in the water | `underwater.unveil` (keep it under .8, or they sit on the water) | a model's `GRADE` brightness and contrast; `underwater.hazeShare` |
 | A calmer or livelier open sea | `deepCalm.amount` | `facetShading`, `specular.strength` |
 | A more or less saturated lagoon | `absorption` | `palettes.<habitat>.shallow` |
 | A shorter or longer haze | `edgeFade.start` (motion's clear-view bound follows it) | — |

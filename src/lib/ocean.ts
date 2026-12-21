@@ -169,16 +169,16 @@ export const OCEAN = {
     /** Distance over which animals take on most of the water color (bigger = clearer water). */
     visibility: 2.8,
     /** Most tint an animal can take on before it dives out of sight. */
-    tintStrength: .8,
+    tintStrength: .58,
     /** How much color drains away with depth. */
-    desaturation: .35,
+    desaturation: .12,
     /** Apparent wobble of animals seen through moving waves (units per unit of depth). */
     distortion: 1,
     /**
      * How much of the surface layer's veil an animal under it takes back out of itself (full quality), and so how much less of the
      * lite tier's own veil it takes: enough that its markings read through the blue, little enough that it stays in the water.
      */
-    unveil: .6,
+    unveil: .75,
     /** How much of the view's top and bottom haze (edgeFade) an animal takes: it stays in sight round the whole island. */
     hazeShare: .6,
   },

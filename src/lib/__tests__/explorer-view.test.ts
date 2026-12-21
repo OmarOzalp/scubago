@@ -811,14 +811,14 @@ test('the follow shot leaves water around a whole animal and centres the action 
   explorer.followInsets(96, 196);
   explorer.follow(() => animal.target);
   settle(explorer, 360);
-  expect(explorer.view.zoom * 2).toBeCloseTo(390 * .28, 1);
+  expect(explorer.view.zoom * 2).toBeCloseTo(390 * FOLLOW.fill, 1);
   animal.target.wide = true;
   settle(explorer, 360);
-  expect(explorer.view.zoom * 2).toBeCloseTo(390 * .22, 1);
+  expect(explorer.view.zoom * 2).toBeCloseTo(390 * FOLLOW.actionFill, 1);
   explorer.resize({ ...PHONE, width: 844, height: 390 });
   explorer.followInsets(82, 108);
   settle(explorer, 360);
-  expect(explorer.view.zoom * 2).toBeCloseTo(200 * .40, 1);
+  expect(explorer.view.zoom * 2).toBeCloseTo(200 * FOLLOW.actionHeight, 1);
   const y = 195 + (animal.target.z - explorer.view.z) * explorer.view.zoom / k;
   expect(y).toBeCloseTo(182, 0);
   animal.target.actionSpan = 4.4;
@@ -831,17 +831,17 @@ test('the follow shot leaves water around a whole animal and centres the action 
   explorer.followInsets(82, 108);
   animal.target.wide = false;
   settle(explorer, 360);
-  expect(explorer.view.zoom * 2).toBeCloseTo(200 * .55, 1);
+  expect(explorer.view.zoom * 2).toBeCloseTo(200 * FOLLOW.height, 1);
 });
 
-test('following an animal round its island: within 15% of the screen of its place (the middle, less the lead) within 1.5 s, and kept there, zoomed to .28 of the width for its length', () => {
+test('following an animal round its island: within 15% of the screen of its place (the middle, less the lead) within 1.5 s, and kept there, zoomed so it is FOLLOW.fill of the width long', () => {
   for (const [frame, pixels] of [[PHONE, 1.25], [PHONE, 3], [TABLET, 2], [{ width: 430, height: 932, level: 3 }, 1.25]] as const) {
     for (const [radius, speed, length] of [[3, .4, 2], [2.4, .25, .85], [3.4, .6, 3]]) {
       const explorer = opened(frame), animal = lapping(radius, speed, length);
       explorer.setPixels(pixels);
       explorer.follow(() => animal.target);
       expect(explorer.following).toBe(true);
-      const want = Math.min(Math.max(FOLLOW.fill * frame.width / length, zoomRange(frame).min), zoomRange(frame).max);
+      const want = Math.min(Math.max(Math.min(FOLLOW.fill * frame.width, FOLLOW.height * frame.height) / length, zoomRange(frame).min), zoomRange(frame).max);
       let worst = 0;
       for (let i = 1; i <= 60 * 20; i++) {
         animal.move(i / 60);
