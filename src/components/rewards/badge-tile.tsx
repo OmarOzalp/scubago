@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { NewBadge } from '@/components/journal/stamp';
 import { BadgeMedal } from '@/components/rewards/badge-medal';
 import { longDate, TIER_LABEL } from '@/components/rewards/format';
-import { Card } from '@/components/ui/card';
 import { Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { BadgeResult } from '@/lib/rewards';
@@ -50,7 +49,7 @@ export function BadgeTile({ badge, isNew = false, onPress, medal = 72 }: { badge
 
 /** A page of the album: badges laid out three to a row. */
 export function BadgePage({ children }: { children: ReactNode }) {
-  return <Card style={styles.page}>{children}</Card>;
+  return <View style={styles.page}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -78,6 +77,5 @@ const styles = StyleSheet.create({
   },
   page: {
     gap: Space.s3,
-    paddingHorizontal: Space.s3,
   },
 });
