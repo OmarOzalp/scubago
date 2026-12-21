@@ -40,6 +40,7 @@ export const CARD_COLORS = {
   coral: '#FF7A59',
   sun: '#FFC94A',
   stamp: '#B8371F',
+  violet: '#5A4385',
   wash: '#9FE3DA',
   twilight: '#23306B',
   /** The paper the species plates are tinted against. */
@@ -89,7 +90,7 @@ export function CardText({ kind, tone = 'ink', style, ...rest }: TextProps & { k
 }
 
 /**
- * How to set a name in Fraunces across the card: as large as fits on one line (to 120), or, for a
+ * How to set a name in Fell across the card: as large as fits on one line (to 120), or, for a
  * long name, on two lines at up to 80. The sizes assume characters a little wider than they are, so
  * the layout never depends on the font being as narrow as it usually is.
  */
@@ -128,7 +129,7 @@ export function ScubaGoMark({ size }: { size: number }) {
   );
 }
 
-/** "ScubaGo", set in Fraunces beside the mark. */
+/** "ScubaGo", set in Fell beside the mark. */
 export function Wordmark() {
   const palette = useCardPalette();
   return (

@@ -83,7 +83,7 @@ describe('Share this page', () => {
     expect(texts()).toContain('Share this page');
     await act(async () => byHint('Shows a picture of this logbook page to share').props.onPress());
     const shown = texts();
-    expect(shown).toEqual(expect.arrayContaining(['Share this dive', 'Shark & Yolanda Reef', '87', 'Reef Manta Ray', 'NOT VERIFIED']));
+    expect(shown).toEqual(expect.arrayContaining(['Share this dive', 'Shark & Yolanda Reef', '87', 'Reef Manta Ray', 'Not verified']));
     expect(shown).not.toContain('Whale Shark');
     expect(shown).toContain('1 private sighting is left off this card.');
   });

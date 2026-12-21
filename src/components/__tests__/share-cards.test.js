@@ -126,10 +126,10 @@ describe('DiveLogCard', () => {
     expect(text).toContain('ScubaGo');
   });
 
-  test('the dive centre’s stamp keeps reading NOT VERIFIED', async () => {
+  test('the dive centre’s stamp keeps saying it is not verified', async () => {
     const tree = await render(<DiveLogCard {...dive} />);
-    expect(words(tree)).toContain('NOT VERIFIED');
-    expect(lines(tree)).not.toMatch(/\bVERIFIED\b(?<!NOT VERIFIED)/);
+    expect(words(tree)).toContain('Not verified');
+    expect(lines(tree)).not.toMatch(/\bverified\b(?<!not verified)/i);
     const stamp = tree.root.findAll((n) => /not verified by the centre/.test(n.props.accessibilityLabel ?? ''));
     expect(stamp.length).toBeGreaterThan(0);
   });
@@ -181,7 +181,8 @@ describe('DiveLogCard', () => {
     expect(style.transform).toEqual([{ rotate: `${look.rotate}deg` }]);
     expect(style.borderColor).toBe(look.ink);
     for (const name of ['Blue Fin Dive Centre', 'Aquanaut', 'Coral Bay Divers']) {
-      expect(stampLook(name).ink).toMatch(/^#(0E6F78|B8371F)$/i);
+      // One ink, the violet of a stamp pad: red is for records.
+      expect(stampLook(name).ink).toBe('#5A4385');
     }
   });
 });

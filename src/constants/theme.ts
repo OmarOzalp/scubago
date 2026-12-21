@@ -59,6 +59,8 @@ export const Colors = {
     deep: '#1F4F60',
     /** Rubber-stamp ink, and "new" or "first" as text (5.4 / 6.1). */
     stamp: '#A53A26',
+    /** The violet of a dive centre's stamp pad (7.0 / 8.0). */
+    violet: '#5A4385',
     /** The soft colour inside a duotone icon. */
     wash: '#E2CC9F',
     /** The table the Logbook's book lies on: a shade under the page, so a sheet's edge and shadow show. */
@@ -97,6 +99,7 @@ export const Colors = {
     deep: '#1D4655',
     /** (7.3 / 6.5) */
     stamp: '#F08A6C',
+    violet: '#C3B1EA',
     wash: '#5E4A2C',
     /** The Logbook's table: deeper than the page. */
     desk: '#110E0B',
@@ -151,6 +154,8 @@ export const TypeScale = {
   display: t(Type.display, 36, 40, -0.4),
   /** The name on a detail hero, sheet titles, reward moments. */
   title: t(Type.display, 26, 30, -0.2),
+  /** Printed at the foot of a plate: its number in the guide. */
+  plate: t(Type.display, 16, 22),
   /** A section's title. */
   section: t(Type.display, 23, 28, -0.1),
   /** Big numbers (stats). */
@@ -330,6 +335,13 @@ export const OnWater = {
   inkSoft: '#6A4B32',
   /** The warm accent of a "New" mark on a panel (text and dot). */
   accent: '#A53A26',
+} as const;
+
+/** What is printed on a plate's own pale sheet, the same by day and by lamplight (journal/plate.tsx): its ink, and the edge the copper pressed into it. */
+export const Engraving = {
+  ink: '#5A4430',
+  edge: 'rgba(107, 74, 47, 0.24)',
+  pressed: 'inset 1.5px 1.5px 2px rgba(42, 34, 26, 0.07)',
 } as const;
 
 /** The dimmer behind a dialog (the calendar, a menu): ink at half strength, the same in both schemes. */

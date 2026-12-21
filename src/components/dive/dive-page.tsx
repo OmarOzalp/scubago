@@ -5,18 +5,19 @@ import { Platform, Pressable, StyleSheet, Text, View, type AccessibilityActionEv
 import { FactRow } from '@/components/dive/fact-row';
 import { Bookplate, CentreStamp } from '@/components/dive/marks';
 import { SignatureView } from '@/components/dive/signature';
-import { Icon, type IconName } from '@/components/icon';
-import { Ledger, type LedgerItem } from '@/components/journal/ledger';
+import { Icon } from '@/components/icon';
+import { DepthSketch } from '@/components/journal/depth-sketch';
+import { Facts, type Fact } from '@/components/journal/facts';
 import { ShareDiveButton } from '@/components/share/share-buttons';
-import { formatEntryDate, SightingRow } from '@/components/sighting-row';
+import { formatEntryDate } from '@/components/sighting-row';
+import { CARD_GAP, onGridLayout, SpeciesCard, useCardGrid } from '@/components/species-card';
 import { SyncLine, useSyncLineShown } from '@/components/sync-line';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { TitleText } from '@/components/ui/figures';
 import { IconButton } from '@/components/ui/icon-button';
-import { List } from '@/components/ui/list';
+import { List, ListRow } from '@/components/ui/list';
 import { MoreMenu } from '@/components/ui/more-menu';
 import { Section } from '@/components/ui/screen';
-import { Radius, Size, Space, TypeScale } from '@/constants/theme';
+import { Size, Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
 import { speciesForSighting, UNLISTED_ID } from '@/lib/catalog';
@@ -87,6 +88,9 @@ export function DivePage({
   const deleteDive = useAppStore((s) => s.deleteDive);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [inner, setInner] = useState(326);
+  const { cardWidth } = useCardGrid(inner);
   const live = useMemo(
     () => allSightings.filter((s) => s.diveId === dive.id && s.userId === myUserId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [allSightings, dive.id, myUserId],
@@ -109,27 +113,36 @@ export function DivePage({
   const milestone = milestoneAt(dive.number);
   const out = timeOut(dive);
   const times = dive.timeIn ? `${dive.timeIn}${out ? `–${out}` : ''}` : null;
+  // The animals the diver had never logged before this page.
+  const firsts = useMemo(() => {
+    const first = new Map<string, Sighting>();
+    for (const s of allSightings) {
+      if (s.userId !== myUserId || s.speciesId === UNLISTED_ID) continue;
+      const had = first.get(s.speciesId);
+      if (!had || s.sightedOn < had.sightedOn || (s.sightedOn === had.sightedOn && s.createdAt < had.createdAt)) first.set(s.speciesId, s);
+    }
+    return new Set([...first.values()].map((s) => s.id));
+  }, [allSightings, myUserId]);
   const measures = ([
-    dive.maxDepthM !== undefined ? { value: trim(dive.maxDepthM), unit: 'm', label: 'Max depth', accessibilityLabel: `Maximum depth ${formatDepth(dive.maxDepthM)}` } : null,
-    dive.bottomTimeMin !== undefined ? { value: String(dive.bottomTimeMin), unit: ' min', label: 'Bottom time' } : null,
-    dive.waterTempC !== undefined ? { value: trim(dive.waterTempC), unit: '°C', label: 'Water' } : null,
-    dive.visibilityM !== undefined ? { value: trim(dive.visibilityM), unit: 'm', label: 'Visibility', accessibilityLabel: `Visibility ${formatDepth(dive.visibilityM)}` } : null,
-  ] as (LedgerItem | null)[]).filter((x): x is LedgerItem => !!x);
+    dive.maxDepthM !== undefined ? { label: 'Max depth', value: trim(dive.maxDepthM), unit: 'm', accessibilityLabel: `Maximum depth ${formatDepth(dive.maxDepthM)}` } : null,
+    dive.bottomTimeMin !== undefined ? { label: 'Time', value: String(dive.bottomTimeMin), unit: 'min', accessibilityLabel: `Bottom time ${dive.bottomTimeMin} minutes` } : null,
+    dive.waterTempC !== undefined ? { label: 'Water', value: trim(dive.waterTempC), unit: '°C', accessibilityLabel: `Water ${trim(dive.waterTempC)}°C` } : null,
+    dive.visibilityM !== undefined ? { label: 'Visibility', value: trim(dive.visibilityM), unit: 'm', accessibilityLabel: `Visibility ${formatDepth(dive.visibilityM)}` } : null,
+  ] as (Fact | null)[]).filter((x): x is Fact => !!x);
   const used = airUsed(dive);
   const sac = airConsumption(dive);
-  const facts: { icon: IconName; label: string; value: string }[] = [
-    dive.avgDepthM !== undefined ? { icon: 'depth', label: 'Average depth', value: formatDepth(dive.avgDepthM) } : null,
-    dive.airTempC !== undefined ? { icon: 'thermometer', label: 'Air', value: `${trim(dive.airTempC)}°C` } : null,
-    dive.current || dive.surface ? { icon: 'current', label: 'Water', value: [dive.current ? `${labelOf(CURRENTS, dive.current)} current` : null, dive.surface ? `${labelOf(SURFACES, dive.surface)} surface` : null].filter(Boolean).join(', ') } : null,
-    dive.entry ? { icon: 'boat', label: 'Entry', value: labelOf(ENTRIES, dive.entry)! } : null,
-    dive.kinds?.length ? { icon: 'waves', label: 'Kind of dive', value: dive.kinds.map((k) => labelOf(KINDS, k)).join(', ') } : null,
-    dive.gas ? { icon: 'drop', label: 'Gas', value: `${labelOf(GASES, dive.gas)}${dive.o2Percent ? ` ${dive.o2Percent}%` : ''}` } : null,
+  const details: { label: string; value: string }[] = [
+    dive.avgDepthM !== undefined ? { label: 'Average depth', value: formatDepth(dive.avgDepthM) } : null,
+    dive.airTempC !== undefined ? { label: 'Air temperature', value: `${trim(dive.airTempC)}°C` } : null,
+    dive.current || dive.surface ? { label: 'Conditions', value: [dive.current ? `${labelOf(CURRENTS, dive.current)} current` : null, dive.surface ? `${labelOf(SURFACES, dive.surface)} surface` : null].filter(Boolean).join(', ') } : null,
+    dive.entry ? { label: 'Entry', value: labelOf(ENTRIES, dive.entry)! } : null,
+    dive.kinds?.length ? { label: 'Kind of dive', value: dive.kinds.map((k) => labelOf(KINDS, k)).join(', ') } : null,
+    dive.gas ? { label: 'Gas', value: `${labelOf(GASES, dive.gas)}${dive.o2Percent ? ` ${dive.o2Percent}%` : ''}` } : null,
     dive.tankL !== undefined || dive.tankMaterial
-      ? { icon: 'tank', label: 'Tank', value: [dive.tankL !== undefined ? `${trim(dive.tankL)} litres` : null, dive.tankMaterial ? labelOf(TANK_MATERIALS, dive.tankMaterial)!.toLowerCase() : null].filter(Boolean).join(', ') }
+      ? { label: 'Tank', value: [dive.tankL !== undefined ? `${trim(dive.tankL)} litres` : null, dive.tankMaterial ? labelOf(TANK_MATERIALS, dive.tankMaterial)!.toLowerCase() : null].filter(Boolean).join(', ') }
       : null,
     dive.pressureStartBar !== undefined || dive.pressureEndBar !== undefined
       ? {
-          icon: 'gauge',
           label: 'Air',
           value: [
             `${dive.pressureStartBar ?? '–'} → ${dive.pressureEndBar ?? '–'} bar`,
@@ -138,10 +151,9 @@ export function DivePage({
           ].filter(Boolean).join(' · '),
         }
       : null,
-    dive.weightKg !== undefined ? { icon: 'weights', label: 'Weight', value: `${trim(dive.weightKg)} kg` } : null,
-    dive.suit ? { icon: 'suit', label: 'Suit', value: labelOf(SUITS, dive.suit)! } : null,
-    dive.buddyName ? { icon: 'buddies', label: 'Buddy', value: dive.buddyName } : null,
-  ].filter((x): x is { icon: IconName; label: string; value: string } => !!x);
+    dive.weightKg !== undefined ? { label: 'Weight', value: `${trim(dive.weightKg)} kg` } : null,
+    dive.suit ? { label: 'Suit', value: labelOf(SUITS, dive.suit)! } : null,
+  ].filter((x): x is { label: string; value: string } => !!x);
 
   const signatures: (DiveSignature & { here: boolean })[] = [
     ...(dive.signature ? [{ ...dive.signature, here: true }] : []),
@@ -197,57 +209,48 @@ export function DivePage({
   return (
     <>
       {actionsIn === 'header' ? (
-        <Stack.Screen options={{ title: formatDiveNumber(dive.number), headerRight: () => <View style={styles.headerActions}>{actions}</View> }} />
+        <Stack.Screen options={{ title: `Dive ${dive.number}`, headerTitle: '', headerRight: () => <View style={styles.headerActions}>{actions}</View> }} />
       ) : null}
 
-      {/* The head of the page: the number in the margin, the site and the day beside it. */}
-      <View style={styles.headRow}>
-        <View
-          style={styles.head}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={`${pageLabel ? `${pageLabel}, ` : ''}Dive ${dive.number}, ${siteName}, ${formatEntryDate(dive.divedOn)}${times ? `, ${times}` : ''}`}
-          accessibilityActions={turnActions.length ? turnActions : undefined}
-          onAccessibilityAction={turnActions.length ? onTurnAction : undefined}>
-          <View style={[styles.numberBox, { backgroundColor: theme.backgroundSelected }]}>
-            <Text style={[TypeScale.stamp, { color: theme.textSecondary }]}>NO.</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[TypeScale.figure, { color: theme.text }]}>
-              {dive.number.toLocaleString('en')}
-            </Text>
+      {/* The head of the page: the dive's number, where it was and when. */}
+      <View style={styles.head}>
+        <View style={styles.headRow}>
+          <View
+            style={styles.flex}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={`${pageLabel ? `${pageLabel}, ` : ''}Dive ${dive.number}, ${siteName}, ${formatEntryDate(dive.divedOn)}${times ? `, ${times}` : ''}`}
+            accessibilityActions={turnActions.length ? turnActions : undefined}
+            onAccessibilityAction={turnActions.length ? onTurnAction : undefined}>
+            <TitleText numberOfLines={1} adjustsFontSizeToFit style={[TypeScale.display, { color: theme.text }]}>
+              {`Dive ${dive.number.toLocaleString('en')}`}
+            </TitleText>
           </View>
-          <View style={styles.flex}>
-            <Text style={[TypeScale.footnoteStrong, { color: theme.textSecondary }]}>{formatEntryDate(dive.divedOn)}</Text>
-            <Text style={[TypeScale.title, { color: theme.text }]}>{siteName}</Text>
-            {times ? (
-              <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>
-                In {dive.timeIn}
-                {out ? ` · out ${out}` : ''}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </View>
-      {site || actionsIn === 'page' ? (
-        <View style={styles.linkRow}>
-          {site ? (
-            <Pressable onPress={() => router.push(`/site/${site.id}`)} accessibilityRole="link" style={styles.siteLink}>
-              <Icon name="pin" size={16} color={theme.tint} />
-              <Text style={[TypeScale.subheadStrong, { color: theme.tint }]}>
-                {site.region}, {site.country} ›
-              </Text>
-            </Pressable>
-          ) : (
-            <View style={styles.flex} />
-          )}
           {/* In the book there is no header bar, so Share, Edit and More stand at the page's own corner. */}
           {actionsIn === 'page' ? <View style={styles.pageActions}>{actions}</View> : null}
         </View>
-      ) : null}
+        {site ? (
+          <Pressable
+            onPress={() => router.push(`/site/${site.id}`)}
+            accessibilityRole="link"
+            accessibilityLabel={`${siteName}, ${site.region}, ${site.country}`}
+            style={({ pressed }) => [styles.siteLink, pressed && styles.pressed]}>
+            <Text style={[TypeScale.headline, styles.shrink, { color: theme.tint }]}>{siteName}</Text>
+            <Icon name="chevronRight" size={16} color={theme.tint} weight="bold" />
+          </Pressable>
+        ) : (
+          <Text style={[TypeScale.headline, { color: theme.textSecondary }]}>{siteName}</Text>
+        )}
+        <Text style={[TypeScale.callout, { color: theme.textSecondary }]}>
+          {formatEntryDate(dive.divedOn)}
+          {times ? `, ${times}` : ''}
+        </Text>
+      </View>
 
       {milestone ? <Bookplate at={milestone} siteName={siteName} /> : null}
 
       {measures.length > 0 ? (
-        <Ledger items={measures} />
+        <Facts facts={measures} />
       ) : (
         <Pressable onPress={edit} accessibilityRole="link" accessibilityLabel="Add depth and time" style={styles.addLink}>
           <Icon name="plus" size={16} color={theme.tint} />
@@ -255,81 +258,103 @@ export function DivePage({
         </Pressable>
       )}
 
-      {facts.length > 0 || dive.rating ? (
-        <Card padded={false}>
-          {facts.map((f, i) => (
-            <FactRow key={`${f.label}-${i}`} icon={f.icon} label={f.label} separator={i > 0}>
-              {f.value}
-            </FactRow>
-          ))}
-          {dive.rating ? (
-            <FactRow icon="star" label="Rating" separator={facts.length > 0} accessibilityLabel={`Rating: ${dive.rating} of 5 stars`}>
-              <View style={styles.stars}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Icon key={n} name="star" size={18} color={n <= dive.rating! ? theme.text : theme.textTertiary} wash={n <= dive.rating! ? theme.fresh : 'transparent'} washOpacity={n <= dive.rating! ? 1 : 0} weight={n <= dive.rating! ? 'duotone' : 'regular'} />
-                ))}
-              </View>
-            </FactRow>
-          ) : null}
-        </Card>
-      ) : null}
+      {dive.maxDepthM ? <DepthSketch maxDepthM={dive.maxDepthM} avgDepthM={dive.avgDepthM} minutes={dive.bottomTimeMin} /> : null}
 
-      {dive.notes ? (
-        <Card style={styles.notes}>
-          <Text style={[TypeScale.footnoteStrong, { color: theme.textSecondary }]}>Notes</Text>
-          <Text style={[TypeScale.body, { color: theme.text }]}>{dive.notes}</Text>
-        </Card>
-      ) : null}
+      {dive.notes ? <Text style={[TypeScale.note, { color: theme.text }]}>{dive.notes}</Text> : null}
 
-      <Section title="What you saw">
+      <Section title="Seen on this dive">
         {onPage.length > 0 ? (
-          <List>
+          <View style={styles.plates} onLayout={onGridLayout(setInner)}>
             {onPage.map((s) => {
               const species = speciesForSighting(s);
               if (!species) return null;
-              return <SightingRow key={s.id} sighting={s} species={species} site={site} detail={aboutAnimal(s, species)} pending={!!user && !s.synced} hideDate quiet onPress={() => router.push(`/sighting/${s.id}`)} />;
+              const first = firsts.has(s.id);
+              const waiting = !!user && !s.synced;
+              return (
+                <SpeciesCard
+                  key={s.id}
+                  species={species}
+                  width={cardWidth}
+                  count={1}
+                  mark={first ? 'first' : undefined}
+                  photo={!!s.photoUri}
+                  note={waiting ? { text: 'Waiting to sync', color: theme.textSecondary } : undefined}
+                  accessibilityLabel={[species.commonName, first ? 'the first time you logged it' : null, aboutAnimal(s, species), s.photoUri ? 'with photo' : null, waiting ? 'waiting to sync' : null].filter(Boolean).join(', ')}
+                  onPress={() => router.push(`/sighting/${s.id}`)}
+                />
+              );
             })}
-          </List>
+          </View>
         ) : (
           <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>Nothing logged on this dive yet.</Text>
         )}
-        <Button title="Add what you saw" icon="plus" variant="secondary" onPress={() => router.push({ pathname: '/log/new', params: { dive: dive.id } })} />
+        <Pressable
+          onPress={() => router.push({ pathname: '/log/new', params: { dive: dive.id } })}
+          accessibilityRole="link"
+          accessibilityLabel="Add an animal"
+          style={({ pressed }) => [styles.addLink, pressed && styles.pressed]}>
+          <Icon name="plus" size={16} color={theme.tint} weight="bold" />
+          <Text style={[TypeScale.subheadStrong, { color: theme.tint }]}>Add an animal</Text>
+        </Pressable>
       </Section>
 
-      <Section title="Buddy signature">
-        {/* Signatures and the centre's stamp sit together at the foot of the page, as on paper. */}
-        <Card style={styles.signed}>
-          {signatures.length === 0 && !dive.centreName ? <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>No signatures yet.</Text> : null}
-          {signatures.map((s, i) => (
-            <View key={`${s.name}-${s.at}`} style={[styles.signature, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]}>
+      {details.length > 0 || dive.rating ? (
+        <List>
+          <ListRow
+            title="Conditions and gear"
+            expanded={open}
+            onPress={() => setOpen(!open)}
+            trailing={<Icon name="chevronDown" size={16} color={theme.textTertiary} weight="bold" style={open ? styles.flip : undefined} />}
+          />
+          {open ? (
+            <View style={styles.details}>
+              {details.map((d, i) => (
+                <FactRow key={`${d.label}-${i}`} label={d.label}>
+                  {d.value}
+                </FactRow>
+              ))}
+              {dive.rating ? (
+                <FactRow label="Rating" accessibilityLabel={`Rating: ${dive.rating} of 5 stars`}>
+                  <View style={styles.stars}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Icon key={n} name="star" size={18} color={n <= dive.rating! ? theme.text : theme.textTertiary} wash={n <= dive.rating! ? theme.fresh : 'transparent'} washOpacity={n <= dive.rating! ? 1 : 0} weight={n <= dive.rating! ? 'duotone' : 'regular'} />
+                    ))}
+                  </View>
+                </FactRow>
+              ) : null}
+            </View>
+          ) : null}
+        </List>
+      ) : null}
+
+      {/* The foot of the page: who was there, and the dive centre's stamp, side by side as on paper. */}
+      <View style={styles.foot}>
+        <View style={styles.signed}>
+          <Text style={[TypeScale.footnote, { color: theme.textSecondary }]}>{dive.buddyName ? `Buddy, ${dive.buddyName}` : 'Buddy'}</Text>
+          {signatures.map((s) => (
+            <View key={`${s.name}-${s.at}`}>
               <SignatureView svg={s.svg} height={56} />
               <View style={[styles.signLine, { borderTopColor: theme.textTertiary }]}>
                 <Text style={[TypeScale.subheadStrong, { color: theme.text }]}>{s.name}</Text>
-                <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>
+                <Text style={[TypeScale.footnote, { color: theme.textSecondary }]}>
                   {s.role ? `${SIGNER_ROLE_LABEL[s.role]} · ` : ''}
-                  {s.here ? 'signed on your phone' : 'signed from their own account'} · {formatTimestamp(s.at)}
+                  {s.here ? 'on your phone' : 'from their own account'} · {formatTimestamp(s.at)}
                 </Text>
               </View>
             </View>
           ))}
-          {dive.centreName ? (
-            // The stamp says "not verified" on its face and in its label.
-            <View style={styles.stampRow}>
-              <CentreStamp name={dive.centreName} divedOn={dive.divedOn} number={dive.number} />
-            </View>
-          ) : null}
-          <Button
-            title={signatures.length ? 'Add a signature' : 'Ask your buddy to sign this page'}
-            icon="signature"
-            variant="secondary"
-            style={styles.signButton}
+          <Pressable
             onPress={() => router.push({ pathname: '/dive/sign', params: { id: dive.id } })}
-          />
-          {signatures.length === 0 ? (
-            <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>Your buddy signs on your phone or from theirs. ScubaGo doesn’t check certifications.</Text>
-          ) : null}
-        </Card>
-      </Section>
+            accessibilityRole="link"
+            accessibilityLabel={signatures.length ? 'Add a signature' : 'Ask your buddy to sign this page'}
+            style={({ pressed }) => [styles.addLink, pressed && styles.pressed]}>
+            <Icon name="signature" size={18} color={theme.tint} />
+            <Text style={[TypeScale.subheadStrong, { color: theme.tint }]}>{signatures.length ? 'Add a signature' : 'Ask for a signature'}</Text>
+          </Pressable>
+        </View>
+        {/* The stamp says "not verified" on its face and in its label. */}
+        {dive.centreName ? <CentreStamp name={dive.centreName} divedOn={dive.divedOn} number={dive.number} /> : null}
+      </View>
 
       {colophon || syncShown ? (
         <View style={styles.colophon}>
@@ -364,25 +389,24 @@ function aboutAnimal(sighting: Sighting, species: Species): string {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   center: { textAlign: 'center' },
   // The web's header has no margin at its right end (a phone's has its own).
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, paddingRight: Platform.OS === 'web' ? Space.s4 : 0 },
-  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Space.s2 },
-  head: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Space.s4 },
-  // In the book, Share and Edit stand at the page's top corner, leaving the site its width.
-  // Beside the region when there is room, under it (at the right) when there is not: a link never breaks across two lines.
-  pageActions: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, marginLeft: 'auto' },
-  linkRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Space.s2, marginTop: -Space.s2 },
+  head: { gap: 2 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: Space.s2 },
+  pageActions: { flexDirection: 'row', alignItems: 'center' },
+  // A line of its own, 44 to hit without pushing the title and the date apart.
+  siteLink: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: Size.hit, marginVertical: -Space.s2, flexDirection: 'row', alignItems: 'center', gap: Space.s1 },
   addLink: { alignSelf: 'flex-start', minHeight: Size.hit, flexDirection: 'row', alignItems: 'center', gap: Space.s2 },
-  numberBox: { minWidth: 76, borderRadius: Radius.md, paddingHorizontal: Space.s2, paddingVertical: Space.s2, alignItems: 'center' },
-  siteLink: { minHeight: Size.hit, flexDirection: 'row', alignItems: 'center', gap: Space.s2 },
+  pressed: { opacity: 0.6 },
+  plates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: CARD_GAP, rowGap: Space.s3 },
+  flip: { transform: [{ rotate: '180deg' }] },
+  details: { paddingBottom: Space.s2 },
   stars: { flexDirection: 'row', gap: 2 },
-  notes: { gap: Space.s1 },
-  signed: { gap: Space.s3 },
-  // On a logbook page the card is narrow: less padding so "Ask your buddy to sign this page" stays on one line at 393.
-  signButton: { paddingHorizontal: Space.s3 },
-  signature: { gap: 2, paddingTop: Space.s1 },
+  // The signature on the left, the stamp on the right; one under the other where there isn't room for both.
+  foot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: Space.s4, marginTop: Space.s2 },
+  signed: { flexGrow: 1, flexBasis: 150, gap: Space.s2 },
   signLine: { borderTopWidth: 1, paddingTop: Space.s1 },
-  stampRow: { flexDirection: 'row', alignItems: 'center', gap: Space.s3, paddingVertical: Space.s2 },
   colophon: { gap: Space.s1 },
 });

@@ -220,36 +220,34 @@ function hashOf(text: string): number {
   return h;
 }
 
-/** The look of a centre's stamp for a name: its angle, ink and shape, as the app draws it on the dive's page. */
-export function stampLook(name: string): { rotate: number; ink: string; oval: boolean } {
-  const h = hashOf(name.toLowerCase());
-  return { rotate: ((h % 17) - 8) * 1.1, ink: h % 3 === 0 ? CARD_COLORS.tint : CARD_COLORS.stamp, oval: h % 2 === 0 };
+/** The look of a centre's stamp for a name: its angle and ink, as the app draws it on the dive's page. */
+export function stampLook(name: string): { rotate: number; ink: string } {
+  return { rotate: ((hashOf(name.toLowerCase()) % 9) - 4) * 1.1 - 1, ink: CARD_COLORS.violet };
 }
 
 const STAMP_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 /**
  * A dive centre's stamp, as in a passport, drawn from the name the diver wrote: the same stamp the
- * dive's page shows, at card size. It says on its face that it is NOT VERIFIED: no centre stamped it.
+ * dive's page shows, at card size. It says on its face that it is not verified: no centre stamped it.
  */
 function CentreStampMark({ name, divedOn, number }: { name: string; divedOn: string; number: number }) {
-  const { rotate, ink, oval } = stampLook(name);
+  const { rotate, ink } = stampLook(name);
   const [y, m, d] = divedOn.split('-').map(Number);
   const date = `${String(d).padStart(2, '0')} ${STAMP_MONTHS[m - 1]} ${y}`;
   return (
     <View
       accessibilityLabel={`Stamp: ${name}, ${date.toLowerCase()}, dive ${number}. Drawn from the name the diver wrote; not verified by the centre.`}
-      style={[styles.stamp, { borderColor: ink, borderRadius: oval ? 96 : 18, transform: [{ rotate: `${rotate}deg` }] }]}>
-      <View style={[styles.stampInner, { borderColor: ink, borderRadius: oval ? 90 : 12, paddingHorizontal: oval ? 40 : 22 }]}>
+      style={[styles.stamp, { borderColor: ink, transform: [{ rotate: `${rotate}deg` }] }]}>
+      <View style={[styles.stampInner, { borderColor: ink }]}>
         <Text allowFontScaling={false} numberOfLines={2} style={[styles.stampName, { color: ink }]}>
           {name.toUpperCase()}
         </Text>
-        <View style={[styles.stampRule, { backgroundColor: ink }]} />
         <Text allowFontScaling={false} style={[styles.stampLine, { color: ink }]}>
-          {date} · NO. {number.toLocaleString('en')}
+          {date}
         </Text>
         <Text allowFontScaling={false} style={[styles.stampSmall, { color: ink }]}>
-          NOT VERIFIED
+          Not verified
         </Text>
       </View>
     </View>
@@ -281,10 +279,9 @@ const styles = StyleSheet.create({
   buddy: { flex: 1, maxWidth: 440, gap: 2 },
   buddyName: { fontSize: 54, lineHeight: 62 },
   buddyRule: { height: 3, backgroundColor: CARD_COLORS.ink, opacity: 0.55, marginTop: 2 },
-  stamp: { borderWidth: 3.5, padding: 4, alignSelf: 'center', maxWidth: 460 },
-  stampInner: { borderWidth: 1.5, paddingVertical: 12, alignItems: 'center', gap: 2 },
+  stamp: { borderWidth: 3.5, borderRadius: 10, padding: 4, alignSelf: 'center', maxWidth: 460 },
+  stampInner: { borderWidth: 1.5, borderRadius: 6, paddingVertical: 12, paddingHorizontal: 24, alignItems: 'center', gap: 2 },
   stampName: { fontFamily: Type.label, fontSize: 28, lineHeight: 34, letterSpacing: 2.2, textAlign: 'center' },
-  stampRule: { height: 2, alignSelf: 'stretch', marginVertical: 5, opacity: 0.8 },
   stampLine: { fontFamily: Type.label, fontSize: 24, lineHeight: 30, letterSpacing: 1.6 },
-  stampSmall: { fontFamily: Type.label, fontSize: 24, lineHeight: 30, letterSpacing: 3.4, marginTop: 2 },
+  stampSmall: { fontFamily: Type.body, fontSize: 24, lineHeight: 30 },
 });

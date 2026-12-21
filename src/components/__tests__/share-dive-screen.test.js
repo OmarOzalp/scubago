@@ -46,10 +46,11 @@ describe('the dive page’s Share button', () => {
     await act(async () => shareButton()[0].props.onPress());
     expect(root.root.findAllByType(Modal)).toHaveLength(1);
     const shown = texts();
-    expect(shown).toEqual(expect.arrayContaining(['Share this dive', 'NOT VERIFIED', '1 private sighting is left off this card.']));
+    expect(shown).toEqual(expect.arrayContaining(['Share this dive', 'Not verified', '1 private sighting is left off this card.']));
     // The page behind lists every animal and the notes (it is the diver's own); the card in the preview has only the shared animal and no notes.
-    expect(shown.filter((t) => t === 'Reef Manta Ray')).toHaveLength(2);
-    expect(shown.filter((t) => t === 'Whale Shark')).toHaveLength(1);
+    // (on the page a name may have "first" written after it)
+    expect(shown.filter((t) => t.startsWith('Reef Manta Ray'))).toHaveLength(2);
+    expect(shown.filter((t) => t.startsWith('Whale Shark'))).toHaveLength(1);
     expect(shown.filter((t) => t === 'Notes only for me')).toHaveLength(1);
   });
 
@@ -70,13 +71,13 @@ describe('the dive page’s actions', () => {
     expect(titled('Share this page')).toHaveLength(0);
   });
 
-  test('“Ask your buddy to sign this page” is a secondary button, whether or not the page is signed', async () => {
+  test('signing is a link on the page, whether or not the page is signed', async () => {
     await render();
-    expect(titled('Ask your buddy to sign this page')[0].props.variant).toBe('secondary');
+    expect(button('Ask your buddy to sign this page').length).toBeGreaterThan(0);
     await act(async () => root.unmount());
     mockDives = [dive({ signature: { name: 'Maya', svg: '<svg/>', at: '2026-03-12T12:00:00Z' } })];
     await render();
-    expect(titled('Add a signature')[0].props.variant).toBe('secondary');
+    expect(button('Add a signature').length).toBeGreaterThan(0);
   });
 
   test('deleting waits in the “…” menu beside Share and Edit, and is not on the page', async () => {
@@ -85,14 +86,14 @@ describe('the dive page’s actions', () => {
     expect(root.root.findAll((n) => n.props.accessibilityLabel === 'More actions for this page' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
   });
 
-  test('a row under “What you saw” says how rare the animal is and what was written about it, not the site again', async () => {
+  test('a plate under “Seen on this dive” tells a screen reader how rare the animal is and what was written about it, not the site again', async () => {
     mockSightings = [sighting('a', 'reef-manta', { notes: 'Came in over the cleaning station' }), sighting('b', 'whale-shark'), sighting('c', 'unlisted', { notes: 'A nudibranch I could not name' })];
     await render();
-    const shown = texts();
-    expect(shown).toContain('Uncommon · Came in over the cleaning station');
-    expect(shown).toContain('Rare');
-    expect(shown).toContain('A nudibranch I could not name');
+    const labels = root.root.findAll((n) => typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel ?? '');
+    expect(labels.some((l) => /^Reef Manta Ray, .*Uncommon · Came in over the cleaning station$/.test(l))).toBe(true);
+    expect(labels.some((l) => /^Whale Shark, .*Rare$/.test(l))).toBe(true);
+    expect(labels.some((l) => /A nudibranch I could not name$/.test(l))).toBe(true);
     // The site is in the page's head, once, not under every animal.
-    expect(shown.filter((t) => t.includes('Shark & Yolanda'))).toHaveLength(1);
+    expect(texts().filter((t) => t.includes('Shark & Yolanda'))).toHaveLength(1);
   });
 });

@@ -5,10 +5,9 @@ import { router } from 'expo-router';
 import DivePageScreen from '@/app/dive/[id]';
 import { screenTexts, screenWords } from '@/test-support/screen-words';
 
-// A dive's page: at most 75 words in all (it was 104; about 70 is the target), the one line on signing in plain words, and
-// nothing about where the page is saved or when it was written when that is the day of the dive.
-// The page's one title is the number box; the header carries the same number, so it is the page's only title.
-const BUDGET = 75;
+// A dive's page: at most 50 words in all (it was 104, then 75), and nothing about where the page is saved or when it was written
+// when that is the day of the dive. The page's one title is the dive's number, set on the page itself, so the header shows none.
+const BUDGET = 50;
 
 let mockHeader;
 jest.mock('expo-router', () => ({
@@ -45,7 +44,7 @@ beforeEach(() => {
 });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
 const render = async () => { await act(async () => { root = create(<DivePageScreen />); }); };
-const button = (title) => root.root.findAll((n) => n.props.title === title && typeof n.props.onPress === 'function');
+const link = (label) => root.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
 
 describe('the dive page’s copy budget', () => {
   test('stays within the budget, milestone bookplate and all', async () => {
@@ -65,14 +64,23 @@ describe('the dive page’s copy budget', () => {
     expect(screenTexts(root.toJSON()).join(' | ')).toMatch(/Written .*2026 · edited .*2026/);
   });
 
-  test('signing is one heading, one line saying what it does, and one button', async () => {
+  test('signing is one link beside the buddy’s name, and the page explains nothing', async () => {
     await render();
     const texts = screenTexts(root.toJSON());
-    expect(texts).toContain('Buddy signature');
-    expect(texts).toContain('No signatures yet.');
-    expect(texts).toContain('Your buddy signs on your phone or from theirs. ScubaGo doesn’t check certifications.');
-    expect(texts).not.toContain('About signatures');
-    expect(button('Ask your buddy to sign this page')).toHaveLength(1);
+    expect(texts).toContain('Ask for a signature');
+    expect(link('Ask your buddy to sign this page')).toBeDefined();
+    expect(texts.join(' ')).not.toMatch(/No signatures yet|certifications|About signatures/);
+    await act(async () => link('Ask your buddy to sign this page').props.onPress());
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/dive/sign', params: { id: 'd1' } });
+  });
+
+  test('conditions and gear are one line until it is opened', async () => {
+    mockDives = [dive({ entry: 'boat', gas: 'nitrox', o2Percent: 32, weightKg: 6, rating: 4 })];
+    await render();
+    const line = root.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === 'Conditions and gear')[0];
+    expect(screenTexts(root.toJSON()).join(' ')).not.toContain('Boat');
+    await act(async () => line.props.onPress());
+    expect(screenTexts(root.toJSON())).toEqual(expect.arrayContaining(['Entry', 'Boat', 'Gas', 'Nitrox 32%', 'Weight', '6 kg', 'Rating']));
   });
 
   test('a page with no depth or time has a small “Add depth and time” link that opens the edit, not a yellow note', async () => {
@@ -84,17 +92,24 @@ describe('the dive page’s copy budget', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/dive/edit', params: { id: 'd1' } });
   });
 
-  test('“What you saw” has one heading, with no count above it', async () => {
+  test('“Seen on this dive” has one heading, with no count above it, and marks the animals first logged on it', async () => {
+    mockSightings = [sighting('a', 'reef-manta'), sighting('b', 'whale-shark'), { ...sighting('z', 'whale-shark'), diveId: 'd0', sightedOn: '2026-01-02' }];
     await render();
     const texts = screenTexts(root.toJSON());
-    expect(texts).toContain('What you saw');
+    expect(texts).toContain('Seen on this dive');
     expect(texts.join(' ')).not.toMatch(/\d+ sightings?\b/);
+    // The manta was new that day; the whale shark had been logged on an earlier dive.
+    expect(link('Reef Manta Ray, the first time you logged it, Uncommon')).toBeDefined();
+    expect(link('Whale Shark, Rare')).toBeDefined();
   });
 
-  test('the number is the page’s title in the header, and the rows do not say “Only you” on every animal', async () => {
+  test('the number is the page’s title, not the header’s too, and the animals do not each say “Only you”', async () => {
     mockSightings = [{ ...sighting('a', 'reef-manta'), visibility: 'private' }, { ...sighting('b', 'whale-shark'), visibility: 'private' }];
     await render();
-    expect(mockHeader.title).toBe('No. 25');
+    // (the window's title, and what a screen reader calls the screen)
+    expect(mockHeader.title).toBe('Dive 25');
+    expect(mockHeader.headerTitle).toBe('');
+    expect(screenTexts(root.toJSON()).join(' ')).toMatch(/Dive\s*25/);
     expect(screenTexts(root.toJSON()).join(' ')).not.toContain('Only you');
   });
 });

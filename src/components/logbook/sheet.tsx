@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Paper } from '@/components/ui/paper';
 import { continuous } from '@/components/ui/surface';
 import { Elevation, Radius } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
@@ -52,7 +53,10 @@ export function Sheet({
         {edges('right', after)}
       </View>
       <View style={[styles.sheet, { backgroundColor: paper }, e.cardBorder ? { borderWidth: 1, borderColor: theme.cardBorder } : { boxShadow: e.raised }]}>
-        <View style={styles.clip}>{children}</View>
+        <View style={styles.clip}>
+          {scheme === 'light' && !cover ? <Paper /> : null}
+          {children}
+        </View>
       </View>
     </View>
   );

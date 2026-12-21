@@ -1,15 +1,17 @@
-import { FlatList, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { type Leaf, leafAnnouncement } from '@/components/logbook/book';
-import { SpeciesAvatar } from '@/components/species-avatar';
+import { SpeciesArt } from '@/components/species-art';
 import { ThemedText } from '@/components/themed-text';
+import { TitleText } from '@/components/ui/figures';
 import { IconButton } from '@/components/ui/icon-button';
+import { isHovered } from '@/components/ui/press';
 import { MaxContentWidth, Radius, Space, TypeScale } from '@/constants/theme';
-import { continuous } from '@/components/ui/surface';
-import { useTheme } from '@/hooks/use-theme';
+import { mix } from '@/components/ui/color';
+import { useSchemeName, useTheme } from '@/hooks/use-theme';
 import { milestoneAt, signaturesOf } from '@/lib/dives';
 import type { Dive, Species } from '@/lib/types';
 
@@ -25,15 +27,16 @@ function contentsDate(isoDate: string, thisYear = new Date().getFullYear()): str
  * view, however long the log. A site's name too long for its line ends in "…" (the page has it in full).
  */
 export function contentsRowHeight(fontScale: number): number {
-  const margin = (NUMBER_LABEL_LINE + NUMBER_LINE) * fontScale;
-  const body = SITE_LINE * fontScale + BODY_GAP + Math.max(AVATAR_LINE, SITE_LINE * fontScale);
+  const margin = NUMBER_LINE * fontScale;
+  const body = SITE_LINE * fontScale + BODY_GAP + Math.max(DRAWING_LINE, SITE_LINE * fontScale);
   return Math.ceil(Math.max(margin, body) + 2 * ROW_PADDING);
 }
-const NUMBER_LABEL_LINE = TypeScale.footnoteStrong.lineHeight;
 const NUMBER_LINE = TypeScale.title.lineHeight;
 const SITE_LINE = TypeScale.bodyStrong.lineHeight;
 const BODY_GAP = Space.s1;
-const AVATAR_LINE = 28;
+/** The animals' drawings: 200 x 128, this wide in a row. */
+const DRAWING = 38;
+const DRAWING_LINE = 26;
 const ROW_PADDING = Space.s3;
 /** Rows above the open page's that are in view when the contents open. */
 const ROWS_ABOVE = 3;
@@ -151,15 +154,14 @@ function ContentsRow({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const top = position === 'only' || position === 'first' ? Radius.lg : 0;
-  const bottom = position === 'only' || position === 'last' ? Radius.lg : 0;
-  const corners: ViewStyle = { borderTopLeftRadius: top, borderTopRightRadius: top, borderBottomLeftRadius: bottom, borderBottomRightRadius: bottom, ...continuous };
-  const rowStyle = ({ pressed }: { pressed: boolean }) => [
+  const scheme = useSchemeName();
+  const rowStyle = (state: { pressed: boolean }) => [
     styles.row,
-    corners,
-    { height, backgroundColor: pressed || current ? theme.backgroundSelected : theme.backgroundElement },
+    { height, backgroundColor: state.pressed || current ? theme.backgroundSelected : isHovered(state) ? theme.hover : 'transparent' },
   ];
-  // The hairline above each row but the first, inset to where its text starts.
+  // The drawings are inked for paper: by lamplight each sits on a scrap of pale stock.
+  const scrap = scheme === 'dark' ? mix(theme.text, theme.backgroundElement, 0.24) : undefined;
+  // Ruled above each row but the first.
   const rule = position === 'first' || position === 'only' ? null : <View pointerEvents="none" style={[styles.rule, { backgroundColor: theme.rule }]} />;
   if (leaf.kind !== 'page') {
     return (
@@ -190,10 +192,9 @@ function ContentsRow({
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={fullLabel} accessibilityState={{ selected: current }} style={rowStyle}>
       {rule}
       <View style={styles.margin}>
-        <Text style={[styles.no, { color: theme.textSecondary }]}>NO.</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.number, { color: theme.text }]}>
+        <TitleText numberOfLines={1} adjustsFontSizeToFit style={[styles.number, { color: theme.text }]}>
           {dive.number.toLocaleString('en')}
-        </Text>
+        </TitleText>
       </View>
       <View style={styles.body}>
         <View style={styles.titleLine}>
@@ -207,12 +208,12 @@ function ContentsRow({
         {/* The animals' line is there even when empty, so every row is one height. */}
         <View style={styles.subLine}>
           {shown.map((s, i) => (
-            <View key={`${s.id}-${i}`} style={[styles.avatar, i > 0 && styles.overlap, { borderColor: current ? theme.backgroundSelected : theme.backgroundElement }]}>
-              <SpeciesAvatar species={s} size={24} />
+            <View key={`${s.id}-${i}`} aria-hidden style={[styles.drawing, scrap ? { backgroundColor: scrap } : null]}>
+              <SpeciesArt species={s} width={DRAWING} found paper={scrap ?? theme.background} />
             </View>
           ))}
           {species.length > shown.length ? (
-            <ThemedText type="subhead" themeColor="textSecondary" style={styles.more}>
+            <ThemedText type="subhead" themeColor="textSecondary">
               +{species.length - shown.length}
             </ThemedText>
           ) : null}
@@ -250,20 +251,18 @@ const styles = StyleSheet.create({
     gap: Space.s3,
     overflow: 'hidden',
     paddingVertical: ROW_PADDING,
-    paddingHorizontal: Space.s4,
+    paddingHorizontal: Space.s2,
+    marginHorizontal: -Space.s2,
   },
-  rule: { position: 'absolute', top: 0, right: 0, left: Space.s4, height: StyleSheet.hairlineWidth },
+  rule: { position: 'absolute', top: 0, right: Space.s2, left: Space.s2, height: 1 },
   margin: { width: 40, alignItems: 'center' },
-  no: { ...TypeScale.stamp },
   number: { ...TypeScale.title },
   body: { flex: 1, gap: BODY_GAP },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: Space.s2 },
   site: { ...TypeScale.bodyStrong },
   shrink: { flexShrink: 1, flexGrow: 1 },
   date: { ...TypeScale.footnote, flexShrink: 0 },
-  subLine: { minHeight: AVATAR_LINE, flexDirection: 'row', alignItems: 'center' },
-  avatar: { borderWidth: 2, borderRadius: Radius.pill },
-  overlap: { marginLeft: -7 },
-  more: { marginLeft: Space.s2 },
+  subLine: { minHeight: DRAWING_LINE, flexDirection: 'row', alignItems: 'center', gap: Space.s2 },
+  drawing: { borderRadius: Radius.sm },
   marks: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, marginLeft: 'auto', paddingLeft: Space.s2 },
 });
