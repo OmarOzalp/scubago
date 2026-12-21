@@ -28,6 +28,9 @@ jest.mock('react-native-reanimated', () => ({
 // The plates are drawn from code and slow a render of every card down; their own tests cover them.
 jest.mock('@/components/species-art', () => ({ SpeciesArt: ({ species }) => require('react').createElement('plate', { id: species.id }) }));
 jest.mock('@/hooks/use-rewards', () => ({ useRewards: () => ({ ...mockRewards, ready: true }) }));
+// (the web's first render matches its pre-rendered page; a phone's is always the real one)
+let mockHydrated = true;
+jest.mock('@/hooks/use-hydrated', () => ({ useHydrated: () => mockHydrated }));
 let mockMine = [];
 let mockRewards = { badges: [], collections: [], passport: [], islands: [] };
 jest.mock('@/hooks/use-new-badges', () => ({ useNewBadges: () => ({ fresh: [], markSeen: () => {} }) }));
@@ -44,6 +47,7 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   router.push.mockClear();
   mockParams = {};
+  mockHydrated = true;
   mockMine = SEEN.map((id) => seen(id));
 });
 afterEach(async () => {
@@ -351,6 +355,17 @@ test('a link with ?view=badges or ?view=sets opens on that view', async () => {
   mockParams = { view: 'sets' };
   await render();
   expect(segment('Sets').props['aria-selected']).toBe(true);
+});
+
+test('on the web, a page opened straight on ?view=badges starts as its pre-rendered Animals, then shows Badges (no React error #418)', async () => {
+  withRewards();
+  mockParams = { view: 'badges' };
+  mockHydrated = false;
+  await render();
+  expect(segment('Animals').props['aria-selected']).toBe(true);
+  mockHydrated = true;
+  await act(async () => root.update(<FieldGuideScreen />));
+  expect(segment('Badges').props['aria-selected']).toBe(true);
 });
 
 test('the big heading follows the view: species seen, sets complete, badges earned', async () => {

@@ -11,7 +11,7 @@ import { Screen, ScreenTitle, Section } from '@/components/ui/screen';
 import { Segmented } from '@/components/ui/segmented';
 import { SearchField } from '@/components/ui/text-field';
 import { Space } from '@/constants/theme';
-import { useLayout } from '@/hooks/use-layout';
+import { useHydrated, useLayout } from '@/hooks/use-layout';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
 import { deriveDex } from '@/lib/dex';
 import { CATEGORY_LABEL, CATEGORY_ORDER, rarityRank } from '@/lib/rarity';
@@ -40,7 +40,9 @@ type Filter = 'seen' | 'all' | Category;
  * until then), Sets (collections of animals) and Badges. `?view=sets` or `?view=badges` opens on one of them.
  */
 export default function FieldGuideScreen() {
-  const { view: asked } = useLocalSearchParams<{ view?: string }>();
+  const { view: linked } = useLocalSearchParams<{ view?: string }>();
+  // The web's pre-rendered page has no address to read, so it is Animals: the view asked for follows once React has taken it over.
+  const asked = useHydrated() ? linked : undefined;
   const [view, setView] = useState<View_>(asView(asked));
   // The guide is a tab, kept mounted: a link to one of its views (the old Rewards screen's) arrives as a new param.
   const [seenAsk, setSeenAsk] = useState(asked);
