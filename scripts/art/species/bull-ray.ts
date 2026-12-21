@@ -1,58 +1,25 @@
 /**
- * Bull ray (Aetomylaeus bovinus): a big, heavy eagle ray of the Mediterranean and eastern Atlantic and
- * Indian coasts. A broad, rounded-diamond disc (wings only slightly swept back, tips blunt) behind a
- * short, blunt, duck-bill-like head with a bulging brow, set apart from the disc by a shallow neck;
- * eyes on the sides of the head; a very long, thin whip of a tail with a tiny dorsal fin and a long
- * spine. Olive-brown to grey above, crossed by faint pale bluish bars from the midline out over the
- * wings; white below with dusky wing margins.
+ * Bull ray (Aetomylaeus bovinus), the duckbill ray of the Mediterranean and the eastern Atlantic: a long, flat, pale bill beneath a high brow; warm brown above, crossed by pale blue-grey bars that run
+ * from wing to wing; white below the eye and beneath, its wings edged in white, and a tail as pale as its belly. Traced from photographs from the side and from above.
  */
-import type { Helpers } from './eagle-rays';
-import { buildEagleRay, type EagleRayDesign } from './eagle-rays';
 import { hex, mix, smoothstep } from './kit';
+import { any, lay, lumps, stroke } from './draw';
+import { buildEagle } from './eagle-ray-kit';
 
-const TOP = hex('#7f775d'), TIP = hex('#645e48'), BAR = hex('#a9ae96'), BELLY = hex('#f3f1e8'), MARGIN = hex('#8b8573');
-
-export const BULL_RAY: EagleRayDesign = {
-  // A flattened diamond: a nearly straight, only slightly convex leading edge running diagonally back from the head
-  // to sharp tips at about the middle of the disc's length, and a concave rear edge curving forward between the pelvic area and the tips (disc about 1.9 times as wide as long).
-  leading: [[0, .25], [.05, .225], [.1, .2], [.2, .14], [.3, .066], [.4, -.034], [.45, -.077], [.48, -.103], [.5, -.12]],
-  trailing: [[0, -.28], [.06, -.255], [.12, -.225], [.17, -.2], [.25, -.175], [.33, -.155], [.4, -.145], [.45, -.138], [.48, -.13], [.5, -.12]],
-  thickness: [[0, .082], [.04, .077], [.07, .06], [.1, .04], [.15, .024], [.25, .013], [.35, .008], [.45, .005], [.5, .002]],
-  lift: [[0, .004], [.08, .002], [.15, 0], [.5, .004]],
-  // A flat, broad head, a little wider than long, flaring slightly toward a rounded, spatulate front, the brow bulging over the eyes.
-  head: [[.1, .05, .026, .022], [.15, .075, .03, .022], [.2, .09, .032, .02], [.23, .092, .024, .016], [.26, .088, .016, .012],
-    [.285, .078, .011, .009], [.3, .06, .008, .006], [.31, .04, .005, .004]],
-  headShape: .6,
-  eye: { x: .094, y: .022, z: .2, r: .0125 },
-  iris: hex('#8a7a45'), lid: hex('#6e684f'),
-  spiracle: { x: .125, z: .108, length: .034, color: hex('#2f2d24') },
-  spine: { height: .018, length: .1, at: .1 },
-  colors: { top: TOP, tip: TIP, belly: BELLY, margin: MARGIN, mouth: hex('#4a4a42'), gill: hex('#a9ada3'), eye: hex('#07090a'), tail: hex('#5d5848'), spine: hex('#a89f86'), snout: hex('#938a6c') },
-  tail: { start: -.285, length: .92, radius: .0085, dorsal: .018 },
-  // Olive-brown, a little paler along the midline and over the head, darkening toward the wing margins.
-  topAt: (x, u, z) => mix(mix(TOP, hex('#8b8466'), (1 - smoothstep(.04, .2, Math.abs(x))) * .55), TIP, smoothstep(.28, .5, Math.abs(x)) + .25 * smoothstep(.8, 1, u)),
-  markings: (h: Helpers) => {
-    // Faint pale bars across the back, from the midline out over the wings, each curving a little back toward the tips.
-    const bars = [.19, .135, .08, .025, -.03, -.085, -.14, -.195];
-    for (const z0 of bars) {
-      let line: (readonly [number, number])[] = [];
-      const flush = () => {
-        if (line.length > 3) h.decal(line, true, (t) => .0058 * Math.sin(Math.PI * (.04 + .92 * t)) ** .5, BAR);
-        line = [];
-      };
-      for (let i = -14; i <= 14; i++) {
-        const x = i / 14 * .42, a = Math.abs(x);
-        const z = z0 - .3 * a * a;
-        const le = h.leadingEdge(a), te = h.trailingEdge(a);
-        const u = (le - z) / (le - te);
-        if (u > .06 && u < .94 && !(a < .06 && z > .09)) line.push([x, u]);
-        else flush();
-      }
-      flush();
-    }
-  },
+const TOP = hex('#8a6243'), DEEP = hex('#6d4a32'), BAR = hex('#bfb6ac'), WHITE = hex('#f5f3ee');
+const bars = any(...[.12, .07, .02, -.03, -.08, -.13].map((z, i) => stroke([[.012, z], [.09, z + .012], [.18, z - .004 - .004 * i], [.29, z - .045 - .004 * i]], (t) => .0085 * (1 - .5 * t))));
+const back = (x: number, z: number) => {
+  let c = mix(mix(TOP, DEEP, .55 * smoothstep(.22, .48, x)), DEEP, .3 * smoothstep(-.2, .5, lumps(x * 10, z * 10, 5)));
+  c = lay(c, BAR, bars(x, z) + .0045 * lumps(x * 30, z * 45, 8), .0085, .62);
+  return lay(c, hex('#dcd2c5'), z - .24, .014);
 };
 
-export function buildBullRay() {
-  return buildEagleRay(BULL_RAY);
-}
+export const buildBullRay = () => buildEagle({
+  lead: [[0, .315], [.02, .312], [.04, .296], [.054, .26], [.062, .215], [.07, .18], [.085, .158], [.12, .15], [.2, .146], [.28, .134], [.38, .098], [.46, .036], [.5, -.02]],
+  trail: [[0, -.245], [.04, -.24], [.08, -.222], [.15, -.182], [.25, -.128], [.34, -.086], [.42, -.056], [.47, -.036], [.5, -.024]], nose: .315, rear: -.245,
+  head: { wide: .058, from: .16, high: .05, deep: .026, bill: .078 },
+  top: back, belly: WHITE, margin: hex('#b9ab9c'), line: hex('#8f8478'), cheek: .05,
+  eye: { z: .2, radius: .0125, iris: hex('#54371f'), rim: hex('#d8cfc2') },
+  tail: { length: .95, radius: .0095, joints: [-.34, -.6, -.86], paint: (t, under) => mix(mix(hex('#c9bfb2'), hex('#6e6258'), .8 * smoothstep(.25, .8, t)), WHITE, .6 * smoothstep(.5, .9, under)) },
+  dorsal: { back: -.028, long: .032, high: .03, paint: DEEP }, pelvic: { out: .034, back: .055, breadth: .04, paint: (x) => mix(TOP, BAR, .6 * smoothstep(.03, .05, x)) }, lie: [[0, 0], [.15, .002], [.3, 0], [.5, -.026]],
+});

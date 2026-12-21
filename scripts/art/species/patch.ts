@@ -15,16 +15,18 @@ export type Patch = {
   outward: (p: Vector3) => Vector3;
   /** Where the rows fall (0 to 1 each way), if not evenly. */
   spread?: (v: number) => number;
+  /** Where the columns fall, if not evenly. */
+  gather?: (u: number) => number;
   /** Its picture shows half of what goes round (u and 1 - u alike). */
   mirrored?: boolean;
 };
 
 export function patch(mesh: MeshBuilder, options: Patch): Cell {
-  const { cols, rows, at, texels, spread = (v) => v } = options;
+  const { cols, rows, at, texels, spread = (v) => v, gather = (u) => u } = options;
   const cell = 'paint' in texels ? texels : mesh.sheet.cell(0, 0, (u, v) => { const w = options.mirrored ? u / 2 : u; return options.paint(w, v, at(w, v)); }, texels);
   mesh.begin();
   const ids = Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i) => {
-    const u = i / cols, v = spread(j / rows), p = at(u, v);
+    const u = gather(i / cols), v = spread(j / rows), p = at(u, v);
     return mesh.vertex(p, [1, 1, 1], options.skin(p, u, v), undefined, [cell, options.mirrored ? 1 - Math.abs(1 - 2 * u) : u, v]);
   }));
   // Each square cut the way its corners lie flatter.

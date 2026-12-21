@@ -46,6 +46,9 @@ const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
   'green-turtle': [.3, 26], 'hawksbill-turtle': [.32, 26], 'loggerhead-turtle': [.3, 26], 'olive-ridley-turtle': [.3, 26], 'leatherback-turtle': [.35, 22],
   'golden-jellyfish': [.4, 30], 'marine-iguana': [.2, 20],
   'day-octopus': [.08, 10], 'giant-cuttlefish': [.1, 12], 'giant-moray': [.3, 24], 'leafy-seadragon': [.06, 10], 'weedy-seadragon': [.06, 10],
+  // A ray's broad back faces the light all at once: any more than this and a manta's black one turns grey.
+  manta: [.05, 14], 'reef-manta': [.05, 14], 'oceanic-manta': [.05, 14], 'munks-devil-ray': [.07, 14], 'spotted-eagle-ray': [.07, 14], 'bat-ray': [.07, 14], 'bull-ray': [.08, 14], 'cownose-ray': [.08, 14],
+  'southern-stingray': [.06, 12], 'marbled-ray': [.05, 12], 'bluespotted-ribbontail-ray': [.08, 14], 'marbled-electric-ray': [.06, 12],
   shark: [.12, 16], 'whale-shark': [.12, 14], 'tiger-shark': [.12, 16], 'great-white-shark': [.14, 16], 'basking-shark': [.12, 14], 'giant-sea-bass': [.25, 20], 'silvertip-shark': [.12, 16], 'shortfin-mako': [.3, 30], 'great-hammerhead': [.12, 16], 'scalloped-hammerhead': [.12, 16],
 };
 

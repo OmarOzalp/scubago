@@ -1,31 +1,22 @@
 /**
- * Munk's devil ray (Mobula munkiana): the small devil ray of the eastern Pacific, a miniature of the
- * mantas on the same winged sheet (`reef-manta.ts`), told apart by its colour: a smoky purple-grey back,
- * a touch paler over the shoulders and darkening toward the wing tips and rear edges, no pale shoulder
- * patches and no bold belly spots; white below with a narrow grey rim, and forward-rolled cephalic fins.
+ * Munk's devil ray (Mobula munkiana): the little devil ray of the Sea of Cortez that gathers in thousands and leaps. Broad, triangular wings on a narrow head with two short lobes; plain lavender
+ * grey, almost mauve, above, with a faint dark collar and a dark edge along the wings, white beneath.
+ * Traced from a photograph of it over the sand at night.
  */
-import { buildManta, leadingEdge, sheet, trailingEdge, type MantaLook } from './reef-manta';
-import { clamp, hex, mix, smoothstep, type RGB } from './kit';
+import { hex, mix, smoothstep } from './kit';
+import { lay, lumps, stroke } from './draw';
+import { buildManta } from './manta-kit';
 
-const BACK = hex('#55536b'), SHOULDER = hex('#706e87'), TIP = hex('#3d3c52'), BELLY = hex('#f3f3f0'), MARGIN = hex('#7b7a8a');
-const MOUTH = hex('#33323f'), GILL = hex('#a7a6b3'), SPOT = hex('#6c6b7c');
+const collar = stroke([[.0, .11], [.05, .108], [.1, .092], [.14, .07]], .012), DUSK = hex('#4c4a62'), PALE = hex('#a9a8c6');
 
-function top(x: number, u: number): RGB {
-  const a = Math.abs(x), z = sheet(x, u, true).z;
-  // Paler over the shoulders behind the head, darker along the rear edge and out to the tips.
-  const shoulder = smoothstep(.02, .06, leadingEdge(a) - z) * (1 - smoothstep(.12, .3, a)) * smoothstep(-.1, .05, z);
-  const rear = smoothstep(.7, 1, (leadingEdge(a) - z) / Math.max(.01, leadingEdge(a) - trailingEdge(a))) * smoothstep(.1, .3, a);
-  return mix(mix(BACK, SHOULDER, shoulder * .6), TIP, clamp(rear * .6 + smoothstep(.34, .5, a) * .6));
-}
-function bottom(x: number, u: number): RGB {
-  const a = Math.abs(x);
-  return mix(BELLY, MARGIN, clamp(smoothstep(.82, .97, u) * smoothstep(.1, .2, a) * .8 + smoothstep(.42, .5, a) * .7));
-}
-
-const MUNKS: MantaLook = {
-  back: BACK, belly: BELLY, gill: GILL, mouth: MOUTH, spot: SPOT, top, bottom,
-  mouthWidth: (t) => .0036 * Math.sin(Math.PI * (.08 + .84 * t)) ** .5,
-  spots: [[-.008, .6, .004], [.01, .55, .0035]],
-};
-
-export const buildMunksDevilRay = () => buildManta(MUNKS);
+export const buildMunksDevilRay = () => buildManta({
+  lead: [[0, .222], [.035, .224], [.05, .226], [.06, .212], [.07, .186], [.085, .164], [.13, .146], [.2, .12], [.29, .076], [.38, .02], [.45, -.04], [.5, -.098]],
+  trail: [[0, -.244], [.03, -.238], [.07, -.214], [.13, -.176], [.2, -.146], [.29, -.122], [.38, -.112], [.45, -.107], [.5, -.102]],
+  back: hex('#63607f'), sheen: hex('#8684a8'), belly: hex('#f6f4f5'), margin: hex('#8b879f'), eye: hex('#1f1a1c'), mouth: hex('#3b394b'),
+  marks: (x, z, c) => {
+    c = lay(c, DUSK, collar(x, z), .012, .6);
+    c = mix(c, PALE, .4 * smoothstep(-.1, .4, lumps(x * 5 + 2, z * 5, 7)) * smoothstep(.05, .2, x));
+    return mix(c, DUSK, .6 * smoothstep(.02, .005, z + .11 + .08 * Math.max(0, .2 - x)) * smoothstep(.12, .25, x));
+  },
+  lobe: { x: .055, long: .05, wide: .02, tip: hex('#c9c6d6') }, tail: .42,
+});

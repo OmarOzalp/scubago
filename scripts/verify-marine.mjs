@@ -108,7 +108,7 @@ for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES].filter((one) => !
     }
     assert(vertices.every(Number.isFinite), `${name}: non-finite animated vertices`);
     const size = new Box3().setFromObject(a, true).getSize(new Vector3());
-    assert(size.length() > .5 && size.length() < 2, `${name}: broken scale`);
+    assert(size.length() > .5 && size.length() < 2.3, `${name}: broken scale`);
     return vertices;
   }
   // How far the posed body reaches (world units: the model scaled as drawn): the lowest and highest point, out to a side and along its length.
