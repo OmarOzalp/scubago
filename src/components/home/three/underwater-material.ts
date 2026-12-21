@@ -1,6 +1,7 @@
-import { BufferGeometry, Float32BufferAttribute, Material, Matrix3, Object3D, Vector2, Vector3, Vector4, type Color, type Mesh } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Material, Matrix3, Object3D, Vector2, Vector3, Vector4, type Color, type Mesh, type Texture } from 'three';
 import { OCEAN, waveSlope } from '@/lib/ocean';
 import { animalRimGLSL, gradeOf, lookUniform, NO_GRADE, shadeAnimal, type AnimalLook } from './animal-shading';
+import { plainSkin, skinColors } from './marine-colors';
 import { createOceanUniforms, hazeGLSL, OCEAN_SHADER_CHUNKS, oceanSlopeTerms, surfaceOver, type OceanUniforms } from './ocean-mesh';
 
 /**
@@ -161,13 +162,13 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
       point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
       tail = Math.min(tail, point.z); head = Math.max(head, point.z);
     }
-    // A reef animal's color states work about the model's average shade (its vertex colors times its material's color); any other animal's
+    // A reef animal's color states work about the model's average shade (its skin's and vertex colors times its material's color); any other animal's
     // grade about the average shade of its back, by area (what the camera above it sees), so that the contrast that parts its markings
     // never dims the body under them (a whale shark's many small spots, or a whitetip's white tips and belly, would pull a vertex average up).
-    const color = mesh.geometry.attributes.color, tint = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material & { color?: Color };
+    const tint = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material & { color?: Color; map?: Texture | null }, color = skinColors(mesh.geometry, tint?.map);
     const [r, g, b] = tint?.color ? [.2126 * tint.color.r, .7152 * tint.color.g, .0722 * tint.color.b] : [.2126, .7152, .0722];
     if (!color) return;
-    for (let i = 0; i < color.count; i++) { luma += r * color.getX(i) + g * color.getY(i) + b * color.getZ(i); colors++; }
+    for (let i = 0; i < color.length; i += 3) { luma += r * color[i] + g * color[i + 1] + b * color[i + 2]; colors++; }
     const normals = mesh.geometry.attributes.normal, index = mesh.geometry.index;
     if (!normals) return;
     normalMatrix.getNormalMatrix(mesh.matrixWorld);
@@ -181,7 +182,7 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
       edge.fromBufferAttribute(positions, j).applyMatrix4(mesh.matrixWorld).sub(point);
       normal.fromBufferAttribute(positions, k).applyMatrix4(mesh.matrixWorld).sub(point);
       const area = edge.cross(normal).length();
-      const shade = (n: number) => r * color.getX(n) + g * color.getY(n) + b * color.getZ(n);
+      const shade = (n: number) => r * color[n * 3] + g * color[n * 3 + 1] + b * color[n * 3 + 2];
       back += area * (shade(i) + shade(j) + shade(k)) / 3; backArea += area;
     }
   });
@@ -220,6 +221,8 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
     const own = (source: Material) => {
       if (!materials.has(source)) {
         const material = source.clone();
+        // (what has no painted skin takes a plain one, so every animal and prop shares one program)
+        if ('map' in material) material.map ??= plainSkin();
         material.transparent = true;
         material.forceSinglePass = true;
         // The animals' own light (animal-shading.ts): an animal's look comes with its material (animalMaterial); a rock's is none.

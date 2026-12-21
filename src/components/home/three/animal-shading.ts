@@ -153,6 +153,13 @@ export function closeUpUniforms() {
 /** How far past a body's shoulder the sun reaches (in the cosine of its angle: 0 is plain Lambert's edge), and where it is full. */
 const WRAP = .1, STEP = .75;
 
+/**
+ * The light on an animal from where it is looked at (a share of its own colour, where it faces the viewer): an underwater photographer's
+ * strobe, without which a flank, under a sun straight above, shows at half its colour and every bright fish looks muddy. Less in the
+ * water, whose grade already lifts each model (AnimalGrade).
+ */
+export const STROBE = { closeUp: .5, water: .22 };
+
 /** Declarations the animals' fragment shader needs (once, at its top). */
 export const ANIMAL_PARS = 'uniform vec4 animalLook;\n';
 /** In the water only: the define the water's chunks are written for, and the key light in view space (ANIMAL_KEY, as uOceanKey: animalKeyInView). */
@@ -185,6 +192,13 @@ function wrappedLights(chunk: 'lights_lambert_pars_fragment' | 'lights_phong_par
  * model it (and in the water, the water darkens it enough).
  */
 const afterLights = (keyed: boolean) => /* glsl */ `
+	// The strobe: its own colour, shown to whoever looks at it (STROBE).
+	#ifdef ANIMAL_WATER
+		const float strobe = ${STROBE.water.toFixed(2)};
+	#else
+		const float strobe = ${STROBE.closeUp.toFixed(2)};
+	#endif
+	reflectedLight.indirectDiffuse += material.diffuseColor * ( strobe * animalLook.x * smoothstep( 0.0, .9, dot( normal, geometryViewDir ) ) );
 	vec3 animalUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
 	float animalUpness = dot( normal, animalUp );
 	// Counter-shading: the belly paler (light bounced up off the sand), the back a touch darker.

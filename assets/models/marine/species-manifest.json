@@ -18,8 +18,8 @@
   "tiger-shark": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 108496,
-    "triangles": 4096,
+    "bytes": 108036,
+    "triangles": 3296,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -27,7 +27,7 @@
     "scientificName": "Galeocerdo cuvier",
     "reference": "https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/tiger-shark/",
     "humanReview": "pending",
-    "material": "vertex colors, no textures",
+    "material": "painted skin (src/lib/marine-skin.ts)",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   },
@@ -386,8 +386,8 @@
   "garibaldi": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 81176,
-    "triangles": 3340,
+    "bytes": 111280,
+    "triangles": 3060,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -395,7 +395,7 @@
     "scientificName": "Hypsypops rubicundus",
     "reference": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=280033",
     "humanReview": "pending",
-    "material": "vertex colors, no textures",
+    "material": "painted skin (src/lib/marine-skin.ts)",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   },
@@ -626,8 +626,8 @@
   "blacktip-reef-shark": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 96208,
-    "triangles": 3936,
+    "bytes": 119808,
+    "triangles": 3820,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -635,7 +635,7 @@
     "scientificName": "Carcharhinus melanopterus",
     "reference": "https://www.fishbase.se/summary/Carcharhinus-melanopterus.html",
     "humanReview": "pending",
-    "material": "vertex colors, no textures",
+    "material": "painted skin (src/lib/marine-skin.ts)",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   },
@@ -1138,8 +1138,8 @@
   "emperor-angelfish": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 151668,
-    "triangles": 5524,
+    "bytes": 113124,
+    "triangles": 3392,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -1147,7 +1147,7 @@
     "scientificName": "Pomacanthus imperator",
     "reference": "https://www.fishbase.se/summary/Pomacanthus-imperator.html",
     "humanReview": "pending",
-    "material": "vertex colors, no textures",
+    "material": "painted skin (src/lib/marine-skin.ts)",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   },
@@ -1186,8 +1186,8 @@
   "blue-tang": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 150824,
-    "triangles": 6556,
+    "bytes": 92988,
+    "triangles": 2652,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -1195,7 +1195,7 @@
     "scientificName": "Paracanthurus hepatus",
     "reference": "https://www.fishbase.se/summary/Paracanthurus-hepatus.html",
     "humanReview": "pending",
-    "material": "vertex colors, no textures",
+    "material": "painted skin (src/lib/marine-skin.ts)",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   },
@@ -1506,8 +1506,8 @@
   "mandarinfish": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 135904,
-    "triangles": 5768,
+    "bytes": 143800,
+    "triangles": 4928,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -1515,7 +1515,7 @@
     "scientificName": "Synchiropus splendidus",
     "reference": "https://www.fishbase.se/summary/Synchiropus-splendidus.html",
     "humanReview": "pending",
-    "material": "vertex colors, no textures",
+    "material": "painted skin (src/lib/marine-skin.ts)",
     "generator": "scripts/art/build-species.ts",
     "animation": "procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort"
   },

@@ -67,7 +67,9 @@ function drivesOf(name, spec) {
   if (spec.kind === 'manta' && spec.cephalic > 0) drives.push(FEED);
   return drives;
 }
-for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES]) {
+// (`--only=orca,manta`: those alone)
+const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7).split(',');
+for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES].filter((one) => !only || only.includes(one))) {
   const bytes = readFileSync(new URL(`../assets/models/marine/${name}.glb`, import.meta.url));
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
   const clip = gltf.animations.find((animation) => animation.name === 'Swim');
@@ -80,6 +82,11 @@ for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES]) {
         assert(object.geometry.attributes.color, `${name}: missing identifying painted markings`);
         assert(object.material.vertexColors, `${name}: material ignores identifying markings`);
         assert(!object.material.map, `${name}: unexpected texture dependency`);
+        const skin = object.material.userData.skin;
+        if (skin) {
+          assert(object.geometry.attributes.uv, `${name}: its corners have no places on its painted skin`);
+          assert(skin.width <= 512 && skin.height <= 512 && skin.colors <= 256, `${name}: its painted skin is too big (${skin.width} by ${skin.height})`);
+        }
       }
     }
   });

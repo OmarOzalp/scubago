@@ -66,6 +66,7 @@ export function assemble(model: SwimRigModel, mesh: MeshBuilder, layout: BoneSpe
   geometry.setAttribute('color', translucent
     ? new Float32BufferAttribute(mesh.alphas.flatMap((a, i) => [mesh.colors[i * 3], mesh.colors[i * 3 + 1], mesh.colors[i * 3 + 2], a]), 4)
     : new Float32BufferAttribute(mesh.colors, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(mesh.places.flatMap((place) => mesh.sheet.uv(place)), 2));
   geometry.setAttribute('skinIndex', new Uint8BufferAttribute(joints, 4));
   geometry.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4));
   geometry.setIndex(new Uint16BufferAttribute(mesh.indices, 1));

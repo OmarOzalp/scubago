@@ -1,9 +1,10 @@
-import { Mesh, MeshLambertMaterial, MeshStandardMaterial, SkinnedMesh } from 'three';
+import { Mesh, MeshLambertMaterial, MeshStandardMaterial, SkinnedMesh, type Material, type Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { MarineModel } from '@/lib/swimming';
 import { readAssetBytes } from './asset-bytes';
 import { animalLook } from './animal-shading';
-import { animalMaterial, standardizeVertexColors } from './marine-colors';
+import { animalMaterial, paintedSkin, standardizeVertexColors } from './marine-colors';
+import type { SkinInfo } from '@/lib/marine-skin';
 import { cardLodSettled, forCard } from './card-lod';
 
 const modules: Record<MarineModel, number> = {
@@ -134,11 +135,23 @@ function parseAsStored(buffer: ArrayBuffer): Promise<GLTF> {
   });
 }
 
+/** The painted skin of each of a parsed model's materials that has one (scripts/art/slim-marine.mjs puts it in: its bytes, named by the material's extras). */
+export async function skinsOf(gltf: GLTF): Promise<Map<Material, Texture>> {
+  const skins = new Map<Material, Texture>(), wanted = new Set<Material>();
+  gltf.scene.traverse((object) => { if (object instanceof Mesh) for (const material of [object.material].flat() as Material[]) wanted.add(material); });
+  for (const material of wanted) {
+    const info = (material.userData as { skin?: SkinInfo & { bufferView: number } }).skin;
+    if (info) skins.set(material, paintedSkin(new Uint8Array(await gltf.parser.getDependency('bufferView', info.bufferView) as ArrayBuffer), info));
+  }
+  return skins;
+}
+
 function parseModel(buffer: ArrayBuffer, model: MarineModel): Promise<GLTF> {
-  return parseAsStored(buffer).then((gltf) => {
+  return parseAsStored(buffer).then(async (gltf) => {
+    const skins = await skinsOf(gltf);
     // Every mesh gets vertex colors with an alpha (white where it had none), so all the animals share one program (marine-colors.ts).
     standardizeVertexColors(gltf.scene);
-    // These texture-free assets only need diffuse shading, with the animals' own light and the species' sheen (animal-shading.ts).
+    // They only need diffuse shading over their painted skins, with the animals' own light and the species' sheen (animal-shading.ts).
     // Convert once per cached asset so every skeleton clone shares the same lightweight material.
     const materials = new Map<MeshStandardMaterial, MeshLambertMaterial>();
     gltf.scene.traverse((object) => {
@@ -146,7 +159,7 @@ function parseModel(buffer: ArrayBuffer, model: MarineModel): Promise<GLTF> {
       const source = Array.isArray(object.material) ? object.material : [object.material];
       const converted = source.map((material) => {
         if (!(material instanceof MeshStandardMaterial)) return material;
-        if (!materials.has(material)) materials.set(material, animalMaterial(material, animalLook(model)));
+        if (!materials.has(material)) materials.set(material, animalMaterial(material, animalLook(model), skins.get(material)));
         return materials.get(material)!;
       });
       object.material = Array.isArray(object.material) ? converted : converted[0];

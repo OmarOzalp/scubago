@@ -9,14 +9,15 @@
  * Each model goes through the gltf-transform command line (fetched by npx: a tool for this script only,
  * not one of the app's dependencies), step by step:
  *   dedup     identical accessors, materials and skins are kept once (meshes stay as they are);
- *   prune     anything nothing uses goes (vertex attributes no material reads, e.g. UVs with no texture),
- *             but every node stays, so the rigs find each bone by name as before;
+ *   prune     anything nothing uses goes, but every node stays, so the rigs find each bone by name as before;
  *   weld      vertices identical in every attribute become one;
  *   resample  animation keys a straight line through their neighbours already gives (to 1e-5) go;
  *   quantize  KHR_mesh_quantization, which three's GLTFLoader reads natively: positions as 16-bit
  *             integers (the scale goes into the skin's inverse bind matrices), normals as 8-bit, vertex
  *             colours as 16-bit (8 bits of linear colour would band the darkest markings), skin weights
  *             as bytes that sum to exactly 255.
+ * Then its painted skin (build-species.ts leaves it in node_modules/.cache/marine-skins) goes in as bytes of its own, named by the
+ * material's `extras.skin` (src/lib/marine-skin.ts): no image for a phone to decode, and nothing GLTFLoader reads by itself.
  * Never Draco or meshopt: their decoders need WebAssembly, which Hermes doesn't have.
  *
  * That the weights sum to exactly 255 matters: GLTFLoader renormalizes every skinned vertex's weights as it
@@ -25,29 +26,49 @@
  * (src/components/home/__tests__/marine-assets.test.ts). A model already slimmed is left as it is, and the manifests'
  * `bytes` follow the new sizes.
  */
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 const GLTF_TRANSFORM = '@gltf-transform/cli@4.5.1';
 const DIR = resolve(dirname(process.argv[1]), '../../assets/models/marine');
+const SKINS = resolve(dirname(process.argv[1]), '../../node_modules/.cache/marine-skins');
 const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7).split(',');
 const models = readdirSync(DIR).filter((file) => file.endsWith('.glb')).map((file) => basename(file, '.glb')).filter((model) => !only || only.includes(model));
 if (only) for (const model of only) if (!models.includes(model)) throw new Error(`No model ${model}.glb in ${DIR}`);
 
 const STEPS = [
   ['dedup', '--meshes', 'false'],
-  ['prune', '--keep-leaves', 'true', '--keep-attributes', 'false'],
+  // (the places on the painted skin are kept, though no glTF texture reads them: the skin is put in below)
+  ['prune', '--keep-leaves', 'true', '--keep-attributes', 'true'],
   ['weld'],
   ['resample', '--tolerance', '0.00001'],
-  ['quantize', '--quantize-position', '16', '--quantize-normal', '8', '--quantize-color', '16', '--quantize-weight', '8'],
+  ['quantize', '--quantize-position', '16', '--quantize-normal', '8', '--quantize-color', '16', '--quantize-weight', '8', '--quantize-texcoord', '14'],
 ];
 
 /** The GLB's JSON and binary chunks. */
 function readGlb(path) {
   const bytes = readFileSync(path), jsonLength = bytes.readUInt32LE(12);
   return { json: JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')), bin: bytes.subarray(20 + jsonLength + 8), size: bytes.length };
+}
+
+/** Puts a model's painted skin into its GLB: a buffer view more, and its size and place in the material's extras. */
+function putSkin(path, model) {
+  if (!existsSync(join(SKINS, `${model}.skin`))) return;
+  const info = JSON.parse(readFileSync(join(SKINS, `${model}.json`), 'utf8')), skin = readFileSync(join(SKINS, `${model}.skin`));
+  const { json, bin } = readGlb(path), used = json.buffers[0].byteLength, start = Math.ceil(used / 4) * 4;
+  json.bufferViews.push({ buffer: 0, byteOffset: start, byteLength: skin.length });
+  json.materials[0].extras = { skin: { ...info, bufferView: json.bufferViews.length - 1 } };
+  json.buffers[0].byteLength = start + skin.length;
+  const body = Buffer.alloc(Math.ceil((start + skin.length) / 4) * 4), text = Buffer.from(JSON.stringify(json)), head = Buffer.alloc(Math.ceil(text.length / 4) * 4, 0x20);
+  bin.copy(body, 0, 0, used); skin.copy(body, start); text.copy(head);
+  const file = Buffer.alloc(12 + 8 + head.length + 8 + body.length);
+  file.writeUInt32LE(0x46546c67, 0); file.writeUInt32LE(2, 4); file.writeUInt32LE(file.length, 8);
+  file.writeUInt32LE(head.length, 12); file.writeUInt32LE(0x4e4f534a, 16); head.copy(file, 20);
+  file.writeUInt32LE(body.length, 20 + head.length); file.writeUInt32LE(0x004e4942, 24 + head.length); body.copy(file, 28 + head.length);
+  writeFileSync(path, file);
 }
 
 /** Every skinned vertex's weights are normalized bytes summing to exactly 255 (else throws). */
@@ -82,6 +103,7 @@ try {
       execFileSync(cli, [command, from, to, ...options], { stdio: ['ignore', 'ignore', 'inherit'] });
       from = to;
     });
+    putSkin(from, model);
     checkWeights(from);
     writeFileSync(source, readFileSync(from));
     sizes[model] = statSync(source).size;

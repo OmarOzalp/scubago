@@ -8,7 +8,7 @@
  *
  * Relative imports on purpose: tsx doesn't get the app's `@/` alias here.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { SwimRigModel } from '../../src/lib/marine-rigs';
 import { assemble, bakeSwim, exportGlb } from './species/export';
@@ -120,6 +120,7 @@ import { buildRaccoonButterflyfish } from './species/raccoon-butterflyfish';
 import { buildBluestreakCleanerWrasse } from './species/bluestreak-cleaner-wrasse';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
+const SKINS = resolve(dirname(process.argv[1]), '../../node_modules/.cache/marine-skins') + '/';
 
 const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; bones: BoneSpec[] }; scientificName: string; reference: string }>> = {
   'tiger-shark': { build: buildTigerShark, scientificName: 'Galeocerdo cuvier', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/tiger-shark/' },
@@ -231,25 +232,31 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
 async function main() {
   const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7).split(',');
   const manifestPath = `${OUT}species-manifest.json`;
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+  const made: Record<string, unknown> = {};
   for (const [model, species] of Object.entries(SPECIES) as [SwimRigModel, NonNullable<typeof SPECIES[SwimRigModel]>][]) {
     if (only && !only.includes(model)) continue;
     const { mesh, bones } = species.build();
+    // Its skin's picture, kept beside until slim-marine.mjs puts it into the model.
+    const { info, bytes: skin } = mesh.finish().sheet.finish();
+    mkdirSync(SKINS, { recursive: true });
+    writeFileSync(`${SKINS}${model}.json`, JSON.stringify(info));
+    writeFileSync(`${SKINS}${model}.skin`, skin);
     const { group, bones: rigBones } = assemble(model, mesh, bones);
     const clip = bakeSwim(model, rigBones);
     const glb = await exportGlb(group, clip);
     writeFileSync(`${OUT}${model}.glb`, Buffer.from(glb));
     const size = group.children.find((child) => child.type === 'SkinnedMesh');
-    console.log(`${model}: ${mesh.vertexCount} vertices, ${mesh.triangleCount} triangles, ${rigBones.size} bones, ${glb.byteLength} bytes, ${clip.duration.toFixed(2)}s loop${size ? '' : ' (no skinned mesh!)'}`);
-    manifest[model] = {
+    console.log(`${model}: ${mesh.vertexCount} vertices, ${mesh.triangleCount} triangles, ${rigBones.size} bones, ${glb.byteLength} bytes, skin ${info.width}x${info.height} ${skin.length} bytes, ${clip.duration.toFixed(2)}s loop${size ? '' : ' (no skinned mesh!)'}`);
+    made[model] = {
       status: 'stylized-draft', version: 2, bytes: glb.byteLength, triangles: mesh.triangleCount,
       source: 'Original procedural geometry and rig', bones: [...rigBones.keys()].length,
       clip: 'Swim', loopSeconds: Number(clip.duration.toFixed(3)), scientificName: species.scientificName, reference: species.reference,
-      humanReview: 'pending', material: 'vertex colors, no textures', generator: 'scripts/art/build-species.ts',
+      humanReview: 'pending', material: 'painted skin (src/lib/marine-skin.ts)', generator: 'scripts/art/build-species.ts',
       animation: 'procedural at runtime (src/lib/marine-rigs.ts); Swim clip is the same rig baked at cruising effort',
     };
   }
-  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  // (read again only now, so that builds of other species running at the same time keep their entries)
+  writeFileSync(manifestPath, `${JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), ...made }, null, 2)}\n`);
 }
 
 main().catch((error) => { console.error(error); process.exit(1); });
