@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 
 import FieldGuideScreen from '@/app/(tabs)/field-guide';
 import { CARD_GAP } from '@/components/species-card';
+import { SITES_BY_ID } from '@/data/sites';
 import { CATALOG } from '@/lib/catalog';
 import { CATEGORY_LABEL, RARITY_COLOR } from '@/lib/rarity';
 import { searchSpecies } from '@/lib/text-search';
@@ -34,7 +35,8 @@ jest.mock('@/hooks/use-hydrated', () => ({ useHydrated: () => mockHydrated }));
 let mockMine = [];
 let mockRewards = { badges: [], collections: [], passport: [], islands: [] };
 jest.mock('@/hooks/use-new-badges', () => ({ useNewBadges: () => ({ fresh: [], markSeen: () => {} }) }));
-jest.mock('@/lib/store', () => ({ useMySightings: () => mockMine, useMyUserId: () => 'me' }));
+const mockSiteById = (id) => require('@/data/sites').SITES_BY_ID.get(id);
+jest.mock('@/lib/store', () => ({ useMySightings: () => mockMine, useMyUserId: () => 'me', useSiteById: () => mockSiteById }));
 
 const seen = (speciesId, sightedOn = '2026-03-12') => ({
   id: `${speciesId}@${sightedOn}`, userId: 'me', username: 'me', speciesId, siteId: 'yongala', sightedOn, isDemo: false, synced: true, createdAt: `${sightedOn}T10:00:00.000Z`,
@@ -71,17 +73,94 @@ const cards = () =>
 const cardNames = () => cards().map((c) => c.props.accessibilityLabel.split(',')[0]);
 const searchBox = () => root.root.findAll((n) => n.props.accessibilityLabel === 'Search the field guide' && typeof n.props.onChangeText === 'function')[0];
 const type = async (text) => act(async () => searchBox().props.onChangeText(text));
-const chip = (label) => root.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && n.findAll((m) => m.type === 'Text').map(flat).join('') === label)[0];
+/** The line of a family (or of the rest of one), by its accessible name. */
+const row = (name) => root.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === name && 'expanded' in (n.props.accessibilityState ?? {}))[0];
+const toggle = (name) => act(async () => row(name).props.onPress());
+/** The headings under "Look for next": the families with something in them. */
+const FAMILIES = [CATEGORY_LABEL.shark, CATEGORY_LABEL.ray, CATEGORY_LABEL.turtle];
+const countOf = (category) => CATALOG.filter((s) => s.category === category).length;
+const NEXT = 3;
 
-test('every species is on the page to begin with, with a search, the Animals, Sets, Badges control and one row of chips', async () => {
+test('it opens on what the diver has seen: their plates by family, and a line for each family still to find', async () => {
   await render();
-  expect(cards()).toHaveLength(CATALOG.length);
+  expect(headings()).toEqual(['Field guide', 'Look for next', ...FAMILIES]);
+  // Three to look for, then the diver's own: not 140 cards.
+  expect(cardNames().slice(NEXT)).toEqual(SEEN.map(nameOf));
+  expect(textOf()).toContain(`3 of ${CATALOG.length} species`);
+  expect(textOf()).toContain(`1 of ${countOf('shark')}`);
   expect(searchBox()).toBeDefined();
   // Animals, Sets, Badges: under the title.
   expect(root.root.findAll((n) => n.props.accessibilityRole === 'tablist' && n.props.accessibilityLabel === 'Show').length).toBeGreaterThan(0);
-  expect(['All', 'Seen'].map((label) => !!chip(label))).toEqual([true, true]);
+  expect(row(`${countOf('shark') - 1} sharks still to find`)).toBeDefined();
+  expect(row(`${CATEGORY_LABEL.fish}, ${countOf('fish')} to find`)).toBeDefined();
   // Nothing has narrowed it, so nothing says so.
   expect(textOf()).not.toContain('Showing');
+});
+
+test('"Look for next" is what the last site dived is known for and the diver has not logged, and says so', async () => {
+  await render();
+  const site = SITES_BY_ID.get('yongala');
+  expect(textOf()).toContain(`Not in your guide yet, at ${site.name}`);
+  const next = cardNames().slice(0, NEXT);
+  const known = site.notableSpecies.map(nameOf);
+  for (const name of next) {
+    expect(known).toContain(name);
+    expect(SEEN.map(nameOf)).not.toContain(name);
+  }
+  // Before a first dive it can only say what is seen near most sites, and never what the odds are.
+  await act(async () => root.unmount());
+  mockMine = [];
+  await render();
+  expect(textOf()).toContain('Recorded near most dive sites in their waters');
+  expect(textOf()).not.toMatch(/1 in \d|%|chance|likely/i);
+});
+
+test('a family opens where it stands to the ones still to find, in pencil after the ones seen, and closes again', async () => {
+  await render();
+  const rest = `${countOf('shark') - 1} sharks still to find`;
+  expect(row(rest).props.accessibilityState.expanded).toBe(false);
+  await toggle(rest);
+  const sharks = cards().filter((c) => CATALOG.find((s) => s.commonName === c.props.accessibilityLabel.split(',')[0]).category === 'shark' && !/^Look/.test(c.props.accessibilityLabel));
+  expect(sharks.length).toBeGreaterThanOrEqual(countOf('shark'));
+  const start = cardNames().indexOf('Grey Reef Shark');
+  expect(cards()[start + 1].props.accessibilityLabel).toMatch(/not seen yet$/);
+  expect(row('Fewer sharks').props.accessibilityState.expanded).toBe(true);
+  await toggle('Fewer sharks');
+  expect(cards()).toHaveLength(NEXT + SEEN.length);
+
+  // A family with none of its own opens from its line.
+  const fish = `${CATEGORY_LABEL.fish}, ${countOf('fish')} to find`;
+  await toggle(fish);
+  expect(row(fish).props.accessibilityState.expanded).toBe(true);
+  expect(cards()).toHaveLength(NEXT + SEEN.length + countOf('fish'));
+  await toggle(fish);
+  expect(cards()).toHaveLength(NEXT + SEEN.length);
+});
+
+test('every animal in the catalogue can be reached: opened, the families hold all of them once', async () => {
+  await render();
+  for (const category of ['shark', 'ray', 'turtle']) {
+    const left = countOf(category) - 1;
+    await toggle(`${left} ${category}${left === 1 ? '' : 's'} still to find`);
+  }
+  for (const [category, title] of Object.entries(CATEGORY_LABEL)) if (row(`${title}, ${countOf(category)} to find`)) await toggle(`${title}, ${countOf(category)} to find`);
+  expect(cardNames().slice(NEXT).sort()).toEqual(CATALOG.map((s) => s.commonName).sort());
+});
+
+test('a family with more plates than two rows shows the newest two rows, and its line opens all of it', async () => {
+  const fish = CATALOG.filter((s) => s.category === 'fish').slice(0, 9);
+  mockMine = fish.map((s, i) => seen(s.id, `2026-03-0${i + 1}`));
+  const window = Dimensions.get('window');
+  try {
+    // (three plates a row at the normal text size)
+    Dimensions.set({ window: { ...window, fontScale: 1 } });
+    await render();
+    expect(cardNames().slice(NEXT)).toEqual([...fish].reverse().slice(0, 6).map((s) => s.commonName));
+    await toggle(`All ${countOf('fish')} fish`);
+    expect(cards()).toHaveLength(NEXT + countOf('fish'));
+  } finally {
+    await act(async () => Dimensions.set({ window }));
+  }
 });
 
 test('typing a name lists what matches in one grid, best first, and says how many', async () => {
@@ -92,8 +171,8 @@ test('typing a name lists what matches in one grid, best first, and says how man
   expect(cardNames()).toEqual(expected);
   expect(expected[0]).toMatch(/Manta/);
   expect(textOf()).toContain(`Showing ${expected.length} of ${CATALOG.length} species`);
-  // The groups' own headings are no use to a search, so they go.
-  expect(headings()).toEqual([`3 of ${CATALOG.length} species`]);
+  // The families' own headings are no use to a search, so they go.
+  expect(headings()).toEqual(['Field guide']);
 
   await act(async () => cards()[0].props.onPress());
   expect(router.push).toHaveBeenCalledWith(`/species/${searchSpecies(CATALOG, 'manta')[0].id}`);
@@ -107,7 +186,7 @@ test('a scientific name or another name finds the animal, and a stray space or c
   expect(cardNames()[0]).toBe('Grey Reef Shark');
 });
 
-test('nothing matching says so, and the clear button brings the whole guide back', async () => {
+test('nothing matching says so, and the clear button brings the guide back', async () => {
   await render();
   await type('xyzzy');
   expect(cards()).toHaveLength(0);
@@ -117,62 +196,15 @@ test('nothing matching says so, and the clear button brings the whole guide back
 
   const clear = root.root.findAll((n) => n.props.accessibilityLabel === 'Clear search' && typeof n.props.onPress === 'function')[0];
   await act(async () => clear.props.onPress());
-  expect(cards()).toHaveLength(CATALOG.length);
+  expect(cards()).toHaveLength(NEXT + SEEN.length);
   // The clear button is there only while there is something to clear, and it is a full 44 points.
   expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Clear search')).toHaveLength(0);
 });
 
-test('"Seen" shows only the animals the diver has logged, each group still counting the whole group, and "All" brings the rest back', async () => {
+test('a family\'s line and the clear button are each at least 44 points to hit', async () => {
   await render();
-  await act(async () => chip('Seen').props.onPress());
-  expect(cardNames().sort()).toEqual(SEEN.map(nameOf).sort());
-  expect(textOf()).toContain(`Showing ${SEEN.length} of ${CATALOG.length} species`);
-  // Only groups with something left are listed; the sharks have one, of all the sharks there are.
-  const sharks = CATALOG.filter((s) => s.category === 'shark').length;
-  expect(headings()).toEqual([`3 of ${CATALOG.length} species`, CATEGORY_LABEL.shark, CATEGORY_LABEL.ray, CATEGORY_LABEL.turtle]);
-  expect(textOf()).toContain(`1 of ${sharks}`);
-  expect(chip('Seen').props['aria-selected']).toBe(true);
-
-  await act(async () => chip('All').props.onPress());
-  expect(cards()).toHaveLength(CATALOG.length);
-  expect(chip('All').props['aria-selected']).toBe(true);
-});
-
-test('one row of chips: Seen, All, then the groups; and a search narrows within the chip that is on', async () => {
-  await render();
-  const row = root.root.findAll((n) => n.props.accessibilityLabel === 'Filter animals' && n.props.horizontal)[0];
-  const labels = row.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function').map((n) => n.findAll((m) => m.type === 'Text').map(flat).join(''));
-  expect(labels.slice(0, 3)).toEqual(['Seen', 'All', CATEGORY_LABEL.shark]);
-  // No second row: no All / Seen / Not yet seen toggle above the chips.
-  expect(root.root.findAll((n) => n.props.accessibilityRole === 'radiogroup')).toHaveLength(0);
-  expect(chip('Not yet seen')).toBeUndefined();
-
-  await type('manta');
-  await act(async () => chip('Seen').props.onPress());
-  expect(cardNames()).toEqual(['Reef Manta Ray']);
-  await act(async () => chip('All').props.onPress());
-  await act(async () => chip(CATEGORY_LABEL.ray).props.onPress());
-  // Within the rays only: a manta search no longer finds the manatee or the mantis shrimp.
-  expect(cardNames().every((name) => CATALOG.find((s) => s.commonName === name).category === 'ray')).toBe(true);
-  expect(cardNames()).toContain('Reef Manta Ray');
-});
-
-test('a chip or search that leaves nothing says why', async () => {
-  mockMine = [];
-  await render();
-  await act(async () => chip('Seen').props.onPress());
-  expect(cards()).toHaveLength(0);
-  expect(textOf()).toContain('You haven’t seen any of these yet.');
-  await type('manta');
-  expect(textOf()).toContain('Nothing matches “manta” among the animals you have seen.');
-  await act(async () => chip('All').props.onPress());
-  expect(cardNames()[0]).toMatch(/Manta/);
-});
-
-test('the chips and the clear button are each at least 44 points to hit', async () => {
-  await render();
-  const height = (node) => StyleSheet.flatten(node.props.style({ pressed: false })).minHeight;
-  for (const label of ['All', 'Seen', CATEGORY_LABEL.ray]) expect(height(chip(label))).toBeGreaterThanOrEqual(44);
+  const line = [row(`${countOf('shark') - 1} sharks still to find`).props.style].flatMap((f) => (typeof f === 'function' ? f({ pressed: false }) : f));
+  expect(StyleSheet.flatten(line).minHeight).toBeGreaterThanOrEqual(44);
   await type('manta');
   const clear = root.root.findAll((n) => n.props.accessibilityLabel === 'Clear search' && typeof n.props.onPress === 'function')[0];
   const box = StyleSheet.flatten(clear.props.style({ pressed: false }));
@@ -198,32 +230,20 @@ test('the page has no eyebrow, says its title once, and has no corner link to co
   await render();
   expect(textOf()).not.toMatch(/Your field guide/i);
   expect(chromeTexts().filter((t) => t === `3 of ${CATALOG.length} species`)).toHaveLength(1);
-  expect(headings()[0]).toBe(`3 of ${CATALOG.length} species`);
+  expect(headings().filter((t) => t === 'Field guide')).toHaveLength(1);
   expect(root.root.findAll((n) => n.props.accessibilityRole === 'link')).toHaveLength(0);
   expect(textOf()).not.toContain('Collections');
   expect(textOf()).not.toContain('to fill');
   expect(root.root.findAll((n) => /percent of the field guide/.test(label(n)))).toHaveLength(0);
 });
 
-test('a group chip that is on turns off (to All) when tapped again', async () => {
-  await render();
-  await act(async () => chip(CATEGORY_LABEL.ray).props.onPress());
-  expect(cards().every((c) => CATALOG.find((s) => s.commonName === c.props.accessibilityLabel.split(',')[0]).category === 'ray')).toBe(true);
-  expect(cards().length).toBeLessThan(CATALOG.length);
-  expect(chip(CATEGORY_LABEL.ray).props['aria-selected']).toBe(true);
-  expect(chip(CATEGORY_LABEL.ray).props.accessibilityHint).toBe('Shows every group again');
-  await act(async () => chip(CATEGORY_LABEL.ray).props.onPress());
-  expect(cards()).toHaveLength(CATALOG.length);
-  expect(chip(CATEGORY_LABEL.ray).props['aria-selected']).toBe(false);
-  expect(chip('All').props['aria-selected']).toBe(true);
-});
-
 test('no card prints its rarity: the foot of its plate is its colour, a species still to find has a paler name, and a screen reader still hears the words', async () => {
   await render();
+  await toggle(`${countOf('shark') - 1} sharks still to find`);
   // Not one "Not seen yet" on the page (it was on 117 cards), but each card says it to a screen reader.
   expect(textOf()).not.toContain('Not seen yet');
   const unseen = cards().filter((c) => /not seen yet$/.test(label(c)));
-  expect(unseen).toHaveLength(CATALOG.length - SEEN.length);
+  expect(unseen).toHaveLength(NEXT + countOf('shark') - 1);
   const tiger = CATALOG.find((s) => s.id === 'tiger-shark');
   const card = unseen.find((c) => label(c).startsWith(`${tiger.commonName},`));
   expect(label(card)).toBe(`${tiger.commonName}, ${tiger.rarity.toLowerCase()}, not seen yet`);
@@ -239,7 +259,7 @@ test('no card prints its rarity: the foot of its plate is its colour, a species 
 
 test('species names are 15 points (subheadStrong in the scale), two lines allowed and always kept, so the cards of a row are one height', async () => {
   await render();
-  const name = root.root.findAll((n) => n.type === 'Text' && flat(n) === 'Nurse Shark')[0];
+  const name = root.root.findAll((n) => n.type === 'Text' && flat(n) === 'Grey Reef Shark')[0];
   const style = StyleSheet.flatten(name.props.style);
   expect(style.fontSize).toBe(15);
   expect(name.props.numberOfLines).toBe(2);
@@ -247,19 +267,18 @@ test('species names are 15 points (subheadStrong in the scale), two lines allowe
   expect(style.minHeight).toBeGreaterThanOrEqual(2 * style.lineHeight);
 });
 
-test('copy budget: besides the species, the page says at most 100 words (a tab screen\'s 120 less a margin), and a first run says one short line', async () => {
+test('copy budget: besides the species, the page says at most 80 words, no line over 10, and a first run says less', async () => {
   await render();
   const chrome = chromeTexts();
-  // The title, the Animals, Sets, Badges control, the chips, and each group's name and count.
-  expect(chrome.reduce((n, t) => n + words(t), 0)).toBeLessThanOrEqual(100);
+  // The title and count, the Animals, Sets, Badges control, what to look for next, and each family's name and count.
+  const said = chrome.reduce((n, t) => n + words(t), 0);
+  expect(said).toBeLessThanOrEqual(80);
   expect(chrome.filter((t) => words(t) > 10)).toEqual([]);
   await act(async () => root.unmount());
 
   mockMine = [];
   await render();
-  const first = chromeTexts().find((t) => /appear here/.test(t));
-  expect(first).toBe('Animals you log appear here.');
-  expect(words(first)).toBeLessThanOrEqual(10);
+  expect(chromeTexts().reduce((n, t) => n + words(t), 0)).toBeLessThan(said);
   expect(chromeTexts().filter((t) => t === `0 of ${CATALOG.length} species`)).toHaveLength(1);
 });
 
@@ -314,7 +333,7 @@ test('the control reads Animals, Sets, Badges, and Animals is first', async () =
   expect(segment('Animals').props['aria-selected']).toBe(true);
 });
 
-test('Sets lists every collection with "x of y" and its next step; tapping one opens its page', async () => {
+test('Sets lists every collection with "x of y"; tapping one opens its page', async () => {
   withRewards();
   await render();
   await press(segment('Sets'));
@@ -323,7 +342,9 @@ test('Sets lists every collection with "x of y" and its next step; tapping one o
   expect(sets.length).toBeGreaterThan(5);
   const reef = mockRewards.collections.find((c) => !c.completed && c.found > 0);
   expect(textOf()).toContain(`of ${reef.total}`);
-  expect(textOf()).toContain(reef.hint);
+  // What is left is in the words a screen reader reads, not printed under every set.
+  expect(textOf()).not.toContain(reef.hint);
+  expect(sets.some((n) => n.props.accessibilityLabel.includes(reef.hint))).toBe(true);
   await press(sets.find((n) => n.props.accessibilityLabel.startsWith(reef.title)));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/rewards/collections/[id]', params: { id: reef.id } });
 });
@@ -366,12 +387,13 @@ test('on the web, a page opened straight on ?view=badges starts as its pre-rende
   expect(segment('Badges').props['aria-selected']).toBe(true);
 });
 
-test('the big heading follows the view: species seen, sets complete, badges earned', async () => {
+test('the title stays "Field guide" and the count under it follows the view: species seen, sets complete, badges earned', async () => {
   withRewards();
   await render();
-  expect(headings()[0]).toBe(`${LOGGED.length} of ${CATALOG.length} species`);
+  const count = (text) => expect([headings()[0], textOf().includes(text)]).toEqual(['Field guide', true]);
+  count(`${LOGGED.length} of ${CATALOG.length} species`);
   await press(segment('Sets'));
-  expect(headings()[0]).toBe(`${mockRewards.collections.filter((c) => c.completed).length} of ${mockRewards.collections.length} sets complete`);
+  count(`${mockRewards.collections.filter((c) => c.completed).length} of ${mockRewards.collections.length} sets complete`);
   await press(segment('Badges'));
-  expect(headings()[0]).toBe(`${mockRewards.badges.filter((b) => b.earned).length} of ${mockRewards.badges.length} badges`);
+  count(`${mockRewards.badges.filter((b) => b.earned).length} of ${mockRewards.badges.length} badges`);
 });

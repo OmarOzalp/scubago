@@ -5,7 +5,7 @@ import { Icon } from '@/components/icon';
 import { SpeciesArt } from '@/components/species-art';
 import { mix } from '@/components/ui/color';
 import { isHovered, usePressScale } from '@/components/ui/press';
-import { Elevation, OnFill, Radius, Space, TypeScale } from '@/constants/theme';
+import { Elevation, Engraving, OnFill, Radius, Space, TypeScale } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 import { RARITY_COLOR, RARITY_LABEL } from '@/lib/rarity';
 import type { Species } from '@/lib/types';
@@ -49,6 +49,10 @@ interface Props {
   count: number;
   /** First seen recently: "new" in red italics after the name. */
   isNew?: boolean;
+  /** Written there instead ("first", on the page of the dive an animal was first seen on). */
+  mark?: string;
+  /** The diver has a photo of it: a small camera in the corner of the plate. */
+  photo?: boolean;
   /** Lines the name may take before it ends in an ellipsis: 2, or 3 where the card is narrow (a long two-word name). */
   nameLines?: 2 | 3;
   /** Without it the card is a plain, read-only block (the animals just added on the saved screen). */
@@ -72,7 +76,7 @@ const PLATE = 0.74;
  * drawn straight on the page, over a short dash of that colour. The name is under it, two lines at most, always the same height so a grid's rows line up; the words
  * ("Rare, not seen yet", "seen 3 times") are in what a screen reader says.
  */
-export function SpeciesCard({ species, width, count, isNew = false, nameLines = 2, onPress, selected, role = 'button', accessibilityLabel, note }: Props) {
+export function SpeciesCard({ species, width, count, isNew = false, mark = isNew ? 'new' : undefined, photo = false, nameLines = 2, onPress, selected, role = 'button', accessibilityLabel, note }: Props) {
   const scheme = useSchemeName();
   const theme = useTheme();
   const scale = usePressScale();
@@ -95,6 +99,7 @@ export function SpeciesCard({ species, width, count, isNew = false, nameLines = 
       <View testID="plate" style={[styles.plate, { width, height }, seen && { backgroundColor: plate, boxShadow: Elevation.light.card }]}>
         <SpeciesArt species={species} width={Math.round(width * 0.88)} found={seen} paper={plate} />
         <View testID="rarity-edge" style={[styles.edge, !seen && styles.hint, { backgroundColor: colour }]} />
+        {photo ? <Icon name="camera" size={14} color={Engraving.ink} style={styles.photo} /> : null}
         {selected ? (
           <>
             <View pointerEvents="none" style={[styles.ring, { borderColor: theme.text }]} />
@@ -105,7 +110,7 @@ export function SpeciesCard({ species, width, count, isNew = false, nameLines = 
         ) : null}
       </View>
       <Text numberOfLines={nameLines} ellipsizeMode="tail" maxFontSizeMultiplier={1.5} style={[styles.name, { color: seen || selected ? theme.text : theme.textSecondary }]}>
-        {isNew ? [species.commonName, <Text key="new" style={[styles.new, { color: theme.stamp }]}> new</Text>] : species.commonName}
+        {mark ? [species.commonName, <Text key="mark" style={[styles.mark, { color: theme.stamp }]}> {mark}</Text>] : species.commonName}
       </Text>
       {note ? (
         <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={[styles.note, { color: note.color }]}>
@@ -178,8 +183,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // Written in after the name, in red italics.
-  new: {
+  mark: {
     ...TypeScale.scientific,
+  },
+  photo: {
+    position: 'absolute',
+    top: Space.s1,
+    right: Space.s1,
   },
   note: {
     ...TypeScale.footnoteStrong,
