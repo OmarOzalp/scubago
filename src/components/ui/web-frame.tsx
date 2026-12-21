@@ -27,6 +27,8 @@ export const usePageChrome = () => use(PageChromeContext);
 /** The bits of a route's stack options the frame reads (a modal's title, its header buttons). */
 type FrameOptions = {
   title?: string;
+  /** '' keeps the title out of the bar: the page has it. */
+  headerTitle?: unknown;
   headerLeft?: (props: { tintColor?: string; canGoBack?: boolean; label?: string }) => ReactNode;
   headerRight?: (props: { tintColor?: string; canGoBack?: boolean }) => ReactNode;
 };
@@ -118,7 +120,7 @@ function Dialog({ name, navigation, options, desktop, under, children }: { name:
           <View style={[styles.header, { borderBottomColor: theme.rule }]}>
             <View style={styles.side}>{options.headerLeft?.({ tintColor: theme.text, canGoBack: under }) ?? null}</View>
             <TitleText accessibilityRole="header" numberOfLines={1} style={[TypeScale.section, styles.title, { color: theme.text }]}>
-              {title}
+              {options.headerTitle === '' ? '' : title}
             </TitleText>
             <View style={[styles.side, styles.end]}>
               {options.headerRight?.({ tintColor: theme.text, canGoBack: under }) ?? null}

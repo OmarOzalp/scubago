@@ -97,7 +97,10 @@ const press = async (node) => { await act(async () => node.props.onPress()); };
 const header = () => mockOptions.headerLeft({ tintColor: '#000' }).props;
 const field = (label) => root.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === label)[0];
 const typeInto = async (label, text) => { await act(async () => field(label).props.onChangeText(text)); };
+const labelled = (label) => root.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+/** From the page: the site's box opens the list of sites, and a tap on one comes back. */
 const pickSite = async () => {
+  await press(root.root.findAll((n) => /^(Choose the dive site|Site: .* Change it)$/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0]);
   await typeInto('Where did you dive?', SITE.name);
   await press(root.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(`${SITE.name},`) && typeof n.props.onPress === 'function')[0]);
 };
@@ -120,6 +123,8 @@ const checkboxes = () => {
   const all = root.root.findAll((n) => n.props.accessibilityRole === 'checkbox' && typeof n.props.onPress === 'function');
   return all.filter((n) => !all.some((o) => o !== n && o.findAll((c) => c === n).length > 0));
 };
+/** From the page: "Add an animal" opens the list of animals. */
+const openAnimals = async () => press(labelled('Add an animal') ?? labelled('Add another animal'));
 const tickFirstSpecies = async () => press(checkboxes()[0]);
 const openMore = async () => act(async () => {
   root.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && n.findAll((c) => c.children?.join?.('') === 'More details').length > 0)[0].props.onPress();
@@ -127,22 +132,20 @@ const openMore = async () => act(async () => {
 const texts = () => root.root.findAll((n) => typeof n.children?.[0] === 'string').map((n) => n.children.join(''));
 
 describe('the back arrow of Log a dive', () => {
-  test('steps back one step at a time, and closes only from the site step', async () => {
+  test('goes from a list back to the page, and closes only from the page', async () => {
     await render();
-    // The first step: Back closes.
     expect(header().label).toBe('Close');
-    await pickSite();
-    expect(header().label).toBe('Back to site');
-    await tickFirstSpecies();
-    await press(byTitle('Next · 1 animal'));
-    expect(header().label).toBe('Back to animals');
+    expect(header().closes).toBe(true);
+    await press(labelled('Choose the dive site'));
+    expect(header().label).toBe('Back to the page');
+    await act(async () => header().onPress());
+    expect(router.back).not.toHaveBeenCalled();
+    expect(header().label).toBe('Close');
 
+    await openAnimals();
+    expect(header().label).toBe('Back to the page');
     await act(async () => header().onPress());
     expect(router.back).not.toHaveBeenCalled();
-    expect(header().label).toBe('Back to site');
-    await act(async () => header().onPress());
-    expect(router.back).not.toHaveBeenCalled();
-    expect(header().label).toBe('Close');
     await act(async () => header().onPress());
     expect(router.back).toHaveBeenCalledTimes(1);
   });
@@ -170,8 +173,8 @@ describe('the back arrow of Log a dive', () => {
     const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => { listeners.push(handler); return { remove: jest.fn() }; });
     try {
       await render();
-      await pickSite();
-      expect(header().label).toBe('Back to site');
+      await press(labelled('Choose the dive site'));
+      expect(header().label).toBe('Back to the page');
       let handled;
       await act(async () => { handled = listeners.at(-1)(); });
       expect(handled).toBe(true);
@@ -197,8 +200,9 @@ describe('leaving Log a dive with something entered', () => {
   test('asks "Discard this entry?" for a typed note, and leaves only when the diver says so', async () => {
     await render();
     await pickSite();
+    await openAnimals();
     await tickFirstSpecies();
-    await press(byTitle('Next · 1 animal'));
+    await press(byTitle('Add 1 animal'));
     await openMore();
     await typeInto('Notes on the animal', 'Came up to check us out');
     expect(mockGuard.preventRemove).toBe(true);
@@ -220,7 +224,6 @@ describe('leaving Log a dive with something entered', () => {
   test('asks for a typed dive field, too', async () => {
     await render();
     await pickSite();
-    await press(byTitle('Next'));
     await typeInto('Max depth (m)', '18');
     expect(mockGuard.preventRemove).toBe(true);
   });
@@ -228,8 +231,7 @@ describe('leaving Log a dive with something entered', () => {
   test('is not questioned after saving, nor when it saves itself', async () => {
     await render();
     await pickSite();
-    await press(byTitle('Next'));
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     expect(mockState.logDive).toHaveBeenCalled();
     expect(mockGuard.preventRemove).toBe(false);
     expect(texts()).toContain('Dive saved');
@@ -259,12 +261,11 @@ describe('the saved page', () => {
     await render();
     await pickSite();
     if (animals) {
+      await openAnimals();
       await tickFirstSpecies();
-      await press(byTitle('Next · 1 animal'));
-    } else {
-      await press(byTitle('Next'));
+      await press(byTitle('Add 1 animal'));
     }
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
   };
   const titles = () => root.root.findAll((n) => typeof n.props.title === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.title);
   const pinned = (title) => {
@@ -331,8 +332,8 @@ describe('the saved page', () => {
       mockState.addSightings = jest.fn(async () => ({ sightings: [], newSpeciesIds: [] }));
       await render();
       await tickFirstSpecies();
-      await press(byTitle('Next · 1 animal'));
-      await press(byTitle('Add to No. 27'));
+      await press(byTitle('Add 1 animal'));
+      await press(byTitle('Add to dive 27'));
     };
 
     test('from the page: Done goes back to it', async () => {
@@ -385,13 +386,10 @@ describe('the details step', () => {
   const goToDetails = async ({ unlisted = false } = {}) => {
     await render();
     await pickSite();
-    if (unlisted) {
-      await press(await somethingElse());
-      await press(byTitle('Next · 1 animal'));
-    } else {
-      await tickFirstSpecies();
-      await press(byTitle('Next · 1 animal'));
-    }
+    await openAnimals();
+    if (unlisted) await press(await somethingElse());
+    else await tickFirstSpecies();
+    await press(byTitle('Add 1 animal'));
   };
   const inside = (parent, text) => parent.findAll((n) => n.children?.join?.('') === text).length > 0;
   const scrollers = () => root.root.findAllByType(ScrollView);
@@ -400,7 +398,7 @@ describe('the details step', () => {
 
   test('"Save dive" is pinned under the page, not at the end of it', async () => {
     await goToDetails();
-    const save = byTitle('Save dive');
+    const save = byTitle('Save dive 28');
     expect(save).toBeDefined();
     expect(scrollers().every((scroll) => scroll.findAll((n) => n === save).length === 0)).toBe(true);
     expect(bars().some((bar) => bar.findAll((n) => n === save).length > 0)).toBe(true);
@@ -411,7 +409,7 @@ describe('the details step', () => {
     mockState.logDive = jest.fn(async () => { throw new Error('Maximum depth has to be between 0 and 350.'); });
     await goToDetails();
     await typeInto('Max depth (m)', '500');
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     const message = 'Maximum depth has to be between 0 and 350.';
     const form = scrollers().find((scroll) => inside(scroll, message));
     expect(form).toBeDefined();
@@ -430,13 +428,13 @@ describe('the details step', () => {
     await goToDetails();
     await openMore();
     await typeInto('Time in', 'morning');
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     expect(mockState.logDive).not.toHaveBeenCalled();
     expect(scrollers().some((scroll) => inside(scroll, 'Write the time in as hours and minutes, like 09:30.'))).toBe(true);
 
     mockState.logDive = jest.fn(async () => { throw new Error('The end pressure can’t be higher than the start pressure.'); });
     await typeInto('Time in', '09:30');
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     await tick();
     // "End (bar)" is under More details, closed until now.
     expect(field('End (bar)')).toBeDefined();
@@ -447,13 +445,13 @@ describe('the details step', () => {
   test('a problem with the page as a whole is above the button', async () => {
     mockState.logDive = jest.fn(async () => { throw new Error('Could not save'); });
     await goToDetails();
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     expect(bars().some((bar) => inside(bar, 'Could not save'))).toBe(true);
   });
 
   test('"Something else" without a name is never a greyed-out button: a tap says what is missing and goes to the field', async () => {
     await goToDetails({ unlisted: true });
-    const save = byTitle('Save dive');
+    const save = byTitle('Save dive 28');
     expect(save.props.disabled).toBe(false);
     await press(save);
     expect(mockState.logDive).not.toHaveBeenCalled();
@@ -463,15 +461,26 @@ describe('the details step', () => {
     // Naming it ends the message, and the dive can be saved.
     await typeInto('What was it?', 'Nudibranch');
     expect(scrollers().some((scroll) => inside(scroll, 'Name the animal first'))).toBe(false);
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     expect(mockState.logDive).toHaveBeenCalledWith(expect.objectContaining({ sightings: [expect.objectContaining({ speciesId: 'unlisted', customName: 'Nudibranch' })] }));
   });
 
-  test('"What was it?" is directly under the species card, before the dive’s own fields', async () => {
-    await goToDetails({ unlisted: true });
-    const labels = scrollers().at(-1).findAll((n) => n.type === TextInput).map((n) => n.props.accessibilityLabel);
-    expect(labels[0]).toBe('What was it?');
-    expect(labels.indexOf('Max depth (m)')).toBeGreaterThan(0);
+  test('saving without a site says so under its box and goes to it; choosing one ends the message', async () => {
+    await render();
+    await openAnimals();
+    await tickFirstSpecies();
+    await press(byTitle('Add 1 animal'));
+    mockScrollTo.mockClear();
+    const save = byTitle('Save dive 28');
+    expect(save.props.disabled).toBe(false);
+    await press(save);
+    expect(mockState.logDive).not.toHaveBeenCalled();
+    expect(scrollers().some((scroll) => inside(scroll, 'Choose where you dived'))).toBe(true);
+    expect(mockScrollTo).toHaveBeenCalledTimes(1);
+    await pickSite();
+    expect(scrollers().some((scroll) => inside(scroll, 'Choose where you dived'))).toBe(false);
+    await press(byTitle('Save dive 28'));
+    expect(mockState.logDive).toHaveBeenCalledWith(expect.objectContaining({ dive: expect.objectContaining({ siteId: SITE.id, number: 28 }) }));
   });
 });
 
@@ -481,8 +490,9 @@ describe('What you saw', () => {
   const goToDetails = async () => {
     await render();
     await pickSite();
+    await openAnimals();
     await tickFirstSpecies();
-    await press(byTitle('Next · 1 animal'));
+    await press(byTitle('Add 1 animal'));
   };
   const goToChoice = async () => {
     await goToDetails();
@@ -502,6 +512,8 @@ describe('What you saw', () => {
     const first = labels();
     // Depth then time, and nothing else to fill in before saving.
     expect(first).toEqual(['Max depth (m)', 'Bottom time (min)']);
+    // What was seen is on the page too, before "More details".
+    expect(texts().indexOf('What you saw')).toBeLessThan(texts().indexOf('More details'));
     expect(texts()).toContain('More details');
     expect(texts()).not.toContain('Who can see this');
     await openMore();
@@ -515,12 +527,13 @@ describe('What you saw', () => {
     expect(at('Photo')).toBeLessThan(at('Who can see this'));
   });
 
-  test('with a name to give, "What was it?" comes first, right under the animals, before the dive’s facts', async () => {
+  test('with a name to give, "What was it?" is right under the animals', async () => {
     await render();
     await pickSite();
+    await openAnimals();
     await press(await somethingElse());
-    await press(byTitle('Next · 1 animal'));
-    expect(labels().slice(0, 2)).toEqual(['What was it?', 'Max depth (m)']);
+    await press(byTitle('Add 1 animal'));
+    expect(labels()).toEqual(['Max depth (m)', 'Bottom time (min)', 'What was it?']);
     await openMore();
     expect(labels()).toContain('Notes on the animal');
   });
@@ -528,10 +541,11 @@ describe('What you saw', () => {
   test('several species: the notes go to each (the label says so), and a short line says photos come later instead of a photo', async () => {
     await render();
     await pickSite();
+    await openAnimals();
     const rows = checkboxes();
     await press(rows[0]);
     await press(rows[1]);
-    await press(byTitle('Next · 2 animals'));
+    await press(byTitle('Add 2 animals'));
     await openMore();
     expect(labels()).toContain('Notes on both animals');
     expect(texts().join(' ')).not.toContain('Added to each of the 2 sightings.');
@@ -575,7 +589,7 @@ describe('What you saw', () => {
   test('saving remembers the choice for the next log', async () => {
     await goToChoice();
     await choose('Only me', 'Who can see this sighting');
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     expect(JSON.parse(await AsyncStorage.getItem('scubago.privacyChoice'))).toEqual({ visibility: 'private', notesPrivate: true, photoPrivate: false });
   });
 
@@ -589,17 +603,16 @@ describe('What you saw', () => {
 });
 
 describe('with the keyboard', () => {
-  const steps = () => root.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'tablist');
   const rerender = async () => act(async () => root.update(<LogSightingScreen />));
   const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
   const withPadding = (px) => root.root.findAll((n) => typeof n.type === 'string' && flat(n.props.style).paddingBottom === px);
 
-  test('the species step’s Next bar is pinned under the list, lifted clear of the keyboard, and dragging the list puts the keyboard away', async () => {
+  test('the animals’ Done bar is pinned under the list, lifted clear of the keyboard, and dragging the list puts the keyboard away', async () => {
     await render();
-    await pickSite();
+    await openAnimals();
     const bar = root.root.findAll((n) => n.type?.name === 'BottomBar')[0];
     expect(bar).toBeDefined();
-    expect(bar.findAll((n) => n.props.title === 'Next').length).toBeGreaterThan(0);
+    expect(bar.findAll((n) => n.props.title === 'Done').length).toBeGreaterThan(0);
     const list = root.root.findAllByType(ScrollView).find((scroll) => scroll.props.keyboardShouldPersistTaps === 'handled');
     expect(list.props.keyboardDismissMode).toBe('on-drag');
 
@@ -616,71 +629,28 @@ describe('with the keyboard', () => {
   test('the details form adjusts for the keyboard and lets go of it when dragged', async () => {
     await render();
     await pickSite();
+    await openAnimals();
     await tickFirstSpecies();
-    await press(byTitle('Next · 1 animal'));
+    await press(byTitle('Add 1 animal'));
     const form = root.root.findAllByType(ScrollView).find((scroll) => scroll.props.keyboardShouldPersistTaps === 'handled');
     expect(form.props.automaticallyAdjustKeyboardInsets).toBe(true);
     expect(form.props.keyboardDismissMode).toBe('on-drag');
   });
-
-  test('the step bar steps aside while the keyboard is up', async () => {
-    await render();
-    await pickSite();
-    expect(steps()).toHaveLength(1);
-    mockKeyboard = { open: true, overlap: 300 };
-    await rerender();
-    expect(steps()).toHaveLength(0);
-    mockKeyboard = { open: false, overlap: 0 };
-    await rerender();
-    expect(steps()).toHaveLength(1);
-  });
 });
 
-describe('the step bar', () => {
-  const tabs = () => root.root
-    .findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'tab')
-    .map((tab) => ({ label: tab.props.accessibilityLabel, text: tab.findAll((n) => typeof n.children?.[0] === 'string').map((n) => n.children.join('')).filter((t) => !/^\d$/.test(t)).join('') }));
+describe('editing a sighting', () => {
   const pressText = async (text) => act(async () => {
     root.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && n.findAll((c) => c.children?.join?.('') === text).length > 0)[0].props.onPress();
   });
 
-  test('names each step with a short fixed word until something is chosen in it', async () => {
-    await render();
-    expect(tabs().map((t) => t.text)).toEqual(['Site', 'Animals', 'Details']);
-    expect(tabs()[0].label).toBe('Step 1, Site');
-    await pickSite();
-    expect(tabs().map((t) => t.text)).toEqual([SITE.name.length > 14 ? `${SITE.name.slice(0, 13).trimEnd()}…` : SITE.name, 'Animals', 'Details']);
-    expect(tabs()[0].label).toBe(`Step 1, Site: ${SITE.name}`);
-    await tickFirstSpecies();
-    expect(tabs()[1].text.length).toBeLessThanOrEqual(14);
-    await press(byTitle('Next · 1 animal'));
-    // The third step is always "Details", not the dive's number.
-    expect(tabs()[2].text).toBe('Details');
-  });
-
-  test('cuts a long name to about 14 characters, at a space, and says how many animals when there are several', async () => {
-    await render();
-    await pickSite();
-    await press(await somethingElse());
-    await press(byTitle('Next · 1 animal'));
-    await typeInto('What was it?', 'A very long name for a nudibranch I could not identify at all, with a long description besides');
-    await act(async () => { mockOptions.headerLeft({}).props.onPress(); });
-    expect(tabs()[1].text).toBe('A very long…');
-    expect(tabs()[1].label).toContain('A very long name for a nudibranch');
-    const rows = checkboxes();
-    await press(rows[0]);
-    expect(tabs()[1].text).toBe('2 animals');
-  });
-
-  test('is not there when editing a sighting, which has no steps: the animal and the site are changed from the card', async () => {
+  test('the animal and the site are changed from the page', async () => {
     mockState.sightings = [{ id: 'sg-1', userId: 'local', username: 'you', speciesId: 'reef-manta', siteId: SITE.id, sightedOn: '2026-10-01', isDemo: false, synced: true, createdAt: '2026-10-01T10:00:00Z' }];
     mockParams = { edit: 'sg-1' };
     await render();
-    expect(tabs()).toEqual([]);
     await pressText('Change the site');
     expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Where did you dive?').length).toBeGreaterThan(0);
     // Back goes to the sighting, not out of the screen.
-    expect(mockOptions.headerLeft({}).props.label).toBe('Back to details');
+    expect(mockOptions.headerLeft({}).props.label).toBe('Back to the page');
     await act(async () => { mockOptions.headerLeft({}).props.onPress(); });
     expect(router.back).not.toHaveBeenCalled();
     await pressText('Change the animal');
@@ -702,38 +672,40 @@ describe('the details step, quieter', () => {
   const pickAnimals = async (n) => {
     await render();
     await pickSite();
+    await openAnimals();
     const rows = checkboxes();
     for (let i = 0; i < n; i++) await press(rows[i]);
-    await press(byTitle(`Next · ${n} ${n === 1 ? 'animal' : 'animals'}`));
+    await press(byTitle(`Add ${n} ${n === 1 ? 'animal' : 'animals'}`));
   };
   const toggle = (label) => root.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function' && n.props['aria-expanded'] !== undefined);
   const pressText = async (text) => act(async () => {
     root.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && n.findAll((c) => c.children?.join?.('') === text).length > 0)[0].props.onPress();
   });
 
-  test('a new entry has no eyebrow over its title: the title and the step already say what it is', async () => {
+  test('the page is titled with the dive’s number, and the site is a box to tap', async () => {
     await pickAnimals(1);
     expect(texts()).not.toContain('New logbook entry');
-    expect(texts()).toContain(`Dive at ${SITE.name}`);
+    expect(screenTexts(root.toJSON()).join(' ')).toMatch(/Dive\s*28/);
+    expect(mockOptions.headerTitle).toBe('');
+    expect(flat(labelled(`Site: ${SITE.name}. Change it`).props.style({ pressed: false })).minHeight).toBeGreaterThanOrEqual(44);
   });
 
-  test('one animal keeps its row, with its tag and a way to remove it', async () => {
-    await pickAnimals(1);
-    expect(root.root.findAll((n) => /^Remove /.test(n.props.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
-    expect(texts()).toContain('Add another species');
-  });
-
-  test('two animals or more are one line of names with an Edit that goes back to the animals', async () => {
+  test('each animal has a line, says when it is new to the diver, and can be taken off', async () => {
     await pickAnimals(2);
-    const shown = texts();
-    // One line with both names, not a row each.
-    const names = shown.find((t) => t.includes(', ') && /Shark|Ray|Turtle|Wrasse|Barracuda|Trevally|Grouper|Snapper|Moray|Tuna/.test(t) && !t.startsWith('Notes'));
-    expect(names).toBeDefined();
-    expect(root.root.findAll((n) => /^Remove /.test(n.props.accessibilityLabel ?? ''))).toHaveLength(0);
-    expect(shown).not.toContain('Add another species');
-    expect(shown).toContain('Edit');
-    await press(root.root.findAll((n) => n.props.accessibilityLabel === 'Edit the 2 animals' && typeof n.props.onPress === 'function')[0]);
-    expect(texts()).toContain('What did you see?');
+    const remove = () => root.root.findAll((n) => /^Remove /.test(n.props.accessibilityLabel ?? '') && typeof n.type === 'function' && typeof n.props.onPress === 'function' && n.props.icon === 'close');
+    expect(remove()).toHaveLength(2);
+    expect(texts().filter((t) => t === 'new')).toHaveLength(2);
+    await press(remove()[0]);
+    expect(remove()).toHaveLength(1);
+    await press(remove()[0]);
+    expect(labelled('Add an animal')).toBeDefined();
+    // One the diver has logged before is not new.
+    await act(async () => root.unmount());
+    mockState.sightings = [{ id: 'sg-1', userId: 'local', username: 'you', speciesId: 'reef-manta', siteId: SITE.id, sightedOn: '2026-10-01', isDemo: false, synced: true, createdAt: '2026-10-01T10:00:00Z' }];
+    mockParams = { speciesId: 'reef-manta' };
+    await render();
+    expect(texts()).toContain('Reef Manta Ray');
+    expect(texts()).not.toContain('new');
   });
 
   test('the dive number is not explained: it is filled in, and says so itself', async () => {
@@ -764,7 +736,7 @@ describe('the details step, quieter', () => {
   test('a problem with a field in a closed group opens that group, and only that one', async () => {
     mockState.logDive = jest.fn(async () => { throw new Error('The end pressure can’t be higher than the start pressure.'); });
     await pickAnimals(1);
-    await press(byTitle('Save dive'));
+    await press(byTitle('Save dive 28'));
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(field('End (bar)')).toBeDefined();
     expect(field('Water (°C)')).toBeUndefined();
@@ -789,12 +761,12 @@ describe('the details step, quieter', () => {
     expect(visibleTo.props.hitSlop).toBeUndefined();
   });
 
-  test('the species step asks "What did you see?" and no more: the button says to tick', async () => {
+  test('the animals ask "What did you see?" and no more', async () => {
     await render();
-    await pickSite();
+    await openAnimals();
     expect(texts()).toContain('What did you see?');
     expect(texts().join(' ')).not.toContain('Tick everything');
-    expect(byTitle('Next')).toBeDefined();
+    expect(byTitle('Done')).toBeDefined();
   });
 });
 
@@ -806,9 +778,10 @@ describe('the Log a dive copy budget', () => {
   const pick = async (n) => {
     await render();
     await pickSite();
+    await openAnimals();
     const rows = checkboxes();
     for (let i = 0; i < n; i++) await press(rows[i]);
-    await press(byTitle(`Next · ${n} ${n === 1 ? 'animal' : 'animals'}`));
+    await press(byTitle(`Add ${n} ${n === 1 ? 'animal' : 'animals'}`));
   };
 
   test('the details step stays within the budget with one animal, and with two', async () => {
@@ -822,6 +795,7 @@ describe('the Log a dive copy budget', () => {
 
   test('the site step is the search, the add link and the rows: no paragraph', async () => {
     await render();
+    await press(labelled('Choose the dive site'));
     const text = screenTexts(root.toJSON());
     expect(text).toContain('Where did you dive?');
     expect(text).toContain('Can’t find it? Add a dive site');

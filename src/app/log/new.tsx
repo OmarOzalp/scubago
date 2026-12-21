@@ -15,18 +15,19 @@ import { SpeciesPicker } from '@/components/log/species-picker';
 import { PrivacyFields } from '@/components/privacy-fields';
 import { formatDate } from '@/components/sighting-row';
 import { SitePicker } from '@/components/site-picker';
-import { SpeciesAvatar } from '@/components/species-avatar';
+import { SpeciesArt } from '@/components/species-art';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { TitleText } from '@/components/ui/figures';
 import { IconButton } from '@/components/ui/icon-button';
-import { ListRow } from '@/components/ui/list';
+import { List, ListRow } from '@/components/ui/list';
 import { EmptyState, Notice } from '@/components/ui/notice';
-import { Screen } from '@/components/ui/screen';
+import { Screen, Section } from '@/components/ui/screen';
 import { WhenReady } from '@/components/when-ready';
 import { DemoGate } from '@/components/demo/leave-demo-first';
 import { Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useDiscardGuard, useHardwareBack } from '@/hooks/use-discard-guard';
 import { DISMISS_ON_DRAG, useKeyboard } from '@/hooks/use-keyboard';
+import { useLayout } from '@/hooks/use-layout';
 import { useNewBadges } from '@/hooks/use-new-badges';
 import { usePhotoUrl } from '@/hooks/use-photo-url';
 import { useRewards } from '@/hooks/use-rewards';
@@ -35,7 +36,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
 import { CATALOG_BY_ID, UNLISTED_ID, UNLISTED_NAME_MAX, speciesForSighting } from '@/lib/catalog';
 import { carryOver, emptyDraft, fieldOfProblem, readDraft, type DiveDraft, type DraftField } from '@/lib/dive-draft';
-import { formatDiveNumber, nextDiveNumber, sortDives } from '@/lib/dives';
+import { nextDiveNumber, sortDives } from '@/lib/dives';
 import { recentDiveDate, rememberDiveDate } from '@/lib/last-dive-date';
 import { leave } from '@/lib/leave';
 import { keepPhoto } from '@/lib/photo-files';
@@ -49,24 +50,10 @@ import { statusOf } from '@/lib/verification';
 type Step = 'site' | 'species' | 'details';
 type Result = LogResult;
 
-const STEP_NAMES: Record<Step, string> = { site: 'Site', species: 'Animals', details: 'Details' };
-const STEP_ORDER: Step[] = ['site', 'species', 'details'];
+/** Where the flow is, said aloud as it changes. */
+const STEP_SAID: Record<Step, string> = { site: 'Choose the dive site', species: 'Choose what you saw', details: 'The page' };
 const NAME_FIRST = 'Name the animal first';
-
-/** A name cut to fit its step, at a space, with room for the other two: "Hin Daeng…". A single long word is cut at the end. */
-function shortName(name: string, max = 14): string {
-  const text = name.trim().replace(/\s+/g, ' ');
-  if ([...text].length <= max) return text;
-  let out = '';
-  for (const word of text.split(' ')) {
-    const next = out ? `${out} ${word}` : word;
-    if ([...next].length > max) break;
-    out = next;
-  }
-  // "Hin Daeng &" reads better as "Hin Daeng".
-  out = out.replace(/[\s&,·–-]+$/, '');
-  return out ? `${out}…` : `${[...text].slice(0, max - 1).join('').trimEnd()}…`;
-}
+const SITE_FIRST = 'Choose where you dived';
 
 /**
  * What the diver has put in, as one string, so that "has anything changed since the start?" is a
@@ -88,10 +75,10 @@ function entrySnapshot(entry: {
 }
 
 /**
- * Log a dive: pick the site, tick what you saw (or nothing), then fill in the page (its date, depth and
- * time, and under "More details" as much more as you like) and write it with its sightings. Two other
- * ways in go through the same steps: `?dive=<id>` adds animals to a page already written, and
- * `?edit=<id>` edits one sighting (on a page, its site and date stay the page's).
+ * Log a dive: one page of the logbook, filled in where it stands. The site, the date, the depth and time, what you saw (or nothing),
+ * and under "More details" as much more as you like. The site and the animals are each chosen from a list that opens over the page and
+ * comes back to it. Two other ways in: `?dive=<id>` adds animals to a page already written, and `?edit=<id>` edits one sighting (on a
+ * page, its site and date stay the page's).
  */
 export default function LogSightingScreenRoute() {
   return (
@@ -105,6 +92,7 @@ function LogSightingScreen() {
   // `then=page`: the page isn't underneath (this replaced its saved screen), so finishing opens it.
   const params = useLocalSearchParams<{ siteId?: string; speciesId?: string; edit?: string; dive?: string; then?: string }>();
   const theme = useTheme();
+  const { desktop } = useLayout();
   const sites = useAllSites();
   const siteById = useSiteById();
   const mySightings = useMySightings();
@@ -135,9 +123,7 @@ function LogSightingScreen() {
     editing ? [editing.speciesId] : params.speciesId ? [params.speciesId] : [],
   );
   const [customName, setCustomName] = useState(editing?.customName ?? '');
-  const [step, setStep] = useState<Step>(
-    editing ? 'details' : page ? 'species' : params.siteId ? (params.speciesId ? 'details' : 'species') : 'site',
-  );
+  const [step, setStep] = useState<Step>(page && !editing ? 'species' : 'details');
   const [date, setDate] = useState(page?.divedOn ?? editing?.sightedOn ?? localIsoDate(new Date()));
   const [dateTouched, setDateTouched] = useState(!!editing);
   const [notes, setNotes] = useState(editing?.notes ?? '');
@@ -162,8 +148,11 @@ function LogSightingScreen() {
   // saved without a name (each time takes the diver back to that field).
   const [problem, setProblem] = useState<{ field: DraftField; message: string } | null>(null);
   const [nameAsked, setNameAsked] = useState(0);
+  // Saved without a site: said under its box until there is one.
+  const [siteAsked, setSiteAsked] = useState(false);
   const nameField = useRef<TextInputInstance>(null);
   const privacyField = useRef<ViewInstance>(null);
+  const siteField = useRef<ViewInstance>(null);
   const { scrollView, onScroll, scrollTo } = useScrollTo();
   const keyboard = useKeyboard();
   const [result, setResult] = useState<Result | null>(null);
@@ -213,12 +202,12 @@ function LogSightingScreen() {
     nameField.current?.focus();
   }, [nameAsked, scrollTo]);
 
-  // Back from "Add a dive site" with the new site: carry on to the species.
+  // Back from "Add a dive site" with the new site: back on the page, with it filled in.
   useEffect(
     () =>
       onSiteAdded((id) => {
         setSiteId(id);
-        setStep('species');
+        setStep('details');
       }),
     [],
   );
@@ -233,21 +222,11 @@ function LogSightingScreen() {
     setStep(next);
     setError(null);
     setProblem(null);
-    announce(
-      `Step ${STEP_ORDER.indexOf(next) + 1} of 3: ${next === 'site' ? 'choose the dive site' : next === 'species' ? 'choose what you saw' : newDive ? 'the dive' : 'notes'}`,
-    );
+    announce(STEP_SAID[next]);
   };
-  // The way back through the steps; null on the first, where Back closes. An edit starts on the
-  // details, so the species and site it can reach from there lead back to them.
-  const previousStep: Step | null = editing
-    ? step === 'details'
-      ? null
-      : 'details'
-    : step === 'details'
-      ? 'species'
-      : step === 'species' && !page
-        ? 'site'
-        : null;
+  // The way back: from either list to the page. Null on the page itself, where Back closes, and on the animals of a page already
+  // written until one is ticked (there is nothing behind them yet).
+  const previousStep: Step | null = step !== 'details' ? (page && !editing ? null : 'details') : page && !editing ? 'species' : null;
   const goBack = () => {
     if (previousStep) goTo(previousStep);
     else leave('/');
@@ -259,7 +238,7 @@ function LogSightingScreen() {
   });
   const pickSite = (s: DiveSite) => {
     setSiteId(s.id);
-    goTo(selected.length > 0 ? 'details' : 'species');
+    goTo('details');
   };
   const toggleSpecies = (id: string, name?: string) => {
     if (id === UNLISTED_ID && name !== undefined) {
@@ -318,9 +297,15 @@ function LogSightingScreen() {
   };
 
   const save = async () => {
-    if (!siteId || !site || saving) return;
-    if (!newDive && chosen.length === 0) return;
+    if (saving) return;
     // Said under the field, with the diver taken there: never a button that is just greyed out.
+    if (!siteId || !site) {
+      setSiteAsked(true);
+      scrollTo(siteField.current);
+      announce(SITE_FIRST);
+      return;
+    }
+    if (!newDive && chosen.length === 0) return;
     if (unlisted && !customName.trim()) {
       setNameAsked((n) => n + 1);
       announce(NAME_FIRST);
@@ -418,6 +403,7 @@ function LogSightingScreen() {
     setNotes('');
     setPhotoUri(undefined);
     setMoreOpen(false);
+    setSiteAsked(false);
     // The next page: numbered after the one just written, with its gear and buddy.
     const { dives, divesBefore } = useAppStore.getState();
     const mine = dives.filter((d) => d.userId === myUserId);
@@ -425,7 +411,7 @@ function LogSightingScreen() {
     setDraft(next);
     // A page begun afresh: nothing entered yet, though the site and date stay as they were.
     setStartSnapshot(entrySnapshot({ siteId, selected: [], customName: '', notes: '', date: dateTouched ? date : null, draft: next, privacy: privacyTouched ? privacy : null }));
-    goTo('site');
+    goTo('details');
   };
 
   if (result) {
@@ -459,15 +445,7 @@ function LogSightingScreen() {
 
   const nameMissing = unlisted && nameAsked > 0 && !customName.trim();
   const takenBy = newDive ? myDives.find((d) => String(d.number) === draft.number) : undefined;
-  // Each step is named by a fixed short word, or by what was chosen in it (cut short: the three share one line).
-  const crumbs: { step: Step; chosen?: string; enabled: boolean }[] = [
-    { step: 'site', chosen: site?.name, enabled: !page },
-    { step: 'species', chosen: chosen.length === 0 ? undefined : chosen.length === 1 ? chosen[0].commonName : `${chosen.length} animals`, enabled: !!site },
-    { step: 'details', enabled: !!site && (chosen.length > 0 || newDive) },
-  ];
-
-  const stepIndex = STEP_ORDER.indexOf(step);
-  const showDetails = step === 'details' && !!site && (chosen.length > 0 || newDive);
+  const showDetails = step === 'details' && (newDive || (!!site && chosen.length > 0));
   const visibleTo = backendEnabled && chosen.length > 0 ? privacySummary(privacy, { photo: chosen.length === 1 }) : null;
 
   // What was seen, together: notes about the animals, a photo, who can see it. The dive's own notes stay with the dive.
@@ -522,51 +500,86 @@ function LogSightingScreen() {
       </View>
     ) : null;
 
-  // Several animals are one line of names and an Edit, not a row each: the card was a third of the screen.
-  const together = multi && chosen.length > 1;
+  const logged = new Set(mySightings.map((x) => x.speciesId));
+  // What was seen: a line for each animal, its drawing and name, "new" if the diver has never logged it, and a way to take it off.
+  const animalRows = (
+    <List>
+      {chosen.map((s) => (
+        <ListRow
+          key={s.id}
+          title={s.commonName}
+          titleLines={2}
+          meta={multi && s.id !== UNLISTED_ID && !logged.has(s.id) ? { text: 'new', color: theme.stamp } : undefined}
+          leading={<SpeciesArt species={s} width={Size.thumb + Space.s2} found />}
+          trailing={
+            multi ? (
+              <IconButton
+                icon="close"
+                accessibilityLabel={`Remove ${s.commonName}`}
+                onPress={() => {
+                  const left = selected.filter((x) => x !== s.id);
+                  setSelected(left);
+                  if (left.length === 0 && !newDive) goTo('species');
+                }}
+              />
+            ) : (
+              'none'
+            )
+          }
+        />
+      ))}
+      {multi ? (
+        <ListRow leading="plus" title={chosen.length === 0 ? 'Add an animal' : 'Add another'} accessibilityLabel={chosen.length === 0 ? 'Add an animal' : 'Add another animal'} trailing="none" onPress={() => goTo('species')} />
+      ) : (
+        // An edit: the animal, and the site if it isn't a page's, are changed from here.
+        <ListRow leading="edit" title="Change the animal" onPress={() => goTo('species')} />
+      )}
+      {!multi && !page ? <ListRow leading="pin" title="Change the site" onPress={() => goTo('site')} /> : null}
+    </List>
+  );
+
+  const nameFields = (
+    <>
+      {unlisted ? (
+        <FormField
+          ref={nameField}
+          label="What was it?"
+          // The reason is under the field, so the hint gives way to it.
+          hint={nameMissing ? undefined : 'Saved in your log. Doesn’t count towards your collection.'}
+          placeholder="e.g. Nudibranch I couldn’t identify"
+          value={customName}
+          onChangeText={setCustomName}
+          maxLength={UNLISTED_NAME_MAX}
+          invalid={nameMissing}
+        />
+      ) : null}
+      {nameMissing ? (
+        <Text accessibilityLiveRegion="polite" style={[TypeScale.subhead, styles.nameProblem, { color: theme.danger }]}>
+          {NAME_FIRST}
+        </Text>
+      ) : null}
+    </>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Set in full: the new-species page turns the header twilight, and "Log more" comes back here. */}
+      {/* Set in full: the new-species page turns the header twilight, and "Log more" comes back here. The page's own title is on it. */}
       <Stack.Screen
         options={{
-          title: editing ? 'Edit sighting' : page ? `Add to ${formatDiveNumber(page.number)}` : 'Log a dive',
+          title: editing ? 'Edit sighting' : page ? `Add to dive ${page.number}` : 'Log a dive',
+          headerTitle: '',
           headerStyle: { backgroundColor: theme.background },
           headerTintColor: theme.text,
           headerTitleStyle: { fontFamily: TypeScale.headline.fontFamily, fontSize: TypeScale.headline.fontSize, color: theme.text },
-          // Back goes back a step, and leaves only from the first.
-          headerLeft: ({ tintColor }) => <HeaderBack onPress={goBack} label={previousStep ? `Back to ${STEP_NAMES[previousStep].toLowerCase()}` : 'Close'} tintColor={tintColor} />,
+          // Back goes from a list to the page, and leaves only from the page (a website's dialog has a cross of its own for that).
+          headerLeft: ({ tintColor }) =>
+            previousStep ? (
+              <HeaderBack onPress={goBack} label={previousStep === 'species' ? 'Back to the animals' : 'Back to the page'} tintColor={tintColor} />
+            ) : desktop ? null : (
+              <HeaderBack onPress={goBack} label="Close" closes tintColor={tintColor} />
+            ),
         }}
       />
-      {/* The three steps: a segment each, filled as far as the diver has come, with the step's name (or what was chosen in it) under it. Out of the way while typing (it is a sixth of a small phone with the keyboard up), and when editing one sighting, which has no steps to take. */}
-      {!keyboard.open && !editing && (
-        <View style={styles.steps} accessibilityRole="tablist" accessibilityLabel="Steps">
-          {crumbs.map((c, i) => {
-            const current = step === c.step;
-            const done = i < stepIndex && (c.enabled || (c.step === 'site' && !!page));
-            return (
-              <Pressable
-                key={c.step}
-                onPress={() => c.enabled && goTo(c.step)}
-                disabled={!c.enabled}
-                accessibilityRole="tab"
-                accessibilityLabel={`Step ${i + 1}, ${STEP_NAMES[c.step]}${c.chosen ? `: ${c.chosen}` : ''}`}
-                aria-selected={current}
-                aria-disabled={!c.enabled}
-                style={({ pressed }) => [styles.step, { opacity: pressed ? 0.6 : 1 }]}>
-                <View style={[styles.segment, { backgroundColor: i <= stepIndex ? theme.action : theme.backgroundSelected }]} />
-                <View style={styles.stepLabel}>
-                  {done ? <Icon name="check" size={14} color={theme.tint} weight="bold" /> : null}
-                  <Text numberOfLines={1} style={[current ? TypeScale.subheadStrong : TypeScale.subhead, styles.shrink, { color: current ? theme.text : c.enabled || done ? theme.text : theme.textSecondary }]}>
-                    {c.chosen ? shortName(c.chosen) : STEP_NAMES[c.step]}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-
       {step === 'site' && (
         <SitePicker sites={sites} recentSiteIds={recentSiteIds(mySightings)} userId={userId} onPick={pickSite} />
       )}
@@ -591,79 +604,44 @@ function LogSightingScreen() {
           contentStyle={styles.details}
           keyboardDismissMode={DISMISS_ON_DRAG}
           automaticallyAdjustKeyboardInsets>
-          <Card padded={false} style={styles.clip}>
-            <View style={styles.sawHeader}>
-              {/* A new entry needs no eyebrow: the title ("Log a dive") and the step ("Details") already say it. */}
-              {editing || page ? <Text style={[TypeScale.footnoteStrong, { color: theme.textSecondary }]}>{editing ? 'Logbook entry' : formatDiveNumber(page!.number)}</Text> : null}
-              <Text accessibilityRole="header" style={[TypeScale.headline, { color: theme.text }]}>
-                {newDive ? `Dive at ${site.name}` : site.name}
-              </Text>
-              {page ? <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>{formatDate(page.divedOn)} · the page sets the site and date.</Text> : null}
-              {chosen.length === 0 ? <Text style={[TypeScale.subhead, { color: theme.textSecondary }]}>No animals on this page yet. You can add them now or later.</Text> : null}
-            </View>
-            {together ? (
-              <View style={[styles.names, { borderTopColor: theme.rule }]}>
-                <Text style={[TypeScale.callout, styles.flex, { color: theme.text }]}>{chosen.map((s) => s.commonName).join(', ')}</Text>
-                <Button title="Edit" icon="edit" variant="plain" size="md" accessibilityLabel={`Edit the ${chosen.length} animals`} onPress={() => goTo('species')} />
+          {newDive ? (
+            <>
+              <TitleText accessibilityRole="header" style={[TypeScale.display, { color: theme.text }]}>
+                {draft.number ? `Dive ${draft.number}` : 'New dive'}
+              </TitleText>
+              <View ref={siteField} collapsable={false} style={styles.field}>
+                <Pressable
+                  onPress={() => goTo('site')}
+                  accessibilityRole="button"
+                  accessibilityLabel={site ? `Site: ${site.name}. Change it` : 'Choose the dive site'}
+                  style={({ pressed }) => [styles.box, { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement, borderColor: siteAsked && !site ? theme.danger : theme.field }]}>
+                  <Icon name="sitePin" size={24} color={theme.textSecondary} />
+                  <View style={styles.flex}>
+                    <Text style={[TypeScale.footnote, { color: theme.textSecondary }]}>Site</Text>
+                    <Text numberOfLines={2} style={[TypeScale.bodyStrong, { color: site ? theme.text : theme.textSecondary }]}>{site ? site.name : 'Where did you dive?'}</Text>
+                  </View>
+                  <Icon name="chevronRight" size={16} color={theme.textTertiary} weight="bold" />
+                </Pressable>
+                {siteAsked && !site ? (
+                  <Text accessibilityLiveRegion="polite" style={[TypeScale.subhead, { color: theme.danger }]}>
+                    {SITE_FIRST}
+                  </Text>
+                ) : null}
               </View>
-            ) : null}
-            {together
-              ? null
-              : chosen.map((s) => (
-                  <ListRow
-                    key={s.id}
-                    title={s.commonName}
-                    titleLines={2}
-                    separator
-                    inGroup
-                    leading={<SpeciesAvatar species={s} size={Size.thumb} showRarityRing={false} />}
-                    trailing={
-                      multi ? (
-                        <IconButton
-                          icon="close"
-                          on="bar"
-                          accessibilityLabel={`Remove ${s.commonName}`}
-                          onPress={() => {
-                            const left = selected.filter((x) => x !== s.id);
-                            setSelected(left);
-                            if (left.length === 0 && !newDive) goTo('species');
-                          }}
-                        />
-                      ) : (
-                        'none'
-                      )
-                    }
-                  />
-                ))}
-            {together ? null : multi ? (
-              <ListRow separator inGroup leading="plus" title={chosen.length === 0 ? 'Add what you saw' : 'Add another species'} onPress={() => goTo('species')} />
-            ) : (
-              // An edit has no step bar: the animal, and the site if it isn't a page's, are changed from here.
-              <>
-                <ListRow separator inGroup leading="edit" title="Change the animal" onPress={() => goTo('species')} />
-                {!page ? <ListRow separator inGroup leading="pin" title="Change the site" onPress={() => goTo('site')} /> : null}
-              </>
-            )}
-          </Card>
+            </>
+          ) : (
+            <>
+              <View>
+                <TitleText accessibilityRole="header" style={[TypeScale.title, { color: theme.text }]}>
+                  {page && !editing ? `Dive ${page.number}` : (site?.name ?? '')}
+                </TitleText>
+                {page ? <Text style={[TypeScale.callout, { color: theme.textSecondary }]}>{editing ? formatDate(page.divedOn) : `${site?.name ?? ''}, ${formatDate(page.divedOn)}`}</Text> : null}
+              </View>
+              {animalRows}
+            </>
+          )}
 
-          {unlisted ? (
-            <FormField
-              ref={nameField}
-              label="What was it?"
-              // The reason is under the field, so the hint gives way to it.
-              hint={nameMissing ? undefined : 'Saved in your log. Doesn’t count towards your collection.'}
-              placeholder="e.g. Nudibranch I couldn’t identify"
-              value={customName}
-              onChangeText={setCustomName}
-              maxLength={UNLISTED_NAME_MAX}
-              invalid={nameMissing}
-            />
-          ) : null}
-          {nameMissing ? (
-            <Text accessibilityLiveRegion="polite" style={[TypeScale.subhead, styles.nameProblem, { color: theme.danger }]}>
-              {NAME_FIRST}
-            </Text>
-          ) : null}
+          {newDive ? null : nameFields}
 
           {!newDive && !page ? (
             <DateField
@@ -698,6 +676,12 @@ function LogSightingScreen() {
               }}
               takenBy={takenBy ? { number: takenBy.number, siteName: siteById(takenBy.siteId)?.name } : undefined}
               carried={start.from !== undefined ? { from: start.from, what: start.what } : undefined}
+              afterQuick={
+                <Section title="What you saw">
+                  {animalRows}
+                  {nameFields}
+                </Section>
+              }
               afterNotes={animalBlock}
               quick
               open={moreOpen}
@@ -737,7 +721,7 @@ function LogSightingScreen() {
             </Text>
           ) : null}
           <Button
-            title={saving ? 'Saving…' : editing ? 'Save changes' : newDive ? 'Save dive' : `Add to ${formatDiveNumber(page!.number)}`}
+            title={saving ? 'Saving…' : editing ? 'Save changes' : newDive ? (draft.number ? `Save dive ${draft.number}` : 'Save dive') : `Add to dive ${page!.number}`}
             variant={editing ? 'primary' : 'log'}
             icon={editing || saving ? undefined : 'stamp'}
             onPress={save}
@@ -771,18 +755,12 @@ function recentSpeciesIds(sightings: { speciesId: string; createdAt: string }[])
 const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
-  clip: { overflow: 'hidden' },
-  shrink: { flexShrink: 1 },
   startAligned: { alignSelf: 'flex-start' },
-  // Three equal columns, each 44 to hit: the segment on top, the name under it.
-  steps: { flexDirection: 'row', gap: Space.s2, paddingHorizontal: Space.s4, paddingTop: Space.s1 },
-  step: { flex: 1, minHeight: Size.hit, gap: Space.s2, justifyContent: 'center' },
-  segment: { height: 4, borderRadius: Radius.pill },
-  stepLabel: { flexDirection: 'row', alignItems: 'center', gap: Space.s1 },
+  field: { gap: Space.s2 },
+  // A box to write in: the site is chosen from a list.
+  box: { flexDirection: 'row', alignItems: 'center', gap: Space.s3, minHeight: 60, borderWidth: 1, borderRadius: Radius.sm, paddingHorizontal: Space.s3, paddingVertical: Space.s2 },
   // The pinned bar holds the button, so the page needs no room of its own at the foot.
   details: { paddingBottom: Space.s4 },
-  sawHeader: { gap: Space.s1, padding: Space.s4 },
-  names: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, paddingLeft: Space.s4, paddingRight: Space.s2, borderTopWidth: StyleSheet.hairlineWidth },
   nameProblem: { marginTop: -Space.s2 },
   // A 44 pt strip to tap, the full width of the bar.
   visibleTo: { minHeight: Size.hit, justifyContent: 'center' },

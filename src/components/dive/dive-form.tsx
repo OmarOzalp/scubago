@@ -63,6 +63,7 @@ export function DiveForm({
   problem,
   onReveal,
   afterNotes,
+  afterQuick,
   quick = false,
   open: controlledOpen,
   onOpenChange,
@@ -78,6 +79,8 @@ export function DiveForm({
   onReveal?: (field: ViewInstance | TextInputInstance) => void;
   /** Goes between the dive's own fields and "More details": the screen's notes on the animals, photo and privacy. */
   afterNotes?: ReactNode;
+  /** In the short form, between the date, depth and time and "More details": what was seen. */
+  afterQuick?: ReactNode;
   /**
    * The short form of Log a dive: only the date, depth and time up front, and "More details" holds the
    * rest (dive number, time in, notes, the animals' photo and who can see them, then the groups).
@@ -252,6 +255,7 @@ export function DiveForm({
         <>
           {dateField}
           {quickDepth}
+          {afterQuick}
         </>
       ) : (
         <>

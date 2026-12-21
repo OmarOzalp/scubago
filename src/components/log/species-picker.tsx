@@ -22,9 +22,9 @@ type Row =
   | { kind: 'cards'; key: string; species: Species[] }
   | { kind: 'else'; key: string };
 
-/** "Next", and how many animals are ticked once some are. */
+/** "Done", and how many animals are ticked once some are. */
 export function nextTitle(count: number): string {
-  return count === 0 ? 'Next' : `Next · ${count} ${count === 1 ? 'animal' : 'animals'}`;
+  return count === 0 ? 'Done' : `Add ${count} ${count === 1 ? 'animal' : 'animals'}`;
 }
 
 /**
