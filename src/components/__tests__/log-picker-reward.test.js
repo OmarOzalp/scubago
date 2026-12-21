@@ -228,6 +228,8 @@ describe('the reward screen', () => {
     mockState.logDive = jest.fn(async () => ({ dive: { id: 'd-28', number: 28 }, newSpeciesIds: [picked.id] }));
     await press(byTitle('Add 1 animal'));
     await press(byTitle('Save dive 28'));
+    // (past its drawing-in, to the dive)
+    await press(byTitle('Next'));
     const said = texts();
     // (its name, with "new" written after it)
     expect(said.some((t) => t.startsWith(picked.commonName))).toBe(true);
@@ -238,6 +240,7 @@ describe('the reward screen', () => {
 
   test('the island grew: said with the same stages Home uses', async () => {
     await writeDive(['reef-manta']);
+    await press(byTitle('Next'));
     // One new species for a diver with none: 1 of 3 on the way to the second stage.
     expect(texts().join(' ')).toContain('Your island grew: 2 more animals to the next level');
   });

@@ -25,7 +25,7 @@ jest.mock('expo-router', () => ({
   useNavigation: () => mockNavigation,
   // (the discard guard tells the way to a section which screen asks: src/lib/sections.ts)
   useRoute: () => ({ key: 'screen-1' }),
-  Stack: { Screen: ({ options }) => { mockOptions = { ...mockOptions, ...options }; return null; } },
+  Stack: { Screen: ({ options }) => { mockOptions = { ...mockOptions, ...options }; return options.headerRight ? options.headerRight() : null; } },
 }));
 jest.mock('expo-router/react-navigation', () => ({
   // As in expo-router: the hook hands back the way to lift the block, and `repeat` lifts it and sends the action again.
@@ -234,7 +234,7 @@ describe('leaving Log a dive with something entered', () => {
     await press(byTitle('Save dive 28'));
     expect(mockState.logDive).toHaveBeenCalled();
     expect(mockGuard.preventRemove).toBe(false);
-    expect(texts()).toContain('Dive saved');
+    expect(screenTexts(root.toJSON()).join(' ')).toMatch(/Dive\s*28\s*saved/);
   });
 
   test('an edit that saves and closes itself is not questioned on the way out', async () => {
@@ -274,11 +274,11 @@ describe('the saved page', () => {
     return !!node && root.root.findAllByType(ScrollView).every((scroll) => scroll.findAll((n) => n === node).length === 0);
   };
 
-  test('an ordinary log: "Saved" in the header, the animals, then Done and See your island, pinned', async () => {
+  test('an ordinary log: "Dive 28 saved", the animals, then Done and See your island, pinned', async () => {
     await writeDive({ animals: true });
     expect(mockOptions.title).toBe('Saved');
     expect(mockOptions.headerLeft).toBeUndefined();
-    expect(texts()).toContain('Dive saved');
+    expect(screenTexts(root.toJSON()).join(' ')).toMatch(/Dive\s*28\s*saved/);
     expect(titles()).toEqual(['Done', 'See your island']);
     expect(pinned('Done')).toBe(true);
     expect(pinned('See your island')).toBe(true);
@@ -288,20 +288,45 @@ describe('the saved page', () => {
 
   test('the animals just added are shown by name with their rarity said now, and nothing new is claimed for an animal seen before', async () => {
     await writeDive({ animals: true });
-    expect(texts()).toContain('You added');
+    expect(texts()).toContain('Seen on this dive');
     expect(texts().some((t) => /find$/.test(t))).toBe(true);
     expect(texts().join(' ')).not.toContain('New in your field guide');
     expect(texts().join(' ')).not.toContain('Your island grew');
   });
 
-  test('a first record: its card is tagged new, the island grew, and See your island goes Home', async () => {
+  test('a first record is drawn into the guide first; then the dive, with how the island grew', async () => {
     await writeDive({ animals: true, firstRecord: true });
-    const said = texts().join(' ');
-    expect(said).not.toContain('New in your field guide:');
-    expect(said).toMatch(/Your island grew/);
+    expect(texts()).toEqual(expect.arrayContaining(['New to your guide', 'Reef Manta Ray', 'Uncommon', 'Rays']));
+    expect(titles().sort()).toEqual(['Next', 'See it swim', 'Skip']);
+    expect(pinned('Next')).toBe(true);
+    await press(byTitle('Next'));
+    expect(texts().join(' ')).toMatch(/Your island grew/);
     expect(titles()).toEqual(['Done', 'See your island']);
     await press(byTitle('See your island'));
     expect(mockGoToSection).toHaveBeenCalledWith('/');
+  });
+
+  test('two first records are drawn one after the other; Skip goes past them; "See it swim" goes to the animal in the water', async () => {
+    mockState.logDive = jest.fn(async () => ({ dive: { id: 'd-28', number: 28 }, newSpeciesIds: ['reef-manta', 'whale-shark'] }));
+    await render();
+    await pickSite();
+    await press(byTitle('Save dive 28'));
+    expect(texts()).toEqual(expect.arrayContaining(['New to your guide, 1 of 2', 'Reef Manta Ray']));
+    await press(byTitle('See it swim'));
+    expect(mockGoToSection).toHaveBeenCalledWith({ pathname: '/explore', params: expect.objectContaining({ follow: 'reef-manta' }) });
+    await press(byTitle('Next animal'));
+    expect(texts()).toEqual(expect.arrayContaining(['New to your guide, 2 of 2', 'Whale Shark']));
+    // The guide holds one, then two.
+    expect(screenTexts(root.toJSON()).join(' ')).toMatch(/In your guide\s*2\s*of 140/);
+    await act(async () => root.unmount());
+    root = null;
+
+    await render();
+    await pickSite();
+    await press(byTitle('Save dive 28'));
+    await press(byTitle('Skip'));
+    expect(titles()).toEqual(expect.arrayContaining(['Done', 'See your island']));
+    expect(texts().join(' ')).not.toContain('New to your guide');
   });
 
   test('"Log another dive" is a small link under the two buttons and starts a page afresh; signing is on the dive’s page', async () => {
@@ -339,7 +364,7 @@ describe('the saved page', () => {
     test('from the page: Done goes back to it', async () => {
       mockParams = { dive: 'd-27' };
       await addToPage();
-      expect(texts()).toContain('Added to No. 27');
+      expect(screenTexts(root.toJSON()).join(' ')).toMatch(/Added to dive\s*27/);
       await press(byTitle('Done'));
       expect(router.back).toHaveBeenCalledTimes(1);
       expect(router.replace).not.toHaveBeenCalled();

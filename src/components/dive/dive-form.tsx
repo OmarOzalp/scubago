@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type KeyboardTypeOptions, type TextInputInstance, type ViewInstance } from 'react-native';
 
 import { DateField } from '@/components/date-field';
@@ -110,14 +110,22 @@ export function DiveForm({
 
   // A problem under "More details" opens it, and the group it is in (once, as it arrives: the diver can close them again).
   // Each group is shown again, open, when a problem for it arrives: a count of how many have, which is its key.
+  const underMore = (field: DraftField) => MORE_DETAILS.includes(field) || (quick && QUICK_MORE.includes(field));
   const [shownProblem, setShownProblem] = useState(problem);
   const [reveals, setReveals] = useState({ conditions: 0, gas: 0 });
   if (problem !== shownProblem) {
     setShownProblem(problem);
-    if (problem && (MORE_DETAILS.includes(problem.field) || (quick && QUICK_MORE.includes(problem.field)))) setOpen(true);
+    if (problem && underMore(problem.field)) setOwnOpen(true);
     if (problem && CONDITIONS.includes(problem.field)) setReveals((r) => ({ ...r, conditions: r.conditions + 1 }));
     if (problem && GAS_AND_GEAR.includes(problem.field)) setReveals((r) => ({ ...r, gas: r.gas + 1 }));
   }
+  // A screen that keeps "More details" open or closed itself is told after the render, not during it.
+  const tellOpen = useEffectEvent((field: DraftField) => {
+    if (underMore(field)) onOpenChange?.(true);
+  });
+  useEffect(() => {
+    if (problem) tellOpen(problem.field);
+  }, [problem]);
   useEffect(() => {
     if (!problem) return;
     // After the section has opened, so the field is there to find.

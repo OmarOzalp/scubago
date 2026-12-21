@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { InkIn } from '@/components/journal/ink-in';
 import { SpeciesArt } from '@/components/species-art';
 import { mix } from '@/components/ui/color';
 import { TitleText } from '@/components/ui/figures';
@@ -19,6 +20,8 @@ export type PlateProps = {
   width: number;
   /** Drawn in its colours (seen), or in pencil. */
   found: boolean;
+  /** It goes from pencil to ink as it appears (the first time an animal is logged). */
+  inking?: boolean;
   /** How far the sheet leans on the page, in degrees: under 2. The words of the page never do. */
   lean?: number;
   /** Tapping the engraving (the 3D view). */
@@ -35,14 +38,14 @@ export type PlateProps = {
  * A species' plate, tipped onto the page: a sheet of lighter stock, a little crooked, with the mark the copper plate pressed into it
  * round the engraving, and under that its number in the guide and its name in Latin, as the old field guides print them.
  */
-export function Plate({ species, width, found, lean = 0.7, onPress, pressLabel, accessibilityLabel, stamp, style }: PlateProps) {
+export function Plate({ species, width, found, inking = false, lean = 0.7, onPress, pressLabel, accessibilityLabel, stamp, style }: PlateProps) {
   const theme = useTheme();
   const scheme = useSchemeName();
   const inner = Math.max(0, width - 2 * Space.s4);
   const artWidth = Math.min(440, Math.round(inner * 0.86));
   // The engravings are inked for paper: by lamplight the sheet stays a pale one.
   const sheet = scheme === 'dark' ? mix(theme.text, theme.backgroundElement, 0.2) : theme.backgroundElement;
-  const art = <SpeciesArt species={species} width={artWidth} found={found} paper={sheet} />;
+  const art = inking ? <InkIn species={species} width={artWidth} paper={sheet} /> : <SpeciesArt species={species} width={artWidth} found={found} paper={sheet} />;
   return (
     <View style={[{ width, transform: [{ rotate: `${lean}deg` }] }, style]}>
       <View style={[styles.sheet, { backgroundColor: sheet, boxShadow: Elevation[scheme].raised }]}>
