@@ -123,6 +123,18 @@ export default function CreditsScreen() {
         </Card>
       </Section>
 
+      <Section title="Paper and type">
+        <ThemedText>
+          The paper’s grain comes from “Paper 001” by ambientCG, in the public domain. The titles are set in IM Fell English (Igino Marini), the rest in Alegreya and Alegreya Sans (Juan Pablo del Peral, Huerta Tipográfica), under the SIL Open Font License.
+        </ThemedText>
+        <Links
+          links={[
+            { label: 'ambientCG', url: 'https://ambientcg.com/view?id=Paper001' },
+            { label: 'SIL Open Font License', url: 'https://openfontlicense.org' },
+          ]}
+        />
+      </Section>
+
       <ThemedText type="footnote" themeColor="textSecondary">
         {REAL_SIGHTINGS_FOOTNOTE}
       </ThemedText>
