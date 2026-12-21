@@ -1,12 +1,16 @@
 import { beforeEach, expect, test } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { act } from 'react';
+import React, { act, useEffect } from 'react';
 import { create } from 'react-test-renderer';
 import { OCEAN_LIGHT_KEY, resetLightChoiceForTests, setLightChoice, useLightChoice, type LightChoice } from '@/lib/ocean-light';
 
 // Two readers stand for the explorer and Home's card: a choice made in one is the other's at once.
 const seen: Record<string, LightChoice> = {};
-function Reader({ name }: { name: string }) { seen[name] = useLightChoice(); return null; }
+function Reader({ name }: { name: string }) {
+  const choice = useLightChoice();
+  useEffect(() => { seen[name] = choice; });
+  return null;
+}
 const render = async () => { await act(async () => { create(<><Reader name="explorer" /><Reader name="home" /></>); }); await act(async () => { await Promise.resolve(); }); };
 
 beforeEach(async () => {

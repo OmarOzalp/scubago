@@ -36,6 +36,7 @@ export default function InspectScreen() {
   // How far the user has turned the animal (a drag, or the accessibility actions): read each frame, never state; `redraw` asks for a frame
   // when the scene is still (Reduce Motion), so a drag still turns it.
   const turn = useRef<Turn>({ yaw: 0, tilt: 0 }), redraw = useRef<() => void>(undefined);
+  // eslint-disable-next-line react-hooks/refs -- read when the finger moves (the gesture calls it back), never while drawing
   const turning = useMemo(() => Gesture.Pan().runOnJS(true).minDistance(6).onChange((e) => { turnBy(turn.current, e.changeX, e.changeY); redraw.current?.(); }), []);
   const onAction = useCallback((e: AccessibilityActionEvent) => {
     turn.current.yaw += (e.nativeEvent.actionName === 'turnRight' ? 1 : -1) * CLOSE_UP_TURN.step; redraw.current?.();
