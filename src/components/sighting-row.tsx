@@ -24,6 +24,8 @@ interface Props {
   detail?: string;
   /** Every row on the page is the diver's own, so "Only you" says nothing: it stays in the screen-reader label only. */
   quiet?: boolean;
+  /** Name the row this instead of the species, with its date at the end and no drawing: a list whose rows are all one animal's (its own page). */
+  title?: string;
   onPress?: () => void;
   /** Set by List when the row is one of a group's. On its own the row is a card of one. */
   separator?: boolean;
@@ -31,7 +33,7 @@ interface Props {
 }
 
 /** One entry in a log: the species' plate, its name, where and when. */
-export function SightingRow({ sighting, species, site, showUsername = false, pending = false, hideDate = false, detail, quiet = false, onPress, separator, inGroup = false }: Props) {
+export function SightingRow({ sighting, species, site, showUsername = false, pending = false, hideDate = false, detail, quiet = false, title, onPress, separator, inGroup = false }: Props) {
   const theme = useTheme();
   const showStatus = !!sighting.status && sighting.status !== 'unverified' && !pending;
   // Only the diver who logged a private sighting ever has it.
@@ -67,14 +69,15 @@ export function SightingRow({ sighting, species, site, showUsername = false, pen
     ) : null;
   const row = (
     <ListRow
-      title={species.commonName}
+      title={title ?? species.commonName}
       titleLines={2}
-      subtitle={where || undefined}
+      subtitle={title ? undefined : where || undefined}
+      value={title ? formatDate(sighting.sightedOn) : undefined}
       below={tags}
       accessibilityLabel={label}
       separator={separator}
       inGroup
-      leading={<SpeciesAvatar species={species} size={Size.thumb} showRarityRing />}
+      leading={title ? undefined : <SpeciesAvatar species={species} size={Size.thumb} showRarityRing />}
       trailing={
         sighting.photoUri ? (
           <View style={styles.end}>

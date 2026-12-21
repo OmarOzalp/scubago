@@ -24,7 +24,7 @@ describe('the type scale', () => {
     expect(TextStyles.heading).toEqual(TextStyles.headline);
     expect(TextStyles.default).toEqual(TextStyles.body);
     const named = (face) => Object.entries(TextStyles).filter(([, s]) => face.test(s.fontFamily)).map(([name]) => name).sort();
-    expect(named(/^IMFell/)).toEqual(['display', 'hero', 'section', 'subtitle', 'title']);
+    expect(named(/^IMFell/)).toEqual(['display', 'hero', 'plate', 'section', 'subtitle', 'title']);
     expect(named(/^Alegreya_/)).toEqual(['note', 'scientific']);
     // Everything else is Alegreya Sans, with figures as tall as capitals and all one width.
     for (const [name, s] of Object.entries(TextStyles)) if (/^AlegreyaSans/.test(s.fontFamily)) expect([name, s.fontVariant]).toEqual([name, ['lining-nums', 'tabular-nums']]);

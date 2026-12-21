@@ -19,9 +19,13 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-image', () => ({ Image: (props) => require('react').createElement('img', props) }));
 jest.mock('@/global.css', () => ({}));
+const mockGoToSection = jest.fn();
+jest.mock('react-native-reanimated', () => ({ __esModule: true, useReducedMotion: () => true, default: { View: require('react-native').View } }));
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 let mockSightings = [];
 jest.mock('@/lib/store', () => ({
+  useMyDives: () => [],
   useAppStore: (select) => select({ sightings: mockSightings, user: null, deleteSpeciesLog: jest.fn() }),
   useAllSites: () => require('@/data/sites').SITES,
   useSiteById: () => (id) => require('@/data/sites').SITES_BY_ID.get(id),

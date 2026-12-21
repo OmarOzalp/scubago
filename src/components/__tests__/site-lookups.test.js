@@ -10,12 +10,13 @@ import { canonicalSiteId, RETIRED_SITE_IDS, SITES, SITES_BY_ID } from '@/data/si
 
 // The theme module imports the web stylesheet, which Jest can't parse.
 jest.mock('@/global.css', () => ({}));
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => () => {} }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   useNavigation: () => ({ dispatch: jest.fn(), setOptions: jest.fn() }),
   useRoute: () => ({ key: 'screen-1' }),
-  Stack: { Screen: () => null },
+  Stack: { Screen: ({ options }) => (options?.headerRight ? options.headerRight() : null) },
   useFocusEffect: (callback) => require('react').useEffect(callback, [callback]),
 }));
 // The edit screen guards unsaved edits; nothing here leaves it.
@@ -117,9 +118,6 @@ test('an animal’s page counts a sighting at a hidden id at its site, names the
   // Where it's been seen: both Shark Reef sightings at Shark & Yolanda Reef, and the Kormoran.
   const seenAt = root.root.findAll((n) => n.props.site && typeof n.props.count === 'number' && typeof n.props.last === 'string');
   expect(seenAt.map((c) => [c.props.site.id, c.props.count])).toEqual([['shark-yolanda', 2], [canonicalSiteId(KORMORAN), 1]]);
-  // "In your log" is one line: how often, and where the first was (a name for the hidden id, not "Unknown site").
-  expect(labels().some((l) => /^In your log\. Seen 2 times, first on .* at Shark Reef$/.test(l))).toBe(true);
-
   // Each of the diver's rows says where it was logged.
   const rows = labels().filter((l) => /^Reef Manta Ray, /.test(l));
   expect(rows).toEqual(expect.arrayContaining([expect.stringContaining('Shark Reef'), expect.stringContaining('Shark & Yolanda Reef')]));

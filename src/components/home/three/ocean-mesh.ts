@@ -82,7 +82,9 @@ export function createOceanUniforms(habitat: Habitat = 'island', card?: string, 
     uOceanSeabed: { value: new Vector3(config.seabedVisibility, config.seabedFacetShading, config.seabedPatches) },
     uOceanUnderwater: { value: new Vector4(u.clearDepth, u.visibility, u.tintStrength, u.desaturation) },
     uOceanDistortion: { value: u.distortion },
-    uOceanEdge: { value: new Vector2(config.edgeFade.start, config.edgeFade.end) },
+    // No haze: the view is a print (journal/print.tsx) and runs to its edges. (`config.edgeFade` still says how far up and down it the
+    // animals keep: marine-motion.ts.)
+    uOceanEdge: { value: new Vector2(2, 3) },
     // Caustics (OCEAN.caustics): x their strength now (0 until the scene turns them on: full quality, the governor at its first step;
     // setOceanCaustics), y their scale, z their speed and w the depth they fade over.
     uOceanCaustics: { value: new Vector4(0, config.caustics.scale, config.caustics.speed, config.caustics.depth) },

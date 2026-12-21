@@ -67,7 +67,8 @@ describe('Home’s Share button', () => {
 });
 
 describe('the picture of the 3D island on the archipelago card', () => {
-  const cardImage = () => root.root.findAllByType(Image);
+  // (the paper behind everything is a tiled image of its own)
+  const cardImage = () => root.root.findAllByType(Image).filter((n) => n.props.resizeMode !== 'repeat');
   const offs = [];
   const scene = (capture) => { const off = registerSceneCapture('home', capture); offs.push(off); return off; };
   afterEach(() => { while (offs.length) offs.pop()(); });

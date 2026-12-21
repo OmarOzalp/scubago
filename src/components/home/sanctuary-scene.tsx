@@ -90,6 +90,9 @@ export type SceneMoments = Pick<Arrivals, 'waiting' | 'now' | 'onArrived'> & {
   busy: boolean;
 };
 
+/** The island card's shape, width over height: a print a little taller than it is wide (home-layout.ts sizes a website's by it). */
+export const SCENE_ASPECT = 350 / 372;
+
 const SCHOOLED = SCHOOL_SPECIES.filter(swimsInSchool);
 const NONE: readonly string[] = [];
 /** No animal's model loaded yet: the scene swims on, and each joins as its own arrives. */
@@ -713,7 +716,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
 }
 
 const styles = StyleSheet.create({
-  scene: { width: '100%', aspectRatio: 420 / 390 },
+  scene: { width: '100%', aspectRatio: SCENE_ASPECT },
   fill: { flex: 1 },
   canvas: { flex: 1 },
 });

@@ -73,7 +73,7 @@ export function MeetCard({ entry, memory, behaviour, onClose, onPage, onInspect,
 const ART_WIDTH = 84, COMPACT_ART_WIDTH = 56;
 
 /**
- * A button on a panel over the water: the app's button (ui/button.tsx: radius md, Figtree 700 16, 44 tall) in its light scheme's colours
+ * A button on a panel over the water: the app's button (ui/button.tsx: 44 tall) in its light scheme's colours
  * whatever the phone's, as the panel itself is: primary, the lagoon fill; otherwise its soft one; `plain`, no fill (its 'plain' variant: a
  * link beside a primary one), as wide as its words.
  */

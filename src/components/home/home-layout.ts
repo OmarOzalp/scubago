@@ -6,7 +6,7 @@ const SIDE_MIN = 360;
 /** The island card is never smaller than this on a website. */
 const HERO_MIN = 480;
 /** The island card's shape (sanctuary-scene.tsx): it is as tall as it is wide, near enough. */
-const SCENE_ASPECT = 420 / 390;
+const SCENE_ASPECT = 350 / 372;
 /** On a website, what stands above and below the island in the window (the top bar, the title, the chips under the island). */
 const AROUND_HERO = 236;
 

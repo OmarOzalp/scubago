@@ -4,40 +4,38 @@ import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Disclosure } from '@/components/journal/disclosure';
-import { RarityChip } from '@/components/rarity-chip';
+import { Facts } from '@/components/journal/facts';
+import { Plate } from '@/components/journal/plate';
+import { Print } from '@/components/journal/print';
+import { RecordStamp } from '@/components/journal/record-stamp';
 import { ShareDiscoveryButton } from '@/components/share/share-buttons';
 import { shortPhotoCredit } from '@/components/sightings/format';
 import { openExternalUrl } from '@/components/sightings/open-external';
 import { RaritySource } from '@/components/sightings/rarity-source';
 import { SpeciesRecordsSection } from '@/components/sightings/species-records';
 import { formatDate, SightingRow } from '@/components/sighting-row';
-import { SpeciesArt } from '@/components/species-art';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { mix } from '@/components/ui/color';
+import { TitleText } from '@/components/ui/figures';
 import { EmptyState } from '@/components/ui/notice';
-import { IconTile, List, ListRow } from '@/components/ui/list';
+import { List, ListRow } from '@/components/ui/list';
 import { MoreMenu } from '@/components/ui/more-menu';
 import { Columns } from '@/components/ui/grid';
 import { Screen, Section } from '@/components/ui/screen';
-import { Tag } from '@/components/ui/tag';
-import { Radius, Size, Space, TypeScale } from '@/constants/theme';
+import { Colors, Size, Space, TypeScale } from '@/constants/theme';
 import { canonicalSiteId } from '@/data/sites';
 import { useLayout } from '@/hooks/use-layout';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 import { announce } from '@/lib/announce';
+import { islandOf } from '@/lib/archipelago';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
 import { confirmAction } from '@/lib/confirm';
-import { CATEGORY_LABEL, RARITY_COLOR } from '@/lib/rarity';
+import { CATEGORY_LABEL, RARITY_LABEL, RARITY_TEXT } from '@/lib/rarity';
 import { rarityObservedNote, realRarityEntry } from '@/lib/real-rarity';
-import { useAllSites, useAppStore, useMyUserId, useSiteById } from '@/lib/store';
-import { speciesMarineModel } from '@/lib/swimming';
-import type { DiveSite, Species } from '@/lib/types';
-
-/** How strongly the hero's mat takes the species' rarity colour (the same as its tile in a grid). */
-const MAT_TINT = { light: 0.14, dark: 0.18 };
+import { useGoToSection } from '@/lib/sections';
+import { useAllSites, useAppStore, useMyDives, useMyUserId, useSiteById } from '@/lib/store';
+import { islandPresence, speciesMarineModel } from '@/lib/swimming';
+import type { DiveSite, Sighting, Species } from '@/lib/types';
 
 /**
  * A species' page in the field guide: its plate, what it is, and the diver's own record of it (each of
@@ -66,8 +64,12 @@ export default function SpeciesDetailScreen() {
   const deleteSpeciesLog = useAppStore((s) => s.deleteSpeciesLog);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The plate's inner width, measured: a phone's to begin with (the static web render has no window).
-  const [plateWidth, setPlateWidth] = useState(320);
+  // The plate's width, measured: a phone's to begin with (the static web render has no window).
+  const [plateWidth, setPlateWidth] = useState(358);
+  // Whether where the rarity comes from is on show.
+  const [explained, setExplained] = useState(false);
+  const dives = useMyDives();
+  const goToSection = useGoToSection();
 
   const species = id ? CATALOG_BY_ID.get(id) : undefined;
 
@@ -110,23 +112,24 @@ export default function SpeciesDetailScreen() {
   }
 
   const seen = mine.length > 0;
-  const artWidth = Math.min(380, Math.round(plateWidth * 0.8));
-  const artHeight = Math.round(artWidth * 0.64);
-  const oldestFirst = [...mine].sort((a, b) => a.sightedOn.localeCompare(b.sightedOn) || a.createdAt.localeCompare(b.createdAt));
-  const firstSite = oldestFirst[0] ? siteById(oldestFirst[0].siteId) : undefined;
-  // "Seen once, first on Nov 4, 2026 at Richelieu Rock": the whole record in one line.
-  const inYourLog = seen
-    ? `${mine.length === 1 ? 'Seen once' : `Seen ${mine.length} times`}, first on ${formatDate(oldestFirst[0].sightedOn)}${firstSite ? ` at ${firstSite.name}` : ''}`
-    : '';
   const has3d = !!speciesMarineModel(species.id);
   const open3d = () => router.push({ pathname: '/inspect', params: { species: species.id } });
   // Where the tier comes from: the counts behind a real tier, or nothing when it is only ScubaGo's own estimate.
   const rarityEntry = realRarityEntry(species.id);
   const observedNote = rarityEntry ? rarityObservedNote(rarityEntry) : undefined;
   const newestFirst = [...mine].sort((a, b) => b.sightedOn.localeCompare(a.sightedOn) || b.createdAt.localeCompare(a.createdAt));
-  // A species seen is on a soft tint of its rarity colour, as its tile in a grid; one still to find is on the page's own colour.
-  const paper = scheme === 'dark' ? mix(theme.text, theme.backgroundElement, 0.3) : theme.backgroundElement;
-  const mat = seen ? mix(paper, RARITY_COLOR[species.rarity], MAT_TINT[scheme]) : theme.background;
+  const first = newestFirst[newestFirst.length - 1];
+  const numberOf = (s: Sighting) => dives.find((d) => d.id === s.diveId)?.number;
+  // "Dive 53, Richelieu Rock": the page of the log it was seen on, or only the place for one logged without a dive.
+  const placeOf = (s: Sighting) => {
+    const number = numberOf(s), site = siteById(s.siteId)?.name;
+    return number ? `Dive ${number}${site ? `, ${site}` : ''}` : (site ?? 'A dive');
+  };
+  // The last thing the diver wrote about one.
+  const noted = newestFirst.find((s) => s.notes?.trim());
+  // It can be met in the water: it swims at one of the diver's islands.
+  const inTheWater = seen && islandPresence(species) !== null;
+  const meetIt = () => goToSection({ pathname: '/explore', params: { island: islandOf(species.id), follow: species.id } });
 
   const removeLog = async () => {
     setBusy(true);
@@ -157,104 +160,82 @@ export default function SpeciesDetailScreen() {
   const logIt = () => router.push({ pathname: '/log/new', params: { speciesId: species.id } });
 
   const heroBlock = (
-    <>
-          {/* The hero: its plate (painted once the diver has seen one, a pencil sketch until then), its name, and its tier. */}
-          <Card padded={false} style={styles.hero}>
-            <View
-              onLayout={(e) => setPlateWidth(Math.floor(e.nativeEvent.layout.width))}
-              accessible
-              accessibilityLabel={seen ? CATEGORY_LABEL[species.category] : `${CATEGORY_LABEL[species.category]}, not seen yet`}
-              style={[styles.mat, { backgroundColor: mat }]}>
-              <View style={styles.matTop}>
-                <Tag label={CATEGORY_LABEL[species.category]} style={{ backgroundColor: theme.backgroundElement }} />
-              </View>
-              <View style={[styles.art, { width: artWidth, height: artHeight }]}>
-                {has3d ? (
-                  // Tapping the drawing opens the animal in 3D, as the button below does.
-                  <Pressable onPress={open3d} accessibilityRole="button" accessibilityLabel={`See ${species.commonName.toLowerCase()} in 3D`} style={styles.artTap}>
-                    <SpeciesArt species={species} width={artWidth} found={seen} paper={mat} />
-                  </Pressable>
-                ) : (
-                  <SpeciesArt species={species} width={artWidth} found={seen} paper={mat} />
-                )}
-              </View>
-              {!seen ? <Tag label="Not seen yet" dashed style={styles.notSeen} /> : null}
-            </View>
-
-            <View style={styles.names}>
-              <ThemedText type="display" accessibilityRole="header" style={styles.center}>
-                {species.commonName}
-              </ThemedText>
-              <ThemedText type="scientific" themeColor="textSecondary" style={styles.center}>
-                {species.scientificName}
-              </ThemedText>
-              {/* The tag and the row that opens where it comes from, side by side. All of it is still here, with the link to Data & credits. */}
-              <View style={styles.tags}>
-                <Disclosure
-                  align="center"
-                  label="How rare?"
-                  hint="Shows where the rarity comes from"
-                  lead={
-                    // In a box of its own: the tag pins itself to the top of whatever row it is in.
-                    <View>
-                      <RarityChip rarity={species.rarity} />
-                    </View>
-                  }>
-                  <View style={styles.raritySource}>
-                    <RaritySource entry={rarityEntry} onOpenCredits={() => router.push('/credits')} />
-                  </View>
-                </Disclosure>
-              </View>
-            </View>
-          </Card>
-    </>
+    // The plate (painted once the diver has seen one, a pencil sketch until then), stamped with the dive it was first seen on.
+    <View onLayout={(e) => { const width = Math.floor(e.nativeEvent.layout.width); if (width > 0) setPlateWidth(width); }} style={styles.plate}>
+      <Plate
+        species={species}
+        width={plateWidth}
+        found={seen}
+        onPress={has3d ? open3d : undefined}
+        pressLabel={`See ${species.commonName.toLowerCase()} in 3D`}
+        accessibilityLabel={seen ? CATEGORY_LABEL[species.category] : `${CATEGORY_LABEL[species.category]}, not seen yet`}
+        stamp={seen ? <RecordStamp color={Colors.light.stamp} words={['First', 'record']} line={numberOf(first) ? `DIVE ${numberOf(first)}` : undefined} accessibilityLabel={`First record: ${placeOf(first)}, ${formatDate(first.sightedOn)}`} /> : undefined}
+      />
+    </View>
   );
   const storyBlock = (
     <>
-          <ThemedText>{species.blurb}</ThemedText>
+          <View style={styles.names}>
+            <TitleText accessibilityRole="header" style={[TypeScale.hero, { color: theme.text }]}>
+              {species.commonName}
+            </TitleText>
+            <ThemedText>{species.blurb}</ThemedText>
+          </View>
+
+          <View>
+            <Facts
+              facts={[
+                seen ? { label: 'Seen', value: mine.length, unit: mine.length === 1 ? 'time' : 'times' } : { label: 'Seen', value: 'Not yet' },
+                { label: 'Family', value: CATEGORY_LABEL[species.category] },
+                {
+                  label: 'How rare?',
+                  value: RARITY_LABEL[species.rarity],
+                  color: RARITY_TEXT[scheme][species.rarity],
+                  onPress: () => setExplained((open) => !open),
+                  expanded: explained,
+                  accessibilityHint: 'Shows where the rarity comes from',
+                },
+              ]}
+            />
+            {explained ? (
+              <View style={styles.raritySource}>
+                <RaritySource entry={rarityEntry} onOpenCredits={() => router.push('/credits')} />
+              </View>
+            ) : null}
+          </View>
 
           {/* What the page is for comes first: the diver's own record and the way to add to it, or for an animal
               not seen yet the button to log it. The photo and the 3D view come after, so they never push it down. */}
           {seen ? (
             <>
-              {mine.length === 1 ? (
-                // One sighting: the line is the way to its page.
+              {noted ? (
+                <View style={styles.noted}>
+                  <ThemedText type="footnote" themeColor="textSecondary">{numberOf(noted) ? `Your note, dive ${numberOf(noted)}` : 'Your note'}</ThemedText>
+                  <ThemedText type="note">{`“${noted.notes!.trim()}”`}</ThemedText>
+                </View>
+              ) : null}
+              {/* Each of the diver's sightings opens its own page, to edit or delete just that one. */}
+              <Section title="Your sightings">
                 <List>
-                  <ListRow
-                    title="In your log"
-                    subtitle={inYourLog}
-                    subtitleLines={2}
-                    accessibilityRole="link"
-                    accessibilityLabel={`In your log. ${inYourLog}. Open the sighting`}
-                    onPress={() => router.push(`/sighting/${mine[0].id}`)}
-                  />
+                  {newestFirst.map((s) => (
+                    <SightingRow
+                      key={s.id}
+                      sighting={s}
+                      species={species}
+                      site={siteById(s.siteId)}
+                      title={placeOf(s)}
+                      pending={!!user && !s.synced}
+                      quiet
+                      onPress={() => router.push(`/sighting/${s.id}`)}
+                    />
+                  ))}
                 </List>
-              ) : (
-                <>
-                  <ThemedText type="bodyStrong" accessibilityLabel={`In your log. ${inYourLog}`}>
-                    {inYourLog}
-                  </ThemedText>
-                  {/* Each of the diver's sightings opens its own page, to edit or delete just that one. */}
-                  <View style={styles.mine}>
-                    {newestFirst.map((s) => (
-                      <SightingRow
-                        key={s.id}
-                        sighting={s}
-                        species={species}
-                        site={siteById(s.siteId)}
-                        pending={!!user && !s.synced}
-                        quiet
-                        onPress={() => router.push(`/sighting/${s.id}`)}
-                      />
-                    ))}
-                  </View>
-                </>
-              )}
-              <Button title="Log another sighting" variant="log" icon="plus" onPress={logIt} />
-              <ShareDiscoveryButton species={species} sightings={sightings} sites={sightingSites} ownerId={myUserId} observedNote={observedNote} />
+              </Section>
+              {inTheWater ? <Button title="See it on your island" icon="islet" onPress={meetIt} /> : null}
+              <Button title="Log another sighting" variant={inTheWater ? 'secondary' : 'log'} icon="nib" onPress={logIt} />
             </>
           ) : (
-            <Button title="I saw one! Log it" variant="log" icon="plus" onPress={logIt} />
+            <Button title="I saw one! Log it" variant="log" icon="nib" onPress={logIt} />
           )}
     </>
   );
@@ -262,9 +243,9 @@ export default function SpeciesDetailScreen() {
     <>
           {species.photoUrl ? (
             <View style={styles.photoBlock}>
-              <Card padded={false} style={styles.print}>
+              <Print lean={-0.8}>
                 <PhotoPrint species={species} uri={species.photoUrl} />
-              </Card>
+              </Print>
               {species.photoAttribution && species.photoSource ? (
                 // The credit opens the photo's page, where its licence is stated (as CC BY asks).
                 <Pressable
@@ -322,6 +303,7 @@ export default function SpeciesDetailScreen() {
           headerRight: seen
             ? () => (
               <View style={styles.headerActions}>
+                <ShareDiscoveryButton species={species} sightings={sightings} sites={sightingSites} ownerId={myUserId} observedNote={observedNote} variant="header" />
                 <MoreMenu
                   accessibilityLabel={`More actions for ${species.commonName}`}
                   disabled={busy}
@@ -404,61 +386,28 @@ const styles = StyleSheet.create({
   center: {
     textAlign: 'center',
   },
-  mine: {
-    gap: Space.s2,
-  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: Platform.OS === 'web' ? Space.s3 : 0,
   },
-  artTap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // The hero: a mat for the plate, then the names, in one card.
-  hero: {
-    padding: Space.s2,
-    paddingBottom: Space.s5,
-    gap: Space.s4,
-  },
-  mat: {
-    borderRadius: Radius.md,
-    paddingTop: Space.s3,
-    paddingBottom: Space.s4,
-    paddingHorizontal: Space.s4,
-    alignItems: 'center',
-    gap: Space.s2,
-    overflow: 'hidden',
-  },
-  matTop: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-  },
-  art: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notSeen: {
-    alignSelf: 'center',
+  // Room for the plate's lean and the stamp over its corner.
+  plate: {
+    marginTop: Space.s3,
+    marginBottom: Space.s2,
   },
   names: {
-    paddingHorizontal: Space.s3,
-    gap: Space.s1,
+    gap: Space.s2,
   },
-  tags: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    marginTop: Space.s1,
+  noted: {
+    gap: 2,
   },
   raritySource: {
-    alignItems: 'center',
+    paddingTop: Space.s3,
   },
   photoBlock: {
-    gap: Space.s1,
-  },
-  print: {
-    overflow: 'hidden',
+    gap: Space.s3,
+    marginTop: Space.s3,
   },
   photo: {
     width: '100%',

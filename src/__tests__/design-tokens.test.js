@@ -24,7 +24,7 @@ const EXEMPT = [
   /^components\/species-art\.tsx$/,
   /^components\/home\/(island-art|creature-art|sanctuary-scene|island-perf-badge)\.tsx$/,
   /^components\/rewards\/(emblem|badge-medal|palette|stamp-look)\.tsx?$/,
-  /^components\/journal\/(stamp|wash)\.tsx$/,
+  /^components\/journal\/(stamp|record-stamp|wash)\.tsx$/,
   /^components\/animated-icon/,
   // The type primitive itself: it maps the scale to text styles.
   /^components\/themed-text\.tsx$/,

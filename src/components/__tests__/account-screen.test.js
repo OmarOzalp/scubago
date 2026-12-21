@@ -101,6 +101,7 @@ describe('the copy budget', () => {
     await render();
     const shown = texts();
     expect(words(shown)).toBeLessThanOrEqual(50);
-    expect(shown.filter((t) => t === '@diver-ab12')).toHaveLength(1);
+    // (a title's figures are set in a face of their own, so "@diver-ab12" is two pieces of text)
+    expect(shown.filter((t) => t.startsWith('@diver-ab'))).toHaveLength(1);
   });
 });
