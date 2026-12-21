@@ -1,162 +1,92 @@
 /**
- * Golden jellyfish (Mastigias papua, as in Palau's Jellyfish Lake): a deep, rounded, translucent
- * bell glowing golden amber (richest over the top, where the algae it farms gather, paler toward the
- * scalloped margin), and under it a stout column dividing into eight thick, frilly oral arms, each
- * ending in a short pale club. No long stinging tentacles.
+ * Golden jellyfish (Mastigias papua, as in Palau's Jellyfish Lake): a high, round bell of clear jelly over a golden lining, white in the middle where the light comes through, its
+ * margin a deep gold and scalloped, dotted with white; under it a clear waist, and eight thick oral arms crowded into a great golden cauliflower, each
+ * ending in a short, pale club. No long tentacles. Shaped and coloured from photographs of them in the lake.
  *
- * Model space: the bell's axis is +Y, its margin at y = 0 and one bell diameter across. The bell is
- * one closed shell (the inner surface first, then the margin, then the outer surface, so that drawn
- * in index order through the translucent bell the arms show, then its inside, then its outside).
+ * Model space: the bell's axis is +Y, its margin at y = 0 and one bell diameter across. Drawn in the order it is built, each part over the last: the
+ * arms, then the lining, then the clear jelly round it.
  */
 import { Vector3 } from 'three';
 import { JELLY_ARMS, jellyArmAngle } from '../../../src/lib/marine-rigs';
-import { blendSkins, chainSkin, hex, mix, MeshBuilder, smoothstep, TAU, type RGB, type RGBA, type Skin } from './kit';
+import { blendSkins, chainSkin, curve, hex, MeshBuilder, mix, smoothstep, TAU, type RGBA, type Skin } from './kit';
+import { lay, lumps, mottle, scattered } from './draw';
+import { patch } from './patch';
 import type { BoneSpec } from './export';
+import type { Cell } from './sheet';
 
-const CROWN = hex('#d97a12'), GOLD = hex('#f2a52a'), PALE = hex('#f9cf6a'), INNER = hex('#f7c45a'), CLOVER = hex('#b8621a');
-const ARM = hex('#efb232'), FRILL = hex('#f7dca4'), CLUB = hex('#f6ead0'), COLUMN = hex('#cf9450');
-
-const R = .5, H = .42;
-const AROUND = 36;
-/** Scalloped lappets around the margin: 0 at a notch, 1 at a lappet's middle. */
-const lappet = (phi: number) => Math.abs(Math.sin(phi * 9));
-const rgba = (c: RGB, a: number): RGBA => [c[0], c[1], c[2], a];
-
-/** A point on the bell. `t` runs from the apex (0) to the margin (1); `inner` is the subumbrella, under the thick jelly of the top. */
-function bell(t: number, phi: number, inner: boolean) {
-  const a = t * Math.PI / 2;
-  const top = inner ? .14 - .125 * t ** .8 : 0, side = inner ? .055 - .045 * t : 0;
-  const r = (R - side) * Math.sin(a) ** .82;
-  const y = (H - top) * Math.cos(a) ** 1.12;
-  // Lappets flare a little at the margin.
-  const flare = smoothstep(.82, 1, t) * (.012 * lappet(phi) - .004);
-  return new Vector3(Math.sin(phi) * (r + flare), y - .012 * smoothstep(.85, 1, t) * lappet(phi), Math.cos(phi) * (r + flare));
-}
+const GOLD = hex('#f3a527'), DEEP = hex('#cf6f14'), HONEY = hex('#ffc95a'), CREAM = hex('#fff0cb'), JELLY = hex('#ffe3ad'), WHITE = hex('#fffaf0'), RUST = hex('#a84f12');
+const lappet = (phi: number) => Math.abs(Math.sin(phi * 8));
+/** The clear jelly outside and the golden lining within, from the crown (t = 0) to the margin (1): how far out and how high. */
+const outR = curve([[0, 0], [.12, .13], [.25, .245], [.42, .365], [.6, .45], [.78, .492], [.92, .5], [1, .488]]), outY = curve([[0, .43], [.12, .424], [.25, .398], [.42, .338], [.6, .248], [.78, .142], [.92, .048], [1, -.012]]);
+const inR = curve([[0, 0], [.12, .1], [.25, .19], [.42, .29], [.6, .368], [.78, .428], [.92, .468], [1, .484]]), inY = curve([[0, .29], [.12, .284], [.25, .262], [.42, .216], [.6, .154], [.78, .084], [.92, .024], [1, -.014]]);
 const bellSkin = (t: number): Skin => blendSkins({ Bell: 1 }, { Rim: 1 }, smoothstep(.35, .95, t));
-
-function outerColor(t: number, phi: number): RGBA {
-  // Golden amber, richest over the crown; a darker four-leaf clover (the stomach seen through the
-  // jelly) under the top; eight faint radial bands; paler and clearer toward the margin.
-  const base = mix(mix(CROWN, GOLD, smoothstep(.05, .55, t)), PALE, smoothstep(.55, .98, t));
-  const clover = (1 - smoothstep(.12, .3, t * (1 - .35 * Math.abs(Math.cos(2 * phi))))) * .45;
-  const band = .06 * Math.cos(8 * phi + .4) * smoothstep(.3, .7, t);
-  const c = mix(base, CLOVER, clover);
-  return rgba([c[0] * (1 + band), c[1] * (1 + band), c[2] * (1 + band)], .7 - .3 * smoothstep(.25, 1, t) - .08 * (1 - lappet(phi)) * smoothstep(.85, 1, t));
-}
-// Faint: through the bell from above the inside is seen from behind, in shadow.
-const innerColor = (t: number): RGBA => rgba(mix(INNER, PALE, smoothstep(.4, 1, t)), .16 + .1 * smoothstep(.6, 1, t));
 
 export function buildGoldenJellyfish() {
   const mesh = new MeshBuilder();
-  const bones: BoneSpec[] = [];
+  mesh.clear = true;
+  const bones: BoneSpec[] = [{ name: 'Root', parent: null, position: new Vector3() }, { name: 'Bell', parent: 'Root', position: new Vector3() }, { name: 'Rim', parent: 'Root', position: new Vector3() }];
+  const onAxis = (p: Vector3) => new Vector3(p.x, 0, p.z);
 
-  // The arms first (see the header). The central column hangs from the bell's underside.
-  mesh.begin();
-  const column = [[.2, .07], [.12, .085], [.06, .08], [.02, .065]] as const;
-  const columnRows = column.map(([y, r]) => Array.from({ length: 12 }, (_, k) => {
-    const phi = TAU * k / 12;
-    return mesh.vertex(new Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r), rgba(COLUMN, .92), { Root: 1 });
-  }));
-  for (let i = 0; i < columnRows.length - 1; i++) {
-    for (let k = 0; k < 12; k++) mesh.quad(columnRows[i][k], columnRows[i][(k + 1) % 12], columnRows[i + 1][(k + 1) % 12], columnRows[i + 1][k]);
-  }
-  const capTop = mesh.vertex(new Vector3(0, .21, 0), rgba(COLUMN, .92), { Root: 1 });
-  const capBottom = mesh.vertex(new Vector3(0, .01, 0), rgba(COLUMN, .92), { Root: 1 });
-  for (let k = 0; k < 12; k++) {
-    mesh.tri(capTop, columnRows[0][(k + 1) % 12], columnRows[0][k]);
-    mesh.tri(capBottom, columnRows[columnRows.length - 1][k], columnRows[columnRows.length - 1][(k + 1) % 12]);
-  }
-  mesh.end();
+  // The clear waist between the bell and the arms.
+  patch(mesh, {
+    cols: 16, rows: 4, texels: [32, 24], outward: onAxis, skin: () => ({ Root: 1 }),
+    at: (u, v) => { const r = .15 - .055 * Math.sin(Math.PI * v) - .02 * v; return new Vector3(Math.sin(TAU * u) * r, .19 - .2 * v, Math.cos(TAU * u) * r); },
+    paint: (u, v) => [...mix(JELLY, GOLD, .35 + .4 * smoothstep(.4, 1, v) + .2 * lumps(u * 9, v * 4, 2)), .72] as RGBA,
+  });
 
-  // Eight thick, frilly oral arms: a three-winged section, its wings crinkled along the arm, angling
-  // out and down from the column; then a short pale club.
-  const armPath = (t: number) => ({ r: .045 + .17 * Math.sin(t * Math.PI / 2) ** .9, y: .05 - .5 * t });
-  const armJoints = [0, .12, .5];
-  const armBones: { a: Vector3; b: Vector3 }[] = [];
+  // The arms: eight, thick and knobbled, the picture of one for all.
+  const line = (t: number) => ({ r: .08 + .17 * Math.sin(Math.min(1, t * 1.3) * Math.PI / 2) - .05 * t * t, y: .03 - .43 * t }), girth = curve([[0, .05], [.12, .1], [.35, .142], [.62, .138], [.82, .1], [.95, .05], [1, .02]]), joints = [0, .12, .5];
+  let arm: Cell | undefined, club: Cell | undefined;
   for (let i = 0; i < JELLY_ARMS; i++) {
-    const phi = jellyArmAngle(i);
-    const dir = new Vector3(Math.sin(phi), 0, Math.cos(phi)), across = new Vector3(Math.cos(phi), 0, -Math.sin(phi));
-    const at = (t: number) => { const { r, y } = armPath(t); return dir.clone().multiplyScalar(r).setY(y); };
-    const skin = (t: number) => chainSkin(t, armJoints, ['Root', `Arm${i + 1}A`, `Arm${i + 1}B`], 1);
-    mesh.begin();
-    const steps = 7, points = 6;
-    const rows: number[][] = [];
-    for (let j = 0; j <= steps; j++) {
-      const t = j / steps;
-      const c = at(t);
-      const tangent = at(Math.min(1, t + .02)).sub(at(Math.max(0, t - .02))).normalize();
-      const side = across.clone(), normal = tangent.clone().cross(side).normalize();
-      const thick = .032 + .046 * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** .6;
-      rows.push(Array.from({ length: points }, (_, k) => {
-        const a = TAU * k / points + .25 * t + i;
-        // Three wings (every other point reaches out), each crinkled along the arm.
-        const wing = k % 2 === 0;
-        const crinkle = 1 + .3 * Math.sin(13 * t + 2.1 * k + i);
-        const radius = (wing ? thick * crinkle : thick * .42) * (t > .97 ? .3 : 1);
-        const p = c.clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(normal, Math.sin(a) * radius);
-        const frill = wing ? .55 + .45 * Math.sin(13 * t + 2.1 * k + i) : 0;
-        return mesh.vertex(p, rgba(mix(ARM, FRILL, .1 + .5 * frill), .92), skin(t));
-      }));
-    }
-    for (let j = 0; j < steps; j++) for (let k = 0; k < points; k++) mesh.quad(rows[j][k], rows[j][(k + 1) % points], rows[j + 1][(k + 1) % points], rows[j + 1][k]);
-    const startCap = mesh.vertex(at(0), rgba(ARM, .9), skin(0));
-    for (let k = 0; k < points; k++) mesh.tri(startCap, rows[0][(k + 1) % points], rows[0][k]);
-    // The club: a slender spindle continuing from the arm's tip, swelling a little before its end.
-    const tip = at(1), down = at(1).sub(at(.94)).normalize();
-    const clubRows: number[][] = [rows[steps]];
-    for (let j = 1; j <= 4; j++) {
-      const t = j / 4;
-      const c = tip.clone().addScaledVector(down, .08 * t);
-      const radius = .006 + .011 * Math.sin(Math.PI * Math.min(1, t * .9)) ** 1.5 * (1 - .4 * t);
-      clubRows.push(Array.from({ length: points }, (_, k) => {
-        const a = TAU * k / points;
-        const p = c.clone().addScaledVector(across, Math.cos(a) * radius).addScaledVector(dir, Math.sin(a) * radius);
-        return mesh.vertex(p, rgba(mix(FRILL, CLUB, smoothstep(0, .5, t)), .75), skin(1));
-      }));
-    }
-    for (let j = 0; j < clubRows.length - 1; j++) for (let k = 0; k < points; k++) mesh.quad(clubRows[j][k], clubRows[j][(k + 1) % points], clubRows[j + 1][(k + 1) % points], clubRows[j + 1][k]);
-    const clubEnd = mesh.vertex(tip.clone().addScaledVector(down, .088), rgba(CLUB, .75), skin(1));
-    for (let k = 0; k < points; k++) mesh.tri(clubEnd, clubRows[clubRows.length - 1][k], clubRows[clubRows.length - 1][(k + 1) % points]);
-    mesh.end();
-    armBones.push({ a: at(armJoints[1]), b: at(armJoints[2]) });
-  }
-
-  // The bell: inner apex, the inner surface down to the margin, round the margin's edge, then the
-  // outer surface back up to the crown.
-  mesh.begin();
-  const innerTs = [.15, .4, .65, .85, .96];
-  const outerTs = [1, .95, .87, .76, .63, .5, .37, .25, .14, .06];
-  const ring = (f: (phi: number) => { p: Vector3; color: RGBA; skin: Skin }) =>
-    Array.from({ length: AROUND }, (_, k) => {
-      const phi = TAU * k / AROUND;
-      const { p, color, skin } = f(phi);
-      return mesh.vertex(p, color, skin);
+    const phi = jellyArmAngle(i), out = new Vector3(Math.sin(phi), 0, Math.cos(phi)), across = new Vector3(Math.cos(phi), 0, -Math.sin(phi)), at = (t: number) => { const { r, y } = line(t); return out.clone().multiplyScalar(r).setY(y); };
+    const skin = (t: number) => chainSkin(t, joints, ['Root', `Arm${i + 1}A`, `Arm${i + 1}B`], 1);
+    arm = patch(mesh, {
+      cols: 12, rows: 11, texels: arm ?? [90, 110], outward: (p) => p.clone().sub(at(Math.min(1, Math.max(0, (.03 - p.y) / .43)))), skin: (_p, _u, v) => skin(v),
+      at: (u, v) => {
+        const a = TAU * u, knob = 1 + .2 * Math.sin(a * 4 + v * 9) * Math.sin(v * 17 + 1) + .13 * lumps(Math.cos(a) * 3 + 5, v * 7 + Math.sin(a) * 3, 4), g = girth(v) * knob;
+        return at(v).addScaledVector(out, Math.cos(a) * g).addScaledVector(across, Math.sin(a) * g * .8).add(new Vector3(0, .012 * Math.sin(a * 3 + v * 11), 0));
+      },
+      paint: (u, v) => {
+        const x = u * .62, y = v * .45, { near, next } = scattered(x / .042, y / .042, 7, .9);
+        let c = mix(GOLD, HONEY, smoothstep(-.3, .4, mottle(x * 12, y * 12, 3)));
+        c = mix(c, DEEP, .5 * smoothstep(.45, .02, next - near) + .2 * smoothstep(0, .5, lumps(x * 18, y * 18, 9)));
+        c = mix(c, CREAM, .75 * smoothstep(.3, .05, near) * smoothstep(-.2, .3, lumps(x * 30, y * 30, 5)));
+        c = mix(c, RUST, .5 * smoothstep(.25, .0, v));
+        return [...lay(c, WHITE, (scattered(x / .06, y / .06, 15, .9).near < .1 ? .1 : -1), .05, .9), .97] as RGBA;
+      },
     });
-  const rows = [
-    ...innerTs.map((t) => ring((phi) => ({ p: bell(t, phi, true), color: innerColor(t), skin: bellSkin(t) }))),
-    // The margin's rounded edge, between the inner and outer surfaces.
-    ring((phi) => ({ p: bell(1, phi, false).lerp(bell(1, phi, true), .5).setY(bell(1, phi, false).y - .008), color: outerColor(1, phi), skin: bellSkin(1) })),
-    ...outerTs.map((t) => ring((phi) => ({ p: bell(t, phi, false), color: outerColor(t, phi), skin: bellSkin(t) }))),
-  ];
-  for (let j = 0; j < rows.length - 1; j++) {
-    for (let k = 0; k < AROUND; k++) mesh.quad(rows[j][k], rows[j][(k + 1) % AROUND], rows[j + 1][(k + 1) % AROUND], rows[j + 1][k]);
+    const tip = at(.95), down = at(1).sub(at(.9)).normalize().add(new Vector3(0, -.35, 0)).normalize();
+    club = patch(mesh, {
+      cols: 7, rows: 6, texels: club ?? [12, 40], outward: (p) => p.clone().sub(tip.clone().addScaledVector(down, down.dot(p.clone().sub(tip)))), skin: () => skin(1),
+      at: (u, v) => { const r = v >= 1 ? .001 : .01 + .014 * Math.sin(Math.PI * Math.min(1, .15 + v * .85)) ** 1.4; return tip.clone().addScaledVector(down, .13 * v).addScaledVector(across, Math.cos(TAU * u) * r).addScaledVector(out, Math.sin(TAU * u) * r); },
+      paint: (_u, v) => [...mix(GOLD, WHITE, smoothstep(.05, .5, v)), .85] as RGBA,
+    });
+    bones.push({ name: `Arm${i + 1}A`, parent: 'Root', position: at(joints[1]) }, { name: `Arm${i + 1}B`, parent: `Arm${i + 1}A`, position: at(joints[2]) });
   }
-  const innerApex = mesh.vertex(new Vector3(0, H - .14, 0), innerColor(0), bellSkin(0));
-  const crown = mesh.vertex(new Vector3(0, H, 0), outerColor(0, 0), bellSkin(0));
-  for (let k = 0; k < AROUND; k++) {
-    mesh.tri(innerApex, rows[0][(k + 1) % AROUND], rows[0][k]);
-    mesh.tri(crown, rows[rows.length - 1][k], rows[rows.length - 1][(k + 1) % AROUND]);
-  }
-  mesh.end();
 
-  bones.push(
-    { name: 'Root', parent: null, position: new Vector3(0, 0, 0) },
-    { name: 'Bell', parent: 'Root', position: new Vector3(0, 0, 0) },
-    { name: 'Rim', parent: 'Root', position: new Vector3(0, 0, 0) },
-    ...armBones.flatMap(({ a, b }, i) => [
-      { name: `Arm${i + 1}A`, parent: 'Root', position: a },
-      { name: `Arm${i + 1}B`, parent: `Arm${i + 1}A`, position: b },
-    ]),
-  );
+  // The bell: its lining, then the jelly.
+  const wave = (t: number, phi: number) => smoothstep(.82, 1, t) * lappet(phi);
+  patch(mesh, {
+    cols: 40, rows: 9, texels: [160, 90], outward: (p) => p.clone().setY(p.y + .1), skin: (_p, _u, v) => bellSkin(v),
+    at: (u, v) => { const phi = TAU * u, r = inR(v) + .008 * wave(v, phi); return new Vector3(Math.sin(phi) * r, inY(v) - .014 * wave(v, phi), Math.cos(phi) * r); },
+    paint: (u, v) => {
+      const phi = TAU * u, cross = smoothstep(.2, .85, Math.abs(Math.cos(2 * phi)));
+      // White at the crown in the shape of a clover; gold deepening to the margin, ribbed.
+      let c = mix(HONEY, GOLD, smoothstep(.3, .75, v));
+      c = mix(c, WHITE, .95 * smoothstep(.3 + .18 * cross, .08, v));
+      c = mix(c, DEEP, .55 * smoothstep(.72, .98, v) + .25 * smoothstep(.55, .95, Math.cos(phi * 16)) * smoothstep(.3, .6, v));
+      return [...c, .8 + .14 * smoothstep(.5, .95, v)] as RGBA;
+    },
+  });
+  patch(mesh, {
+    cols: 40, rows: 12, texels: [200, 110], outward: (p) => p.clone().setY(p.y + .1), skin: (_p, _u, v) => bellSkin(v),
+    at: (u, v) => { const phi = TAU * u, r = outR(v) + .012 * wave(v, phi); return new Vector3(Math.sin(phi) * r, outY(v) - .016 * wave(v, phi), Math.cos(phi) * r); },
+    paint: (u, v) => {
+      const phi = TAU * u, { near, own } = scattered(phi * outR(v) / .085, v * 8.5, 6, .9), dot = smoothstep(.05, -.05, near - .1 - .12 * own) * smoothstep(.3, .45, v);
+      let c = mix(JELLY, WHITE, .5 * smoothstep(.45, .1, v));
+      c = mix(c, GOLD, .75 * smoothstep(.84, .97, v) * (.6 + .4 * lappet(phi)));
+      return [...mix(c, WHITE, dot), Math.min(.95, .26 + .1 * smoothstep(.6, 0, v) + .5 * smoothstep(.86, .99, v) + .75 * dot)] as RGBA;
+    },
+  });
   return { mesh, bones };
 }

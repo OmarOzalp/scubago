@@ -30,6 +30,8 @@ export type SharkDesign = {
   keel?: Profile;
   /** Low longitudinal ridges: angle from the dorsal midline and height along the body. */
   ridges?: { angle: number; height: Points }[];
+  /** Lumps in the skin: how far it stands out (a share of its own reach from the axis) at a place on the body. */
+  bumps?: (s: number, theta: number) => number;
   /** Blunt fronts close with a domed face instead of a point. */
   frontDome?: number;
   rings: number;
@@ -74,6 +76,7 @@ export function sharkContext(design: SharkDesign) {
       const bump = ridge.height(s) * Math.exp(-(((folded - ridge.angle) / .05) ** 2));
       x += bump * sinT; y += bump * cosT;
     }
+    if (design.bumps) { const out = 1 + design.bumps(s, theta); x *= out; y = center(s) + (y - center(s)) * out; }
     return new Vector3(x, y, z(s));
   }
   function normal(s: number, theta: number) {

@@ -129,6 +129,8 @@ export class MeshBuilder {
   /** The model's skin: its painted parts (sheet.ts), and for each vertex which of them it lies on and where (none: its own colour alone). */
   sheet = new Sheet();
   places: ([cell: Cell, u: number, v: number] | null)[] = [];
+  /** Clear through and through, like a jellyfish: drawn in the order it is built, each part over the last (its material hides nothing behind it). */
+  clear = false;
   private later: (() => void)[] = [];
   private start = { vertex: 0, index: 0 };
 
@@ -139,7 +141,23 @@ export class MeshBuilder {
 
   /** Something to add once the design is done with (eyes, gathered as they are placed); `finish` runs them. */
   last(work: () => void) { this.later.push(work); }
-  finish() { for (const work of this.later.splice(0)) work(); return this; }
+  finish() {
+    for (const work of this.later.splice(0)) work();
+    // Parts in a few plain colours (teeth, spines) are put on the picture too, so that no corner need carry a colour of its own.
+    const plain = new Map<string, Cell>(), keys = this.places.map((place, i) => (place ? null : [this.colors[i * 3], this.colors[i * 3 + 1], this.colors[i * 3 + 2], this.alphas[i]].map((v) => v.toFixed(4)).join()));
+    if (new Set(keys).size > 80) return this;
+    keys.forEach((key, i) => {
+      if (key === null) return;
+      let cell = plain.get(key);
+      if (!cell) { const colour = key.split(',').map(Number); plain.set(key, cell = this.sheet.cell(0, 0, () => colour, [2, 2])); }
+      this.places[i] = [cell, .5, .5];
+      this.colors.splice(i * 3, 3, 1, 1, 1);
+      this.alphas[i] = 1;
+    });
+    return this;
+  }
+  /** Whether every corner's own colour is plain white: the picture has it all. */
+  get painted() { return this.places.every(Boolean) && this.colors.every((c) => c === 1) && this.alphas.every((a) => a === 1); }
 
   /** A corner of the model. On a painted part (`place`), the part's own picture colours it and `color` only shades that. */
   vertex(p: Vector3, color: RGB | RGBA, skin: Skin, normal?: Vector3, place?: [cell: Cell, u: number, v: number]) {

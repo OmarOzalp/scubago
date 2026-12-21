@@ -6,7 +6,7 @@ jest.mock('three', () => {
   class Mesh { constructor(geometry, material) { this.material = material; } }
   class Group { children = []; add(mesh) { this.children.push(mesh); } traverse(visit) { this.children.forEach(visit); } }
   class SkinnedMesh extends Mesh { normalizeSkinWeights() { this.renormalized = true; } }
-  return { MeshStandardMaterial, MeshLambertMaterial, Mesh, SkinnedMesh, Group, BufferGeometry: class {}, DoubleSide: 2 };
+  return { MeshStandardMaterial, MeshLambertMaterial, Mesh, SkinnedMesh, Group, BufferGeometry: class {}, DataTexture: class {}, DoubleSide: 2 };
 });
 jest.mock('expo-asset', () => ({ Asset: { loadAsync: jest.fn() } }));
 jest.mock('expo-file-system', () => ({ File: jest.fn() }));

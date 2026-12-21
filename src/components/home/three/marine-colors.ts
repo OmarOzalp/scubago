@@ -95,7 +95,8 @@ export function animalMaterial(source: { color: Color; side: Side; transparent: 
     color: source.color, vertexColors: true, map: skin, side: source.side, opacity: source.opacity,
     // (blended, in one pass, so that a skin's clear fins show the water through them: every animal alike, for one program)
     transparent: true, forceSinglePass: true,
-    alphaTest: source.alphaTest, depthWrite: source.depthWrite, depthTest: source.depthTest,
+    // (and what is clear all through, round a seadragon's painted leaves, is not there at all)
+    alphaTest: Math.max(source.alphaTest, .04), depthWrite: source.depthWrite, depthTest: source.depthTest,
   });
   material.userData.animalLook = look;
   // As drawn in the close-up, on /inspect's stage (animal-shading.ts, shadeCloseUp; in a scene the water's copy replaces this): one program

@@ -79,8 +79,7 @@ for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES].filter((one) => !
       meshes++;
       triangles += (object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3;
       if (SPECIES.includes(name)) {
-        assert(object.geometry.attributes.color, `${name}: missing identifying painted markings`);
-        assert(object.material.vertexColors, `${name}: material ignores identifying markings`);
+        assert(object.geometry.attributes.color || object.material.userData.skin, `${name}: missing identifying painted markings`);
         assert(!object.material.map, `${name}: unexpected texture dependency`);
         const skin = object.material.userData.skin;
         if (skin) {

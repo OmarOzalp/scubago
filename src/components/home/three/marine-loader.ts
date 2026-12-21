@@ -140,7 +140,7 @@ export async function skinsOf(gltf: GLTF): Promise<Map<Material, Texture>> {
   const skins = new Map<Material, Texture>(), wanted = new Set<Material>();
   gltf.scene.traverse((object) => { if (object instanceof Mesh) for (const material of [object.material].flat() as Material[]) wanted.add(material); });
   for (const material of wanted) {
-    const info = (material.userData as { skin?: SkinInfo & { bufferView: number } }).skin;
+    const info = (material.userData as { skin?: SkinInfo & { bufferView: number } } | undefined)?.skin;
     if (info) skins.set(material, paintedSkin(new Uint8Array(await gltf.parser.getDependency('bufferView', info.bufferView) as ArrayBuffer), info));
   }
   return skins;

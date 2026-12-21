@@ -6,6 +6,7 @@
  */
 import { Vector3 } from 'three';
 import { blendSkins, clamp, curve, fin, path, smoothstep, type RGB, type RGBA, type Skin } from './kit';
+import { patch } from './patch';
 import { sharkContext, type Points, type Profile, type SharkContext, type SharkDesign } from './shark';
 import type { Cell } from './sheet';
 import type { SharkRig } from '../../../src/lib/marine-rigs';
@@ -23,6 +24,8 @@ export type FishShape = {
   /** Its section above and below that: 2 an oval, less a wedge, more a box. */
   above?: Profile; below?: Profile;
   rings?: number; round?: number;
+  /** Lumps in its skin (shark.ts). */
+  bumps?: (s: number, theta: number) => number;
   /** Its colour at each point of the side view (`up`: 0 at the belly's edge to 1 at the back's). */
   paint: (x: number, y: number, up: number, p: Vector3) => RGB;
   texels?: readonly [number, number];
@@ -44,7 +47,7 @@ export function fishDesign(shape: FishShape): SharkDesign {
     width: thick, center, top: (s) => Math.max(1e-4, back(s) - center(s)), bottom: (s) => Math.max(1e-4, center(s) - belly(s)),
     squareTop: shape.above ?? [[0, 2], [1, 1.8]], squareBottom: shape.below ?? [[0, 2], [1, 2]],
     rings: shape.rings ?? 34, columnsAbove: Math.ceil(round / 4), columnsBelow: Math.floor(round / 4),
-    boundary: () => Math.PI / 2, boundaryGap: .1, texels: shape.texels,
+    boundary: () => Math.PI / 2, boundaryGap: .1, texels: shape.texels, bumps: shape.bumps,
     paint: (s, _theta, p) => shape.paint(s, p.y, clamp((p.y - belly(s)) / Math.max(1e-5, back(s) - belly(s))), p),
   };
 }
@@ -204,6 +207,25 @@ export function fishContext(shape: FishShape) {
     });
   }
 
+  /**
+   * A stalk or a limb: a round tube through `points` (in the model's own space), `radius` along it (0 to 1), painted along it and round it (`a`, 0 on top
+   * to 1 beneath), moving with `skin`. The picture is handed back, for its twin on the other side.
+   */
+  function stalk(options: { points: readonly Vector3[]; radius: (t: number) => number; paint: (t: number, a: number) => RGB; skin: Skin | ((p: Vector3, t: number) => Skin); sides?: number; stations?: number; texels?: readonly [number, number] | Cell; flat?: number }) {
+    const line = path(options.points.map((p) => [p.x, p.y, p.z] as const)), { skin } = options;
+    const frame = (t: number) => {
+      const c = line(t), ahead = line(Math.min(1, t + .01)).sub(line(Math.max(0, t - .01))).normalize();
+      const side = ahead.clone().cross(new Vector3(0, 1, .001)).normalize();
+      return { c, side, top: side.clone().cross(ahead) };
+    };
+    return patch(mesh, {
+      cols: options.sides ?? 8, rows: options.stations ?? 8, mirrored: true, texels: options.texels ?? [16, 48],
+      at: (u, t) => { const { c, side, top } = frame(t), a = Math.PI * 2 * u, r = options.radius(t); return c.addScaledVector(top, Math.cos(a) * r * (options.flat ?? 1)).addScaledVector(side, Math.sin(a) * r); },
+      paint: (u, t) => options.paint(t, u * 2), skin: (p, _u, t) => (typeof skin === 'function' ? skin(p, t) : skin),
+      outward: (p) => { let near = Infinity, best = options.points[0]; for (let i = 0; i <= 20; i++) { const c = line(i / 20), d = c.distanceToSquared(p); if (d < near) { near = d; best = c; } } return p.clone().sub(best); },
+    });
+  }
+
   /** The angle round the body of a point of its side view. */
   const angle = (s: number, y: number) => { const c = ctx.center(s); return Math.acos(clamp((y - c) / (y >= c ? ctx.top(s) : ctx.bottom(s)), -1, 1)); };
   /** An eye by its place in the side view, its `rings` from the outside in (shark.ts, `eyeball`). */
@@ -220,5 +242,5 @@ export function fishContext(shape: FishShape) {
     );
     return { mesh, bones: ctx.bones };
   }
-  return { ...ctx, back, belly, sheet, ridge, tail, pair, blade, wings, forked, eye, angle, rigBones };
+  return { ...ctx, back, belly, sheet, ridge, tail, pair, blade, wings, forked, stalk, eye, angle, rigBones };
 }

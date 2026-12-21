@@ -1,50 +1,66 @@
 /**
- * Giant moray (Gymnothorax javanicus): a long, thick, muscular body, a little taller than wide; a
- * broad head with heavy jaw muscles, small eyes set forward and a long gape held slightly open, a
- * few pale teeth showing; a continuous fold of fin along the back from behind the head to the tail,
- * meeting the anal fin around a narrow tail. Dark olive-brown with darker leopard spots and
- * yellowish mottling between them, the head darker still. The lower jaw has its own bone, so the
- * mouth opens and closes as it breathes.
+ * Giant moray (Gymnothorax javanicus): the largest of the reef's eels. A short, blunt snout under a high, swollen crown, small eyes set well
+ * forward, a long gape running back past them and heavy jowls; a thick, muscular body behind, flattened from side to side toward the tail, with
+ * one continuous fold of fin along the back from above the gill and beneath from half way. The head golden brown, finely freckled; the body a pale,
+ * pinkish grey crowded with dark leopard rosettes, large along the back and small below; a black blotch round the gill.
+ * The lower jaw has its own bone, so the mouth opens and closes as it breathes. Traced from photographs of its head and flank.
  *
- * Model space: snout at z = +0.5, tail tip at z = -0.5 (one body length).
+ * Model space: snout at z = +.5, tail tip at z = -.5 (one body length).
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type MorayRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, chainSkin, clamp, curve, eye, hex, MeshBuilder, mix, noise, smoothstep, TAU, type RGB, type Skin } from './kit';
+import { blendSkins, chainSkin, clamp, curve, hex, MeshBuilder, mix, smoothstep, TAU, type RGB, type Skin } from './kit';
+import { disc, lay, lumps, mottle, scattered } from './draw';
+import { blunt } from './fish';
 import type { BoneSpec } from './export';
 
-const BASE = hex('#7a6540'), HEAD = hex('#574a2c'), SPOT = hex('#2a2210'), MOTTLE = hex('#a8965a'), BLOTCH = hex('#1d170a');
-const BELLY = hex('#8a7c52'), MOUTH = hex('#4a1b17'), TOOTH = hex('#ece3cc'), EYE = hex('#c8b052'), FIN_EDGE = hex('#34301b');
+const GROUND = hex('#c9b1a6'), PALE = hex('#dccbbd'), ROSETTE = hex('#2a1d20'), HEAD = hex('#8f6b3b'), SNOUT = hex('#6b4a34'), FRECKLE = hex('#33210f'), GILL = hex('#120c0e');
+const MOUTH = hex('#5b2a33'), TOOTH = hex('#f2ead8'), IRIS = hex('#c9c2b0'), PUPIL = hex('#07080c');
 
 const RIG = SWIM_RIGS['giant-moray'] as MorayRig;
-/** Body position from the snout (0) to the tail tip (1), and back to model z. */
-const atZ = (z: number) => .5 - z, zAt = (x: number) => .5 - x;
-/** The gape: from the snout back to the corner of the mouth, a little below the head's midline. */
-const GAPE_BACK = .385;
-const gapeY = (z: number) => -.006 - .008 * smoothstep(.5, GAPE_BACK, z);
+const zAt = (x: number) => .5 - x;
 
-// Half-height and half-width along the body: a broad head with heavy cheeks, a thick body, a narrow tail.
-const height = curve([[-.5, .005], [-.48, .016], [-.42, .028], [-.32, .04], [-.2, .05], [-.05, .057], [.1, .06], [.25, .06], [.33, .059], [.38, .058], [.42, .05], [.455, .037], [.48, .03], [.5, .018]]);
-const width = curve([[-.5, .003], [-.48, .01], [-.42, .019], [-.32, .03], [-.2, .041], [-.05, .048], [.1, .052], [.25, .052], [.33, .054], [.38, .056], [.42, .05], [.455, .039], [.48, .032], [.5, .018]]);
+// The outline, x back from the snout: the back, the belly, half its thickness.
+const back = blunt([[0, .001], [.006, .013], [.018, .02], [.034, .0245], [.05, .034], [.068, .048], [.09, .0595], [.117, .064], [.155, .06], [.21, .0535], [.34, .051], [.48, .047], [.62, .041], [.76, .032], [.88, .02], [.95, .011], [1, .002]]);
+const belly = blunt([[0, -.003], [.006, -.014], [.02, -.022], [.045, -.031], [.075, -.043], [.105, -.053], [.135, -.056], [.18, -.053], [.26, -.05], [.4, -.048], [.55, -.043], [.7, -.034], [.84, -.022], [.94, -.01], [1, -.002]]);
+const thick = blunt([[0, .003], [.006, .012], [.02, .0195], [.045, .028], [.075, .04], [.105, .0475], [.135, .0475], [.18, .043], [.3, .041], [.48, .036], [.65, .027], [.8, .018], [.92, .009], [1, .002]]);
+/** The gape: from the snout back to its corner, dipping behind the snout and turning up a little at the end. */
+const CORNER = .078;
+const gape = curve([[0, -.003], [.012, -.0065], [.035, -.0095], [.06, -.0115], [CORNER, -.0095]]);
+const middle = (x: number) => (back(x) + belly(x)) / 2;
+/** A point of the skin: `a` round the body from the back's midline (0) to the belly's (pi), either way. */
+function point(x: number, a: number) {
+  const m = middle(x), c = Math.cos(a), s = Math.sin(a);
+  return new Vector3(thick(x) * Math.sign(s) * Math.abs(s) ** (c > 0 ? 1.12 : .92), c >= 0 ? m + (back(x) - m) * c : m + (m - belly(x)) * c, zAt(x));
+}
+/** The angle at which the skin is as high as the gape. */
+const gapeAngle = (x: number) => { const m = middle(x), y = gape(Math.min(x, CORNER)); return Math.acos(clamp(y >= m ? (y - m) / (back(x) - m) : (y - m) / (m - belly(x)), -.95, .95)); };
 
-const mottle = (p: Vector3, scale: number, seed: number) =>
-  noise(p.z * scale + 2.3 * noise(p.x * scale * 2, seed + 1) + 3.7 * noise(p.y * scale * 2, seed + 2), seed);
-/** Spot field: bands along the body crossed with bands around it, so the patches come out round, not as stripes. */
-const spots = (p: Vector3, scale: number) => {
-  const around = Math.atan2(p.x, p.y);
-  return .5 * (mottle(p, scale, 5) + noise(around * 4.2 + p.z * scale * .45 + 2.1 * noise(p.z * scale * .7, 9), 21));
+/** Rosettes about `size` across: dark blots with ragged, broken edges. */
+const rosettes = (x: number, q: number, size: number, seed: number) => {
+  const u = x / size + .2 * lumps(x / size * 1.7, q / size * 1.7, seed + 3), v = q / size + .2 * lumps(x / size * 1.7, q / size * 1.7, seed + 4);
+  const { near, own } = scattered(u * .95, v, seed, .75), ragged = near + .15 * lumps(u * 2.6, v * 2.6, seed + 1);
+  return smoothstep(.46, .38, ragged) * (1 - .6 * smoothstep(.19, .11, ragged) * smoothstep(.4, .55, own));
 };
-
-/** Dark leopard spots on a tan-brown ground with yellowish mottling between; a dark blotch on each side at the gill opening. */
-function skin(p: Vector3, below: number): RGB {
-  const head = smoothstep(.3, .42, p.z);
-  const spot = smoothstep(.1, .24, spots(p, 46 + 20 * head));
-  const light = smoothstep(.35, .7, mottle(p, 21, 13));
-  const base = mix(mix(BASE, MOTTLE, light * .55 * (1 - head * .6)), HEAD, head * .6);
-  const spotted = mix(mix(base, SPOT, spot * (.9 - .25 * below)), BELLY, below * .45);
-  // The gill blotch: a dark oval on each flank at z .30-.36, centred a little below the midline.
-  const blotch = (1 - smoothstep(.45, 1.1, Math.hypot((p.z - .33) / .04, (p.y + .004) / .036))) * smoothstep(.015, .035, Math.abs(p.x));
-  return mix(spotted, BLOTCH, blotch * .95);
+const blotch = disc(.142, -.012, .011, 1.15);
+/** The skin's colour at `x` along the body and `q` round it from the back's midline (units over the skin; below 0 on the fin), at height `y`. */
+function skin(x: number, q: number, y: number): RGB {
+  let c = mix(GROUND, PALE, smoothstep(.07, .13, q) * .8 + .2 * mottle(x * 40, q * 40, 2));
+  const large = rosettes(x, q + .5, .021, 11), small = rosettes(x, q + .5, .012, 23), low = smoothstep(.052, .06, q + .01 * lumps(x * 50, q * 50, 6));
+  c = mix(c, ROSETTE, .94 * (large * (1 - low) + small * low * (1 - .35 * smoothstep(.1, .15, q))));
+  // The head: golden brown, darker at the snout, freckled finely, the freckles growing into the first rosettes behind it.
+  const head = smoothstep(.19, .1, x + .03 * mottle(x * 40, q * 40, 8) + .25 * (q - .05));
+  let face = mix(mix(HEAD, SNOUT, .8 * smoothstep(.07, .012, x)), GROUND, .25 * smoothstep(.07, .12, q));
+  const { near } = scattered(x / .0066, q / .0066, 31, .85);
+  face = mix(face, FRECKLE, .8 * smoothstep(.36, .22, near) * smoothstep(.012, .05, x) * (1 - .5 * smoothstep(.06, .11, q)));
+  c = mix(c, face, head);
+  // The closed lips: a dark line back past the eye, a paler edge along the lower.
+  if (x < CORNER + .012) {
+    const off = y - gape(x), end = smoothstep(CORNER + .012, CORNER - .004, x);
+    c = lay(c, PALE, .003 - Math.abs(off + .0042), .002, .2 * end);
+    c = lay(c, GILL, .0019 * end - Math.abs(off), .0014, .95 * end);
+  }
+  return lay(c, GILL, blotch(x, y), .004, .95);
 }
 
 export function buildGiantMoray() {
@@ -54,123 +70,109 @@ export function buildGiantMoray() {
   const bones: BoneSpec[] = [
     { name: 'Root', parent: null, position: new Vector3(0, 0, zAt(neck)) },
     { name: 'Head', parent: 'Root', position: new Vector3(0, 0, zAt(neck)) },
-    { name: 'Jaw', parent: 'Head', position: new Vector3(0, gapeY(GAPE_BACK), GAPE_BACK) },
+    { name: 'Jaw', parent: 'Head', position: new Vector3(0, gape(CORNER), zAt(CORNER)) },
     ...bodies.map((name, i) => ({ name, parent: i ? bodies[i - 1] : 'Root', position: new Vector3(0, 0, zAt(i ? rest[i - 1] : neck)) })),
   ];
-  // Head ahead of the neck; the lower jaw (below the gape, ahead of its corner) on the Jaw bone; the body along its chain.
-  const along = (x: number): Skin => chainSkin(x, RIG.joints, bodies, 1);
-  const weight = (p: Vector3): Skin => {
-    const x = atZ(p.z);
+  const chain = (x: number): Skin => chainSkin(x, RIG.joints, bodies, 1);
+  /** Ahead of the neck on the head; the lower jaw, ahead of its corner, on the jaw. */
+  const weight = (x: number, jaw: boolean): Skin => {
     const head = smoothstep(neck + .03, neck - .03, x);
-    if (head <= 0) return along(x);
-    // Only ahead of the hinge at the corner of the mouth, so the throat behind it stays put.
-    const jaw = p.z > GAPE_BACK && p.y < gapeY(p.z) ? smoothstep(GAPE_BACK, GAPE_BACK + .03, p.z) : 0;
-    return blendSkins(along(x), jaw > 0 ? blendSkins({ Head: 1 }, { Jaw: 1 }, jaw) : { Head: 1 }, head);
+    if (head <= 0) return chain(x);
+    const drop = jaw && x < CORNER ? smoothstep(CORNER, CORNER - .025, x) : 0;
+    return blendSkins(chain(x), drop > 0 ? blendSkins({ Head: 1 }, { Jaw: 1 }, drop) : { Head: 1 }, head);
   };
 
-  // --- Body: a long loft, slightly compressed side to side, the snout and jaws shaped at the front ---
-  // Rings closer together at the head and the tail, where the outline turns fastest.
-  const zs = Array.from({ length: 56 }, (_, i) => { const t = i / 55; return -.5 + t - .06 * Math.sin(TAU * t); });
-  // Each ring runs from one side of the gape over the back to the other (9 points), then under the belly
-  // (7 more). Ahead of the corner of the mouth the two lips are separate vertices, the upper on the head
-  // and the lower on the jaw, so the mouth opens instead of stretching skin across it.
-  const UPPER = 9, LOWER = 7;
-  const gapeAngle = (z: number) => Math.acos(clamp(gapeY(Math.min(z, .5)) / height(z), -.9, .9));
+  // The skin's picture: the head given two fifths of it.
+  const across = (x: number) => (x < .2 ? x * 2 : .4 + (x - .2) * .75), back2 = (u: number) => (u < .4 ? u / 2 : .2 + (u - .4) / .75);
+  const girth = (x: number) => (back(x) - belly(x) + 2 * thick(x)) * .78;
+  const cell = mesh.sheet.cell(0, 0, (u, v) => { const x = back2(u), p = point(x, v * Math.PI); return skin(x, v * girth(x), p.y); }, [512, 128]);
+  const white: RGB = [1, 1, 1];
+
+  // Rings: over the back from one side of the gape to the other, then under the belly. Ahead of the gape's corner the lips are
+  // corners of their own, the upper's on the head and the lower's on the jaw, so the mouth opens rather than stretching.
+  const OVER = 11, UNDER = 9;
+  const xs = [.0012, .005, .011, .019, .028, .038, .048, .058, .068, CORNER, .088, .1, .115, .132, .152, ...Array.from({ length: 27 }, (_, i) => (i ? .2 + .8 * (i - 1) / 25 : .175))];
   mesh.begin();
-  const rings = zs.map((z) => {
-    const h = height(z), w = width(z), g = gapeAngle(z), mouth = z > GAPE_BACK;
-    const point = (a: number) => {
-      const y = Math.cos(a) * h;
-      return new Vector3(Math.sin(a) * w * (1 + .05 * noise(z * 40 + a * 3, 3)), y, z);
-    };
-    const add = (a: number, jaw: boolean) => {
-      const p = point(a);
-      // Lip vertices sit exactly on the gape; the lower lip follows the jaw.
-      const weightAt = jaw && mouth ? blendSkins({ Head: 1 }, { Jaw: 1 }, smoothstep(GAPE_BACK, GAPE_BACK + .03, z)) : weight(p);
-      return mesh.vertex(p, skin(p, smoothstep(-.2, -.8, Math.cos(a))), weightAt);
-    };
-    const upper = Array.from({ length: UPPER }, (_, i) => add(-g + 2 * g * i / (UPPER - 1), false));
-    const lowerStart = mouth ? add(g, true) : upper[UPPER - 1];
-    const lowerEnd = mouth ? add(-g, true) : upper[0];
-    const below = Array.from({ length: LOWER }, (_, i) => add(g + (TAU - 2 * g) * (i + 1) / (LOWER + 1), true));
-    return { upper, lower: [lowerStart, ...below, lowerEnd] };
+  const rings = xs.map((x) => {
+    const g = gapeAngle(x), open = x < CORNER;
+    const add = (a: number, jaw: boolean) => mesh.vertex(point(x, a), white, weight(x, jaw), undefined, [cell, across(x), Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / Math.PI]);
+    const over = Array.from({ length: OVER }, (_, i) => add(-g + 2 * g * i / (OVER - 1), false));
+    const start = open ? add(g, true) : over[OVER - 1], end = open ? add(-g, true) : over[0];
+    return { over, under: [start, ...Array.from({ length: UNDER }, (_, i) => add(g + (TAU - 2 * g) * (i + 1) / (UNDER + 1), true)), end] };
   });
   for (let j = 0; j < rings.length - 1; j++) {
     const a = rings[j], b = rings[j + 1];
-    for (let k = 0; k < UPPER - 1; k++) mesh.quad(a.upper[k], a.upper[k + 1], b.upper[k + 1], b.upper[k]);
-    for (let k = 0; k < LOWER + 1; k++) mesh.quad(a.lower[k], a.lower[k + 1], b.lower[k + 1], b.lower[k]);
+    for (let k = 0; k < OVER - 1; k++) mesh.quad(a.over[k], b.over[k], b.over[k + 1], a.over[k + 1]);
+    for (let k = 0; k <= UNDER; k++) mesh.quad(a.under[k], b.under[k], b.under[k + 1], a.under[k + 1]);
   }
-  // The snout closes to two tips, the upper jaw's and the lower jaw's.
-  const last = rings[rings.length - 1], first = rings[0];
-  const upperTip = mesh.vertex(new Vector3(0, gapeY(.5) + .004, .511), HEAD, { Head: 1 });
-  const lowerTip = mesh.vertex(new Vector3(0, gapeY(.5) - .004, .508), HEAD, { Jaw: 1 });
-  for (let k = 0; k < UPPER - 1; k++) mesh.tri(upperTip, last.upper[k + 1], last.upper[k]);
-  for (let k = 0; k < LOWER + 1; k++) mesh.tri(lowerTip, last.lower[k + 1], last.lower[k]);
-  const tail = mesh.vertex(new Vector3(0, 0, -.505), BASE, along(1));
-  const tailRing = [...first.upper, ...first.lower.slice(1, -1)];
-  for (let k = 0; k < tailRing.length; k++) mesh.tri(tail, tailRing[k], tailRing[(k + 1) % tailRing.length]);
+  const first = rings[0], last = rings[rings.length - 1];
+  const nose = mesh.vertex(new Vector3(0, .001, zAt(-.0012)), white, { Head: 1 }, undefined, [cell, 0, .4]), chin = mesh.vertex(new Vector3(0, -.006, zAt(.0002)), white, { Jaw: 1 }, undefined, [cell, 0, .7]);
+  for (let k = 0; k < OVER - 1; k++) mesh.tri(nose, first.over[k], first.over[k + 1]);
+  for (let k = 0; k <= UNDER; k++) mesh.tri(chin, first.under[k], first.under[k + 1]);
+  const tip = mesh.vertex(new Vector3(0, 0, -.503), white, chain(1), undefined, [cell, 1, .5]), around = [...last.over, ...last.under.slice(1, -1)];
+  for (let k = 0; k < around.length; k++) mesh.tri(tip, around[(k + 1) % around.length], around[k]);
   mesh.end();
 
-  // --- Mouth: a dark lining between the jaws (it opens as the jaw drops), with a few pale teeth ---
+  // The mouth: a dark lining between the jaws, with needle teeth, longest in front.
   mesh.begin();
-  const mouthZs = [GAPE_BACK, .405, .425, .445, .465, .485, .5];
-  const lining = mouthZs.map((z) => {
-    const w = width(z) * .9, y = gapeY(z);
-    const upperL = mesh.vertex(new Vector3(w, y + .002, z), MOUTH, { Head: 1 });
-    const upperR = mesh.vertex(new Vector3(-w, y + .002, z), MOUTH, { Head: 1 });
-    const lowerL = mesh.vertex(new Vector3(w, y - .002, z), MOUTH, { Jaw: 1 });
-    const lowerR = mesh.vertex(new Vector3(-w, y - .002, z), MOUTH, { Jaw: 1 });
-    const roof = mesh.vertex(new Vector3(0, y + .01, z - .006), MOUTH, { Head: 1 });
-    const floor = mesh.vertex(new Vector3(0, y - .006, z - .006), MOUTH, z > GAPE_BACK + .005 ? { Jaw: 1 } : { Head: 1 });
-    return { upperL, upperR, lowerL, lowerR, roof, floor };
+  const lining = [CORNER, .066, .054, .042, .03, .018, .007].map((x) => {
+    const w = Math.abs(point(x, gapeAngle(x)).x) * .92, y = gape(x), z = zAt(x), low: Skin = x < CORNER - .004 ? { Jaw: 1 } : { Head: 1 };
+    const add = (px: number, py: number, weights: Skin) => mesh.vertex(new Vector3(px, py, z), MOUTH, weights);
+    return { ul: add(w, y + .0012, { Head: 1 }), ur: add(-w, y + .0012, { Head: 1 }), ll: add(w, y - .0012, low), lr: add(-w, y - .0012, low), roof: add(0, y + .009, { Head: 1 }), floor: add(0, y - .006, low) };
   });
   for (let j = 0; j < lining.length - 1; j++) {
     const a = lining[j], b = lining[j + 1];
-    mesh.quad(a.upperL, b.upperL, b.roof, a.roof); mesh.quad(a.roof, b.roof, b.upperR, a.upperR);
-    mesh.quad(a.lowerL, a.floor, b.floor, b.lowerL); mesh.quad(a.floor, a.lowerR, b.lowerR, b.floor);
-    // A dark curtain down the middle, from the roof of the mouth to its floor: it stretches as the jaw drops,
-    // so the open mouth reads dark from either side.
+    mesh.quad(a.ul, b.ul, b.roof, a.roof); mesh.quad(a.roof, b.roof, b.ur, a.ur);
+    mesh.quad(a.ll, a.floor, b.floor, b.ll); mesh.quad(a.floor, a.lr, b.lr, b.floor);
     mesh.quad(a.roof, b.roof, b.floor, a.floor);
   }
-  mesh.end({ closed: false, normals: true, outward: (i) => new Vector3(0, gapeY(mesh.point(i).z) - mesh.point(i).y, 0) });
-  // Teeth: small pale points along both jaws, longest near the front.
+  mesh.end({ closed: false, outward: (i) => new Vector3(0, gape(.5 - mesh.point(i).z) - mesh.point(i).y, 0) });
   mesh.begin();
-  for (const z of [.41, .435, .46, .485]) {
-    for (const side of [1, -1]) {
-      for (const [jaw, dir] of [['Head', -1], ['Jaw', 1]] as const) {
-        const w = width(z) * .74 * side, y = gapeY(z) + (dir < 0 ? .002 : -.002), length = .006 + .006 * smoothstep(.4, .49, z);
-        const base1 = mesh.vertex(new Vector3(w, y, z - .004), TOOTH, { [jaw]: 1 });
-        const base2 = mesh.vertex(new Vector3(w, y, z + .004), TOOTH, { [jaw]: 1 });
-        const point = mesh.vertex(new Vector3(w * .92, y + dir * length, z), TOOTH, { [jaw]: 1 });
-        mesh.tri(base1, base2, point);
-      }
-    }
+  for (const x of [.008, .017, .027, .038, .05]) for (const side of [1, -1]) for (const [jaw, dir] of [['Head', -1], ['Jaw', 1]] as const) {
+    const w = Math.abs(point(x, gapeAngle(x)).x) * .82 * side, y = gape(x) - dir * .001, long = .0045 + .0045 * smoothstep(.04, .01, x), z = zAt(x), weights = { [jaw]: 1 };
+    mesh.tri(mesh.vertex(new Vector3(w, y, z - .0022), TOOTH, weights), mesh.vertex(new Vector3(w, y, z + .0022), TOOTH, weights), mesh.vertex(new Vector3(w * .94, y + dir * long, z - .001), TOOTH, weights));
   }
-  mesh.end({ closed: false, normals: true, outward: (i) => new Vector3(Math.sign(mesh.point(i).x), 0, 0) });
+  mesh.end({ closed: false, outward: (i) => new Vector3(Math.sign(mesh.point(i).x), 0, 0) });
 
-  // --- Eyes: small, set high and forward on the snout ---
-  for (const side of [1, -1]) eye(mesh, new Vector3(side * .029, .022, .448), new Vector3(side, .55, .35), .012, EYE, { Head: 1 }, .55);
-
-  // --- Fin fold: a continuous low fin along the back from behind the head, round the tail, and forward beneath to the anal fin ---
-  const crest = (z: number) => .004 + .02 * smoothstep(.36, .25, z) * smoothstep(-.52, -.25, z) + .01 * smoothstep(-.3, -.48, z);
-  const finZs = Array.from({ length: 26 }, (_, i) => .35 - .85 * i / 25);
-  for (const dir of [1, -1]) {
-    const start = dir > 0 ? .35 : -.02;
-    // The fold ramps in from nothing over its first stretch, so neither fin starts as a square tab.
-    const ramp = (z: number) => smoothstep(start, start - .08, z);
+  // Small, pale-ringed eyes over the front of the gape, and the two short tubes of its nostrils at the tip of the snout.
+  const eye = mesh.sheet.cell(0, 0, (u, v) => {
+    const x = u * 2 - 1, y = 1 - v * 2, r = Math.hypot(x, y);
+    const c = lay(lay(SNOUT, IRIS, .86 - r, .08), PUPIL, .52 - r, .08);
+    return lay(c, [1, 1, 1], .17 - Math.hypot(x - .22, y - .3), .06);
+  }, [28, 28]);
+  for (const side of [1, -1]) {
+    const x = .041, a = side * 1.02, c = point(x, a), n = new Vector3(side, .5, .28).normalize(), forward = new Vector3(0, 0, 1).addScaledVector(n, -n.z).normalize(), up = new Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), r = .0072;
     mesh.begin();
-    const strips = finZs.filter((z) => z <= start).map((z) => {
-      const base = dir * (height(z) - .003), top = base + dir * crest(z) * ramp(z);
-      const p0 = new Vector3(.0035, base, z), p1 = new Vector3(0, top, z), p2 = new Vector3(-.0035, base, z);
-      const tone = (p: Vector3) => mix(skin(p, 0), FIN_EDGE, .55);
-      return [mesh.vertex(p0, skin(p0, 0), weight(p0)), mesh.vertex(p1, tone(p1), weight(p1)), mesh.vertex(p2, skin(p2, 0), weight(p2))];
+    const top = mesh.vertex(c.clone().addScaledVector(n, r * .5), white, { Head: 1 }, n, [eye, .5, .5]);
+    const ring = Array.from({ length: 14 }, (_, k) => {
+      const t = TAU * k / 14;
+      return mesh.vertex(c.clone().addScaledVector(forward, Math.cos(t) * r).addScaledVector(up, Math.sin(t) * r).addScaledVector(n, -r * .25), white, { Head: 1 }, n.clone().addScaledVector(forward, .7 * Math.cos(t)).addScaledVector(up, .7 * Math.sin(t)).normalize(), [eye, .5 + .5 * Math.cos(t), .5 - .5 * Math.sin(t)]);
     });
-    for (let j = 0; j < strips.length - 1; j++) {
-      mesh.quad(strips[j][0], strips[j + 1][0], strips[j + 1][1], strips[j][1]);
-      mesh.quad(strips[j][1], strips[j + 1][1], strips[j + 1][2], strips[j][2]);
-    }
-    mesh.end({ closed: false, normals: true, outward: (i) => new Vector3(Math.sign(mesh.point(i).x) || 1, 0, 0) });
+    for (let k = 0; k < 14; k++) mesh.tri(top, ring[k], ring[(k + 1) % 14]);
+    mesh.end({ closed: false, normals: false, outward: () => n });
+    mesh.begin();
+    const base = point(.0085, side * .75), out = new Vector3(side * .35, .3, 1).normalize(), u = new Vector3(0, 1, 0).cross(out).normalize(), w = out.clone().cross(u);
+    const rim = [0, 1].map((k) => Array.from({ length: 5 }, (_, i) => mesh.vertex(base.clone().addScaledVector(out, k * .009 - .002).addScaledVector(u, Math.cos(TAU * i / 5) * .0022).addScaledVector(w, Math.sin(TAU * i / 5) * .0022), k ? HEAD : SNOUT, { Head: 1 })));
+    const end = mesh.vertex(base.clone().addScaledVector(out, .0065), FRECKLE, { Head: 1 });
+    for (let i = 0; i < 5; i++) { mesh.quad(rim[0][i], rim[0][(i + 1) % 5], rim[1][(i + 1) % 5], rim[1][i]); mesh.tri(rim[1][i], rim[1][(i + 1) % 5], end); }
+    mesh.end({ closed: false, outward: (i) => mesh.point(i).sub(base) });
   }
 
+  // The fold of fin: along the back from above the gill round the tail's tip, and beneath from half way.
+  for (const over of [true, false]) {
+    const from = over ? .098 : .47, height = (x: number) => (over ? .025 : .017) * smoothstep(from, from + (over ? .09 : .12), x) * (1 - .35 * smoothstep(.6, 1, x)) * smoothstep(1.004, .94, x) + .002;
+    const lean = (x: number, v: number) => x + .35 * v * height(x), edge = (x: number, v: number) => { const y = over ? back(x) - .004 : belly(x) + .004; return y + (over ? 1 : -1) * v * (height(x) + .004); };
+    const fold = mesh.sheet.cell(0, 0, (t, v) => {
+      const x = from + (1 - from) * t, c = skin(lean(x, v), over ? -v * height(x) : girth(x) - .02 * v, over ? .06 : -.06);
+      return mix(mix(c, ROSETTE, .12), PALE, .6 * smoothstep(.86, .97, v));
+    }, [380, 20]);
+    mesh.begin();
+    const count = 30, rows = Array.from({ length: count + 1 }, (_, i) => {
+      const x = from + (1 - from) * i / count;
+      return [0, .5, 1].map((v) => mesh.vertex(new Vector3(0, edge(x, v), zAt(Math.min(1.01, lean(x, v)))), white, x < neck + .03 ? weight(x, false) : chain(x), undefined, [fold, i / count, v]));
+    });
+    for (let i = 0; i < count; i++) for (let k = 0; k < 2; k++) mesh.quad(rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]);
+    mesh.end({ closed: false, outward: () => new Vector3(1, 0, 0) });
+  }
   return { mesh, bones };
 }
