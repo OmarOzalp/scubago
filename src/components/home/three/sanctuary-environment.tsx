@@ -2,22 +2,22 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { Object3D } from 'three';
 import type { Habitat } from '@/lib/home';
 import { ambientPopulation } from '@/lib/ambient-life';
+import { shapeFor } from '@/lib/island-outline';
 import { OCEAN } from '@/lib/ocean';
+import { JETTY, jettyLine } from '@/lib/reef-coast';
 import type { OceanLight } from '@/lib/ocean-light';
 import { AmbientFish } from './ambient-fish';
 import { islandScale } from './island-shape';
 import { ArchipelagoSea } from './archipelago-sea';
-import { KelpCoast } from './kelp-coast';
 import { KelpForest } from './kelp-forest';
 import { createKelpMovers, KelpMoversContext } from './kelp-movers';
 import { OceanContext } from './ocean-context';
 import { islandOceanUniforms, type WaterExtent } from './ocean-mesh';
 import { useSceneQuality } from './scene-quality';
 import { submerge } from './islet-material';
-import { VolcanicCoast } from './volcanic-coast';
-import { MangroveCoast } from './mangrove-coast';
-import { ReefCoast, ReefCorals } from './reef-coast';
-import { WreckCoast } from './wreck-coast';
+import { VolcanoAir } from './volcano-air';
+import { Afloat, Gift, IslandLand } from './land/island-land';
+import { ReefCorals, ReefShowpieces, SunkenWreck } from './land/reef-corals';
 import { SeagrassMeadow } from './seagrass-meadow';
 import { builtKey, wasBuilt } from './built-islands';
 import { IslandContext, SeenContext, Stage, Whole } from './staging';
@@ -34,6 +34,8 @@ export const WATER: Record<Habitat, string> = { island: '#C5E3DF', lagoon: '#B9D
  */
 export type SceneIsland = { key: string; habitat: Habitat; x: number; z: number; content?: ReactNode; small?: ReactNode; life?: number };
 
+/** Where the reef's dive boat is moored, off its jetty's end, and the way it lies (island units: src/lib/reef-coast.ts). */
+const MOORING = { x: Math.cos(JETTY.angle) * jettyLine.boat, y: OCEAN.surfaceLevel, z: Math.sin(JETTY.angle) * jettyLine.boat, heading: -(JETTY.angle + Math.PI / 2 + .25) };
 /**
  * One island, in its own frame at its place in the ocean: its shores (the Kelp Forest's rocky coast
  * and kelp, the Volcanic Pinnacle's lava cone, the mangrove cay and its seagrass, the Shipwreck's cay and wreck, or the Coral Reef's cay, lagoon and corals) and its animals, which take on its own water (islandOceanUniforms).
@@ -58,15 +60,23 @@ function IslandPlace({ island, ocean, level, growIn }: { island: SceneIsland; oc
   // when the last of their steps has (an island built before is simply there).
   const shore = island.habitat;
   const reef = shore !== 'kelp' && shore !== 'volcanic' && shore !== 'mangrove' && shore !== 'wreck';
-  const coast = kelp ? <KelpCoast level={level} /> : shore === 'volcanic' ? <VolcanicCoast level={level} /> : shore === 'mangrove' ? <MangroveCoast level={level} />
-    : shore === 'wreck' ? <WreckCoast level={level} /> : <ReefCoast level={level} ocean={ocean} place={[island.x, island.z]} />;
+  const shape = shapeFor(shore);
+  const coast = <IslandLand shape={shape} level={level}>
+    {shape === 'volcanic' && <VolcanoAir />}
+    {shape === 'wreck' && <SunkenWreck />}
+    {reef && <>
+      <Afloat shape="reef" name="boat" {...MOORING} />
+      <Gift shape="reef" name="gift:palmB" at={4} level={level} />
+      <ReefShowpieces level={level} ocean={ocean} place={[island.x, island.z]} />
+    </>}
+  </IslandLand>;
   const props = kelp ? <KelpForest level={level} /> : shore === 'mangrove' ? <SeagrassMeadow level={level} /> : reef ? <ReefCorals level={level} /> : null;
   return <group position={[island.x, 0, island.z]}>
     <OceanContext.Provider value={uniforms}><GrowthContext.Provider value={growth}><KelpMoversContext.Provider value={movers}>
       <IslandContext.Provider value={island.key}><SeenContext.Provider value={seen}>
-        {/* (the reef's, the mangroves', the volcano's and the kelp's coasts and the reef's corals are made in slices: sliced-geometry.ts) */}
+        {/* (the land and the reef's corals are made in slices: land/land-assets.ts) */}
         <Whole memory={memory}>
-          <Stage at={STAGE.coast} grow={shore === 'wreck'} staged={false}>
+          <Stage at={STAGE.coast} staged={false}>
             <group scale={islandScale(level)}>{coast}</group>
             {/* (in the island's frame, not scaled with it, like the corals and the kelp) */}
             {fish > 0 && <AmbientFish habitat={island.habitat} level={level} count={fish} movers={movers} />}

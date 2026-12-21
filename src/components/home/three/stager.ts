@@ -2,7 +2,7 @@
  * The order a scene is built in. Building all of an island scene at once (its ocean, every island's coast, corals, forests, the animals'
  * swimming and each animal) is one task of seconds on a phone's JavaScript engine, during which nothing on screen answers. A `Stager`
  * hands it out in steps instead, each in a task of its own, with the screen drawn in between (staging.tsx opens the steps in the scene;
- * sliced-geometry.ts builds the big meshes in slices of a few milliseconds each).
+ * land/land-assets.ts builds the big meshes in slices of a few milliseconds each).
  *
  * A step belongs to an island (or to none: the sea between) and has a stage (STAGE: the coast first, then what grows on and round the island,
  * the animals' swimming and each animal, then the small life of the reef: an island new to the scene is shown whole once its coast and what grows

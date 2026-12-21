@@ -55,7 +55,7 @@ export const OCEAN = {
 
   palettes: {
     // A jewel sea: luminous aqua over the sand, a clear cerulean drop-off and a deep sapphire offshore, dark enough for the animals to stand out on.
-    island: { shallow: '#36E5CF', mid: '#079FC2', deep: '#075685', sandShallow: '#FFF1CA', sandWet: '#D9CEAB', patch: '#8FB29B', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
+    island: { shallow: '#3ED6C6', mid: '#0A8FB6', deep: '#08487A', sandShallow: '#F7E6BE', sandWet: '#CDBB93', patch: '#3E6B4F', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
     lagoon: { shallow: '#4DDAC9', mid: '#33AEC2', deep: '#2189A5', sandShallow: '#F1E9CB', sandWet: '#DBD1AE', patch: '#93B8A0', sky: '#EAF6F4', sun: '#FFF8E4', foam: '#F7FCFA' },
     cove: { shallow: '#52CDBB', mid: '#34A2AE', deep: '#217C90', sandShallow: '#E3E1C2', sandWet: '#CFCBA8', patch: '#86A896', sky: '#E8F3EF', sun: '#FFF8E4', foam: '#F4FAF6' },
     // Cold, plankton-rich water over a rocky reef: green-teal shallows over pale rock and coralline
@@ -69,7 +69,7 @@ export const OCEAN = {
     // over the dark bottom, deepening fast to cobalt; clearer than the reef's, so the animals and the
     // seabed show a long way down.
     volcanic: {
-      shallow: '#36C6E4', mid: '#166FCA', deep: '#103BA0', sandShallow: '#696879', sandWet: '#393746', patch: '#544761', sky: '#E4EDF6', sun: '#FFF8E8', foam: '#F5F9FC',
+      shallow: '#3BC4DC', mid: '#1669B8', deep: '#0B3A8A', sandShallow: '#696879', sandWet: '#393746', patch: '#544761', sky: '#E4EDF6', sun: '#FFF8E8', foam: '#F5F9FC',
       clarity: { visibility: 3.6, seabed: .55, opacity: [.13, .26] },
     },
     // A warm, shallow lagoon: bright green-turquoise shallows over pale sand and dark seagrass
@@ -94,10 +94,13 @@ export const OCEAN = {
   opacity: { shallow: .16, deep: .3 },
   /** Surface fades to fully clear at the waterline over this depth. */
   shoreClearDepth: .09,
-  /** Brightness variation between wave facets (0 = flat, 1 = strongly faceted). */
-  facetShading: .4,
   /**
-   * Out over deep water, where the animals swim, the facets and the glints calm by up to `amount`, from `from` to `to` water depth, so the
+   * What the wind ripples do to the light: `shade`, how much they lighten and darken the water's own colour; `sky`, how much of the sky the
+   * faces leaning away from the viewer reflect; `sparkle`, how bright the sun is on the sharpest few.
+   */
+  ripples: { shade: .34, sky: .2, sparkle: .5 },
+  /**
+   * Out over deep water, where the animals swim, the sun's sparkle calms by up to `amount`, from `from` to `to` water depth, so the
    * sea behind them is a quiet backdrop rather than a field of bright shards as busy as they are.
    */
   deepCalm: { amount: .55, from: 1.2, to: 2.6 },
@@ -106,16 +109,8 @@ export const OCEAN = {
    * over this much depth (per unit), red first, so the lagoon glows a saturated aqua rather than a milky mint of sand and turquoise.
    */
   absorption: 1.6,
-  /** Sky reflection: overall strength and the Fresnel curve (higher power = only grazing facets reflect). */
-  reflection: { strength: .5, power: 3, base: .04 },
-  /** Direction toward the sun, shared with the island's light: facets tilted toward it read brighter. */
+  /** Direction toward the sun, shared with the island's light: what leans toward it reads brighter. */
   sun: [-3, 8, 4] as [number, number, number],
-  /**
-   * Soft sun highlights, only on the facets that tilt toward the sun: the tilt (degrees) that
-   * catches the most light and how gradually it falls off (degrees). Flat water stays unlit.
-   * `softness` blends each facet's flat normal with the smooth wave normal (0 = crisp facets).
-   */
-  specular: { strength: .14, tilt: 3.3, spread: 1.1, softness: .6 },
   /** Thin foam where the water meets the sand; 0 disables it. */
   foam: { strength: .6, depth: .05 },
 
@@ -156,11 +151,11 @@ export const OCEAN = {
   /** How much the shelf widens and narrows around the coast (0 = a uniform ring). */
   shelfVariation: .32,
   /** Darker seagrass and rubble patches on the shelf (0 = plain sand). */
-  seabedPatches: .5,
+  seabedPatches: .8,
   /** How quickly the seabed disappears into the water color with depth (units). */
-  seabedVisibility: .42,
-  /** Low-poly light and shade on the seabed relief. */
-  seabedFacetShading: .2,
+  seabedVisibility: .8,
+  /** Light and shade on the seabed's slopes. */
+  seabedShading: .2,
 
   // Animals seen through the water.
   underwater: {
@@ -189,7 +184,7 @@ export const OCEAN = {
    * (0 disables them), `scale` is how many of their cells fit in a unit (larger = finer), `speed` how fast they shift, and `depth`
    * the water depth (units) over which they fade to a third.
    */
-  caustics: { strength: .42, scale: 4, speed: .55, depth: .55 },
+  caustics: { strength: .6, scale: 4, speed: .55, depth: .55 },
 
   /**
    * Screen-space haze at the top and bottom of the view that blends everything into the card color (0 = center, 1 = edge): from

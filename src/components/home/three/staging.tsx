@@ -143,7 +143,7 @@ export function Stage({ at, grow = false, staged = true, children }: { at: numbe
   return grow && stager ? <Arrive>{children}</Arrive> : <>{children}</>;
 }
 
-/** What a mesh made in slices (sliced-geometry.ts) comes in with once it is made: it grows in if the scene is staged (and on show), and is simply there if it is not. */
+/** What a mesh made in slices (land/land-assets.ts) comes in with once it is made: it grows in if the scene is staged (and on show), and is simply there if it is not. */
 export function Arriving({ children }: { children?: ReactNode }) {
   const stager = useContext(StagerContext);
   return stager ? <Arrive>{children}</Arrive> : <>{children}</>;

@@ -95,9 +95,9 @@ test('a kind already warmed is not done again, one not yet warmed is, and a repe
   expect(again.added).toBe(0);
   expect(gl.compile).toHaveBeenCalledTimes(first);
   const more = warmUp(gl, scene, camera, { habitats: ['island', 'volcanic'] });
-  expect(gl.compile).toHaveBeenCalledTimes(first + 1);
-  expect(mockBuilt[1].kinds).toEqual(['steam']);
-  expect(more.kinds).toEqual(['steam']);
+  expect(gl.compile).toHaveBeenCalledTimes(first + 2);
+  expect(mockBuilt[1].kinds).toEqual(['steam', 'lava']);
+  expect(more.kinds).toEqual(['steam', 'lava']);
 });
 
 test('the ocean\'s waters default to the number of different shores', () => {

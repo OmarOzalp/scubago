@@ -171,12 +171,13 @@ test('the four outer habitats have distinct water at swimming depth and sunlit s
 test('the reef’s crest is one warm family of rock and coral, not a rainbow', () => {
   const { rock, ochre, rose, sage } = OCEAN.reefCrest.coral;
   const all = [...rock, ochre, rose, sage].map(lch);
-  // It costs no more than the old mottle did: the seabed's shader (oceanCoral, read from its source, as three.js is kept out of Jest) reads
-  // at most three noises a crest pixel for it (the old one read four), and mixes in each colour once.
+  // It is cheap: the seabed's shader (oceanCoral, read from its source, as three.js is kept out of Jest) reads the ground's little tile at
+  // most three times a crest pixel for it, and mixes in each colour once.
   const source = readFileSync(join(process.cwd(), 'src/components/home/three/ocean-mesh.ts'), 'utf8');
   const coral = /\nvec3 oceanCoral\(vec2 p\) \{[\s\S]*?\n\}/.exec(source)?.[0] ?? '';
   expect(coral).not.toBe('');
-  expect(coral.match(/oceanNoise\(/g)?.length).toBeLessThanOrEqual(3);
+  expect(coral.match(/texture2D\(uOceanGround/g)?.length).toBeLessThanOrEqual(3);
+  expect(coral).not.toContain('oceanNoise(');
   for (const name of ['rock[0]', 'rock[1]', 'ochre', 'rose', 'sage']) expect(coral.split(`OCEAN.reefCrest.coral.${name}`).length - 1).toBe(1);
   for (const { c, h } of all) {
     // Warm: from coral rose round through ochre to sage and olive, never violet, blue or a cool green.

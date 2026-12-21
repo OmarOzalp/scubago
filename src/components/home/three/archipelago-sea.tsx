@@ -1,93 +1,69 @@
 import { useContext, useEffect, useMemo } from 'react';
-import { type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, type Material, Mesh } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Group, Mesh, type BufferGeometry } from 'three';
 import type { Bank } from '@/lib/banks';
+import type { LandList, LandReader, LandShade } from '@/lib/land-pack';
 import { OCEAN } from '@/lib/ocean';
-import { boulder, faces, hash, paintFaces } from './coast-geometry';
-import { createCoastMaterial, type CoastWind } from './coast-material';
+import { useBuilt, useLands } from './land/land-assets';
+import { createGroundMaterial, createPlantMaterial, shadeTexture } from './land/land-material';
+import { landGeometry, plantGeometry, plantMesh, quiet } from './land/land-meshes';
+import { LAND_PALETTES } from './land/land-palettes';
 import { OceanContext } from './ocean-context';
-import { holdStill } from './static-matrix';
+import { createOceanUniforms, type OceanUniforms } from './ocean-mesh';
+import { STAGE } from './stager';
 
 /**
- * What breaks the surface of the archipelago's bank between the islands (banks.ts): small cays of
- * bare white sand out on its flanks, a few with a lone palm, and dark rocks standing seaward of
- * them. One mesh; only the wind moves it, in the palms' crowns (BANK_WIND).
+ * What breaks the surface of the archipelago's bank between the islands (banks.ts): small cays of bare white sand out on its flanks, some
+ * with a few palms, and dark rocks standing seaward of them. One cay and one stand of rocks (made with the islands' land: scripts/art/land/
+ * islets.ts), set down again and again, each at its own size and turn.
  */
-const SAND = new Color('#EFE6C6'), SAND_WET = new Color('#D8CCA4'), TRUNK = new Color('#8B7558'), FROND = new Color('#5E8F45'), FROND_LIGHT = new Color('#79A653');
-const ROCKS = { wet: new Color('#2F3433'), rock: new Color('#4C5250'), light: new Color('#6B716D') };
-const WATER = OCEAN.surfaceLevel;
-/** The wind in the cays' palms (coast-material.ts): from above the tallest rock (and the shrubs), so only the palms' upper trunks and crowns move. */
-export const BANK_WIND: CoastWind = { from: .06, to: .3, amp: .02 };
+type Parts = { cay: BufferGeometry; cayShade: LandShade; rocks: BufferGeometry; rockShade: LandShade; plants: { name: string; list: LandList }[] };
+function* partsOf(cays: LandReader): Generator<void, Parts, void> {
+  const cay = landGeometry(cays.mesh('cay')), rocks = landGeometry(cays.mesh('rocks'));
+  yield;
+  return { cay, rocks, cayShade: cays.shade('cay'), rockShade: cays.shade('rocks'), plants: cays.lists.map((key) => ({ name: key.split(':')[1], list: cays.list(key) })) };
+}
+const SEA = OCEAN.surfaceLevel;
+const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** A cay: a low, flattened mound of sand just clear of the water on a wider apron of wet sand, a few low shrubs on it. */
-function cay(x: number, z: number, radius: number, seed: number) {
-  const parts: BufferGeometry[] = [], stretch = .7 + .25 * hash(seed, 1), turn = hash(seed, 2) * Math.PI;
-  const apron = new IcosahedronGeometry(1, 1);
-  apron.scale(radius * 1.25, .012, radius * 1.25 * stretch);
-  apron.rotateY(turn);
-  apron.translate(x, WATER + .002, z);
-  parts.push(paintFaces(faces(apron), (_x, _y, _z, f) => SAND_WET.clone().lerp(SAND, .25 * hash(f, seed))));
-  const mound = new IcosahedronGeometry(1, 1);
-  mound.scale(radius, .05, radius * stretch);
-  mound.rotateY(turn);
-  mound.translate(x, WATER + .005, z);
-  parts.push(paintFaces(faces(mound), (_x, y, _z, f) => SAND_WET.clone().lerp(SAND, Math.min(1, Math.max(0, (y - WATER) / .04)) * (.7 + .3 * hash(f, seed)))));
-  for (let k = 0; k < 3; k++) {
-    const shrub = new IcosahedronGeometry(1, 0), a = turn + k * 2.1 + hash(seed, k + 3), r = radius * (.25 + .3 * hash(seed, k + 6)), w = radius * (.16 + .08 * hash(seed, k + 9));
-    shrub.scale(w, w * .55, w);
-    shrub.translate(x + Math.cos(a) * r, WATER + .05 + w * .3, z + Math.sin(a) * r * stretch);
-    parts.push(paintFaces(faces(shrub), (_x, _y, _z, f) => FROND.clone().lerp(FROND_LIGHT, hash(f, k + seed) * .7)));
-  }
-  return parts;
+/** Where each cay stands: scaled about the sea's level from the one that was made (.5 out from its middle to its shore). */
+const placesOf = (bank: Bank) => bank.cays.map((cay, i) => ({ x: cay.x, z: cay.z, size: cay.radius * 2, turn: hash(i, 2) * Math.PI * 2, palm: cay.palm }));
+
+/** The cays' plants together, a list for each kind: every cay's own, moved, turned and sized with it. */
+function plantsOf(parts: Parts, bank: Bank) {
+  const places = placesOf(bank);
+  return parts.plants.map(({ name, list: { stride, values } }) => {
+    const all: number[] = [];
+    for (const { x, z, size, turn, palm } of places) {
+      if (!palm && name.startsWith('palm')) continue;
+      const c = Math.cos(turn), s = Math.sin(turn);
+      for (let o = 0; o < values.length; o += stride) {
+        const px = values[o] * size, pz = values[o + 2] * size;
+        all.push(x + px * c + pz * s, SEA + (values[o + 1] - SEA) * size, z - px * s + pz * c, values[o + 3] * Math.min(1.1, size + .15), values[o + 4] + turn, values[o + 5], values[o + 6], values[o + 7]);
+      }
+    }
+    return { name, list: { stride, values: Float32Array.from(all) } };
+  }).filter(({ list }) => list.values.length);
 }
 
-/** A lone coconut palm on a cay: a thin leaning trunk under a tuft of drooping fronds. */
-function palm(x: number, z: number, seed: number) {
-  const parts: BufferGeometry[] = [], lean = (hash(seed, 3) - .5) * .5, height = .4 + .1 * hash(seed, 4);
-  const trunk = new CylinderGeometry(.014, .022, height, 5);
-  trunk.rotateZ(lean);
-  trunk.translate(x - Math.sin(lean) * height / 2, WATER + .04 + height / 2, z);
-  parts.push(paintFaces(faces(trunk), () => TRUNK));
-  const topX = x - Math.sin(lean) * height, topY = WATER + .04 + height * Math.cos(lean);
-  for (let k = 0; k < 6; k++) {
-    const frond = new IcosahedronGeometry(1, 0), a = k * Math.PI / 3 + hash(seed, k);
-    frond.scale(.15, .02, .04);
-    frond.translate(.115, -.02, 0);
-    frond.rotateZ(-.35);
-    frond.rotateY(a);
-    frond.translate(topX, topY, z);
-    parts.push(paintFaces(faces(frond), (_x, _y, _z, f) => FROND.clone().lerp(FROND_LIGHT, hash(f, k + seed))));
-  }
-  return parts;
-}
-
-/** The bank's cays, palms and rocks, in one geometry (in the ocean's frame). */
-export function bankGeometry(bank: Bank) {
-  const parts: BufferGeometry[] = [];
-  bank.cays.forEach((c, i) => {
-    parts.push(...cay(c.x, c.z, c.radius, i + 1));
-    if (c.palm) parts.push(...palm(c.x + c.radius * .2, c.z - c.radius * .1, i + 7));
-  });
-  bank.rocks.forEach((r, i) => {
-    parts.push(boulder(ROCKS, r.x, WATER - .02, r.z, r.size, r.size * .9, r.size * .8, hash(i, 5) * 3, i * 3.1));
-    parts.push(boulder(ROCKS, r.x + r.size * .9, WATER - .05, r.z + r.size * .4, r.size * .5, r.size * .45, r.size * .5, hash(i, 6) * 3, i * 5.7));
-  });
-  const geometry = mergeGeometries(parts);
-  parts.forEach((part) => part.dispose());
-  geometry.computeVertexNormals();
-  return geometry;
+function seaOf(parts: Parts, plants: LandReader, bank: Bank, ocean: OceanUniforms) {
+  const group = new Group(), shades = [shadeTexture(parts.cayShade), shadeTexture(parts.rockShade)];
+  const sand = createGroundMaterial(ocean, LAND_PALETTES.reef, { texture: shades[0], area: parts.cayShade.area }), stone = createGroundMaterial(ocean, LAND_PALETTES.kelp, { texture: shades[1], area: parts.rockShade.area }), leaf = createPlantMaterial(ocean);
+  const set = (geometry: BufferGeometry, material: typeof sand, x: number, z: number, size: number, turn: number, name: string) => {
+    const mesh = new Mesh(geometry, material);
+    mesh.position.set(x, SEA * (1 - size), z); mesh.rotation.y = turn; mesh.scale.setScalar(size);
+    group.add(quiet(mesh, name));
+  };
+  for (const { x, z, size, turn } of placesOf(bank)) set(parts.cay, sand, x, z, size, turn, 'bank-cay');
+  bank.rocks.forEach((rock, i) => set(parts.rocks, stone, rock.x, rock.z, rock.size * 2.6, hash(i, 5) * 6, 'bank-rocks'));
+  const grown = plantsOf(parts, bank).map(({ name, list }) => plantMesh(plantGeometry(plants, name), leaf, list));
+  if (grown.length) group.add(...grown);
+  return { group, dispose: () => { for (const each of [...shades, sand, stone, leaf]) each.dispose(); for (const mesh of grown) mesh.dispose(); } };
 }
 
 export function ArchipelagoSea({ bank }: { bank: Bank }) {
-  const ocean = useContext(OceanContext);
-  const mesh = useMemo(() => {
-    const geometry = bankGeometry(bank);
-    const mesh = new Mesh(geometry, createCoastMaterial(ocean, BANK_WIND, false));
-    mesh.name = 'archipelago-sea';
-    mesh.raycast = () => {};
-    holdStill(mesh);
-    return mesh;
-  }, [bank, ocean]);
-  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as Material).dispose(); }, [mesh]);
-  return <primitive object={mesh} />;
+  const ocean = useContext(OceanContext), lands = useLands('cays', 'plants');
+  const parts = useBuilt('cays', STAGE.props, lands && (() => partsOf(lands[0])));
+  const made = useMemo(() => parts && lands && seaOf(parts, lands[1], bank, ocean ?? createOceanUniforms()), [parts, lands, bank, ocean]);
+  useEffect(() => () => made?.dispose(), [made]);
+  return made && <primitive object={made.group} />;
 }

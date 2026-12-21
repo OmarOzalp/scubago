@@ -5,6 +5,7 @@ import type { OceanIsland } from '@/lib/seabed';
 import { hasOcean, hasSeabedBake, registerSeabedBake, seabedBakeKey, seabedBakeName } from '@/lib/seabed-bake';
 import type { WaterExtent } from '@/lib/seabed-lattice';
 import { readAssetBytes } from './asset-bytes';
+import { loadLands } from './land/land-store';
 import { oceanFiles } from './ocean-files';
 import { OCEAN_PACK_FILES } from './ocean-pack-files';
 import { SEABED_FILES } from './seabed-files';
@@ -28,23 +29,9 @@ export const shippedOceans: OceanPackSource = {
 let oceans: OceanStore | undefined;
 export const oceanStore = () => (oceans ??= createOceanStore(oceanFiles, {}, shippedOceans));
 
-/**
- * The coast and what grows on each of these islands at this level, shipped with the app (mesh-assets.ts), read alongside the seabed. Nothing waits for them (the
- * scene's first frame is not held up by files its coast will want a moment later; one not read by then is made as before). Never rejects.
- */
-export function loadIslandsMeshes(level: number, islands: readonly OceanIsland[]): Promise<void> {
-  try {
-    const { loadIslandMeshes } = require('./mesh-assets') as typeof import('./mesh-assets'); // eslint-disable-line @typescript-eslint/no-require-imports
-    return Promise.all(islands.map((island) => loadIslandMeshes(island.habitat, level))).then(() => undefined, () => undefined);
-  } catch {
-    return Promise.resolve();
-  }
-}
-
-/** Load (once) the bake for these islands at this level and reach, and start reading their meshes. True once the bake is in use; false when there is none or it failed. */
+/** Load (once) the bake for these islands at this level and reach, and the islands' land with it (land/land-store.ts). True once the bake is in use; false when there is none or it failed. */
 export function loadSeabedBake(level: number, islands: readonly OceanIsland[], reach?: WaterExtent): Promise<boolean> {
-  void loadIslandsMeshes(level, islands);
-  return loadBakeFile(level, islands, reach);
+  return Promise.all([loadBakeFile(level, islands, reach), loadLands(islands.map((island) => island.habitat))]).then(([baked]) => baked);
 }
 
 function loadBakeFile(level: number, islands: readonly OceanIsland[], reach?: WaterExtent): Promise<boolean> {
@@ -89,7 +76,7 @@ export function useSeabedReady(level: number, islands: readonly OceanIsland[], r
     if (ready || !wanted) return;
     let current = true;
     const arrived = () => { if (current) setReadyFor(where); };
-    if (own) { void loadIslandsMeshes(level, islands); void oceanStore().ensure(level, islands, reach ?? OCEAN.waterExtent, true).then(arrived); }
+    if (own) { void loadLands(islands.map((island) => island.habitat)); void oceanStore().ensure(level, islands, reach ?? OCEAN.waterExtent, true).then(arrived); }
     else loadSeabedBake(level, islands, reach).then(arrived);
     // (no longer waiting for it: an ocean for a reach the screen turned out not to have, or a scene that has gone, is not worked out for nothing)
     return () => { current = false; if (own) oceanStore().release(level, islands, reach ?? OCEAN.waterExtent); };

@@ -33,7 +33,11 @@ for (const channel of [0, 1]) {
   assert(samples.some(v => v > 200) && samples.some(v => v < 55), 'the surface should catch light from both sides');
 }
 const film = ripple.image.data.filter((_, i) => i % 4 === 3);
-assert(film.some(v => v > 230) && film.filter(v => v === 0).length > film.length / 2, 'foam needs thin bright edges and clear gaps');
+assert(film.some(v => v > 230) && film.filter(v => v < 90).length > film.length / 5, 'the web needs bright lines and clear cells');
+const ground = uniforms.uOceanGround.value;
+assert.equal(ground.image.data.byteLength, 64 * 1024);
+assert.equal(ground.wrapS, RepeatWrapping);
+assert(ground.generateMipmaps);
 other.dispose();
 for (let level = 1; level <= 6; level++) {
   const field = buildDepthField(level);

@@ -5,8 +5,8 @@
  * school materials, the reef's props...) must find every one of their programs already linked: compiling them adds none. Without it, they add many.
  * Run with `npx tsx scripts/verify-warm-up.mjs` (tsx resolves the app's path aliases).
  *
- * The coasts are made here with their own winds (every coast's material, coast-material.ts: exactly two coast programs, one- and two-sided, and
- * no plain Lambert left over). The steam, rocks, anemones, coral heads and the small life make their materials inline in their own components, so
+ * The islands' land is made from the app's own files (assets/baked/land) with the land's own materials (land/land-material.ts: one program each for
+ * the ground, the plants and what is built, and no plain Lambert left over). The steam, rocks, anemones, coral heads and the small life make their materials inline in their own components, so
  * they are made here the same way: if one of those changes in a way that changes its program, this check will not notice, but the warm-up will
  * then only miss a program (the scene links it as it draws, as it always did), so keep warm-specimens.ts in step with them.
  */
@@ -26,12 +26,7 @@ import { createTunaGeometry } from '../src/components/home/three/tuna-geometry.t
 import { animalMaterial, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { submerge } from '../src/components/home/three/islet-material.ts';
-import { REEF_WIND } from '../src/components/home/three/reef-coast.tsx';
-import { WRECK_WIND } from '../src/components/home/three/wreck-coast.tsx';
-import { MANGROVE_WIND } from '../src/components/home/three/mangrove-coast.tsx';
-import { KELP_WIND } from '../src/components/home/three/kelp-coast.tsx';
-import { BANK_WIND } from '../src/components/home/three/archipelago-sea.tsx';
-import { createSteamMaterial } from '../src/components/home/three/volcanic-coast.tsx';
+import { createSteamMaterial } from '../src/components/home/three/volcano-air.tsx';
 import { createAmbientMaterial, createFishGeometry } from '../src/components/home/three/ambient-fish.tsx';
 import { kindsFor } from '../src/components/home/three/warm-kinds.ts';
 import { drawWarmed, warmNext, warmUp, warmedKinds } from '../src/components/home/three/warm-up.tsx';
@@ -39,8 +34,14 @@ import { ISLAND_PLACES, ISLANDS } from '../src/lib/archipelago.ts';
 import { MOVEMENT } from '../src/lib/marine-motion.ts';
 
 // Use the same tsx module instance as islet-material's internal import. A second
-// ESM instance has a different WeakMap and loses the coast's wind on rising islets.
-const { COAST_KEY, createCoastMaterial, STILL } = createRequire(import.meta.url)('../src/components/home/three/coast-material.ts');
+// ESM instance has a different WeakMap and loses the land's own look on rising islets.
+const { createBuiltMaterial, createGroundMaterial, createPlantMaterial, shadeTexture } = createRequire(import.meta.url)('../src/components/home/three/land/land-material.ts');
+const { createCreekMaterial, createLavaMaterial } = createRequire(import.meta.url)('../src/components/home/three/land/land-fluids.ts');
+const { LAND_PALETTES } = createRequire(import.meta.url)('../src/components/home/three/land/land-palettes.ts');
+const { landGeometry, plantMesh } = createRequire(import.meta.url)('../src/components/home/three/land/land-meshes.ts');
+const { readLandPack } = createRequire(import.meta.url)('../src/lib/land-pack.ts');
+const readLand = (name) => readLandPack(readFileSync(new URL(`../assets/baked/land/${name}.bin`, import.meta.url)));
+const plants = readLand('plants');
 
 /** A stand-in WebGL2 context: every call answers with something plausible and nothing is drawn. */
 function stubGL(canvas) {
@@ -118,13 +119,18 @@ async function realScene(lite) {
   }
   const box = (material, geometry = triangle(true)) => new Mesh(geometry, material);
   const triangle = (colors) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)); g.setAttribute('normal', new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); if (colors) g.setAttribute('color', new Float32BufferAttribute(new Array(9).fill(1), 3)); return g; };
-  // every habitat's coast (reef-coast.tsx, kelp-coast.tsx...), each in its own wind: flat, vertex-colored, one- and two-sided (the reef's
-  // level-4 palm with its offset, the bank's cays between the islands)
-  const coasts = [[REEF_WIND, true], [{ ...REEF_WIND, offset: [-.15, .75] }, true], [WRECK_WIND, true], [MANGROVE_WIND, false], [KELP_WIND, false], [STILL, false], [BANK_WIND, false]];
-  for (const [wind, twoSided] of coasts) root.add(box(createCoastMaterial(ocean, wind, twoSided)));
+  // every island's land, from the app's own files: its ground, what grows on it and what is built, the lava and the creek
+  const landOf = (shape, name) => {
+    const land = readLand(shape), shade = land.shade(name), group = new Group();
+    group.add(box(createGroundMaterial(ocean, LAND_PALETTES[shape], { texture: shadeTexture(shade), area: shade.area }), landGeometry(land.mesh(name))));
+    for (const key of land.lists.filter((list) => list.startsWith(`${name}:`))) group.add(plantMesh(landGeometry(plants.mesh(key.split(':')[1])), createPlantMaterial(ocean), land.list(key)));
+    if (name === 'land') for (const key of ['built', 'lava', 'pool'].filter((k) => land.meshes.includes(k))) group.add(box(key === 'lava' ? createLavaMaterial(ocean) : key === 'pool' ? createCreekMaterial(ocean) : createBuiltMaterial(ocean), landGeometry(land.mesh(key))));
+    return group;
+  };
+  for (const shape of Object.keys(LAND_PALETTES)) root.add(landOf(shape, 'land'));
   // coral heads and the sunken wreck, rocks and anemones, the small life: each given an underwater copy by prepareUnderwater
-  [[true, DoubleSide, .32], [false, FrontSide, .45], [false, DoubleSide, .25]].forEach(([flat, side, seabed]) => {
-    const part = box(new MeshLambertMaterial({ vertexColors: true, flatShading: flat, side }));
+  [[DoubleSide, .32], [FrontSide, .45], [DoubleSide, .25]].forEach(([side, seabed]) => {
+    const part = box(new MeshLambertMaterial({ vertexColors: true, side }));
     prepareUnderwater(part, ocean, lite, { bias: FLOOR_BIAS, seabed });
     root.add(part);
   });
@@ -138,7 +144,7 @@ async function realScene(lite) {
   root.add(new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 20));
   // the ambient fish: one instanced geometry of them
   root.add(new Mesh(createFishGeometry(), createAmbientMaterial(ocean, lite)));
-  const islet = new Group(); islet.add(box(createCoastMaterial(ocean, REEF_WIND, true)), box(createCoastMaterial(ocean, KELP_WIND, false)));
+  const islet = landOf('reef', 'land5');
   submerge(islet, ocean, lite);
   root.add(islet);
   return root;
@@ -151,9 +157,9 @@ for (const lite of [false, true]) {
   cold.compile(await realScene(lite), camera, coldScene);
   const needed = cold.info.programs.length;
   assert(needed >= 8, `${quality}: the real scene needs several programs (${needed})`);
-  // Every coast in its wind: two coast programs (one- and two-sided) for all of them, and no Lambert left without a program of its own making.
+  // Every island's land: one program each for the ground, the plants and what is built, and no Lambert left without a program of its own making.
   const keys = cold.info.programs.map((p) => normal(p.cacheKey));
-  assert.equal(keys.filter((k) => k.endsWith(`,${COAST_KEY}`)).length, 2, `${quality}: exactly two coast programs`);
+  for (const key of ['land-ground-v1', 'land-plant-v1', 'land-built-v1']) assert.equal(keys.filter((k) => k.endsWith(`,${key}`)).length, 1, `${quality}: one ${key} program`);
   assert.equal(keys.filter((k) => k.startsWith('lambert,') && k.endsWith(',onBeforeCompile')).length, 0, `${quality}: no plain Lambert program`);
   assert.equal(keys.filter((k) => k.endsWith(',volcano-steam')).length, 1, `${quality}: one steam program`);
   // The anemones' sway is theirs alone: an animal's (or a coral head's, a rock's, the wreck's) program has not a line of it.
@@ -201,7 +207,7 @@ for (const lite of [false, true]) {
   const kelp = warmUp(renderer, scene, camera, { ocean, habitats: ['kelp'], waters: 1 });
   assert(!kelp.kinds.includes('steam') && kelp.kinds.includes('kelp'));
   const volcano = warmUp(renderer, scene, camera, { ocean, habitats: ['kelp', 'volcanic'], waters: 1 });
-  assert.deepEqual(volcano.kinds, ['steam']);
+  assert.deepEqual(volcano.kinds, ['steam', 'lava']);
   console.log(`one island at a time: kelp ${kelp.added} programs, then the volcano's ${volcano.added} more`);
 }
 // One kind a frame (the explorer's idle warm-up): each step links one kind, and together they are the same programs as all at once.
