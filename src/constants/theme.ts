@@ -316,6 +316,8 @@ export const OnWater = {
   panel: 'rgba(255, 255, 255, 0.92)',
   /** Island names and their connecting lines over bright shallows. */
   marker: 'rgba(8, 32, 52, 0.91)',
+  /** A round button on that dark panel (Zen Mode's pause and sound). */
+  key: 'rgba(255, 255, 255, 0.12)',
   leader: 'rgba(195, 255, 246, 0.7)',
   /** The dark-green ink's quiet partner, for a second line on a panel. */
   inkSoft: '#3F5F55',
