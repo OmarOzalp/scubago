@@ -142,7 +142,7 @@ export const SiteMap = memo(function SiteMap({ sites, highlightedSiteIds, highli
   );
 
   const paper = theme.backgroundElement;
-  const coralInk = OnFill[scheme].coral;
+  const coralInk = OnFill[scheme].log;
 
   return (
     <>
@@ -174,7 +174,7 @@ export const SiteMap = memo(function SiteMap({ sites, highlightedSiteIds, highli
               id={m.id}
               latitude={m.lat}
               longitude={m.lng}
-              pinColor={m.state === 'match' ? theme.coral : theme.lagoon}
+              pinColor={m.state === 'match' ? theme.log : theme.action}
               opacity={m.state === 'other' ? 0.3 : 1}
               label={m.label}
               onSelect={handleSelect}
@@ -186,9 +186,9 @@ export const SiteMap = memo(function SiteMap({ sites, highlightedSiteIds, highli
               latitude={m.lat}
               longitude={m.lng}
               count={m.count}
-              fill={m.state === 'match' ? theme.coral : paper}
-              ring={m.state === 'match' ? theme.text : theme.lagoon}
-              halo={m.state === 'match' ? theme.coral : theme.lagoon}
+              fill={m.state === 'match' ? theme.log : paper}
+              ring={m.state === 'match' ? theme.text : theme.action}
+              halo={m.state === 'match' ? theme.log : theme.action}
               text={m.state === 'match' ? coralInk : theme.text}
               opacity={m.state === 'other' ? 0.3 : 1}
               label={m.label}
@@ -207,11 +207,11 @@ export const SiteMap = memo(function SiteMap({ sites, highlightedSiteIds, highli
             importantForAccessibility="no-hide-descendants"
             style={[surface, styles.legend, { pointerEvents: 'none' }]}>
             <View style={styles.key}>
-              <View style={[styles.dot, { backgroundColor: theme.coral, borderColor: theme.text }]} />
+              <View style={[styles.dot, { backgroundColor: theme.log, borderColor: theme.text }]} />
               <Text numberOfLines={1} style={[styles.keyText, { color: theme.text }]}>{highlightLabel}</Text>
             </View>
             <View style={styles.key}>
-              <View style={[styles.dot, { backgroundColor: theme.lagoon, borderColor: theme.lagoon, opacity: 0.4 }]} />
+              <View style={[styles.dot, { backgroundColor: theme.action, borderColor: theme.action, opacity: 0.4 }]} />
               <Text style={[styles.keyText, { color: theme.textSecondary }]}>Other sites</Text>
             </View>
           </View>

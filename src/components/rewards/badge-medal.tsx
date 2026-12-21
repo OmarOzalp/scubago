@@ -109,7 +109,7 @@ export function BadgeMedal({ badge, size = 72, ribbon = false, reveal = false, d
                 cy={CENTRE}
                 r={46}
                 fill="none"
-                stroke={theme.lagoon}
+                stroke={theme.action}
                 strokeWidth={3.4}
                 strokeLinecap="round"
                 strokeDasharray={`${circumference * inked} ${circumference}`}

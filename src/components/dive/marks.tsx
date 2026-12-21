@@ -66,10 +66,10 @@ export function Bookplate({ at, siteName, style }: { at: number; siteName?: stri
     <View
       accessible
       accessibilityLabel={`Milestone: your ${milestoneName(at)} dive${siteName ? `, at ${siteName}` : ''}`}
-      style={[styles.plate, { backgroundColor: theme.sunSoft, borderColor: theme.text }, style]}>
+      style={[styles.plate, { backgroundColor: theme.freshSoft, borderColor: theme.text }, style]}>
       <View style={[styles.plateInner, { borderColor: theme.text }]}>
         <Text style={[TypeScale.footnoteStrong, { color: theme.textSecondary }]}>Dive {formatDiveNumber(at)}</Text>
-        <Icon name="medal" size={40} wash={theme.sun} washOpacity={0.9} />
+        <Icon name="medal" size={40} wash={theme.fresh} washOpacity={0.9} />
         <Text style={[styles.plateTitle, { color: theme.text }]}>Your {milestoneName(at)} dive</Text>
         {siteName ? (
           <Text style={[TypeScale.subhead, styles.center, { color: theme.textSecondary }]}>Logged at {siteName}</Text>

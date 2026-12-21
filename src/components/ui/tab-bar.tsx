@@ -113,8 +113,8 @@ function LogDiveButton() {
       accessibilityRole="button"
       accessibilityLabel="Log a dive"
       style={({ pressed }) => [styles.tab, styles.logTab, scale(pressed)]}>
-      <View style={[styles.logCircle, { backgroundColor: theme.coral, borderColor: theme.backgroundElement, boxShadow: Elevation[scheme].raised }]}>
-        <Icon name="plus" size={26} color={OnFill[scheme].coral} weight="bold" />
+      <View style={[styles.logCircle, { backgroundColor: theme.log, borderColor: theme.backgroundElement, boxShadow: Elevation[scheme].raised }]}>
+        <Icon name="plus" size={26} color={OnFill[scheme].log} weight="bold" />
       </View>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.label, { color: theme.textSecondary }]}>
         Log

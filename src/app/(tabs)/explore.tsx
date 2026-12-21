@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0 },
   habitatText: { ...TypeScale.footnote, color: OnWater.inkSoft },
   listContent: { padding: Space.s2 },
-  selected: { backgroundColor: Colors.light.lagoonSoft, borderRadius: Radius.md },
+  selected: { backgroundColor: Colors.light.actionSoft, borderRadius: Radius.md },
   art: { width: 46, height: 46, borderRadius: Radius.pill, overflow: 'hidden' },
   count: { ...TypeScale.footnoteStrong, color: ON_WATER, fontVariant: ['tabular-nums'] },
   track: { height: 4, marginTop: Space.s1, backgroundColor: Colors.light.wash, borderRadius: Radius.pill },

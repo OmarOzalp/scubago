@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { OnFill, Radius, Size, TypeScale } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 
-export type TagTone = 'neutral' | 'lagoon' | 'coral' | 'sun' | 'danger';
+export type TagTone = 'neutral' | 'action' | 'log' | 'fresh' | 'danger';
 
 export type TagProps = {
   label: string;
@@ -20,15 +20,15 @@ export type TagProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** A 24 pill naming a state: soft fill, strong text. "New" is `tone="sun"`. */
+/** A 24 pill naming a state: soft fill, strong text. "New" is `tone="fresh"`. */
 export function Tag({ label, tone = 'neutral', color, text, dashed = false, accessibilityLabel, style }: TagProps) {
   const theme = useTheme();
   const scheme = useSchemeName();
   const tones: Record<TagTone, { fill: string; ink: string }> = {
     neutral: { fill: theme.backgroundSelected, ink: theme.textSecondary },
-    lagoon: { fill: theme.lagoonSoft, ink: theme.tint },
-    coral: { fill: theme.coralSoft, ink: theme.stamp },
-    sun: { fill: theme.sun, ink: OnFill[scheme].sun },
+    action: { fill: theme.actionSoft, ink: theme.tint },
+    log: { fill: theme.logSoft, ink: theme.stamp },
+    fresh: { fill: theme.fresh, ink: OnFill[scheme].fresh },
     danger: { fill: theme.dangerSoft, ink: theme.danger },
   };
   // A colour of its own is laid on at 15% (two hex digits of alpha), with its edge only when dashed.

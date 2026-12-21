@@ -46,7 +46,7 @@ export default function DesignGallery() {
   const [inner, setInner] = useState(358);
   const { cardWidth } = useCardGrid(inner);
   const species = ['grey-reef-shark', 'brownbanded-bamboo-shark', 'common-seahorse', 'oceanic-whitetip', 'tasselled-wobbegong', 'whale-shark'].map((id) => CATALOG_BY_ID.get(id)!);
-  const swatches = ['background', 'backgroundElement', 'backgroundSelected', 'rule', 'text', 'textSecondary', 'textTertiary', 'tint', 'lagoon', 'lagoonSoft', 'coral', 'coralSoft', 'sun', 'sunSoft', 'turquoise', 'danger'] as const;
+  const swatches = ['background', 'backgroundElement', 'backgroundSelected', 'rule', 'text', 'textSecondary', 'textTertiary', 'tint', 'action', 'actionSoft', 'log', 'logSoft', 'fresh', 'freshSoft', 'progress', 'danger'] as const;
   const scale: TypeName[] = ['display', 'title', 'figure', 'headline', 'body', 'bodyStrong', 'callout', 'subhead', 'footnote', 'footnoteStrong'];
   return (
     <>
@@ -121,7 +121,7 @@ export default function DesignGallery() {
             ))}
           </ChipRow>
           <ChipRow accessibilityLabel="Islands">
-            <Chip label="Coral Reef" dot={theme.turquoise} count={8} selected onPress={() => {}} />
+            <Chip label="Coral Reef" dot={theme.progress} count={8} selected onPress={() => {}} />
             <Chip label="Kelp Forest" dot={RARITY_COLOR.uncommon} count={1} selected={false} onPress={() => {}} />
             <Chip label="Mangroves" dot={RARITY_COLOR.epic} count={3} selected={false} onPress={() => {}} />
           </ChipRow>
@@ -150,8 +150,8 @@ export default function DesignGallery() {
 
         <Section title="Tags and progress">
           <View style={styles.wrap}>
-            <Tag label="New" tone="sun" />
-            <Tag label="Verified" tone="lagoon" />
+            <Tag label="New" tone="fresh" />
+            <Tag label="Verified" tone="action" />
             <Tag label="Only you" />
             <Tag label="Waiting to sync" dashed />
             <Tag label="Removed" tone="danger" />
@@ -237,7 +237,7 @@ export default function DesignGallery() {
           <View style={styles.row}>
             {(['sm', 'md', 'lg', 'xl'] as const).map((r) => (
               <View key={r} style={styles.radiusItem}>
-                <View style={[styles.radiusBox, { borderRadius: Radius[r], backgroundColor: theme.lagoonSoft }]} />
+                <View style={[styles.radiusBox, { borderRadius: Radius[r], backgroundColor: theme.actionSoft }]} />
                 <Text style={[TypeScale.footnote, { color: theme.textSecondary }]}>
                   {r} {Radius[r]}
                 </Text>

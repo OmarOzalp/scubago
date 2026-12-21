@@ -193,10 +193,10 @@ function SomethingElse({ name, multi, checked, onPress }: { name: string; multi:
         trailing={
           multi ? (
             <View
-              style={[styles.check, { borderColor: checked ? theme.lagoon : theme.textTertiary, backgroundColor: checked ? theme.lagoon : 'transparent' }]}
+              style={[styles.check, { borderColor: checked ? theme.action : theme.textTertiary, backgroundColor: checked ? theme.action : 'transparent' }]}
               importantForAccessibility="no-hide-descendants"
               accessibilityElementsHidden>
-              {checked ? <Icon name="check" size={14} color={OnFill[scheme].lagoon} weight="bold" /> : null}
+              {checked ? <Icon name="check" size={14} color={OnFill[scheme].action} weight="bold" /> : null}
             </View>
           ) : (
             'chevron'

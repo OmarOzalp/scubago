@@ -101,14 +101,14 @@ export function SpeciesCard({ species, width, count, isNew = false, nameLines = 
         <View testID="rarity-dot" style={[styles.dot, { backgroundColor: colour, borderColor: tile }]} />
         {selected ? (
           <>
-            <View pointerEvents="none" style={[styles.ring, { borderColor: theme.lagoon }]} />
-            <View testID="picked-tick" aria-hidden pointerEvents="none" style={[styles.tick, { backgroundColor: theme.lagoon }]}>
-              <Icon name="check" size={14} color={OnFill[scheme].lagoon} weight="bold" />
+            <View pointerEvents="none" style={[styles.ring, { borderColor: theme.action }]} />
+            <View testID="picked-tick" aria-hidden pointerEvents="none" style={[styles.tick, { backgroundColor: theme.action }]}>
+              <Icon name="check" size={14} color={OnFill[scheme].action} weight="bold" />
             </View>
           </>
         ) : null}
       </View>
-      {isNew ? <Tag label="New" tone="sun" style={styles.new} /> : null}
+      {isNew ? <Tag label="New" tone="fresh" style={styles.new} /> : null}
       <Text numberOfLines={nameLines} ellipsizeMode="tail" maxFontSizeMultiplier={1.5} style={[styles.name, { color: seen || selected ? theme.text : theme.textSecondary }]}>
         {species.commonName}
       </Text>

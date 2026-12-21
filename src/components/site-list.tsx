@@ -236,7 +236,7 @@ const SiteRow = memo(function SiteRow({
   return (
     <ListRow
       position={position}
-      leading={stampLine ? <IconTile icon="stamp" tone="coral" /> : <IconTile icon="pin" />}
+      leading={stampLine ? <IconTile icon="stamp" tone="log" /> : <IconTile icon="pin" />}
       title={name}
       subtitle={siteWhere(region, country, full)}
       meta={stampLine ? { text: stampLine, color: theme.stamp } : undefined}

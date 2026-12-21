@@ -80,7 +80,7 @@ const ART_WIDTH = 84, COMPACT_ART_WIDTH = 56;
 function WaterButton({ title, icon, primary = false, plain = false, onPress, accessibilityLabel }: {
   title: string; icon?: IconName; primary?: boolean; plain?: boolean; onPress: () => void; accessibilityLabel?: string;
 }) {
-  const fill = plain ? 'transparent' : primary ? Colors.light.lagoon : Colors.light.lagoonSoft, ink = primary && !plain ? OnFill.light.lagoon : Colors.light.tint;
+  const fill = plain ? 'transparent' : primary ? Colors.light.action : Colors.light.actionSoft, ink = primary && !plain ? OnFill.light.action : Colors.light.tint;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} onPress={onPress}
     style={({ pressed }) => [styles.button, plain && styles.plain, { backgroundColor: fill, opacity: pressed ? .8 : 1 }]}>
     {icon && <Icon name={icon} size={18} color={ink} />}

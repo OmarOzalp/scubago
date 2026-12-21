@@ -139,12 +139,12 @@ function AccountButton({ current }: { current: boolean }) {
             style={[
               styles.avatar,
               initial
-                ? { backgroundColor: theme.lagoon }
+                ? { backgroundColor: theme.action }
                 : { backgroundColor: isHovered(state) || current ? theme.backgroundSelected : theme.hover },
               current && { borderColor: theme.tint, borderWidth: 2 },
             ]}>
             {initial ? (
-              <Text style={[TypeScale.bodyStrong, { color: OnFill[scheme].lagoon }]}>{initial}</Text>
+              <Text style={[TypeScale.bodyStrong, { color: OnFill[scheme].action }]}>{initial}</Text>
             ) : (
               <Icon name="account" size={Size.icon} color={theme.text} />
             )}

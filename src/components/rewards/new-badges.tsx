@@ -47,7 +47,7 @@ function Glint({ style, delay, size }: { style: ViewStyle; delay: number; size: 
       } as ViewStyle);
   return (
     <Animated.View aria-hidden style={[{ position: 'absolute', pointerEvents: 'none' }, style, motion]}>
-      <Icon name="sparkle" size={size} color={theme.text} weight="duotone" wash={theme.sun} washOpacity={1} />
+      <Icon name="sparkle" size={size} color={theme.text} weight="duotone" wash={theme.fresh} washOpacity={1} />
     </Animated.View>
   );
 }
@@ -64,14 +64,14 @@ export function NewBadgesBanner({ badges, onOpenAll }: { badges: readonly BadgeR
   const shown = badges.slice(0, MOST_SHOWN);
   return (
     <View accessibilityLiveRegion="polite" style={styles.wrap}>
-      <Card style={[styles.card, { backgroundColor: theme.sunSoft }]}>
+      <Card style={[styles.card, { backgroundColor: theme.freshSoft }]}>
         <ThemedText type="footnoteStrong" themeColor="textSecondary" accessibilityRole="header" style={styles.center}>
           {single ? 'New badge' : `${badges.length} new badges`}
         </ThemedText>
         {single ? (
           <View style={styles.single} accessible accessibilityLabel={newBadgesSummary(badges)}>
             <View style={styles.stage}>
-              <Wash width={210} height={170} color={theme.sun} seed={hashSeed(single.id)} opacity={0.55} style={styles.halo} />
+              <Wash width={210} height={170} color={theme.fresh} seed={hashSeed(single.id)} opacity={0.55} style={styles.halo} />
               <BadgeMedal badge={single} size={112} ribbon reveal delay={250} />
               <Glint size={22} delay={900} style={{ left: 12, top: 20 }} />
               <Glint size={16} delay={1050} style={{ right: 6, top: 52 }} />

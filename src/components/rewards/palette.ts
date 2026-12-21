@@ -43,12 +43,12 @@ export function medalPalette(badge: Pick<BadgeResult, 'tier' | 'kind'>, theme: T
     (badge.tier
       ? TIERS[scheme][badge.tier]
       : badge.kind === 'first'
-        ? theme.coral
+        ? theme.log
         : badge.kind === 'place'
-          ? theme.lagoon
+          ? theme.action
           : badge.kind === 'collection'
             ? (scheme === 'light' ? theme.twilight : '#6B7BD6')
-            : theme.lagoon);
+            : theme.action);
   const paper = theme.backgroundElement;
   return {
     rim,

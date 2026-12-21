@@ -62,7 +62,7 @@ export function DemoBanner({ top = 0, onLayout }: { top?: number; onLayout?: (ev
       testID="demo-banner"
       accessibilityRole="summary"
       onLayout={onLayout}
-      style={[styles.banner, { paddingTop: top + Space.s1, backgroundColor: theme.lagoonSoft, borderBottomColor: theme.rule }]}>
+      style={[styles.banner, { paddingTop: top + Space.s1, backgroundColor: theme.actionSoft, borderBottomColor: theme.rule }]}>
       <View style={styles.row}>
         <View style={styles.message}>
           <Icon name="logbook" size={20} color={theme.tint} />

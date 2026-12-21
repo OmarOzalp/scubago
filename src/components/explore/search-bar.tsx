@@ -69,7 +69,7 @@ export function FilterChip({
       onPress={onClear}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.filter, { backgroundColor: theme.backgroundElement, borderColor: theme.coral }, scale(pressed)]}>
+      style={({ pressed }) => [styles.filter, { backgroundColor: theme.backgroundElement, borderColor: theme.log }, scale(pressed)]}>
       {leading}
       <View style={styles.filterText}>
         <Text numberOfLines={1} style={[TypeScale.bodyStrong, { color: theme.text }]}>

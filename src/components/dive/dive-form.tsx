@@ -426,7 +426,7 @@ export function Rating({ value, onChange }: { value?: number; onChange: (value: 
               accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`}
               hitSlop={4}
               style={({ pressed }) => [styles.star, { opacity: pressed ? 0.6 : 1 }]}>
-              <Icon name="star" size={30} color={on ? theme.text : theme.textSecondary} wash={on ? theme.sun : 'transparent'} washOpacity={on ? 1 : 0} weight={on ? 'duotone' : 'regular'} />
+              <Icon name="star" size={30} color={on ? theme.text : theme.textSecondary} wash={on ? theme.fresh : 'transparent'} washOpacity={on ? 1 : 0} weight={on ? 'duotone' : 'regular'} />
             </Pressable>
           );
         })}

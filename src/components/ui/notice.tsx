@@ -27,7 +27,7 @@ export function Notice({ children, icon = 'info', tone = 'note', onDismiss, dism
   const danger = tone === 'danger';
   const ink = danger ? theme.danger : theme.text;
   return (
-    <View style={[styles.notice, { backgroundColor: danger ? theme.dangerSoft : theme.sunSoft }, style]}>
+    <View style={[styles.notice, { backgroundColor: danger ? theme.dangerSoft : theme.freshSoft }, style]}>
       <Icon name={icon} size={Size.icon} color={ink} />
       <Text style={[styles.text, { color: ink }]}>{children}</Text>
       {onDismiss ? <IconButton icon="close" on="bar" onPress={onDismiss} accessibilityLabel={dismissLabel} /> : null}

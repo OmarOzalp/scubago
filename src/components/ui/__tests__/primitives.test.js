@@ -251,7 +251,7 @@ describe('Screen furniture', () => {
         <Notice onDismiss={close}>The map is in the iOS and Android apps.</Notice>
         <EmptyState icon="fieldGuide" title="No animals yet" message="Animals you log appear here." action={{ title: 'Log a dive', onPress: act1 }} />
         <ProgressBar fraction={0.5} accessibilityLabel="4 of 8 species" max={8} now={4} />
-        <Tag label="New" tone="sun" />
+        <Tag label="New" tone="fresh" />
       </>,
     );
     await act(async () => byLabel('Close this note').props.onPress());

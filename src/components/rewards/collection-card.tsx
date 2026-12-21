@@ -56,7 +56,7 @@ export function CollectionCard({ collection, onPress }: { collection: Collection
         <ProgressRing
           fraction={fraction}
           size={56}
-          color={completed ? theme.sun : undefined}
+          color={completed ? theme.fresh : undefined}
           label={`${Math.round(fraction * 100)}%`}
           accessibilityLabel={`${found} of ${total} found`}
         />

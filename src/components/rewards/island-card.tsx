@@ -72,7 +72,7 @@ export function IslandCard({
           {open ? <Icon name="chevronRight" size={16} color={theme.textTertiary} weight="bold" /> : null}
         </View>
         {island.unlocked ? (
-          <Tag label={island.unlockedOn ? `Raised ${stampDate(island.unlockedOn)}` : 'Your home island'} tone="lagoon" />
+          <Tag label={island.unlockedOn ? `Raised ${stampDate(island.unlockedOn)}` : 'Your home island'} tone="action" />
         ) : (
           <Tag label="Locked" dashed />
         )}

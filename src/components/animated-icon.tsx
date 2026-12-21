@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   // The brand lagoon in both schemes: the native splash it continues is a single colour too.
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.light.lagoon,
+    backgroundColor: Colors.light.action,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,

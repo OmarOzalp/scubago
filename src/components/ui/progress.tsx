@@ -40,7 +40,7 @@ export function ProgressBar({ fraction, from = 0, color, accessibilityLabel, max
       aria-valuemax={max}
       aria-valuenow={now}
       style={{ height: Size.progress, borderRadius: Radius.pill, backgroundColor: theme.backgroundSelected, overflow: 'hidden' }}>
-      <Animated.View style={[{ height: '100%', width, borderRadius: Radius.pill, backgroundColor: color ?? theme.turquoise }, grow]} />
+      <Animated.View style={[{ height: '100%', width, borderRadius: Radius.pill, backgroundColor: color ?? theme.progress }, grow]} />
     </View>
   );
 }

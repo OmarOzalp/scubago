@@ -125,8 +125,8 @@ function Calendar({
                   accessibilityLabel={longDate(iso, 'long')}
                   aria-selected={selected}
                   aria-disabled={future}
-                  style={[styles.day, selected && { backgroundColor: theme.lagoon, borderRadius: Radius.sm }, iso === max && !selected && { backgroundColor: theme.backgroundSelected, borderRadius: Radius.sm }]}>
-                  <Text style={[selected ? styles.dayStrong : styles.dayText, { color: selected ? OnFill[scheme].lagoon : future ? theme.textTertiary : theme.text }]}>{Number(iso.slice(8))}</Text>
+                  style={[styles.day, selected && { backgroundColor: theme.action, borderRadius: Radius.sm }, iso === max && !selected && { backgroundColor: theme.backgroundSelected, borderRadius: Radius.sm }]}>
+                  <Text style={[selected ? styles.dayStrong : styles.dayText, { color: selected ? OnFill[scheme].action : future ? theme.textTertiary : theme.text }]}>{Number(iso.slice(8))}</Text>
                 </Pressable>
               );
             })}

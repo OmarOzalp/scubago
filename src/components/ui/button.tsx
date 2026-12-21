@@ -55,7 +55,7 @@ export function Button({ title, onPress, variant = 'primary', size = 'lg', icon,
         { minHeight: size === 'lg' ? Size.buttonLg : Size.buttonMd, backgroundColor: fill, opacity: disabled ? 0.4 : 1 },
         (variant === 'plain' || variant === 'quiet' || variant === 'destructivePlain') && styles.plain,
         // Under the mouse (web): a filled button deepens a shade; a plain one gets a soft fill of its colour.
-        isHovered(state) && !inactive && (fill === 'transparent' ? { backgroundColor: variant === 'destructivePlain' ? theme.dangerSoft : theme.lagoonSoft } : styles.hover),
+        isHovered(state) && !inactive && (fill === 'transparent' ? { backgroundColor: variant === 'destructivePlain' ? theme.dangerSoft : theme.actionSoft } : styles.hover),
         scale(state.pressed && !inactive),
         style,
       ]}>
@@ -72,9 +72,9 @@ export function Button({ title, onPress, variant = 'primary', size = 'lg', icon,
 function colours(variant: ButtonVariant, theme: ReturnType<typeof useTheme>, on: (typeof OnFill)['light' | 'dark']) {
   switch (variant) {
     case 'log':
-      return { fill: theme.coral, ink: on.coral };
+      return { fill: theme.log, ink: on.log };
     case 'secondary':
-      return { fill: theme.lagoonSoft, ink: theme.tint };
+      return { fill: theme.actionSoft, ink: theme.tint };
     case 'plain':
     case 'quiet':
       return { fill: 'transparent', ink: theme.tint };
@@ -83,7 +83,7 @@ function colours(variant: ButtonVariant, theme: ReturnType<typeof useTheme>, on:
     case 'destructivePlain':
       return { fill: 'transparent', ink: theme.danger };
     default:
-      return { fill: theme.lagoon, ink: on.lagoon };
+      return { fill: theme.action, ink: on.action };
   }
 }
 

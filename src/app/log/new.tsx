@@ -554,7 +554,7 @@ function LogSightingScreen() {
                 aria-selected={current}
                 aria-disabled={!c.enabled}
                 style={({ pressed }) => [styles.step, { opacity: pressed ? 0.6 : 1 }]}>
-                <View style={[styles.segment, { backgroundColor: i <= stepIndex ? theme.lagoon : theme.backgroundSelected }]} />
+                <View style={[styles.segment, { backgroundColor: i <= stepIndex ? theme.action : theme.backgroundSelected }]} />
                 <View style={styles.stepLabel}>
                   {done ? <Icon name="check" size={14} color={theme.tint} weight="bold" /> : null}
                   <Text numberOfLines={1} style={[current ? TypeScale.subheadStrong : TypeScale.subhead, styles.shrink, { color: current ? theme.text : c.enabled || done ? theme.text : theme.textSecondary }]}>

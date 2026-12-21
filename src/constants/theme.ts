@@ -37,21 +37,21 @@ export const Colors = {
     /** Hairlines between rows. */
     rule: '#E3E9EE',
     // ── The reef's colours ────────────────────────────────────────────────────────────────────
-    /** Links, coloured text, selected icons (5.5 / 6.0; 5.1 on lagoonSoft). */
+    /** Links, coloured text, selected icons (5.5 / 6.0; 5.1 on actionSoft). */
     tint: '#0B6E78',
     /** Primary filled buttons; white text on it is 5.1:1. */
-    lagoon: '#0B7A85',
+    action: '#0B7A85',
     /** Tinted secondary buttons, icon tiles, soft selections; `tint` text on it is 5.1:1. */
-    lagoonSoft: '#E1F1F2',
+    actionSoft: '#E1F1F2',
     /** Progress and highlights (decorative fill, never text). */
-    turquoise: '#2EC4B6',
+    progress: '#2EC4B6',
     /** Log-a-dive actions only; ink text on it is 6.3:1. */
-    coral: '#FF6F4D',
-    coralSoft: '#FFE9E2',
+    log: '#FF6F4D',
+    logSoft: '#FFE9E2',
     /** New things; ink text on it is 11.3:1. */
-    sun: '#FFC94A',
+    fresh: '#FFC94A',
     /** Notices; ink text on it is 15.8:1. */
-    sunSoft: '#FFF4D6',
+    freshSoft: '#FFF4D6',
     /** Big moments (dark panels); white text on it is 12.3:1. */
     twilight: '#23306B',
     /** Deep water panels; white text on it is 8.9:1. */
@@ -80,19 +80,19 @@ export const Colors = {
     backgroundSelected: '#1B2E49',
     cardBorder: '#22344D',
     rule: '#22344D',
-    /** (11.6 / 10.1; 7.5 on lagoonSoft) */
+    /** (11.6 / 10.1; 7.5 on actionSoft) */
     tint: '#6EE0D4',
     /** Navy text (#0B1524) on it is 8.5:1. */
-    lagoon: '#2EC4B6',
-    lagoonSoft: '#153C46',
-    turquoise: '#2EC4B6',
+    action: '#2EC4B6',
+    actionSoft: '#153C46',
+    progress: '#2EC4B6',
     /** Navy text on it is 7.9:1. */
-    coral: '#FF8A6B',
-    coralSoft: '#47261F',
+    log: '#FF8A6B',
+    logSoft: '#47261F',
     /** Navy text on it is 12.7:1. */
-    sun: '#FFD166',
+    fresh: '#FFD166',
     /** Pale ink on it is 10.5:1. */
-    sunSoft: '#42371A',
+    freshSoft: '#42371A',
     /** White text on it is 10.5:1. */
     twilight: '#2C3A7A',
     /** White text on it is 11.9:1. */
@@ -114,8 +114,8 @@ export type Scheme = 'light' | 'dark';
 
 /** Text that sits on a coloured fill, per scheme. */
 export const OnFill = {
-  light: { lagoon: '#FFFFFF', coral: '#0F1B2E', sun: '#0F1B2E', twilight: '#FFFFFF', deep: '#FFFFFF', ink: '#FFFFFF' },
-  dark: { lagoon: '#0B1524', coral: '#0B1524', sun: '#0B1524', twilight: '#FFFFFF', deep: '#FFFFFF', ink: '#0B1524' },
+  light: { action: '#FFFFFF', log: '#0F1B2E', fresh: '#0F1B2E', twilight: '#FFFFFF', deep: '#FFFFFF', ink: '#FFFFFF' },
+  dark: { action: '#0B1524', log: '#0B1524', fresh: '#0B1524', twilight: '#FFFFFF', deep: '#FFFFFF', ink: '#0B1524' },
 } as const;
 
 /**

@@ -103,7 +103,7 @@ export function ListRow({
   const lead = tile ? <View style={styles.lead}>{tile}</View> : null;
   const end = isSwitch ? (
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Switch value={switchValue} onValueChange={onPress} trackColor={{ true: theme.lagoon, false: theme.backgroundSelected }} />
+      <Switch value={switchValue} onValueChange={onPress} trackColor={{ true: theme.action, false: theme.backgroundSelected }} />
     </View>
   ) : trailing === 'none' ? null : trailing === undefined || trailing === 'chevron' ? (
     onPress ? <Icon name="chevronRight" size={16} color={theme.textTertiary} weight="bold" /> : null
@@ -185,10 +185,10 @@ function groupStyle(position: RowPosition): ViewStyle {
 }
 
 /** The 40 tile at the start of a row: a soft lagoon square with the icon in tint. */
-export function IconTile({ icon, tone = 'lagoon', size = Size.iconTile }: { icon: IconName; tone?: 'lagoon' | 'coral' | 'sun' | 'neutral'; size?: number }) {
+export function IconTile({ icon, tone = 'action', size = Size.iconTile }: { icon: IconName; tone?: 'action' | 'log' | 'fresh' | 'neutral'; size?: number }) {
   const theme = useTheme();
-  const fill = tone === 'coral' ? theme.coralSoft : tone === 'sun' ? theme.sunSoft : tone === 'neutral' ? theme.backgroundSelected : theme.lagoonSoft;
-  const ink = tone === 'coral' ? theme.stamp : tone === 'neutral' ? theme.textSecondary : tone === 'sun' ? theme.text : theme.tint;
+  const fill = tone === 'log' ? theme.logSoft : tone === 'fresh' ? theme.freshSoft : tone === 'neutral' ? theme.backgroundSelected : theme.actionSoft;
+  const ink = tone === 'log' ? theme.stamp : tone === 'neutral' ? theme.textSecondary : tone === 'fresh' ? theme.text : theme.tint;
   return (
     <View aria-hidden style={[styles.tile, { width: size, height: size, backgroundColor: fill }]}>
       <Icon name={icon} size={Math.round(size * 0.55)} color={ink} />

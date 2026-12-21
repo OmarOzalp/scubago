@@ -266,7 +266,7 @@ export function DivePage({
             <FactRow icon="star" label="Rating" separator={facts.length > 0} accessibilityLabel={`Rating: ${dive.rating} of 5 stars`}>
               <View style={styles.stars}>
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <Icon key={n} name="star" size={18} color={n <= dive.rating! ? theme.text : theme.textTertiary} wash={n <= dive.rating! ? theme.sun : 'transparent'} washOpacity={n <= dive.rating! ? 1 : 0} weight={n <= dive.rating! ? 'duotone' : 'regular'} />
+                  <Icon key={n} name="star" size={18} color={n <= dive.rating! ? theme.text : theme.textTertiary} wash={n <= dive.rating! ? theme.fresh : 'transparent'} washOpacity={n <= dive.rating! ? 1 : 0} weight={n <= dive.rating! ? 'duotone' : 'regular'} />
                 ))}
               </View>
             </FactRow>
