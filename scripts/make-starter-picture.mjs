@@ -37,6 +37,8 @@ try {
   // (its growing in and the first frames' settling over)
   await page.waitForTimeout(4000);
   const canvas = page.locator('canvas').first();
+  // The print leans on the page a little (journal/print.tsx): photographed straight, so none of the page is in the corners.
+  await canvas.evaluate((el) => { for (let node = el; node instanceof HTMLElement; node = node.parentElement) node.style.transform = 'none'; });
   writeFileSync(OUT, await canvas.screenshot({ type: 'jpeg', quality: QUALITY }));
   console.log(`${OUT.pathname}: ${Math.round(statSync(OUT).size / 1024)} KB`);
 } finally {

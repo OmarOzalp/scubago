@@ -29,6 +29,8 @@ export function webDpr(given: number | undefined, level: number, device: number,
   return Math.min(Math.max(1, device), level, touch ? TOUCH_WEB_DPR : Infinity);
 }
 
+const ownSize = { offsetSize: true } as const;
+
 /** Whether the browser's main pointer is a finger (a phone's or a tablet's screen), as far as it says. */
 const touchScreen = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
@@ -43,7 +45,9 @@ export function SceneCanvas({ children, frameloop = 'always', fps = AMBIENT_FPS,
   // The quality governor (governor.tsx) steps the resolution down from the screen's own sharpness while the GPU cannot keep up.
   const { governor, level } = useCanvasGovernor();
   const drawn = webDpr(typeof dpr === 'number' ? dpr : undefined, level.dpr, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, touchScreen(), touchDpr);
-  return <Canvas {...props} dpr={drawn} frameloop={paced ? 'demand' : frameloop}>
+  // Sized by its own box, not by the room it takes on screen: Home's print leans, and measured on screen its scene was drawn a few points
+  // too large, so the island sat off its middle and the edges were cut.
+  return <Canvas {...props} dpr={drawn} frameloop={paced ? 'demand' : frameloop} resize={ownSize}>
     <FrameRateContext.Provider value={paced ? fps : 60}>
       <SceneQualityContext.Provider value={sceneQuality(false)}><GovernorContext.Provider value={governor}><CanvasDprContext.Provider value={drawn}>{children}</CanvasDprContext.Provider></GovernorContext.Provider></SceneQualityContext.Provider>
     </FrameRateContext.Provider>
