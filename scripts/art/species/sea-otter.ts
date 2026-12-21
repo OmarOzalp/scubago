@@ -1,151 +1,60 @@
 /**
- * Sea otter (Enhydra lutris): a long, supple body in the densest fur of any animal, dark chocolate
- * brown frosted with paler guard hairs; a broad, rounded head, pale cream to grey, with a blunt
- * muzzle, a dark nose, long pale whiskers, small dark eyes and small rounded ears; short forelegs
- * with small, mitten-like paws; a flattened tail about a third of its length; and big, webbed,
- * flipper-like hind feet. It floats on its back at the surface (the rig curls it, the motion rolls it
- * over) and swims belly-down when it dives.
+ * Sea otter (Enhydra lutris): a round, pale, thickly furred face with a broad, dark, diamond nose, small dark eyes, stiff whiskers and tiny ears set low; a
+ * thick neck and a long body in dense, dark brown fur; small mitten forepaws tucked to the chest; great webbed hind feet like flippers, the outer toe the
+ * longest; a short tail flattened from above. The pale head shades raggedly into the brown at the shoulders. Traced from photographs of three.
  */
-import { Vector3 } from 'three';
 import { SWIM_RIGS, type PinnipedRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, curve, fin, hex, mix, noise, smoothstep, type RGB } from './kit';
-import { sharkContext, type SharkDesign } from './shark';
+import { hex, mix, smoothstep, type RGB } from './kit';
+import { area, lay, mottle, stroke } from './draw';
+import { limb, mammalContext } from './mammal-kit';
 
-const BODY = hex('#3d2b21'), FROST = hex('#6e5747'), BELLY = hex('#4a362a'), HEAD = hex('#cbbba3'), HEAD_SHADE = hex('#a8977f');
-const FOOT = hex('#2a1f19'), PAW = hex('#33261e'), NOSE = hex('#121010'), EYE = hex('#080707'), WHISKER = hex('#efe9da');
-const MOUTH = hex('#2a201b'), EAR = hex('#4a382c');
+const FUR = hex('#38261d'), WARM = hex('#5a3d2b'), DARK = hex('#211612'), PALE = hex('#d8c09a'), CREAM = hex('#efe2c6'), GRIZZLE = hex('#8d6f52'), NOSE = hex('#1a1413'), LINE = hex('#2b1b14'), PAW = hex('#2a201c'), WHISKER = hex('#f6efdc');
 
-const rig = SWIM_RIGS['sea-otter'] as PinnipedRig;
-
-/** Dark brown fur frosted with paler guard hairs; the head and neck pale, fading into the body behind them. */
-const skin = (s: number, theta: number, p: Vector3): RGB => {
-  const t = Math.abs(theta);
-  const frost = smoothstep(.55, .85, noise(p.z * 80 + 5, 3) * .6 + noise(p.x * 90 + p.y * 70, 7) * .4) * .8;
-  const body = mix(mix(BODY, BELLY, smoothstep(1.8, 2.6, t)), FROST, frost);
-  const head = mix(HEAD, HEAD_SHADE, smoothstep(1.4, 2.6, t) * .6 + noise(p.z * 60, 2) * .2);
-  return mix(head, body, smoothstep(.08, .34, s + .02 * noise(theta * 4, 1)));
-};
-
-export const SEA_OTTER: SharkDesign = {
-  rig, nose: .45, bodyEnd: .9, frontDome: .02,
-  // A short, blunt muzzle on a broad, round head, a thick neck, a long body deepest at the chest, the
-  // hips narrowing into the tail: short, flat and broad, with a rounded end.
-  width: [[0, .0275], [.025, .045], [.055, .06], [.09, .07], [.13, .0675], [.18, .0725], [.26, .085], [.36, .0925], [.46, .0887], [.55, .0775], [.62, .0529], [.68, .039], [.76, .037], [.83, .034], [.87, .03], [.9, .014]],
-  top: [[0, .0238], [.025, .0387], [.055, .0525], [.09, .0612], [.13, .0587], [.18, .065], [.26, .0775], [.36, .0825], [.46, .0775], [.55, .065], [.62, .0368], [.68, .025], [.76, .02], [.83, .02], [.87, .019], [.9, .008]],
-  bottom: [[0, .0213], [.025, .0325], [.055, .0438], [.09, .0513], [.13, .0537], [.18, .0625], [.26, .0775], [.36, .085], [.46, .08], [.55, .0675], [.62, .0391], [.68, .023], [.76, .018], [.83, .018], [.87, .017], [.9, .007]],
-  center: [[0, -.009], [.08, -.003], [.15, 0], [.6, 0], [.9, .003]],
-  squareTop: [[0, 2], [.55, 2], [.66, 2.6], [.9, 2.6]],
-  squareBottom: [[0, 2], [.55, 2], [.66, 2.6], [.9, 2.6]],
-  rings: 42, columnsAbove: 7, columnsBelow: 6,
-  boundary: () => 1.9, boundaryGap: .5,
-  paint: skin,
-};
+/** The nose and the mouth, as seen from ahead (out from the middle, up). */
+const nose = area([[-.0005, .0195], [.0065, .019], [.0128, .0145], [.0138, .0082], [.0085, .0015], [.003, -.003], [-.0005, -.0045], [-.006, .004]]);
+const mouth = stroke([[0, -.004], [0, -.011], [.0045, -.0155], [.012, -.0165], [.0205, -.0135]], (t) => .0013 - .0004 * t);
+const socket = area([[.038, .02], [.0465, .0265], [.057, .026], [.0615, .0205], [.056, .0145], [.0445, .0135]]);
 
 export function buildSeaOtter() {
-  const ctx = sharkContext(SEA_OTTER);
-  const { mesh, bones } = ctx;
-  ctx.body();
-  const chainSkinAt = (zz: number) => ctx.skin(ctx.sOf(zz));
-
-  // Short forelegs under the chest ending in small, rounded, mitten-like paws. The arm (`Fore?1`)
-  // carries the leg, the hand (`Fore?2`) the paw.
-  const fore = { rootS: .2, theta: 2.35, span: .05, droop: .9, sweep: .7, sink: .015, thickness: .02, wrist: .55 };
-  const foreLe = curve([[-.012, 0], [0, 0], [.02, .004], [.04, .01], [.05, .02]]);
-  const foreTe = curve([[-.012, .03], [0, .032], [.02, .034], [.04, .032], [.05, .02]]);
-  const foreBones: { arm: Vector3; hand: Vector3 }[] = [];
-  for (const left of [true, false]) {
-    const side = left ? 1 : -1;
-    const theta = side * fore.theta;
-    const origin = ctx.surface(fore.rootS, theta, 0).addScaledVector(ctx.normal(fore.rootS, theta), -fore.sink);
-    const out = new Vector3(side * Math.cos(fore.droop), -Math.sin(fore.droop), 0).normalize();
-    const back = new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), -side * fore.sweep);
-    const span = (v: number) => v * (fore.span + fore.sink);
-    const at = (b: number, along: number) => origin.clone().addScaledVector(out, b).addScaledVector(back, along);
-    const arm = left ? 'ForeL1' : 'ForeR1', hand = left ? 'ForeL2' : 'ForeR2';
-    fin(mesh, {
-      stations: 5, chordPoints: 5,
-      le: (v) => at(span(v), foreLe(span(v))),
-      te: (v) => at(span(v), foreTe(span(v))),
-      thickness: (v) => fore.thickness * (1 - .3 * v),
-      side: new Vector3(Math.sin(fore.droop) * side, Math.cos(fore.droop), 0),
-      color: (_p, v) => mix(BELLY, PAW, smoothstep(.4, .8, v)),
-      skin: (p, v) => blendSkins(blendSkins(chainSkinAt(p.z), { [arm]: 1 }, smoothstep(.1, .3, v)), { [hand]: 1 }, smoothstep(fore.wrist - .1, fore.wrist + .1, v)),
-    });
-    const mid = (v: number) => at(span(v), (foreLe(span(v)) + foreTe(span(v))) * .45);
-    foreBones.push({ arm: mid(fore.sink / (fore.span + fore.sink)), hand: mid(fore.wrist) });
-  }
-
-  // The hind feet: big, webbed, flipper-like, from the hips back along either side of the tail,
-  // widening to five long toes; dark and leathery underneath, furred above near the ankle.
-  const hindRootS = .6, hindLength = .17;
-  const hindBones: Vector3[] = [];
-  for (const left of [true, false]) {
-    const side = left ? 1 : -1;
-    const tilt = .25, splay = .32;
-    const origin = ctx.surface(hindRootS, side * 1.75, -.01);
-    const back = new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), -side * splay);
-    const out = new Vector3(side * Math.cos(tilt), -Math.sin(tilt), 0).applyAxisAngle(new Vector3(0, 1, 0), -side * splay);
-    const outer = curve([[0, .01], [.3, .018], [.6, .03], [.82, .04], [.94, .036], [1, 0]]);
-    const inner = curve([[0, .008], [.3, .01], [.6, .016], [.82, .022], [.94, .02], [1, 0]]);
-    const bone = left ? 'HindL' : 'HindR';
-    fin(mesh, {
-      stations: 8, chordPoints: 6,
-      le: (v) => origin.clone().addScaledVector(back, hindLength * v).addScaledVector(out, outer(v)),
-      te: (v) => origin.clone().addScaledVector(back, hindLength * v).addScaledVector(out, -inner(v)),
-      thickness: (v) => .016 * (1 - .7 * v),
-      side: new Vector3(Math.sin(tilt) * side, Math.cos(tilt), 0),
-      color: (_p, v, u, face) => {
-        const toes = smoothstep(.72, .95, v) * (.5 + .5 * Math.cos(u * Math.PI * 9));
-        return mix(mix(face > 0 ? FROST : FOOT, FOOT, smoothstep(.1, .4, v)), NOSE, .35 * toes);
-      },
-      skin: (p, v) => blendSkins(chainSkinAt(p.z), { [bone]: 1 }, smoothstep(.05, .25, v)),
-    });
-    hindBones.push(origin.clone().addScaledVector(back, .015));
-  }
-
-  // Small, rounded ears on the sides of the head.
-  for (const side of [1, -1]) {
-    const base = ctx.surface(.098, side * 1.05, -.002);
-    const dir = new Vector3(side * .55, .55, -.6).normalize();
-    fin(mesh, {
-      stations: 3, chordPoints: 4,
-      le: (v) => base.clone().addScaledVector(dir, .024 * v).add(new Vector3(0, 0, .009 * (1 - v))),
-      te: (v) => base.clone().addScaledVector(dir, .024 * v).add(new Vector3(0, 0, -.009 * (1 - v))),
-      thickness: (v) => .008 * (1 - .5 * v),
-      side: new Vector3(side, 0, 0),
-      color: () => EAR,
-      skin: () => ({ Head: 1 }),
-    });
-  }
-
-  // Small dark eyes set high and forward, the broad dark nose, the mouth's line and long whiskers.
-  ctx.eyes({ s: .052, theta: .82, radius: .0085, color: EYE, sink: .3 });
-  ctx.spot(.006, 0, .012, NOSE, 1.1);
-  for (const side of [1, -1]) {
-    ctx.ribbon(Array.from({ length: 5 }, (_, i) => [.01 + .03 * i / 4, side * (1.9 + .1 * i / 4)] as const), (t) => .0014 * (.5 + .5 * Math.sin(Math.PI * t)), MOUTH);
-    for (const [s, theta, length, droop] of [[.016, 1.3, .05, .1], [.021, 1.46, .056, .22], [.026, 1.62, .05, .34]] as const) {
-      const base = ctx.surface(s, side * theta, -.001);
-      const dir = new Vector3(side * .8, -droop, -.55).normalize();
-      fin(mesh, {
-        stations: 2, chordPoints: 3,
-        le: (v) => base.clone().addScaledVector(dir, length * v).add(new Vector3(0, .0012 * (1 - v), 0)),
-        te: (v) => base.clone().addScaledVector(dir, length * v).add(new Vector3(0, -.0012 * (1 - v), 0)),
-        thickness: () => .0012,
-        side: new Vector3(0, 0, 1),
-        color: () => WHISKER,
-        skin: () => ({ Head: 1 }),
-      });
-    }
-  }
-
-  ctx.spineBones();
-  bones.push(
-    { name: 'ForeL1', parent: 'Spine1', position: foreBones[0].arm },
-    { name: 'ForeL2', parent: 'ForeL1', position: foreBones[0].hand },
-    { name: 'ForeR1', parent: 'Spine1', position: foreBones[1].arm },
-    { name: 'ForeR2', parent: 'ForeR1', position: foreBones[1].hand },
-    { name: 'HindL', parent: 'RearBody', position: hindBones[0] },
-    { name: 'HindR', parent: 'RearBody', position: hindBones[1] },
-  );
-  return { mesh, bones };
+  const otter = mammalContext({
+    rig: SWIM_RIGS['sea-otter'] as PinnipedRig, nose: .45,
+    back: [[0, .0047], [.0019, .0155], [.0065, .0232], [.0149, .0292], [.026, .0352], [.0391, .0425], [.0539, .0498], [.0707, .0562], [.0911, .0605], [.1135, .0626], [.1395, .0596], [.1674, .0536], [.2, .0503], [.2511, .0536], [.3255, .0592], [.4092, .063], [.4836, .0625], [.5487, .0564], [.6045, .0461], [.651, .0343], [.6929, .0254], [.744, .0193], [.8184, .0156], [.8835, .011], [.9207, .0059]],
+    belly: [[0, .0047], [.0019, -.0088], [.0065, -.0186], [.0149, -.0268], [.0279, -.0335], [.0465, -.0398], [.0698, -.0439], [.0977, -.0491], [.1302, -.0522], [.1767, -.0509], [.2418, -.0545], [.3255, -.0585], [.4185, -.0612], [.4929, -.0588], [.558, -.0505], [.6138, -.0385], [.6603, -.0258], [.7068, -.0169], [.7812, -.0118], [.8649, -.004], [.9207, .0021]],
+    thick: [[0, .001], [.0006, .0085], [.0019, .0179], [.0065, .0258], [.0149, .0328], [.0279, .0407], [.0446, .0501], [.0651, .0584], [.0884, .0641], [.1163, .0667], [.1442, .0637], [.1767, .0582], [.2232, .0578], [.3069, .063], [.3999, .0681], [.4836, .0672], [.5487, .0592], [.6045, .0475], [.651, .0371], [.6975, .031], [.7626, .0296], [.8277, .0268], [.8742, .0202], [.9068, .0108], [.9207, .0028]],
+    waist: [[0, .5], [.08, .46], [.3, .5], [1, .5]], above: [[0, 2.1], [.15, 2.1], [.7, 2], [.8, 2.2], [1, 2.2]], below: [[0, 2.2], [.1, 2.15], [.7, 2], [.8, 2.2], [1, 2.2]],
+    rings: 44, face: .02, texels: [480, 176],
+    paint: (x, y, up, p) => {
+      const out = Math.abs(p.x), round = Math.atan2(out, y), fur = mottle(x * 34, round * 26, 3, 2), clump = mottle(x * 15 + 2 * round, round * 9, 8, 2);
+      let c: RGB = mix(FUR, WARM, .45 + .3 * clump - .25 * smoothstep(.4, .1, up));
+      c = mix(c, DARK, .6 * smoothstep(.1, .8, fur) + .3 * smoothstep(.62, .75, x));
+      // The pale head, grizzled where it runs out over the neck and the throat.
+      const edge = .172 + .035 * smoothstep(.6, .1, up) + .035 * clump + .02 * fur;
+      c = mix(c, mix(GRIZZLE, c, .25), smoothstep(edge + .05, edge - .02, x));
+      let head = mix(PALE, GRIZZLE, .38 * smoothstep(.75, 1, up) * smoothstep(.03, .08, x) + .16 * (fur + .4));
+      head = mix(head, CREAM, .85 * smoothstep(.05, .02, x) + .4 * smoothstep(.55, .3, up) * smoothstep(.13, .07, x));
+      c = mix(c, head, smoothstep(edge - .015, edge - .075, x));
+      c = lay(c, GRIZZLE, socket(x, y), .006, .7);
+      if (x < .03) { c = lay(c, LINE, mouth(out, y), .0011, .95); c = lay(c, NOSE, nose(out, y), .0016); c = lay(c, hex('#050404'), x < .02 ? .0032 - Math.hypot(out - .0062, (y - .0045) * 1.2) : -1, .001); }
+      return c;
+    },
+  });
+  otter.body();
+  // Forepaws: short, round mittens, tucked back under the chest.
+  const fore = otter.limbs({
+    root: [.225, -.036], front: [[-.012, -.012], [-.006, .015], [.001, .042], [.01, .064], [.022, .078], [.034, .081]], trail: [[.036, -.012], [.04, .015], [.045, .038], [.051, .058], [.049, .074], [.034, .081]],
+    droop: .45, sweep: .85, thickness: (v) => .026 * (1 - .45 * v), stations: 8, chordPoints: 6, skin: (body, v, left) => limb(body, v, left ? 'ForeL1' : 'ForeR1', left ? 'ForeL2' : 'ForeR2', .5),
+    paint: (u, v) => mix(mix(WARM, PAW, smoothstep(.35, .75, v)), NOSE, .6 * smoothstep(.75, .9, v) * smoothstep(.2, .9, Math.cos(u * 2 * Math.PI * 4))),
+  });
+  const hind = otter.limbs({
+    root: [.56, -.018], front: [[-.016, -.016], [-.021, .035], [-.032, .085], [-.045, .13], [-.05, .162], [-.042, .184], [-.027, .186], [-.012, .175], [-.004, .168]], trail: [[.018, -.016], [.018, .035], [.022, .08], [.029, .113], [.032, .134], [.028, .15], [.018, .158], [.006, .163], [-.004, .168]],
+    droop: .16, sweep: 1.24, twist: .25, thickness: (v) => .024 * (1 - .75 * v), stations: 11, chordPoints: 7, skin: (body, v, left) => limb(body, v, left ? 'HindL' : 'HindR'),
+    paint: (u, v) => mix(mix(FUR, WARM, .5 * (1 - v)), DARK, smoothstep(.25, .5, v) * (.25 + .7 * smoothstep(-.1, .9, Math.cos(u * 2 * Math.PI * 4)))),
+  });
+  otter.limbs({
+    root: [.11, .018], front: [[-.006, -.004], [-.006, .007], [-.002, .015], [.004, .018]], trail: [[.012, -.004], [.013, .007], [.011, .014], [.004, .018]], droop: -.1, sweep: .75, twist: .5, thickness: .011, stations: 5, chordPoints: 5, sink: 0,
+    skin: () => ({ Head: 1 }), paint: (_u, v, under) => mix(GRIZZLE, under ? DARK : FUR, .25 + .6 * v),
+  });
+  otter.eye({ at: [.0498, .0215], radius: .0066, rings: [[1, hex('#1d1310')], [.82, hex('#2f1d14')], [.6, hex('#050404')]] });
+  otter.whiskers(Array.from({ length: 12 }, (_, i) => { const row = i % 3, k = Math.floor(i / 3); return { s: .01 + .007 * k, theta: 1.62 + .24 * row, to: [.8, -.3 - .18 * row, .25 - .3 * k] as const, length: .034 + .004 * k, droop: .35 }; }), WHISKER, .0009);
+  return otter.pinnipedBones({ arm: (side) => fore.lying(side, .016, 0), hand: (side) => fore.lying(side, .022, .042), hind: (side) => hind.lying(side, 0, .005), hindParent: 'RearBody' });
 }

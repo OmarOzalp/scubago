@@ -1,145 +1,59 @@
 /**
- * Common minke whale (Balaenoptera acutorostrata): the smallest rorqual, sleek and spindle-shaped. A sharply
- * pointed, flat-topped head (a narrow V from above) with one ridge down the rostrum and twin blowholes behind
- * a splash guard; a near-straight mouth line; short pleats under the throat ending behind the flippers; short,
- * slim, pointed flippers crossed by a bright white band; a tall, hooked dorsal fin two thirds of the way back;
- * a deep, narrow tail stock; broad flukes with pointed tips and a notch at the middle. Dark slate above and white
- * below, with pale grey swaths sweeping up the flanks ahead of and behind a dark patch over the flippers.
+ * Common minke whale (Balaenoptera acutorostrata): small and sleek, its head a sharp, flat wedge with one ridge down the middle, a pointed V from
+ * above; a tall, hooked dorsal two thirds of the way back; slim, pointed flippers with a bright white band across them, its surest sign; short
+ * throat pleats. Dark slate above and white below, pale grey swaths sweeping up the flank behind the flipper and before the tail. Traced from
+ * photographs of dwarf minke whales from the side under water.
  */
-import { Vector3 } from 'three';
 import { SWIM_RIGS, type CetaceanRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, fin, hex, mix, noise, smoothstep, type RGB } from './kit';
-import { sharkContext, type SharkDesign } from './shark';
+import { hex, mix, smoothstep, type RGB } from './kit';
+import { any, area, lay, mottle, stroke } from './draw';
+import { straightened, tracedWhale } from './mammal-kit';
 
-const BACK = hex('#2b3036'), FLANK = hex('#454c53'), CHEVRON = hex('#a7aeb3'), BELLY = hex('#eceeed'), PLEAT = hex('#b9bfc2');
-const EYE = hex('#060708'), BLOWHOLE = hex('#15181c'), MOUTH = hex('#1a1d21'), BAND = hex('#f3f4f2'), FLUKE_UNDER = hex('#c9ced0');
+const SLATE = hex('#2f343b'), SHEEN = hex('#4a5159'), GREY = hex('#9aa2a8'), PALE = hex('#c3c8ca'), WHITE = hex('#f5f4ef'), PLEAT = hex('#7f888e'), LINE = hex('#15181c');
 
-const rig = SWIM_RIGS['common-minke-whale'] as CetaceanRig;
+const at = straightened([[.002, .247], [.1, .238], [.2, .222], [.3, .203], [.4, .188], [.5, .178], [.6, .165], [.7, .152], [.8, .142], [.86, .14], [1, .146]]);
+const belly = area([...at([.28, .287], [.33, .284], [.38, .278], [.41, .262], [.43, .245], [.47, .243], [.5, .25], [.54, .247], [.58, .24], [.63, .226], [.69, .208], [.75, .188], [.8, .168]), [.8, -.2], [.28, -.2]], true);
+const jaw = area(at([.02, .247], [.08, .246], [.14, .241], [.18, .24], [.21, .247], [.235, .259], [.262, .27], [.28, .285], [.2, .32], [.02, .3]));
+// The pale swaths: one up from behind the flipper, one behind that, one along the stock, and a wash behind the head.
+const swaths = any(area(at([.425, .14], [.455, .148], [.49, .17], [.52, .197], [.545, .225], [.54, .25], [.49, .26], [.44, .25], [.425, .235], [.455, .222], [.47, .2], [.462, .175])), area(at([.615, .24], [.612, .2], [.625, .165], [.65, .15], [.668, .16], [.66, .19], [.655, .22], [.64, .236])), area(at([.7, .215], [.72, .182], [.77, .15], [.82, .137], [.84, .143], [.81, .17], [.76, .195])));
+const nape = area(at([.23, .245], [.24, .22], [.27, .195], [.31, .165], [.32, .17], [.3, .2], [.29, .225], [.265, .25]));
+const mouth = stroke(at([.004, .2435], [.04, .2435], [.08, .243], [.12, .239], [.16, .235], [.2, .237], [.225, .246], [.245, .257], [.262, .262]), .0021);
 
-const bump = (s: number, at: number, width: number) => Math.exp(-(((s - at) / width) ** 2));
-/**
- * Angle from the dorsal midline where the pale belly begins: a white lower jaw, a pale swath rising up behind the head, a dark
- * patch over the flippers reaching low, a second, higher pale swath behind it, and only the underside white along the tail stock.
- */
-const bellyEdge = (s: number) => 1.62 - .35 * bump(s, .2, .035) + .43 * bump(s, .32, .055) - .5 * bump(s, .5, .07) + .4 * smoothstep(.62, .85, s);
-
-function skinColor(s: number, theta: number, p: Vector3): RGB {
-  const edge = bellyEdge(s) + .05 * noise(p.z * 11 + p.y * 4, 4);
-  const back = mix(BACK, FLANK, smoothstep(.45, 1.5, theta));
-  // The swaths are pale grey where they reach up the flank, white underneath.
-  const pale = mix(CHEVRON, BELLY, smoothstep(edge + .1, edge + .55, theta));
-  return mix(back, pale, smoothstep(edge - .05, edge + .05, theta));
-}
-
-export const COMMON_MINKE_WHALE: SharkDesign = {
-  rig, nose: .43, bodyEnd: .9,
-  // A sharply pointed rostrum, a narrow V from above; the body fullest two fifths of the way back; a narrow tail stock.
-  width: [[0, 0], [.008, .007], [.02, .014], [.04, .024], [.07, .035], [.1, .044], [.15, .055], [.2, .064], [.27, .071], [.34, .075], [.42, .075], [.5, .07], [.58, .061], [.65, .05], [.71, .039], [.77, .029], [.82, .022], [.86, .017], [.9, .013]],
-  // The head's top flat and low to the blowholes, the back swelling behind them; the tail stock deep (it is narrow from above).
-  top: [[0, 0], [.008, .005], [.03, .011], [.06, .017], [.1, .025], [.14, .034], [.18, .044], [.22, .054], [.28, .065], [.36, .072], [.45, .074], [.54, .071], [.6, .067], [.66, .062], [.72, .056], [.78, .05], [.83, .043], [.87, .036], [.9, .028]],
-  bottom: [[0, 0], [.008, .006], [.03, .014], [.06, .023], [.1, .034], [.15, .047], [.2, .058], [.26, .066], [.33, .071], [.4, .072], [.48, .068], [.56, .061], [.63, .054], [.7, .048], [.76, .043], [.82, .037], [.86, .031], [.9, .024]],
-  center: [[0, -.006], [.1, -.005], [.25, -.002], [.4, 0], [.7, .004], [.9, .006]],
-  squareTop: [[0, 2], [.2, 2], [.6, 2], [.75, 1.85], [.9, 1.65]],
-  squareBottom: [[0, 2], [.15, 2.1], [.45, 2.05], [.7, 1.85], [.9, 1.65]],
-  // The single ridge down the middle of the rostrum, from the tip of the snout to the blowholes.
-  ridges: [{ angle: 0, height: [[0, 0], [.015, .0025], [.06, .0035], [.11, .003], [.14, .0015], [.16, 0]] }],
-  rings: 36, columnsAbove: 7, columnsBelow: 6,
-  boundary: bellyEdge, boundaryGap: .08,
-  paint: skinColor,
-};
-
-/** Half the fluke span, and how far back its tips reach (body lengths). */
-const FLUKE = .125, FLUKE_TIP = .006;
-/** The flipper's length and its chord at the root (body lengths). */
-const FLIPPER_SPAN = .14, FLIPPER_CHORD = .05;
-
-export function buildCommonMinkeWhale() {
-  const ctx = sharkContext(COMMON_MINKE_WHALE);
-  const { mesh, bones, z } = ctx;
-  ctx.body();
-
-  // The tall, hooked dorsal fin two thirds of the way back, its tip curving back past its trailing root.
-  ctx.midlineFin({
-    le: [[-.01, .616], [0, .62], [.013, .632], [.026, .647], [.036, .662], [.042, .675], [.046, .687]],
-    te: [[-.01, .694], [0, .692], [.011, .688], [.022, .685], [.033, .683], [.04, .682], [.046, .687]],
-    height: .046, thickness: .011, color: (_p, v) => mix(BACK, FLANK, .15 * (1 - v)),
-  });
-
-  // Short, slim, pointed flippers: dark, crossed on their outer face by the minke's bright white band; pale beneath.
-  const spans = Array.from({ length: 13 }, (_, i) => -.008 + (FLIPPER_SPAN + .008) * i / 12);
-  const sweep = (b: number) => .55 * Math.max(0, b) + .9 * Math.max(0, b) ** 2;
-  const chord = (b: number) => FLIPPER_CHORD * Math.max(0, 1 - (Math.max(0, b) / (FLIPPER_SPAN + .001)) ** 1.6) ** .8;
-  const flippers = ctx.pairedFin({
-    rootS: .27, theta: 2.15, span: FLIPPER_SPAN, droop: .7, sweep: .35, thickness: .011, stations: 13,
-    le: spans.map((b) => [b, sweep(b)] as const),
-    te: spans.map((b) => [b, sweep(b) + chord(b)] as const),
-    bone: (left) => (left ? 'PectoralL' : 'PectoralR'),
-    color: (_p, v, _u, _left, face) => {
-      // Dark at the root and the tip, the white band across its middle (on both faces, paler beneath).
-      const band = smoothstep(.26, .32, v) * (1 - smoothstep(.6, .66, v));
-      return mix(face < 0 ? mix(FLANK, CHEVRON, .35) : mix(FLANK, BACK, .3 * v), BAND, band);
-    },
-  });
-
-  // Broad flukes, one blade from tip to tip: the leading edge sweeps back to pointed tips, the trailing edge is smooth,
-  // a little concave toward the tips, with a notch at the middle.
-  const tipS = .978;
-  const lead = (a: number) => .872 + .072 * (a / FLUKE) ** 1.6;
-  const trail = (a: number) => {
-    const t = a / FLUKE;
-    return .944 - .004 * Math.sin(Math.PI * t) + .018 * t ** 2.4 - .012 * Math.exp(-((a / .009) ** 2));
-  };
-  const margins = (a: number) => {
-    const inner = FLUKE - FLUKE_TIP;
-    const round = a <= inner ? 1 : Math.sqrt(Math.max(0, 1 - ((a - inner) / FLUKE_TIP) ** 2));
-    return { le: tipS - (tipS - lead(a)) * round, te: tipS + (trail(a) - tipS) * round };
-  };
-  const across = (v: number) => FLUKE * (1 - 2 * v);
-  const flukeY = ctx.center(.9);
-  fin(mesh, {
-    stations: 36, rootPoint: true, chordPoints: 5,
-    le: (v) => { const x = across(v), a = Math.abs(x); return new Vector3(x, flukeY, z(margins(a).le)); },
-    te: (v) => { const x = across(v), a = Math.abs(x); return new Vector3(x, flukeY, z(margins(a).te)); },
-    thickness: (v) => .005 + .016 * Math.max(0, 1 - Math.abs(across(v)) / FLUKE) ** 1.3,
-    side: new Vector3(0, 1, 0),
-    color: (p, _v, u, face) => {
-      if (face > 0) return mix(BACK, FLANK, .15 + .1 * u);
-      // Underneath: pale grey, darkening toward the trailing edge and the tips.
-      const margin = smoothstep(.75, .95, u) + smoothstep(.8, .97, Math.abs(p.x) / FLUKE);
-      return mix(FLUKE_UNDER, FLANK, Math.min(1, .8 * margin));
-    },
-    skin: (p) => blendSkins({ Tail: 1 }, { [p.x >= 0 ? 'FlukeL' : 'FlukeR']: 1 }, smoothstep(.03, .09, Math.abs(p.x))),
-  });
-
-  // The throat pleats: many short furrows from the chin, ending behind the flippers.
-  for (const side of [1, -1]) {
-    for (let i = 0; i < 7; i++) {
-      const base = Math.PI - (i + .5) * .14;
-      const from = .03 + .01 * i, to = .41 - .02 * i;
-      const line = Array.from({ length: 8 }, (_, j) => {
-        const t = j / 7;
-        return [from + (to - from) * t, side * (base - .08 * (1 - t) * (i / 7))] as const;
-      });
-      ctx.ribbon(line, (t) => .0011 * (.5 + .5 * Math.sin(Math.PI * t)), PLEAT);
-    }
-  }
-
-  // The mouth line, almost straight from the tip of the snout to its corner below the eye.
-  for (const side of [1, -1]) {
-    ctx.ribbon([[.004, 1.56], [.04, 1.53], [.09, 1.52], [.14, 1.54], [.18, 1.58], [.2, 1.63], [.212, 1.68]].map(([s, theta]) => [s, side * theta] as const),
-      (t) => .0014 * (.6 + .4 * Math.sin(Math.PI * t)), MOUTH);
-  }
-  ctx.eyes({ s: .205, theta: 1.52, radius: .0048, color: EYE, sink: .35 });
-  // Twin blowholes, just behind the end of the rostral ridge.
-  for (const side of [1, -1]) ctx.spot(.158, side * .06, .0045, BLOWHOLE, .4);
-
-  ctx.spineBones();
-  const flukeTip = (side: number) => new Vector3(side * .05, flukeY, z(.93));
-  bones.push(
-    { name: 'FlukeL', parent: 'Tail', position: flukeTip(1) },
-    { name: 'FlukeR', parent: 'Tail', position: flukeTip(-1) },
-    { name: 'PectoralL', parent: 'Root', position: flippers[0] },
-    { name: 'PectoralR', parent: 'Root', position: flippers[1] },
-  );
-  return { mesh, bones };
-}
+export const buildCommonMinkeWhale = () => tracedWhale({
+  rig: SWIM_RIGS['common-minke-whale'] as CetaceanRig, nose: .43,
+  back: at([.002, .247], [.01, .24], [.03, .2335], [.06, .2255], [.1, .212], [.14, .197], [.17, .184], [.2, .173], [.25, .155], [.3, .139], [.35, .126], [.4, .116], [.45, .109], [.5, .105], [.55, .1025], [.6, .101], [.65, .101], [.7, .102], [.74, .106], [.78, .114], [.82, .122], [.86, .1295], [.9, .1355], [.945, .1395]),
+  belly: at([.002, .247], [.008, .254], [.03, .2605], [.06, .266], [.1, .271], [.14, .276], [.18, .281], [.22, .2855], [.27, .2905], [.32, .2935], [.37, .2925], [.42, .287], [.47, .28], [.52, .271], [.57, .26], [.62, .2465], [.67, .23], [.72, .211], [.76, .196], [.8, .181], [.84, .168], [.87, .1595], [.9, .1535], [.945, .149]),
+  thick: [[0, .003], [.012, .01], [.03, .018], [.06, .03], [.1, .044], [.15, .06], [.2, .071], [.26, .08], [.33, .085], [.42, .083], [.5, .075], [.59, .061], [.67, .045], [.75, .029], [.82, .017], [.88, .011], [.945, .008]],
+  waist: [[0, .45], [.1, .4], [.2, .4], [.35, .45], [.7, .5], [1, .5]],
+  // The rostrum's one ridge: a roof's section, flat to each side.
+  above: [[0, 1.6], [.05, 1.45], [.12, 1.5], [.2, 1.85], [.35, 2.05], [.6, 1.9], [.8, 1.55], [1, 1.6]], below: [[0, 2], [.1, 2.1], [.4, 2.1], [.65, 1.9], [.8, 1.55], [1, 1.6]],
+  rings: 40, texels: [512, 176],
+  paint: (x, y, up, p) => {
+    const cloud = mottle(x * 12, y * 20, 3);
+    let c: RGB = mix(SLATE, SHEEN, .25 + .3 * smoothstep(.9, .3, up) + .25 * cloud);
+    c = lay(c, GREY, swaths(x, y) + .004 * mottle(x * 40, y * 40, 6), .018, .8);
+    c = lay(c, GREY, nape(x, y), .02, .5);
+    c = lay(c, WHITE, belly(x, y) + .005 * mottle(x * 34, y * 40, 8), .007);
+    c = lay(c, PALE, jaw(x, y), .006, .9);
+    // Pleats under the throat, ending behind the flippers.
+    const round = Math.atan2(Math.abs(p.x) * 1.1, at.one([.3, .2])[1] - y);
+    c = lay(c, PLEAT, Math.cos(round * 2 * Math.PI / .12) - .55, .3, .6 * smoothstep(.05, .1, x) * smoothstep(.47, .4, x) * smoothstep(1.05, .85, round));
+    return lay(c, LINE, mouth(x, y), .0015);
+  },
+  dorsal: {
+    front: at([.678, .115], [.695, .1], [.708, .089], [.722, .077], [.737, .066], [.752, .058], [.76, .0565]),
+    trail: at([.75, .125], [.742, .107], [.737, .096], [.736, .086], [.74, .075], [.748, .065], [.76, .0565]), thickness: .015, stations: 9,
+  },
+  flipper: {
+    root: at.one([.415, .275]), front: [[-.012, -.02], [0, .012], [.018, .045], [.044, .082], [.074, .112], [.104, .132]], trail: [[.05, -.02], [.052, .012], [.056, .038], [.068, .066], [.086, .1], [.104, .132]],
+    droop: .55, sweep: .25, thickness: .016, stations: 10,
+  },
+  flukes: { front: [[.862, .003], [.876, .013], [.892, .032], [.914, .062], [.938, .095], [.962, .122], [.979, .133]], trail: [[.942, 0], [.956, .008], [.962, .025], [.959, .055], [.962, .09], [.97, .12], [.979, .133]], thickness: .022 },
+  fin: (part, u, v, under) => {
+    if (part === 'flipper') return lay(lay(mix(SLATE, SHEEN, .4), WHITE, .72 - v - .05 * u, .02), mix(SLATE, SHEEN, .4), .12 - v, .03, under ? 0 : .6);
+    if (part === 'fluke') return under ? lay(SLATE, WHITE, Math.min(.86 - u, .9 - v, v - .05), .06, .9) : mix(SLATE, SHEEN, .5);
+    return mix(SLATE, SHEEN, .3 + .3 * u);
+  },
+  eye: { at: at.one([.262, .2525]), radius: .006, rings: [[1, hex('#3a4047')], [.85, hex('#2b2320')], [.5, hex('#040506')]] },
+  extra: (whale) => { for (const [a, b] of [[.03, .055]] as const) whale.ribbon([[.17, a], [.182, b], [.19, b + .03]], () => .003, LINE, .002); },
+});

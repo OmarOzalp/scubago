@@ -1,140 +1,74 @@
 /**
- * Sperm whale (Physeter macrocephalus): an enormous, blunt, box-like head a third of the body long,
- * its front squared off and tall, the single blowhole at its front left; under it a narrow rod of a
- * lower jaw, set well back from the snout, its lips white; small eyes near the corners of the mouth
- * and short paddle flippers just behind; a long body with the wrinkled, prune-like skin of the
- * species, a low rounded hump two thirds of the way back and a row of knuckles running from it to the
- * tail; broad, triangular flukes with a straight trailing edge and a deep notch. Dark slate grey with a
- * brownish cast, pale squid-sucker scars on the head, white about the mouth and patches on the belly.
+ * Sperm whale (Physeter macrocephalus): the great square head, a third of the body, blunt as a wall in front and flat along its sides; under it a
+ * thin lower jaw that ends well behind the snout, white round the mouth; one blowhole, at the very front and on the left; small eyes low and far
+ * back; short, broad flippers; a low, thick hump two thirds of the way back with a row of knuckles behind it; broad, triangular flukes with a deep
+ * notch. Brown-grey, the skin behind the head wrinkled like a prune, the head marked with pale scars. Traced from photographs under water.
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type CetaceanRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, fin, hex, mix, noise, smoothstep, type RGB } from './kit';
-import { sharkContext, type SharkDesign } from './shark';
+import { clamp, curve, hex, mix, smoothstep, TAU, type RGB } from './kit';
+import { area, lay, mottle, stroke } from './draw';
+import { tracedWhale, type MammalContext } from './mammal-kit';
+import { patch } from './patch';
 
-const BACK = hex('#3f4247'), BROWN = hex('#4c4744'), FLANK = hex('#555a5f'), WRINKLE = hex('#33363a');
-const WHITE = hex('#e3e0d8'), SCAR = hex('#9a9c9c'), EYE = hex('#08090a'), BLOWHOLE = hex('#1d1f22');
+const DARK = hex('#38373a'), BROWN = hex('#59565a'), PALE = hex('#8b8785'), WHITE = hex('#ece8e0'), LINE = hex('#141211'), JAW = hex('#6f6b6a');
 
-const rig = SWIM_RIGS['sperm-whale'] as CetaceanRig;
+/** White round the mouth, whose line follows the head's lower edge, the jaw lying along it. */
+const lips = area([[.075, -.0795], [.12, -.0775], [.18, -.072], [.23, -.0645], [.262, -.056], [.28, -.0515], [.285, -.057], [.27, -.067], [.24, -.078], [.2, -.09], [.1, -.1], [.06, -.09]]);
+const mouth = stroke([[.06, -.0855], [.12, -.083], [.18, -.0785], [.23, -.0705], [.262, -.0615], [.28, -.0535]], .0024);
+const crease = stroke([[.298, -.046], [.305, -.026], [.3, -.003], [.285, .012]], (t) => .003 * Math.sin(Math.PI * t));
 
-/** Where the head ends and the body begins (body lengths from the snout). */
-const HEAD = .33;
-
-function skinColor(s: number, theta: number, p: Vector3): RGB {
-  // Dark slate, browner along the back of the body; the flanks a shade lighter.
-  const back = mix(BACK, BROWN, smoothstep(.2, .5, s) * (1 - smoothstep(.75, .95, s)));
-  let color = mix(back, FLANK, smoothstep(.9, 1.8, theta));
-  // The wrinkles: fine, wavy, dark folds across the body behind the head.
-  if (s > HEAD - .02 && s < .85) {
-    const fold = Math.abs(Math.sin(s * 150 + 2.4 * noise(theta * 6 + s * 9, 3) + theta * 3));
-    color = mix(color, WRINKLE, .55 * smoothstep(.86, .99, fold) * smoothstep(HEAD - .02, HEAD + .04, s));
-  }
-  // White about the mouth and the lower jaw, and blotches on the belly.
-  const lips = s > .05 && s < HEAD + .02 ? smoothstep(2.55, 2.75, theta) : 0;
-  const belly = s > .4 && s < .7 ? smoothstep(.3, .65, noise(p.z * 8 + p.x * 11, 5)) * smoothstep(2.6, 2.95, theta) * (1 - smoothstep(.6, .7, s)) : 0;
-  return mix(color, WHITE, Math.max(lips, belly));
+/** The lower jaw: a slim beam from its hinge under the throat to its blunt tip, a hand's breadth behind the snout. */
+function jaw(whale: MammalContext) {
+  const from = .052, to = .3, weights = whale.skin(.1);
+  const half = curve([[0, .001], [.012, .006], [.05, .0105], [.2, .0125], [.5, .0165], [.8, .03], [.92, .034], [1, .02]]), deep = curve([[0, .001], [.012, .005], [.05, .0085], [.3, .0105], [.7, .0125], [1, .008]]);
+  const middle = curve([[0, -.0855], [.3, -.0845], [.65, -.0785], [1, -.062]]);
+  patch(whale.mesh, {
+    cols: 12, rows: 13, spread: (t) => t ** 1.5, mirrored: true, texels: [24, 96], skin: () => weights,
+    at: (u, t) => new Vector3(Math.sin(TAU * u) * half(t), middle(t) + Math.cos(TAU * u) * deep(t), whale.z(from + (to - from) * t)),
+    paint: (u, t) => mix(mix(JAW, WHITE, .8 * smoothstep(.95, .2, t)), DARK, .5 * smoothstep(.2, -.8, Math.cos(TAU * u)) * smoothstep(.05, .5, t)),
+    outward: (p) => new Vector3(p.x, p.y - middle(clamp((whale.sOf(p.z) - from) / (to - from))), 0),
+  });
 }
 
-export const SPERM_WHALE: SharkDesign = {
-  rig, nose: .4, bodyEnd: .9, frontDome: .022,
-  // The box of a head: tall and squared at the front, a little narrower than tall; the body behind it rounder.
-  width: [[0, .046], [.02, .058], [.06, .066], [.12, .07], [.2, .072], [.28, .074], [.34, .078], [.42, .082], [.5, .08], [.58, .072], [.65, .061], [.71, .049], [.77, .036], [.82, .026], [.86, .019], [.9, .014]],
-  top: [[0, .056], [.02, .07], [.06, .078], [.12, .082], [.2, .082], [.28, .08], [.34, .078], [.42, .08], [.5, .079], [.6, .072], [.64, .074], [.68, .068], [.73, .058], [.78, .05], [.83, .043], [.87, .035], [.9, .028]],
-  // Under the front of the head the face recedes to the jaw, which runs back to the corner of the mouth.
-  bottom: [[0, .024], [.02, .038], [.05, .05], [.1, .058], [.18, .066], [.26, .074], [.34, .085], [.42, .09], [.5, .087], [.58, .077], [.65, .065], [.71, .053], [.77, .043], [.82, .034], [.86, .027], [.9, .02]],
-  center: [[0, .012], [.1, .008], [.3, 0], [.6, .004], [.9, .008]],
-  // Boxy across the top of the head, its underside narrowing to the jaw; a rounder body; a tall, narrow tail stock.
-  squareTop: [[0, 3], [.2, 3], [.3, 2.4], [.4, 2.05], [.7, 2], [.9, 1.65]],
-  squareBottom: [[0, 1.6], [.2, 1.55], [.3, 1.8], [.4, 2], [.7, 1.9], [.9, 1.65]],
-  rings: 44, columnsAbove: 8, columnsBelow: 7,
-  boundary: () => 2.55, boundaryGap: .1,
-  paint: skinColor,
-};
-
-/** Half the fluke span, and the rounding at each tip (body lengths). */
-const FLUKE = .142, FLUKE_TIP = .009;
-
-export function buildSpermWhale() {
-  const ctx = sharkContext(SPERM_WHALE);
-  const { mesh, bones, z } = ctx;
-  ctx.body();
-
-  // The knuckles along the back: low, rounded bumps on the midline from the hump to the tail.
-  for (let i = 0; i < 6; i++) {
-    const s0 = .705 + i * .03, h = .0075 * (1 - .12 * i);
-    ctx.midlineFin({
-      le: [[-.01, s0 - .008], [0, s0 - .006], [h * .6, s0 - .002], [h, s0 + .004]],
-      te: [[-.01, s0 + .018], [0, s0 + .016], [h * .6, s0 + .01], [h, s0 + .004]],
-      height: h, thickness: .014, stations: 4, color: () => BROWN, sink: .006,
-    });
-  }
-  // The low hump.
-  ctx.midlineFin({
-    le: [[-.01, .6], [0, .604], [.008, .622], [.014, .64], [.017, .652]],
-    te: [[-.01, .7], [0, .698], [.008, .68], [.014, .664], [.017, .652]],
-    height: .017, thickness: .03, color: () => BROWN, sink: .008,
+/** The blowhole: one slit on a low mound, on the left of the snout's top alone. */
+function blowhole(whale: MammalContext) {
+  const s = .024, theta = .34, n = whale.normal(s, theta), along = new Vector3(-.35, 0, 1).addScaledVector(n, -n.z).normalize(), across = new Vector3().crossVectors(n, along), weights = whale.skin(s);
+  patch(whale.mesh, {
+    cols: 12, rows: 4, texels: [64, 20], skin: () => weights, outward: () => n,
+    at: (u, v) => whale.surface(s, theta, .004 * (1 - v * v) - .0015 * v).addScaledVector(along, Math.cos(TAU * u) * v * .023).addScaledVector(across, Math.sin(TAU * u) * v * .013),
+    paint: (u, v) => { const x = Math.cos(TAU * u) * v, y = Math.sin(TAU * u) * v; return lay(mix(BROWN, PALE, .55 * smoothstep(1, .4, v)), LINE, .13 * Math.sqrt(Math.max(0, 1 - (x / .72) ** 2)) - Math.abs(y - .16 * Math.sin(3.4 * x)), .05); },
   });
-
-  // The narrow lower jaw: a rounded rod under the head, from well behind the snout back to the corner of the mouth.
-  ctx.midlineFin({
-    ventral: true, sink: .02, stations: 5,
-    le: [[-.01, .07], [0, .075], [.008, .085], [.013, .11], [.015, .2]],
-    te: [[-.01, .36], [0, .355], [.008, .345], [.013, .31], [.015, .2]],
-    height: .015, thickness: .03, color: () => WHITE,
-  });
-
-  // Short, rounded paddle flippers just behind the mouth's corners.
-  const flippers = ctx.pairedFin({
-    rootS: .37, theta: 2.15, span: .075, droop: .55, sweep: .35, thickness: .016,
-    le: [[-.012, 0], [0, 0], [.025, .008], [.05, .02], [.065, .032], [.075, .045]],
-    te: [[-.012, .05], [0, .05], [.025, .056], [.05, .058], [.065, .055], [.075, .045]],
-    bone: (left) => (left ? 'PectoralL' : 'PectoralR'),
-    color: (_p, v, _u, _left, face) => mix(face > 0 ? BACK : FLANK, WRINKLE, .25 * v),
-  });
-
-  // Broad triangular flukes: a leading edge sweeping back to rounded tips, a straight trailing edge with a deep notch.
-  const tipS = .975;
-  const lead = (a: number) => .87 + .085 * (a / FLUKE) ** 1.25;
-  const trail = (a: number) => .968 + .006 * (a / FLUKE) - .022 * Math.exp(-((a / .013) ** 2));
-  const margins = (a: number) => {
-    const inner = FLUKE - FLUKE_TIP;
-    const round = a <= inner ? 1 : Math.sqrt(Math.max(0, 1 - ((a - inner) / FLUKE_TIP) ** 2));
-    return { le: tipS - (tipS - lead(a)) * round, te: tipS + (trail(a) - tipS) * round };
-  };
-  const across = (v: number) => FLUKE * (1 - 2 * v);
-  const flukeY = ctx.center(.9);
-  fin(mesh, {
-    stations: 26, rootPoint: true, chordPoints: 7,
-    le: (v) => { const x = across(v), a = Math.abs(x); return new Vector3(x, flukeY, z(margins(a).le)); },
-    te: (v) => { const x = across(v), a = Math.abs(x); return new Vector3(x, flukeY, z(margins(a).te)); },
-    thickness: (v) => .007 + .022 * Math.max(0, 1 - Math.abs(across(v)) / FLUKE) ** 1.3,
-    side: new Vector3(0, 1, 0),
-    color: (_p, _v, u, face) => (face > 0 ? mix(BACK, WRINKLE, .3 * u) : mix(FLANK, BACK, .3 + .3 * u)),
-    skin: (p) => blendSkins({ Tail: 1 }, { [p.x >= 0 ? 'FlukeL' : 'FlukeR']: 1 }, smoothstep(.04, .11, Math.abs(p.x))),
-  });
-
-  // The mouth's line along the jaw, white-lipped, and the small eyes above its corners.
-  for (const side of [1, -1]) {
-    ctx.ribbon([[.075, 2.62], [.12, 2.6], [.18, 2.58], [.24, 2.56], [.29, 2.5], [.325, 2.38]].map(([s, theta]) => [s, side * theta] as const),
-      (t) => .0016 * (.6 + .4 * Math.sin(Math.PI * t)), WRINKLE);
-  }
-  ctx.eyes({ s: .335, theta: 2.12, radius: .0052, color: EYE, sink: .4 });
-  // The single blowhole, at the front of the head, offset to the left.
-  ctx.spot(.012, .42, .007, BLOWHOLE, .45);
-  // Pale squid-sucker scars and scratches on the head.
-  for (let i = 0; i < 9; i++) {
-    const s0 = .03 + .028 * i + .01 * noise(i * 3.3, 2), t0 = (i % 2 ? 1 : -1) * (.5 + .7 * Math.abs(noise(i * 1.7, 4)));
-    ctx.ribbon([[s0, t0], [s0 + .02, t0 + .12 * noise(i, 6)], [s0 + .04, t0 + .1 * noise(i + 9, 6)]], () => .0012, SCAR);
-  }
-  for (let i = 0; i < 7; i++) ctx.spot(.05 + .035 * i, (i % 2 ? 1 : -1) * (1.1 + .3 * noise(i * 2.1, 8)), .0035, SCAR);
-
-  ctx.spineBones();
-  const flukeTip = (side: number) => new Vector3(side * .055, flukeY, z(.93));
-  bones.push(
-    { name: 'FlukeL', parent: 'Tail', position: flukeTip(1) },
-    { name: 'FlukeR', parent: 'Tail', position: flukeTip(-1) },
-    { name: 'PectoralL', parent: 'Root', position: flippers[0] },
-    { name: 'PectoralR', parent: 'Root', position: flippers[1] },
-  );
-  return { mesh, bones };
 }
+
+export const buildSpermWhale = () => tracedWhale({
+  rig: SWIM_RIGS['sperm-whale'] as CetaceanRig, nose: .4,
+  // The hump, then the knuckles down the tail stock.
+  back: [[0, .0094], [.0015, .032], [.006, .0498], [.015, .0625], [.03, .0705], [.06, .0757], [.12, .079], [.2, .0832], [.28, .0884], [.36, .0915], [.44, .0915], [.52, .088], [.575, .0838], [.605, .0885], [.632, .0948], [.645, .0958], [.66, .0895], [.68, .0804], [.7, .0785], [.712, .0738], [.732, .0724], [.744, .0667], [.764, .0649], [.776, .0592], [.796, .0564], [.808, .0503], [.83, .0456], [.86, .0338], [.89, .0216], [.92, .0127], [.948, .008]],
+  belly: [[0, .0088], [.0015, -.0158], [.006, -.037], [.016, -.0554], [.035, -.0713], [.06, -.0801], [.1, -.0832], [.15, -.0818], [.2, -.0796], [.26, -.0796], [.32, -.0849], [.4, -.088], [.48, -.0862], [.56, -.0792], [.63, -.0695], [.7, -.0581], [.76, -.0475], [.81, -.0374], [.85, -.0273], [.88, -.0185], [.91, -.0101], [.948, -.0031]],
+  thick: [[0, .012], [.002, .03], [.007, .046], [.018, .059], [.04, .068], [.09, .075], [.17, .081], [.26, .087], [.36, .092], [.46, .089], [.55, .077], [.64, .06], [.72, .043], [.8, .027], [.86, .0165], [.948, .01]],
+  waist: [[0, .5], [.02, .56], [.12, .62], [.25, .58], [.4, .5], [1, .5]],
+  above: [[0, 2], [.03, 2.6], [.15, 2.7], [.3, 2.3], [.5, 2.05], [.62, 1.75], [.8, 1.5], [1, 1.6]], below: [[0, 2], [.03, 2.2], [.15, 2], [.3, 2.1], [.5, 2.1], [.7, 1.8], [.85, 1.55], [1, 1.6]],
+  rings: 50, texels: [440, 160],
+  paint: (x, y, up, p) => {
+    const round = Math.atan2(Math.abs(p.x), y), cloud = mottle(x * 11 + Math.abs(p.x) * 8, y * 13, 3), wrinkled = smoothstep(.27, .36, x) * smoothstep(.93, .82, x);
+    let c: RGB = mix(DARK, BROWN, .5 + .3 * smoothstep(.1, .8, up) + .35 * cloud);
+    // The wrinkles: long ripples, broken and wavering, along the body.
+    const ripple = Math.sin(round * 62 + 4 * mottle(x * 26, round * 3, 7, 2) + 1.6 * mottle(x * 80, round * 8, 9, 2));
+    c = mix(c, ripple > 0 ? PALE : DARK, wrinkled * (.26 + .2 * mottle(x * 34, round * 6, 11)) * Math.abs(ripple));
+    // Pale, scratched skin on the snout and the brow.
+    c = mix(c, PALE, .55 * smoothstep(.3, 0, x) * smoothstep(-.2, .5, mottle(x * 18 + Math.abs(p.x) * 13, y * 22, 5)));
+    c = mix(c, PALE, .8 * smoothstep(.6, .75, mottle(x * 40 + y * 60, y * 90 - x * 50, 15, 2)) * smoothstep(.34, .2, x) * smoothstep(.02, .05, x) * smoothstep(.92, .8, up));
+    c = lay(c, WHITE, lips(x, y) + .004 * mottle(x * 50, y * 60, 13), .004, .9);
+    c = lay(c, DARK, crease(x, y), .003, .7);
+    return lay(c, LINE, mouth(x, y), .0015);
+  },
+  flipper: {
+    root: [.335, -.047], front: [[-.012, -.018], [-.004, .012], [.004, .038], [.018, .066], [.036, .086], [.052, .092]], trail: [[.054, -.018], [.056, .012], [.063, .034], [.07, .056], [.07, .076], [.063, .088], [.052, .092]],
+    droop: .55, sweep: .3, thickness: .02, stations: 10, chordPoints: 6,
+  },
+  flukes: { front: [[.852, .005], [.87, .02], [.888, .048], [.91, .087], [.934, .124], [.952, .145], [.967, .153]], trail: [[.946, 0], [.965, .008], [.976, .024], [.976, .06], [.977, .1], [.981, .13], [.979, .147], [.967, .153]], thickness: .028 },
+  fin: (part, u, v, under) => mix(mix(DARK, BROWN, .45 + .2 * u), PALE, (under ? .25 : .08) + .1 * mottle(u * 5, v * 7, part === 'fluke' ? 3 : 5)),
+  eye: { at: [.292, -.04], radius: .0062, rings: [[1, DARK], [.8, hex('#2b2320')], [.5, hex('#040506')]] },
+  extra: (whale) => { jaw(whale); blowhole(whale); },
+});
