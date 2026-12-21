@@ -174,7 +174,7 @@ export const SiteMap = memo(function SiteMap({ sites, highlightedSiteIds, highli
               id={m.id}
               latitude={m.lat}
               longitude={m.lng}
-              pinColor={m.state === 'match' ? theme.log : theme.action}
+              pinColor={m.state === 'match' ? theme.log : theme.tint}
               opacity={m.state === 'other' ? 0.3 : 1}
               label={m.label}
               onSelect={handleSelect}
@@ -187,8 +187,8 @@ export const SiteMap = memo(function SiteMap({ sites, highlightedSiteIds, highli
               longitude={m.lng}
               count={m.count}
               fill={m.state === 'match' ? theme.log : paper}
-              ring={m.state === 'match' ? theme.text : theme.action}
-              halo={m.state === 'match' ? theme.log : theme.action}
+              ring={m.state === 'match' ? theme.text : theme.tint}
+              halo={m.state === 'match' ? theme.log : theme.tint}
               text={m.state === 'match' ? coralInk : theme.text}
               opacity={m.state === 'other' ? 0.3 : 1}
               label={m.label}
@@ -211,7 +211,7 @@ export const SiteMap = memo(function SiteMap({ sites, highlightedSiteIds, highli
               <Text numberOfLines={1} style={[styles.keyText, { color: theme.text }]}>{highlightLabel}</Text>
             </View>
             <View style={styles.key}>
-              <View style={[styles.dot, { backgroundColor: theme.action, borderColor: theme.action, opacity: 0.4 }]} />
+              <View style={[styles.dot, { backgroundColor: theme.tint, borderColor: theme.tint, opacity: 0.4 }]} />
               <Text style={[styles.keyText, { color: theme.textSecondary }]}>Other sites</Text>
             </View>
           </View>
