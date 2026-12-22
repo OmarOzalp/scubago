@@ -38,6 +38,8 @@ export function Notice({ children, icon = 'info', tone = 'note', onDismiss, dism
 
 export type EmptyStateProps = {
   icon: IconName;
+  /** A drawing in place of the icon (a pencil sketch of an animal on the blank first page). */
+  art?: ReactNode;
   title: string;
   /** One line. */
   message?: string;
@@ -46,11 +48,11 @@ export type EmptyStateProps = {
 };
 
 /** Nothing here yet: a drawn sign, a Fell title, one line, one button. Centred, no box round it. */
-export function EmptyState({ icon, title, message, action, style }: EmptyStateProps) {
+export function EmptyState({ icon, art, title, message, action, style }: EmptyStateProps) {
   const theme = useTheme();
   return (
     <View style={[styles.empty, style]}>
-      <IconTile icon={icon} size={56} />
+      {art ?? <IconTile icon={icon} size={56} />}
       <View style={styles.emptyText}>
         <TitleText accessibilityRole="header" style={[TypeScale.title, styles.center, { color: theme.text }]}>
           {title}

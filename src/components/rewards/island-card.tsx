@@ -54,7 +54,7 @@ export function IslandCard({
   const head = (
     <>
       <View style={[styles.art, { backgroundColor: habitat.water }]}>
-        <IslandArt habitat={habitat.id} />
+        <IslandArt habitat={habitat.id} style={styles.closer} />
         {island.unlocked ? null : (
           <View style={[StyleSheet.absoluteFill, styles.mist, { backgroundColor: theme.backgroundElement }]}>
             <View style={[styles.lock, { backgroundColor: theme.backgroundElement }]}>
@@ -145,6 +145,10 @@ const styles = StyleSheet.create({
     height: 112,
     borderRadius: Radius.md,
     overflow: 'hidden',
+  },
+  // The picture leaves the sea all round for a big print; a small one comes in on the land.
+  closer: {
+    transform: [{ scale: 1.3 }],
   },
   mist: {
     opacity: 0.74,
