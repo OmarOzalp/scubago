@@ -1,12 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
 
 import { Type } from '@/constants/theme';
 import type { Species } from '@/lib/types';
 
 import { cardDate, MAX_DIVE_SPECIES, trimNumber } from './card-data';
-import { PlateTile } from './card-tile';
-import { BODY_SIZE, CARD_COLORS, CardCanvas, CardText, useCardPalette } from './card-kit';
+import { PlateTile, TILE_NAME } from './card-tile';
+import { BODY_SIZE, CARD_COLORS, CardCanvas, CardFacts, CardText, FACTS_HEIGHT, nameLayout, useCardPalette } from './card-kit';
 
 export interface DiveLogCardProps {
   /** The diver's number for this dive. */
@@ -31,16 +30,16 @@ export interface DiveLogCardProps {
   keptPrivate?: boolean;
 }
 
-const GAP = 18;
-const TITLE_MIN = 190;
-const NUMBER_BOX = 250;
-const TITLE_GAP = 34;
-const LEDGER_HEIGHT = 124;
-const LABEL_ROW = 40;
+const GAP = 28;
+/** The margin at the right of the title that holds the dive's number, and how tall it is at its biggest. */
+const NUMBER = 250;
+const NUMBER_HEIGHT = 170;
+const LABEL_ROW = 58;
 const COLUMNS = 3;
-const TILE_GAP = 20;
+const TILE_GAP = 28;
+const LEANS = [-1.1, 0.8, -0.6, 0.9, -0.8, 1.1];
 
-/** The dive log's page, as a card: its number in the ruled margin box, the site and day, what was measured, the animals seen, and the centre's stamp. 1080×1350. */
+/** The dive log's page, as a card: its number, the site and day, what was measured, the animals seen, and the centre's stamp. 1080×1350. */
 export function DiveLogCard(props: DiveLogCardProps) {
   const { number, siteName, region, divedOn, species, centreName, buddyName, keptPrivate } = props;
   const notes = props.notes?.trim();
@@ -56,58 +55,58 @@ export function DiveLogCard(props: DiveLogCardProps) {
   const shown = species.slice(0, more ? MAX_DIVE_SPECIES - 1 : species.length);
   const tiles = shown.length + (more ? 1 : 0);
   const rows = Math.max(1, Math.ceil(tiles / COLUMNS));
-  const footHeight = centreName ? 184 : buddyName ? 100 : 0;
-  const notesHeight = notes ? 112 : 0;
+  const footHeight = centreName ? 176 : buddyName ? 104 : 0;
+  const notesHeight = notes ? 132 : 0;
 
-  // The site's name takes one or two lines beside the number box, and the title block grows to hold them.
-  const siteSize = siteName.length <= 16 ? 76 : siteName.length <= 26 ? 64 : 54;
-  const siteLine = Math.round(siteSize * 1.06);
-  const siteLines = Math.min(2, Math.ceil((siteName.length * 0.52 * siteSize) / (BODY_SIZE.width - NUMBER_BOX - TITLE_GAP)));
-  const titleHeight = Math.max(TITLE_MIN, 34 + siteLines * siteLine + (region ? 44 : 0) + 16);
+  // The site's name takes one or two lines beside the dive's number.
+  const title = nameLayout(siteName, 100, BODY_SIZE.width - NUMBER, 60);
+  const titleHeight = Math.max(NUMBER_HEIGHT, title.lines * title.lineHeight + 52);
 
-  const blocks = [titleHeight, ...(measures.length ? [LEDGER_HEIGHT] : []), ...(footHeight ? [footHeight] : []), ...(notes ? [notesHeight] : [])];
-  const gridHeight = BODY_SIZE.height - blocks.reduce((sum, h) => sum + h, 0) - (blocks.length + 1) * GAP - LABEL_ROW - 6;
-  // Fewer than three animals get wider tiles, so a short page doesn't look empty.
+  const blocks = [titleHeight, ...(measures.length ? [FACTS_HEIGHT] : []), ...(footHeight ? [footHeight] : []), ...(notes ? [notesHeight] : [])];
+  const gridHeight = BODY_SIZE.height - blocks.reduce((sum, h) => sum + h, 0) - blocks.length * GAP - LABEL_ROW;
+  // Fewer than three animals get bigger plates, so a short page doesn't look empty.
   const columns = Math.max(1, Math.min(COLUMNS, tiles));
-  const tileWidth = Math.min(430, (BODY_SIZE.width - (columns - 1) * TILE_GAP) / columns);
-  const tileHeight = Math.min(Math.floor(tileWidth * 0.9), Math.floor((gridHeight - (rows - 1) * TILE_GAP) / rows));
+  const tileWidth = Math.min(560, (BODY_SIZE.width - (columns - 1) * TILE_GAP) / columns);
+  // Two rows of plates have their names printed on the sheets, so the animals keep their size.
+  const label = rows > 1;
+  const tileHeight = Math.min(Math.floor(tileWidth * 0.74) + (label ? 34 : TILE_NAME), Math.floor((gridHeight - (rows - 1) * TILE_GAP) / rows));
 
   return (
-    <CardCanvas eyebrow="Dive log" gap={GAP}>
+    <CardCanvas eyebrow="A page of my logbook" gap={GAP}>
       <View style={[styles.title, { height: titleHeight }]}>
-        <View style={styles.numberBox}>
-          <Text allowFontScaling={false} style={styles.no}>
-            NO.
-          </Text>
-          <Text allowFontScaling={false} numberOfLines={1} style={[styles.number, { fontSize: numberSize(number) }]}>
+        <View style={styles.titleText}>
+          <CardText kind="title" numberOfLines={title.lines} style={{ fontSize: title.size, lineHeight: title.lineHeight }}>
+            {siteName}
+          </CardText>
+          <View style={styles.where}>
+            {region ? (
+              <CardText kind="label" tone="soft" numberOfLines={1} style={styles.region}>
+                {region}
+              </CardText>
+            ) : null}
+            <CardText kind="note" tone="soft" numberOfLines={1}>
+              {cardDate(divedOn)}
+            </CardText>
+          </View>
+        </View>
+        <View style={styles.number}>
+          <CardText kind="note" tone="soft">
+            Dive
+          </CardText>
+          <Text allowFontScaling={false} numberOfLines={1} style={[styles.figure, { fontSize: numberSize(number), lineHeight: numberSize(number) }]}>
             {number.toLocaleString('en')}
           </Text>
         </View>
-        <View style={styles.titleText}>
-          <CardText kind="label" tone="soft" numberOfLines={1}>
-            {cardDate(divedOn)}
-          </CardText>
-          <CardText kind="title" numberOfLines={2} style={{ fontSize: siteSize, lineHeight: siteLine }}>
-            {siteName}
-          </CardText>
-          {region ? (
-            <CardText kind="small" tone="soft" numberOfLines={1}>
-              {region}
-            </CardText>
-          ) : null}
-        </View>
       </View>
 
-      {measures.length ? <Measures items={measures} /> : null}
+      {measures.length ? <CardFacts facts={measures} /> : null}
 
       <View style={styles.seen}>
         <View style={[styles.labelRow, { height: LABEL_ROW }]}>
-          <CardText kind="label" tone="soft">
-            Seen on this dive
-          </CardText>
+          <CardText kind="section">Seen on this dive</CardText>
           {species.length ? (
             <CardText kind="label" tone="soft">
-              {species.length} {species.length === 1 ? 'animal' : 'animals'}
+              {`${species.length} ${species.length === 1 ? 'animal' : 'animals'}`}
             </CardText>
           ) : null}
         </View>
@@ -116,21 +115,19 @@ export function DiveLogCard(props: DiveLogCardProps) {
         ) : (
           <View style={styles.gridArea}>
             <View style={styles.grid}>
-              {shown.map((s) => (
-                <PlateTile key={s.id + s.commonName} species={s} width={tileWidth} height={tileHeight} />
+              {shown.map((s, i) => (
+                <PlateTile key={s.id + s.commonName} species={s} width={tileWidth} height={tileHeight} lean={LEANS[i]} label={label} />
               ))}
-              {more ? <MoreTile count={more} width={tileWidth} height={tileHeight} /> : null}
+              {more ? <MoreTile count={more} width={tileWidth} height={tileHeight - (label ? 0 : TILE_NAME)} /> : null}
             </View>
           </View>
         )}
       </View>
 
       {notes ? (
-        <View style={[styles.notes, { height: notesHeight }]}>
-          <Text allowFontScaling={false} numberOfLines={3} style={styles.notesText}>
-            {notes}
-          </Text>
-        </View>
+        <CardText kind="note" numberOfLines={3} style={[styles.notes, { height: notesHeight }]}>
+          {notes}
+        </CardText>
       ) : null}
 
       {footHeight ? (
@@ -141,10 +138,9 @@ export function DiveLogCard(props: DiveLogCardProps) {
                 <CardText kind="label" tone="soft">
                   Dived with
                 </CardText>
-                <CardText kind="italic" numberOfLines={1} style={styles.buddyName}>
+                <CardText kind="note" numberOfLines={1} style={styles.buddyName}>
                   {buddyName}
                 </CardText>
-                <View style={styles.buddyRule} />
               </>
             ) : null}
           </View>
@@ -155,44 +151,21 @@ export function DiveLogCard(props: DiveLogCardProps) {
   );
 }
 
-/** The number's size, so even "12,345" fits the margin box. */
-const numberSize = (n: number) => Math.min(112, Math.floor(214 / (0.58 * n.toLocaleString('en').length)));
+/** The number's size, so even "12,345" fits its margin. */
+const numberSize = (n: number) => Math.min(120, Math.floor((NUMBER - 10) / (0.53 * n.toLocaleString('en').length)));
 
 /** A page with nothing on it yet: ruled lines waiting to be written on. */
 function BlankPage({ keptPrivate }: { keptPrivate?: boolean }) {
   const palette = useCardPalette();
   return (
-    <View style={[styles.empty, { borderColor: palette.rule }]}>
-      <CardText kind="italic" tone="soft" style={{ fontSize: 38, lineHeight: 48, textAlign: 'center' }}>
-        {keptPrivate ? 'The animals from this dive are in my private log.' : 'No sightings logged on this page yet.'}
-      </CardText>
-      <Svg width={BODY_SIZE.width} height={420} style={StyleSheet.absoluteFill}>
-        {Array.from({ length: 7 }, (_, i) => (
-          <Line key={i} x1={24} x2={BODY_SIZE.width - 24} y1={118 + i * 58} y2={118 + i * 58} stroke={palette.rule} strokeWidth={2} />
-        ))}
-      </Svg>
-    </View>
-  );
-}
-
-/** The dive's figures, ruled off from each other like the totals of a logbook page. Whatever is missing is left out. */
-function Measures({ items }: { items: { value: string; unit: string; label: string }[] }) {
-  const palette = useCardPalette();
-  return (
-    <View style={[styles.measures, { height: LEDGER_HEIGHT, borderColor: palette.ink }]}>
-      {items.map((m, i) => (
-        <View key={m.label} style={[styles.measure, i > 0 && { borderLeftWidth: 2, borderLeftColor: palette.rule }]}>
-          <View style={styles.measureValue}>
-            <Text allowFontScaling={false} numberOfLines={1} style={[styles.measureNumber, { color: palette.ink }]}>
-              {m.value}
-            </Text>
-            <Text allowFontScaling={false} numberOfLines={1} style={[styles.measureUnit, { color: palette.soft }]}>
-              {m.unit}
-            </Text>
-          </View>
-          <Text allowFontScaling={false} numberOfLines={1} style={[styles.measureLabel, { color: palette.soft }]}>
-            {m.label.toUpperCase()}
-          </Text>
+    <View style={styles.blank}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <View key={i} style={[styles.line, { borderColor: palette.rule }]}>
+          {i === 0 ? (
+            <CardText kind="note" tone="soft">
+              {keptPrivate ? 'The animals from this dive are in my private log.' : 'No sightings logged on this page yet.'}
+            </CardText>
+          ) : null}
         </View>
       ))}
     </View>
@@ -200,13 +173,12 @@ function Measures({ items }: { items: { value: string; unit: string; label: stri
 }
 
 function MoreTile({ count, width, height }: { count: number; width: number; height: number }) {
-  const palette = useCardPalette();
   return (
-    <View style={[styles.more, { width, height, borderColor: palette.soft }]} accessibilityLabel={`${count} more`}>
-      <Text allowFontScaling={false} style={[styles.moreText, { color: palette.ink }]}>
+    <View style={[styles.more, { width, height }]} accessibilityLabel={`${count} more`}>
+      <Text allowFontScaling={false} style={styles.moreText}>
         {`+${count}`}
       </Text>
-      <CardText kind="label" tone="soft">
+      <CardText kind="note" tone="soft">
         more
       </CardText>
     </View>
@@ -255,33 +227,27 @@ function CentreStampMark({ name, divedOn, number }: { name: string; divedOn: str
 }
 
 const styles = StyleSheet.create({
-  title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
-  numberBox: { width: NUMBER_BOX, height: TITLE_MIN - 8, borderWidth: 3.5, borderColor: CARD_COLORS.ink, borderRadius: 26, backgroundColor: CARD_COLORS.sheet, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 2 },
-  no: { fontFamily: Type.label, fontSize: 32, lineHeight: 38, letterSpacing: 3, color: CARD_COLORS.soft },
-  number: { fontFamily: Type.display, color: CARD_COLORS.ink, letterSpacing: -1, textAlign: 'center' },
-  titleText: { flex: 1, gap: 2 },
-  measures: { flexDirection: 'row', alignItems: 'stretch', borderTopWidth: 3.5, borderBottomWidth: 3.5, backgroundColor: `${CARD_COLORS.sheet}CC` },
-  measure: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  measureValue: { flexDirection: 'row', alignItems: 'baseline', height: 84 },
-  measureNumber: { fontFamily: Type.display, fontSize: 76, lineHeight: 84 },
-  measureUnit: { fontFamily: Type.bodyBold, fontSize: 34, lineHeight: 44, marginLeft: 6 },
-  measureLabel: { fontFamily: Type.label, fontSize: 25, lineHeight: 30, letterSpacing: 2 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { flexDirection: 'row', alignItems: 'flex-start' },
+  titleText: { flex: 1, minWidth: 0 },
+  where: { flexDirection: 'row', alignItems: 'baseline', gap: 22 },
+  region: { fontSize: 36, lineHeight: 50, flexShrink: 1 },
+  number: { width: NUMBER, alignItems: 'flex-end' },
+  figure: { fontFamily: Type.numeral, fontVariant: ['lining-nums'], color: CARD_COLORS.ink, letterSpacing: -1 },
   seen: { flex: 1 },
+  labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   gridArea: { flex: 1, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: TILE_GAP },
-  more: { borderStyle: 'dashed', borderWidth: 3, borderRadius: 26, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  moreText: { fontFamily: Type.display, fontSize: 84, lineHeight: 92 },
-  empty: { flex: 1, borderWidth: 3, borderStyle: 'dashed', borderRadius: 26, alignItems: 'center', paddingHorizontal: 40, paddingTop: 36, marginTop: 6, overflow: 'hidden' },
-  notes: { borderRadius: 20, borderWidth: 2.5, borderColor: CARD_COLORS.sandEdge, backgroundColor: CARD_COLORS.sand, paddingHorizontal: 28, justifyContent: 'center' },
-  notesText: { fontFamily: Type.displayItalic, fontSize: 34, lineHeight: 40, color: CARD_COLORS.ink },
+  more: { alignItems: 'center', justifyContent: 'center' },
+  moreText: { fontFamily: Type.numeral, fontVariant: ['lining-nums'], fontSize: 84, lineHeight: 88, color: CARD_COLORS.ink },
+  blank: { flex: 1, overflow: 'hidden' },
+  line: { height: 84, borderBottomWidth: 2, justifyContent: 'flex-end', paddingBottom: 8 },
+  notes: { lineHeight: 44 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  buddy: { flex: 1, maxWidth: 440, gap: 2 },
-  buddyName: { fontSize: 54, lineHeight: 62 },
-  buddyRule: { height: 3, backgroundColor: CARD_COLORS.ink, opacity: 0.55, marginTop: 2 },
-  stamp: { borderWidth: 3.5, borderRadius: 10, padding: 4, alignSelf: 'center', maxWidth: 460 },
-  stampInner: { borderWidth: 1.5, borderRadius: 6, paddingVertical: 12, paddingHorizontal: 24, alignItems: 'center', gap: 2 },
-  stampName: { fontFamily: Type.label, fontSize: 28, lineHeight: 34, letterSpacing: 2.2, textAlign: 'center' },
-  stampLine: { fontFamily: Type.label, fontSize: 24, lineHeight: 30, letterSpacing: 1.6 },
-  stampSmall: { fontFamily: Type.body, fontSize: 24, lineHeight: 30 },
+  buddy: { flex: 1, maxWidth: 480, gap: 2 },
+  buddyName: { fontSize: 54, lineHeight: 64 },
+  stamp: { borderWidth: 5, borderRadius: 8, padding: 5, alignSelf: 'center', maxWidth: 480, opacity: 0.88 },
+  stampInner: { borderWidth: 2, borderRadius: 4, paddingVertical: 12, paddingHorizontal: 26, alignItems: 'center', gap: 2 },
+  stampName: { fontFamily: Type.label, fontSize: 29, lineHeight: 35, letterSpacing: 2.2, textAlign: 'center' },
+  stampLine: { fontFamily: Type.label, fontSize: 26, lineHeight: 32, letterSpacing: 1.6, fontVariant: ['lining-nums'] },
+  stampSmall: { fontFamily: Type.body, fontSize: 26, lineHeight: 32 },
 });

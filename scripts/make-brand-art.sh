@@ -16,6 +16,8 @@ convert "$T/icon.png" -alpha off -depth 8 -define png:compression-level=9 $I/ico
 for size in 192 512; do convert "$T/icon.png" -resize ${size}x -alpha off -depth 8 public/icon-$size.png; done
 convert "$T/icon.png" -resize 180x -alpha off -depth 8 public/apple-touch-icon.png
 convert "$T/icon.png" -resize 48x -unsharp 0x.6 \( +clone -alpha extract -fill black -colorize 100 -fill white -draw 'roundrectangle 0,0 47,47 10,10' \) -alpha off -compose CopyOpacity -composite $I/favicon.png
+# The small mark beside the name on a share card (src/components/share/card-kit.tsx).
+convert "$T/icon.png" -resize 160x \( +clone -alpha extract -fill black -colorize 100 -fill white -draw 'roundrectangle 0,0 159,159 32,32' \) -alpha off -compose CopyOpacity -composite -quality 90 $I/mark.webp
 # Android's two layers (the launcher shows the middle two thirds of each, and slides one over the other), and the themed icon's silhouette.
 convert $B/lagoon.jpg -resize 512x -depth 8 $I/android-icon-background.png
 convert -size 1024x1024 xc:none "$T/clear.png"; over 640 +30+42 12 "$T/clear.png" "$T/front.png"; convert "$T/front.png" -resize 512x -depth 8 $I/android-icon-foreground.png

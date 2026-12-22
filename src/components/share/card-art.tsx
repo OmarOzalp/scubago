@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { SpeciesArt } from '@/components/species-art';
+import { PLATE_FILES } from '@/lib/plate-files';
 import { hasPlate, plateDrawing } from '@/lib/plates';
 import { ART_BOX, artFor, composeArt, type ArtShape } from '@/lib/species-art';
 import type { Species } from '@/lib/types';
@@ -19,6 +20,7 @@ import { CARD_COLORS } from './card-kit';
 type ArtSpecies = Pick<Species, 'id' | 'category'>;
 
 export const CardSpeciesArt = memo(function CardSpeciesArt({ species, width }: { species: ArtSpecies; width: number }) {
+  if (PLATE_FILES[species.id] !== undefined) return <SpeciesArt species={species} width={width} />;
   if (hasPlate(species.id)) {
     // Drawn here, so `SpeciesArt` finds it ready on its first render instead of queueing it.
     plateDrawing(species.id, { width });

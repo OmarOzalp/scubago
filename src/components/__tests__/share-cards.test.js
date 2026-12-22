@@ -43,7 +43,10 @@ function words(tree) {
   walk(tree.toJSON());
   return out;
 }
-const lines = (tree) => words(tree).join(' | ');
+/** The pictures of the 3D scene on the card (what is bundled with the app, its paper and its mark, has no address). */
+const shots = (tree) => tree.root.findAllByType(require('react-native').Image).filter((n) => n.props.source?.uri);
+// (a figure in a line of Fell is a piece of text of its own: joined back into its line)
+const lines = (tree) => words(tree).join(' | ').replace(/No\.\s+\| (\d+) \|/g, 'No. $1');
 const colours = (tree) => [...new Set(JSON.stringify(tree.toJSON()).match(/#[0-9A-Fa-f]{6}\b/g) ?? [])].map((c) => c.toUpperCase()).sort();
 
 describe('DiscoveryCard', () => {
@@ -57,7 +60,7 @@ describe('DiscoveryCard', () => {
     expect(text).toContain(sp('reef-manta').scientificName);
     expect(text).toContain('Epic');
     expect(text).toContain('First seen 12 Mar 2026 · Ras Mohammed');
-    expect(text).toContain('No. 23 in my collection');
+    expect(text).toMatch(/No\. 23\s+in my collection/);
     expect(text).toContain('Lives in the Coral Reef');
     expect(text).toContain('Log your dives. Grow your own archipelago.');
     // No line of real data was given, so none is made up.
@@ -74,16 +77,16 @@ describe('DiscoveryCard', () => {
     expect(words(tree)).toContain('First seen 12 Mar 2026');
   });
 
-  test('puts epic and legendary finds on the twilight page and the rest on paper', async () => {
+  test('puts epic and legendary finds on the logbook’s cloth cover and the rest on paper', async () => {
     let tree = await render(<DiscoveryCard {...props} />);
-    expect(colours(tree)).toContain(PALETTES.twilight.page.toUpperCase());
+    expect(colours(tree)).toContain(PALETTES.cloth.page.toUpperCase());
     await act(async () => tree.unmount());
     tree = await render(<DiscoveryCard {...props} species={sp('clownfish')} />);
     expect(colours(tree)).toContain(PALETTES.paper.page.toUpperCase());
-    expect(colours(tree)).not.toContain(PALETTES.twilight.page.toUpperCase());
+    expect(colours(tree)).not.toContain(PALETTES.cloth.page.toUpperCase());
     await act(async () => tree.unmount());
-    tree = await render(<DiscoveryCard {...props} species={sp('clownfish')} tone="twilight" />);
-    expect(colours(tree)).toContain(PALETTES.twilight.page.toUpperCase());
+    tree = await render(<DiscoveryCard {...props} species={sp('clownfish')} tone="cloth" />);
+    expect(colours(tree)).toContain(PALETTES.cloth.page.toUpperCase());
   });
 
   test('is drawn the same whether the phone is in light or dark mode', async () => {
@@ -114,12 +117,12 @@ describe('DiveLogCard', () => {
   test('is a logbook page: the number in its margin box, the site, region and day, the measurements, the animals seen, the buddy and the centre stamp', async () => {
     const tree = await render(<DiveLogCard {...dive} />);
     const text = words(tree);
-    expect(text).toContain('NO.');
+    expect(text).toContain('Dive');
     expect(text).toContain('1,204');
     expect(text).toContain('Shark & Yolanda Reef');
     expect(text).toContain('Ras Mohammed, Egypt');
     expect(text).toContain('12 Mar 2026');
-    expect(text).toEqual(expect.arrayContaining(['28.5', '52', '26', '30', 'MAX DEPTH', 'BOTTOM TIME', 'WATER TEMP', 'VISIBILITY']));
+    expect(text).toEqual(expect.arrayContaining(['28.5', '52', '26', '30', 'Max depth', 'Bottom time', 'Water temp', 'Visibility']));
     expect(text).toEqual(expect.arrayContaining(['Whale Shark', 'Reef Manta Ray', 'Grey Reef Shark']));
     expect(text).toContain('Maria Lindqvist');
     expect(text).toContain('RED SEA DIVERS');
@@ -137,11 +140,11 @@ describe('DiveLogCard', () => {
   test('leaves out the measurements, buddy and stamp that are missing', async () => {
     const tree = await render(<DiveLogCard {...dive} maxDepthM={undefined} waterTempC={undefined} visibilityM={undefined} centreName={undefined} buddyName={undefined} />);
     const text = words(tree);
-    expect(text).toEqual(expect.arrayContaining(['52', 'BOTTOM TIME']));
-    expect(text).not.toContain('MAX DEPTH');
-    expect(text).not.toContain('WATER TEMP');
-    expect(text).not.toContain('VISIBILITY');
-    expect(text).not.toContain('NOT VERIFIED');
+    expect(text).toEqual(expect.arrayContaining(['52', 'Bottom time']));
+    expect(text).not.toContain('Max depth');
+    expect(text).not.toContain('Water temp');
+    expect(text).not.toContain('Visibility');
+    expect(text).not.toContain('Not verified');
     expect(text).not.toContain('Dived with');
   });
 
@@ -198,7 +201,7 @@ describe('ArchipelagoCard', () => {
     const text = words(tree);
     expect(text).toContain('Kai’s Atoll');
     expect(text).toContain('Reef Guardian');
-    expect(text).toEqual(expect.arrayContaining(['4', '27', '3', '/5', '14', 'LEVEL', 'SPECIES', 'ISLANDS', 'SITES DIVED']));
+    expect(text).toEqual(expect.arrayContaining(['4', '27', '3', 'of 5', '14', 'Level', 'Species', 'Islands', 'Sites dived']));
     expect(text).toEqual(expect.arrayContaining(['Whale Shark', 'Great White Shark', 'Reef Manta Ray', 'Legendary', 'Epic']));
     // Only three finds, however many are passed.
     expect(text).not.toContain('Ocellaris Clownfish');
@@ -208,32 +211,30 @@ describe('ArchipelagoCard', () => {
   test('falls back to an illustration of the islands when there is no snapshot of the 3D scene', async () => {
     const onSettled = jest.fn();
     const tree = await render(<ArchipelagoCard {...props} onSettled={onSettled} />);
-    expect(tree.root.findAllByType(require('react-native').Image)).toHaveLength(0);
+    expect(shots(tree)).toHaveLength(0);
     expect(onSettled).toHaveBeenCalled();
   });
 
   test('draws the snapshot over the illustration once it has loaded, and says when it is ready; a snapshot that fails leaves the illustration', async () => {
-    const { Image } = require('react-native');
     const onSettled = jest.fn();
     const tree = await render(<ArchipelagoCard {...props} snapshot="file:///cache/island.png" onSettled={onSettled} />);
-    const [image] = tree.root.findAllByType(Image);
+    const [image] = shots(tree);
     expect(image.props.source).toEqual({ uri: 'file:///cache/island.png' });
     expect(image.props.resizeMode).toBe('cover');
     expect(onSettled).not.toHaveBeenCalled();
     await act(async () => image.props.onLoad());
     expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(tree.root.findAllByType(Image)[0].props.style[1].opacity).toBe(1);
+    expect(shots(tree)[0].props.style[1].opacity).toBe(1);
     await act(async () => tree.unmount());
 
     const failed = jest.fn();
     const tree2 = await render(<ArchipelagoCard {...props} snapshot="file:///gone.png" onSettled={failed} />);
-    await act(async () => tree2.root.findAllByType(Image)[0].props.onError());
+    await act(async () => shots(tree2)[0].props.onError());
     expect(failed).toHaveBeenCalled();
-    expect(tree2.root.findAllByType(Image)).toHaveLength(0);
+    expect(shots(tree2)).toHaveLength(0);
   });
 
   test('draws no illustration while the picture is being taken or loading, and brings it back if there is none or it fails', async () => {
-    const { Image } = require('react-native');
     const size = (tree) => JSON.stringify(tree.toJSON()).length;
     const plain = await render(<ArchipelagoCard {...props} />);
     const withArt = size(plain);
@@ -241,16 +242,16 @@ describe('ArchipelagoCard', () => {
     // Being taken: calm water only, and no picture yet.
     const framing = await render(<ArchipelagoCard {...props} framing />);
     expect(size(framing)).toBeLessThan(withArt - 1000);
-    expect(framing.root.findAllByType(Image)).toHaveLength(0);
+    expect(shots(framing)).toHaveLength(0);
     // Taken, loading: the picture isn't visible yet, and the illustration isn't there to flash under it.
     await act(async () => framing.update(<ArchipelagoCard {...props} snapshot="blob:http://localhost/island" />));
     expect(size(framing)).toBeLessThan(withArt - 1000);
     // Loaded: the picture is the hero. Failed: the illustration is back.
-    await act(async () => framing.root.findAllByType(Image)[0].props.onLoad());
-    expect(framing.root.findAllByType(Image)[0].props.style[1].opacity).toBe(1);
+    await act(async () => shots(framing)[0].props.onLoad());
+    expect(shots(framing)[0].props.style[1].opacity).toBe(1);
     await act(async () => framing.update(<ArchipelagoCard {...props} snapshot="blob:http://localhost/gone" />));
-    await act(async () => framing.root.findAllByType(Image)[0].props.onError());
-    expect(framing.root.findAllByType(Image)).toHaveLength(0);
+    await act(async () => shots(framing)[0].props.onError());
+    expect(shots(framing)).toHaveLength(0);
     expect(size(framing)).toBeGreaterThan(withArt - 200);
   });
 
