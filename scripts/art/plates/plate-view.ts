@@ -109,12 +109,15 @@ async function plate(name: string, pose: Pose, width: number, quality: number) {
   const blob = await new Promise<Blob>((done) => ink.toBlob((b) => done(b!), 'image/webp', quality));
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let text = ''; for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return { webp: btoa(text), outline: outlineOf(alpha, width, height) };
+  return { webp: btoa(text), outline: outlineOf(alpha, width, height, CLEAR[name] ?? .5) };
 }
 
-/** The animal's outline: round everything at least half there, in a box 1000 by 640, as whole steps from point to point (small numbers, a short path). */
-function outlineOf(alpha: Float32Array, width: number, height: number) {
-  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= width || y >= height ? 0 : alpha[y * width + x]) >= .5, seen = new Set<string>(), loops: [number, number][][] = [];
+/** Animals clear enough that half there would leave part of them out of their own outline (the jellyfish's bell), and how much there is enough. */
+const CLEAR: Record<string, number> = { 'golden-jellyfish': .2 };
+
+/** The animal's outline: round everything at least `there`, in a box 1000 by 640, as whole steps from point to point (small numbers, a short path). */
+function outlineOf(alpha: Float32Array, width: number, height: number, there: number) {
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= width || y >= height ? 0 : alpha[y * width + x]) >= there, seen = new Set<string>(), loops: [number, number][][] = [];
   // (the border between a cell that is in and one that is out, followed with the inside on the right)
   const turns = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
