@@ -78,47 +78,32 @@ project's settings with those dev defaults.
 
 ## What's in the slice
 
-- **Reef Journal look** — warm paper and navy ink with reef colours (lagoon, coral, sun), a
-  "night dive" dark scheme, Fraunces / Figtree / Courier Prime type, Phosphor duotone icons and a
-  watercolour field-guide drawing for every species; calm motion that stops under Reduce Motion
-  ([docs/design.md](docs/design.md)).
-- **Five tabs** — Home, Explore, a raised coral **Log dive** button, Logbook and Field guide: one
-  tab bar drawn by the app on iOS, Android and the web.
-- **Home tab** — a stylized 3D sanctuary, the diver's archipelago
-  ([docs/archipelago.md](docs/archipelago.md)): every species lives in one of seven areas
-  (Coral Reef, Open Ocean, Kelp Forest, Mangroves & Seagrass, Volcanic Pinnacle, Black Sand
-  Bay, Shipwreck), each found with its first logged species. Its island, the Coral Reef, sits
-  in caustic-lit water, seen from an oblique orthographic camera; the Kelp Forest's rocky island,
-  ringed with swaying giant kelp, the Volcanic Pinnacle's steaming lava cone in clear cobalt
-  water, and the Mangroves & Seagrass's low cay of mangroves on prop roots, ringed with seagrass
-  meadows, rise with their first species, and the area pills switch between them
-  ([docs/kelp-forest.md](docs/kelp-forest.md), [docs/volcanic-pinnacle.md](docs/volcanic-pinnacle.md),
-  [docs/mangroves.md](docs/mangroves.md)). Full screen, every island lies in
-  one ocean to sail between ([docs/island-explorer.md](docs/island-explorer.md#one-ocean)). Discovered
-  sharks, rays, fish, the ocean sunfish and the green sea turtle swim around it as
-  rigged, animated models, passing one another in lanes and keeping their own
-  species' distance from the island; octopuses, cuttlefish and morays live on the reef
-  itself (walking the shelf by a rock, hovering over the reef edge, resting in a den).
-  Tiger, whale and great white sharks, the reef manta, the ocean sunfish, the green sea
-  turtle, the day octopus, the giant cuttlefish and the giant moray have their own models
-  and species-specific motion; other species use CC0 Quaternius family
-  representatives. Unique
-  species unlock six growth stages; home name and habitat are saved on this device per
-  account. Only your own discoveries swim there: a new island's ocean is empty until you
-  log your first sighting. Animation pauses
-  when the tab is unfocused, the app is backgrounded, reduced motion is on, or you tap
-  Pause. If 3D rendering is unavailable the illustrated SVG island takes over.
-- **First launch** — one short intro card ("Log what you see", and that it works without a signal), once per install; the first-run Home asks for one dive and teaches the rest.
-- **Explore tab** — ~65 famous dive sites worldwide; search "where can I see a…" to
-  highlight sites where a species has been spotted; tap a pin for the site card;
-  "Add a site" (or long-press the map) to add a missing one; a List view for screen readers.
+- **The Field Journal** — the app is a diver's own journal: parchment, brown ink, Fell titles, plates and prints laid on the page, rubber
+  stamps, and one red for what you do next; dark warm paper by lamplight at night; calm motion that stops under Reduce Motion
+  ([docs/design.md](docs/design.md)). Every species has a plate printed from its own 3D model, in pencil until you have seen it
+  ([docs/species-plates.md](docs/species-plates.md)).
+- **Five places** — Home, Sites, the red **Log a dive** slip, Logbook and Field guide: one tab bar drawn by the app on iOS, Android and
+  the web, and a top bar in a wide browser window.
+- **Home** — your island, a living 3D print on the page. It is one of an archipelago ([docs/archipelago.md](docs/archipelago.md)): every
+  species lives in one of seven areas (Coral Reef, Open Ocean, Kelp Forest, Mangroves & Seagrass, Volcanic Pinnacle, Black Sand Bay,
+  Shipwreck), each found with its first logged species, and five of them rise as islands of their own ([docs/land.md](docs/land.md)).
+  Tap it to dive in: full screen, every island lies in one ocean to sail between ([docs/island-explorer.md](docs/island-explorer.md#one-ocean)).
+  The animals you have logged swim there, each a model of its own drawn from photographs of the living animal
+  ([docs/animal-models.md](docs/animal-models.md)), moving as its kind does: passing in lanes, hunting, breathing, resting in dens; the small
+  life waits on the reef for whoever zooms in. Unique species unlock six growth stages; home name and habitat are saved on this device per
+  account. Only your own discoveries swim there: a new island's ocean is empty until you log your first sighting. Animation pauses
+  when the tab is unfocused, the app is backgrounded, reduced motion is on, or you tap Pause. Where 3D drawing is not to be had, a picture of
+  the island takes its place.
+- **First launch** — the first-run Home asks for one dive and teaches the rest, or opens a demo log to look round in.
+- **Sites** — famous dive sites worldwide; search "where can I see a…" to find sites where a species has been spotted; on a phone, a map;
+  **Add site** (or long-press the map) to add a missing one; a list for screen readers and the web.
 - **Logbook tab** — your dive log as a book you swipe through: it opens at the newest page (one
   dive per page, as on paper), swipe right for older pages and the cover, and **Contents** lists
   every page. The cover holds your lifetime totals, **Badges & collections** and the account
   button; signed out, a card there says how much of the log lives only on this phone and offers
   to back it up.
-- **Field guide tab** — all 120 curated species by group, with rarity tiers (common →
-  legendary): painted in watercolour once you've seen them, a pencil sketch until then.
+- **Field guide tab** — all 140 curated species by group, with rarity tiers (common → legendary): a plate in colour once you've seen
+  them, a pencil outline until then; sets to complete, and badges.
 - **Log flow** — site → species → the page for a whole dive at once: tick every species you saw
   (what's often seen at that site comes first, and none is fine), then the dive number, date,
   time in, bottom time and depth, with conditions, gas and gear, buddy, dive centre and a rating
@@ -126,7 +111,7 @@ project's settings with those dev defaults.
   forgives accents, spelling variants, other names and typos (`src/lib/text-search.ts`). Animals
   outside the catalogue can be logged as "Something else" in your own words (migration 0007);
   they don't count towards the collection. A summary follows every save: the entry's stamp ("No. 49"),
-  a bookplate on milestone dives, or for a new species a field-guide card that turns over and is
+  a bookplate on milestone dives, or for a new species its plate, which goes from pencil to ink and is
   stamped "First record".
 - **Dive log** — every dive is a numbered page you can turn through: the measurements, notes, the
   animals seen, a buddy's signature (signed on your phone, or from theirs with a code) and a
@@ -169,7 +154,7 @@ src/app/            expo-router screens ((tabs)/index = Home, (tabs)/map = Explo
                     (tabs)/logbook = Logbook, (tabs)/field-guide = Field guide,
                     log/new, site/[id], species/[id], add-site)
 src/components/     shared UI (species art, map w/ web fallback, …); journal/ holds the
-                    Reef Journal pieces (tab bar, paper, stamp, wash, ledger, …)
+                    journal's own pieces (plates, prints, stamps, facts, …)
 src/lib/            domain logic: db (SQLite), store (zustand), dex, demo data, sync
 src/data/           curated seed data: species, sites, fetched photo map
 scripts/            fetch-species-photos.ts (iNaturalist photos under CC0 / CC BY)

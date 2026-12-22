@@ -12,36 +12,14 @@ here) swim here; everything else swims at its own area's island or at Home's.
 
 ## The island
 
-`src/components/home/three/mangrove-coast.tsx` builds the island as one flat-shaded,
-vertex-coloured mesh in the island's own (scaled) frame, from the building blocks it shares with
-the Kelp Forest's and the Volcanic Pinnacle's coasts (`coast-geometry.ts`):
+How it is made: [land.md](land.md) (`scripts/art/land/mangrove.ts`). What is there:
 
-- **The shape.** The longest island of the archipelago and the flattest: a low cay running east–west
-  with a ragged fringe of lobes where the mangroves grow out over the water (`OUTLINES.mangrove` in
+- The longest island of the archipelago and the flattest: dark tidal mud under a dense, glossy canopy, like the cays of Belize (`OUTLINES.mangrove` in
   island-outline.ts).
-- **The ground.** Tidal mud only just above the water (`TOP`), a little higher inland and lumpy with
-  roots, under a litter of fallen leaves; low mud banks from under the waterline (`FOOT`) to the
-  shore. On the south-east side a spit of pale sand runs out (`SPIT`), where the canopy opens.
-- **The canopy.** Mangrove crowns on a jittered lattice over the whole island, overlapping masses of
-  glossy leaves, sunlit on top, rising gently toward the middle. Each tree has its own tone
-  (`TINTS`: the paler, yellower white mangroves among the darker red and black ones), and here and
-  there a gap shows the mud. Three dead mangroves, bleached silver, stand among the living.
-- **Red mangroves.** All round the edge, red mangroves stand out in the water on their prop roots:
-  a short trunk on a tangle of roots arching out and down into the water, dark and wet where they
-  meet it, under a crown leaning out over the lagoon.
-- **The creek and the lagoon.** A tidal creek (`CREEK`) winds in from the south-west shore under the
-  canopy to a lagoon in the island's heart, its dark, tea-stained water lying flat at the tide's level
-  between banks of wet mud. Red mangroves stand in the lagoon's water on its far side, and an egret
-  fishes at its edge. The mud banks round the island have no lids of their own (`cliffs`' `cap`: the
-  ground covers the island), so they dip where the creek runs out to the sea.
-- **The spit.** A weathered boardwalk runs out from it over the shallows on posts, and two white
-  egrets wade off its tip.
-- From level 5 the islets (`islets()` in island-outline.ts) rise as clumps of red mangroves on their
-  roots.
-- **The wind.** The canopy sways in gusts that roll across the island (`MANGROVE_WIND`,
-  `coast-material.ts`: docs/ambient-life.md). The band starts a little under the lowest crowns
-  (`TOP` + 0.2), so the mud, the prop roots, the boardwalk and the egrets stand still. The canopy is
-  dense, so it sways a little less than the palms elsewhere (0.016 units at most).
+- Red mangroves standing out in the water on arching roots all round its edge.
+- A creek of tea-dark water winding in to a lagoon in the island's heart, crossed by a boardwalk that ends at a thatched landing with kayaks.
+- A spit of pale sand on the south-east, where egrets wade.
+- From level 5 the islets rise as clumps of red mangroves on their roots.
 
 ## The seagrass
 

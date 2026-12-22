@@ -117,8 +117,11 @@ Import each from its own file. Each is typed, named for screen readers, 44 to hi
 ## What stays its own
 
 Drawing code keeps its own fixed sizes and colours and is exempt from the token test: the 3D scenes (`src/components/home/three/`), the
-species plates and art (`src/lib/plates/`, `species-art.tsx`, `island-art.tsx`; see [species-plates.md](species-plates.md)), the share
-cards (`src/components/share/card-*`), the stamps, badge emblems and medals.
+species' plates and art (`species-art.tsx`, `island-art.tsx`; see [species-plates.md](species-plates.md)), the share cards
+(`src/components/share/card-*`; [sharing.md](sharing.md)), the stamps, badge emblems and medals.
+
+**The icon and the splash** are the reef manta over the Coral Reef's own lagoon, and its plate on the page: `bash scripts/make-brand-art.sh` makes every size
+from two pictures in `assets/brand`. The app opens on the native splash's page and manta, which glides off as the page clears (`splash-overlay.tsx`).
 
 ## On the web
 
