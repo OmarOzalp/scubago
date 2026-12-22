@@ -46,6 +46,9 @@ const AREA_PLATES: Record<AreaId, Plate> = {
   shipwreck: { id: 'lionfish', category: 'fish' },
 };
 
+/** Whether an emblem is an animal (drawn with its plate, in its own colours) rather than an icon in the page's ink. */
+export const isAnimalEmblem = (emblem: Emblem, area?: AreaId | null) => !!area || !!PLATES[emblem];
+
 /** An animal's plate sized and moved so that the animal itself, not its plate, fills the round face of a medal: its corners come to `REACH` of the emblem's box. */
 const REACH = 1.46;
 function fitted(id: string, size: number) {

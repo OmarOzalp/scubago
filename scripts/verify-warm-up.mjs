@@ -28,6 +28,8 @@ import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/unde
 import { submerge } from '../src/components/home/three/islet-material.ts';
 import { createSteamMaterial } from '../src/components/home/three/volcano-air.tsx';
 import { createAmbientMaterial, createFishGeometry } from '../src/components/home/three/ambient-fish.tsx';
+import { createFlock } from '../src/components/home/three/seabirds.tsx';
+import { createNightLights } from '../src/components/home/three/night-lights.tsx';
 import { kindsFor } from '../src/components/home/three/warm-kinds.ts';
 import { drawWarmed, warmNext, warmUp, warmedKinds } from '../src/components/home/three/warm-up.tsx';
 import { ISLAND_PLACES, ISLANDS } from '../src/lib/archipelago.ts';
@@ -144,6 +146,8 @@ async function realScene(lite) {
   root.add(new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 20));
   // the ambient fish: one instanced geometry of them
   root.add(new Mesh(createFishGeometry(), createAmbientMaterial(ocean, lite)));
+  // the seabirds over the island, and its lights at night
+  root.add(createFlock('reef', ocean).mesh, createNightLights('reef', ocean).mesh);
   const islet = landOf('reef', 'land5');
   submerge(islet, ocean, lite);
   root.add(islet);
