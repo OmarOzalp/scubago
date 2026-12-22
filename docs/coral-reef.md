@@ -50,7 +50,7 @@ every time: bommies clustered in patch reefs across the outer lagoon, with bare 
 of them with every level (`cover`), and smaller corals crowding the crest's inner slope up to just
 under the surface (`clearance`), all of them out beyond the reef's dens, rocks and anemone and clear
 of the showpiece corals and the boat (`clear`). Each is one of a few kinds, made once in `scripts/art/land/corals.ts`: brain corals worked over with winding
-ridges, tables, staghorn thickets pale at their tips, soft corals and sea fans. `ReefCorals` (`three/land/reef-corals.tsx`) draws them on the bottom like the reef's rocks (drawn behind any
+ridges, tables felted with branchlets and pale at the growing rim, staghorn thickets pale at their tips, soft corals and sea fans. `ReefCorals` (`three/land/reef-corals.tsx`) draws them on the bottom like the reef's rocks (drawn behind any
 animal over them, `FLOOR_BIAS`), taking on the water over them; lite quality keeps half the crest's.
 
 ## Its animals

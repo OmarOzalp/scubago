@@ -1729,3 +1729,27 @@ triangle).
   measured only on the web, and the build's prune step (`scripts/art/slim-marine.mjs`) drops an accessor nothing in the file refers to.
 - **The governor's rungs on a phone's browser.** The card's touch cap now steps down with the governor; the runs above have it off. A phone
   browser's /perf run with it on would show the card shedding pixels as wave 1's did.
+
+## The revamp: more to see, less to download (December 2026)
+
+Every one of the 140 species has a model of its own, the five islands are planted and built anew, and the water is drawn with ripples, foam
+and caustics from small tiles. What the app downloads for it (a web export's `assets`, which the phone apps carry too) went from 39 MB to 27 MB:
+
+| | Before | After | How |
+| --- | ---: | ---: | --- |
+| Animals | 14.1 MB (as models of their own would have been) | 5.9 MB, and .5 MB for the 13 small creatures | `src/lib/marine-pack.ts`: columns of bytes, deflated; skins in the file |
+| Plates | one engraving a species, drawn in code | 3.1 MB | Printed from the models (`docs/species-plates.md`) |
+| Seabeds | 8.8 MB | 1.5 MB | A coarser lattice where nothing shows it, packed |
+| Oceans | 3.4 MB | 2.3 MB | Packed by columns |
+| Islands | meshes for every island and level | 1.1 MB | Plants drawn many times over from one mesh (`docs/land.md`) |
+
+Sound is the largest part left: 7.3 MB.
+
+- **60 pictures a second** at rest, on the phone and the web (`AMBIENT_FPS`), and 30 where that cannot be held: the quality governor's first
+  step (`REST_RATES`), before it takes any sharpness.
+- **Animals far off are drawn with fewer triangles**, and come and go between the two without a jump.
+- **The phone waits for its graphics thread** (back-pressure, once behind a flag) so that taps are answered while the picture is heavy.
+- **Nothing is worked out twice**: the seabed, the water's depths and the islands' ground come made.
+
+Still to be measured on a real phone: `/perf` on Home and in the explorer for a minute each, on a mid-range Android and an iPhone. Everything
+measured so far is a browser with a software renderer.
