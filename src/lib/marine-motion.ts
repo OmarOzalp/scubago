@@ -1014,7 +1014,7 @@ function softFloor(height: number, floor: number) {
   const h = Math.max(FLOOR_ROUND - Math.abs(height - floor), 0) / FLOOR_ROUND;
   return Math.max(height, floor) + h * h * FLOOR_ROUND / 4;
 }
-const ROOM_EASE = ease(2, 1 / 60), PITCH_EASE = { flying: ease(30, 1 / 60), leap: ease(9, 1 / 60), bottom: ease(4, 1 / 60), free: ease(1.6, 1 / 60) };
+const ROOM_EASE = ease(2, 1 / 60), RISE_EASE = ease(5, 1 / 60), HELD_EASE = ease(20, 1 / 60), PITCH_EASE = { flying: ease(30, 1 / 60), leap: ease(9, 1 / 60), bottom: ease(4, 1 / 60), free: ease(1.6, 1 / 60) };
 /** With less room than this (units) between the lowest its middle may be and the highest, a body swimming in the water levels out (see settleHeight). */
 const LEVEL_ROOM = .3;
 /**
@@ -1076,8 +1076,10 @@ const MOST_PACE = 2.2;
 const RIDGE_EVERY = 6;
 /** How many steps apart an animal looks ahead for the bottom rising under it. */
 const LOOK_EVERY = 10;
+/** How quickly (a second) an animal climbs toward the depth it wants. */
+const CLIMB = 2.4;
 /** How far ahead (s) an animal looks along its way for the bottom rising under it, and how fast (units/s) its aim sinks back after it has risen over something. */
-const LOOK_AHEAD = [1.2, 2.6] as const;
+const LOOK_AHEAD = [.4, .8, 1.2, 1.7, 2.6] as const;
 /** How fast (units/s) the envelope of the bottom under an animal sinks back after a rise: slowly, for most, which then ride over broken ground; quickly for a bottom-dweller, which follows it. */
 const ENVELOPE_FALL = .3, ENVELOPE_FALL_BOTTOM = 1;
 /** How long (s) before an animal returns from a dive (see ocean-depth.ts) the others start making room for it. */
@@ -1292,6 +1294,8 @@ type Leap = {
   config: BreachConfig; side: number;
   /** How fast its path climbs now (units/s): the body pitches along it, not along a height the bottom may hold up. */
   rate: number;
+  /** How far over its path the bottom holds it now (units), eased. */
+  held?: number;
 };
 /** A follower's place beside and behind its leader: across and behind (units), moving `from` one `to` another in a trade. */
 type Place = { from: readonly [number, number]; to: readonly [number, number]; since: number; dip: number };
@@ -1698,17 +1702,20 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function survey(a: Animal, now = false) {
     // The bottom under it is read every other step and the slope ahead of it every tenth (staggered, so they are not all in one step):
     // the bottom changes slowly under a swimmer, and what is drawn is checked against it again every frame (publish).
-    // (leaping, every step: its pitch swings fast, and a bottom read every other step would hold it up in steps)
+    // (leaping, or with the bottom close under what is drawn of it, every step: read every other step, a wall would hold it up in steps)
     const tick = Math.round(time / STEP) + a.lane;
-    if (now || tick % 2 === 0 || (a.leap && a.leap.stage !== 'settle')) {
+    if (now || tick % 2 === 0 || (a.leap && a.leap.stage !== 'settle') || a.y - a.sunk < a.lo + CLEAR_WELL) {
       const roll = a.bank + a.spin;
       a.lo = lowestMiddle(seabed, a.hull, a.margin, a.x, a.z, a.heading, a.pitch, roll) - SWIM_LEVEL;
       a.hi = SURFACE_Y - hullTop(a.hull, a.pitch, roll) - SWIM_LEVEL;
       // Looking ahead along its heading, so it rises for a slope before it reaches it.
       if (now || tick % LOOK_EVERY === 0) {
-        const hx = Math.sin(a.heading), hz = Math.cos(a.heading);
+        // (round the turn it is in, as far as it will have turned by then: straight ahead, the wall it turns over is not there until it is on it)
         let ahead = -Infinity;
-        for (const seconds of LOOK_AHEAD) ahead = Math.max(ahead, lowestMiddle(seabed, a.hull, a.margin, a.x + hx * a.speed * seconds, a.z + hz * a.speed * seconds, a.heading, a.pitch, roll) - SWIM_LEVEL);
+        for (const seconds of LOOK_AHEAD) {
+          const turned = clamp(a.turn * seconds, -1.2, 1.2), way = a.heading + turned / 2, far = a.speed * seconds;
+          ahead = Math.max(ahead, lowestMiddle(seabed, a.hull, a.margin, a.x + Math.sin(way) * far, a.z + Math.cos(way) * far, a.heading + turned, a.pitch, roll) - SWIM_LEVEL);
+        }
         a.seen = ahead;
       }
     }
@@ -2745,7 +2752,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function rise(a: Animal, target: number) {
     const was = a.level;
-    a.level += (target - a.level) * ease(.9, STEP);
+    // (quicker up than down: a wall it has seen ahead is climbed before it is there)
+    a.level += (target - a.level) * ease(target > a.level ? CLIMB : .9, STEP);
     // However gently it eases, never lower than its body clears the bottom here.
     if (a.level < a.lo) a.level = a.lo;
     a.slope += ((a.level - was) / STEP - a.slope) * ease(3, STEP);
@@ -2781,12 +2789,16 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // (a leap's plunge meeting it rounds off along it, a little above, rather than turning a corner at it: eased in and out at the leap's ends)
     const L = a.leap, round = !L || L.stage === 'settle' ? 0 : L.stage === 'build' ? smoothstep(0, .5, L.since)
       : L.stage === 'reentry' ? 1 - smoothstep(L.config.reentry - .5, L.config.reentry, L.since) : 1;
-    const floor = Math.max(height, a.lo), y = round ? floor + (softFloor(height, a.lo) - floor) * round : floor;
+    const floor = Math.max(height, a.lo);
+    let y = round ? floor + (softFloor(height, a.lo) - floor) * round : floor;
+    // (tipped steeply through its run-up or its plunge, a long body's tail sweeps over every bump of the bottom: what holds it up comes and goes softly)
+    if (L) { L.held = L.held === undefined ? y - height : L.held + (y - height - L.held) * HELD_EASE; y = height + L.held; }
     a.climb = clamp((y - a.y) / STEP / (m.bob * TAU / m.bobPeriod + .02), -1, 1);
     a.y = y;
     // A dive may take it only as far down as the water leaves it, easing as the bottom rises under it and never more than it has.
-    const room = y - a.lo;
-    a.room = Number.isFinite(a.room) ? Math.min(room, a.room + (room - a.room) * ROOM_EASE) : room;
+    // (it looks where it is going, so it has begun to come up before the bottom does: the bottom's steps never lift it all at once)
+    const room = Math.max(0, y - a.lo), soon = Math.max(0, y - a.ahead);
+    a.room = Number.isFinite(a.room) ? Math.min(room, a.room + (soon - a.room) * (soon < a.room ? RISE_EASE : ROOM_EASE)) : soon;
     // How far it may sink for what is drawn of it, looked at while a dive is under way or about to be (staggered, every few steps).
     if ((Math.round(time / STEP) + a.lane) % REACH.every === 0 && (below(diveOf(a, time)) || below(diveOf(a, time + REACH.ahead)))) {
       const reach = viewReach(a);
