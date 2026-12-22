@@ -1,112 +1,53 @@
 /**
- * Oceanic whitetip shark (Carcharhinus longimanus): a stocky body behind a short, bluntly rounded
- * snout; a very tall first dorsal fin with a broadly rounded top; enormous, long, broad pectoral fins
- * with rounded tips, held out like wings; a heterocercal tail with a long upper lobe. Bronze grey
- * above, white below, and every big fin (the dorsal, the pectorals, both lobes of the tail) tipped
- * with mottled white, as the name says.
+ * Oceanic whitetip (Carcharhinus longimanus): a stocky, bronze-backed drifter of the open sea. Nothing else has its fins: a huge first dorsal
+ * rounded like a paddle, and pectorals as long as wings, broad to their round ends; both, and the tail's lobes, end in white that breaks up
+ * into speckles where it meets the brown. The small second dorsal and the anal fin are dark-tipped. A short, blunt snout, a small round eye.
+ * Traced from a photograph of its side.
  */
-import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { hex, mix, noise, smoothstep, type RGB } from './kit';
-import { sharkContext, type SharkDesign } from './shark';
+import { hex, mix, smoothstep, type RGB } from './kit';
+import { lay, lumps, mottle } from './draw';
+import { drawnShark, eyeRings, levelled, shade } from './shark-kit';
 
-const TOP = hex('#6e6c60'), DARK = hex('#5f5e54'), BELLY = hex('#f2f2ec'), TIP = hex('#f7f5ee');
-const GILL = hex('#4e4d45'), EYE = hex('#07090a'), MOUTH = hex('#5a5a52');
+const BACK = hex('#615d55'), FLANK = hex('#8d877b'), BELLY = hex('#f2eee2'), FIN = hex('#69655c'), WHITE = hex('#fbf9f2'), DARK = hex('#26231e');
+const at = levelled({ snout: [.055, .301], end: .95, centre: [[.055, .296], [.15, .28], [.25, .252], [.35, .226], [.45, .211], [.55, .202], [.65, .196], [.72, .193]] });
 
-const rig = SWIM_RIGS['oceanic-whitetip'] as SharkRig;
-
-/** Where the bronze back meets the white belly: a little wavy along the flank. */
-const boundary = (s: number) => 1.55 + .1 * smoothstep(.12, .3, s) + .08 * smoothstep(.45, .75, s) + .04 * noise(s * 18, 3);
-
-/** The white tips: mottled where the fin's colour gives way to white near its tip (`v`, 0 at the root and 1 at the tip). */
-const tipped = (base: RGB, v: number, p: Vector3, from = .58) =>
-  mix(base, TIP, smoothstep(from, from + .05, v + .07 * noise(p.x * 90 + p.z * 70, 4) + .05 * noise(p.y * 120, 9)));
-
-export const OCEANIC_WHITETIP: SharkDesign = {
-  rig, nose: .4, bodyEnd: .8,
-  // Blunt, rounded snout; a deep, stocky body; a slim tail stock.
-  width: [[0, 0], [.01, .02], [.025, .033], [.05, .046], [.09, .059], [.14, .07], [.2, .078], [.27, .083], [.34, .084], [.42, .078], [.5, .067], [.58, .052], [.65, .037], [.71, .025], [.76, .017], [.8, .011]],
-  top: [[0, 0], [.01, .014], [.025, .025], [.05, .036], [.09, .049], [.14, .062], [.2, .075], [.27, .086], [.34, .091], [.42, .086], [.5, .074], [.58, .057], [.65, .04], [.71, .026], [.76, .017], [.8, .012]],
-  bottom: [[0, 0], [.01, .011], [.025, .019], [.05, .028], [.09, .038], [.14, .049], [.2, .06], [.27, .07], [.34, .074], [.42, .07], [.5, .06], [.58, .046], [.65, .031], [.71, .02], [.76, .013], [.8, .011]],
-  center: [[0, -.002], [.08, 0], [.2, 0], [.4, .002], [.6, .004], [.8, .006]],
-  squareTop: [[0, 2], [.1, 2.05], [.3, 2.1], [.6, 2.05], [.8, 2]],
-  squareBottom: [[0, 2.1], [.1, 2.25], [.3, 2.35], [.6, 2.2], [.8, 2]],
-  rings: 42, columnsAbove: 7, columnsBelow: 5,
-  boundary, boundaryGap: .03,
-  paint: (s, theta) => mix(mix(TOP, DARK, smoothstep(.2, 1.2, theta) * .5), BELLY, smoothstep(boundary(s) - .03, boundary(s) + .03, theta)),
-};
+const dark = shade(
+  at([.055, .306], [.1, .3085], [.15, .309], [.2, .309], [.26, .304], [.35, .293], [.45, .272], [.55, .246], [.65, .227], [.74, .21]),
+  at([.055, .299], [.1, .3], [.15, .298], [.2, .294], [.26, .287], [.35, .272], [.45, .254], [.55, .232], [.65, .215], [.74, .203]),
+);
+/** White that breaks into speckles: `d` how far inside it. */
+const speckled = (c: RGB, d: number, x: number, y: number) => lay(c, WHITE, d + .017 * lumps(x * 60, y * 60, 3) + .013 * lumps(x * 150, y * 150, 9), .005);
 
 export function buildOceanicWhitetip() {
-  const ctx = sharkContext(OCEANIC_WHITETIP);
-  const { mesh, bones } = ctx;
-  ctx.body();
-  const finColor = (p: Vector3, v: number, u: number) => tipped(mix(TOP, DARK, .3 + .2 * u), v, p);
-  // The great first dorsal, its top broadly rounded: leading and trailing edges flatten as they meet.
-  const dorsal = ctx.midlineFin({
-    le: [[-.012, .295], [0, .3], [.04, .318], [.08, .338], [.11, .356], [.124, .392], [.133, .39]],
-    te: [[-.012, .448], [0, .452], [.008, .455], [.04, .443], [.08, .428], [.11, .414], [.122, .41], [.133, .39]],
-    height: .133, thickness: .022, bone: 'Dorsal', stations: 9, color: finColor,
-  });
-  // Small second dorsal and anal fins.
-  ctx.midlineFin({
-    le: [[-.008, .662], [0, .665], [.012, .676], [.018, .684]],
-    te: [[-.008, .695], [0, .697], [.005, .7], [.012, .691], [.018, .684]],
-    height: .018, thickness: .006, stations: 4, color: (_p, _v, u) => mix(TOP, DARK, .3 + .2 * u),
-  });
-  ctx.midlineFin({
-    le: [[-.008, .672], [0, .675], [.011, .685], [.017, .693]],
-    te: [[-.008, .703], [0, .705], [.005, .707], [.012, .699], [.017, .693]],
-    height: .017, thickness: .006, stations: 4, ventral: true,
-    color: (_p, v) => mix(BELLY, TOP, .15 + .3 * v),
-  });
-  // The enormous pectorals: long, broad paddles with rounded tips, white-tipped on both faces. The outline is a
-  // swept mid-line with a half-chord that is wide at the root and closes in an ellipse at the tip.
-  const pectoralEnd = .244;
-  const chord = (x: number) => x <= .104 ? .125 - .17 * Math.max(0, x) : .108 * Math.sqrt(Math.max(0, 1 - ((x - .104) / (pectoralEnd - .104)) ** 2));
-  const sweep = (x: number) => .054 + .31 * Math.max(0, x);
-  const outline = [-.015, 0, .05, .104, .14, .17, .2, .22, .232, .24, pectoralEnd];
-  const pectorals = ctx.pairedFin({
-    rootS: .205, theta: 1.98, span: .229, droop: .2, sweep: .2, thickness: .021, stations: 11,
-    le: outline.map((x) => [x, sweep(x) - chord(x) / 2] as const),
-    te: outline.map((x) => [x, sweep(x) + chord(x) / 2] as const),
-    bone: (left) => (left ? 'PectoralL' : 'PectoralR'),
-    color: (p, v, u, _left, face) => tipped(face > 0 ? mix(TOP, DARK, .25 + .1 * u) : mix(BELLY, TOP, .25 * (1 - v)), v, p, .5),
-  });
-  // Pelvic fins, white-tipped too.
-  ctx.pairedFin({
-    rootS: .51, theta: 2.35, span: .05, droop: .8, sweep: .12, thickness: .009, stations: 5,
-    le: [[-.01, 0], [0, 0], [.025, .014], [.05, .036]],
-    te: [[-.01, .046], [0, .047], [.025, .044], [.042, .04], [.05, .036]],
-    color: (p, v, _u, _left, face) => tipped(face > 0 ? mix(TOP, DARK, .2) : mix(BELLY, TOP, .2 * v), v, p, .5),
-  });
-  const axis = ctx.center(rig.joints[4]);
-  // A heterocercal tail: the upper lobe long and pointed, the lower shorter; both tips white.
-  const tail = ctx.caudalFin({
-    low: axis - .1, high: axis + .17,
-    le: [[axis - .1, .935], [axis - .075, .9], [axis - .045, .858], [axis - .02, .82], [axis - .006, .8], [axis + .006, .79], [axis + .02, .797], [axis + .05, .835], [axis + .09, .89], [axis + .13, .95], [axis + .157, .99], [axis + .17, 1.01]],
-    te: [[axis - .1, .935], [axis - .075, .93], [axis - .045, .912], [axis - .02, .89], [axis + .004, .872], [axis + .03, .892], [axis + .065, .92], [axis + .1, .952], [axis + .14, .985], [axis + .17, 1.01]],
-    thickness: (y) => .004 + .02 * Math.max(0, 1 - Math.abs(y - axis) / .12) ** 1.2,
-    upperPivot: .05, lowerPivot: .04, stations: 18,
-    color: (p, _v, u) => {
-      const base = mix(TOP, DARK, .35 + .2 * u);
-      const reach = (p.y - axis) / .17, low = (axis - p.y) / .1;
-      return tipped(base, Math.max(reach, low), p, .55);
+  return drawnShark({
+    rig: SWIM_RIGS['oceanic-whitetip'] as SharkRig, nose: .4,
+    back: at([.055, .301], [.0575, .296], [.07, .2895], [.09, .276], [.12, .2555], [.15, .236], [.18, .216], [.21, .199], [.25, .1815], [.28, .17], [.31, .159], [.35, .15], [.4, .1485], [.44, .15], [.5, .152], [.56, .1555], [.61, .159], [.65, .166], [.68, .172], [.71, .1765], [.74, .179]),
+    belly: at([.055, .301], [.0575, .3045], [.07, .3075], [.09, .3095], [.108, .31], [.115, .314], [.13, .317], [.17, .319], [.21, .318], [.25, .314], [.3, .306], [.35, .298], [.4, .289], [.45, .277], [.5, .263], [.55, .249], [.6, .238], [.63, .232], [.67, .222], [.7, .2135], [.74, .209]),
+    thick: [[0, 0], [.004, .018], [.015, .032], [.035, .046], [.08, .063], [.14, .075], [.22, .083], [.3, .083], [.38, .076], [.48, .06], [.58, .042], [.66, .028], [.72, .018], [.765, .012], [.8, .009]],
+    waist: [[0, .5], [.12, .42], [.35, .47], [.8, .5]], above: [[0, 2.1], [.8, 2]], below: [[0, 2.2], [.12, 2.6], [.4, 2.2], [.8, 2]],
+    paint: (x, y, up) => mix(BELLY, mix(mix(FLANK, BACK, smoothstep(.4, .9, up)), BACK, .4 * mottle(x * 26, y * 40, 12)), dark(x, y)),
+    dorsal: { front: at([.298, .175], [.318, .148], [.329, .124], [.341, .096], [.353, .07], [.367, .0515], [.383, .0425], [.399, .044]), trail: at([.425, .165], [.444, .15], [.423, .1365], [.414, .119], [.417, .096], [.4215, .076], [.4165, .055], [.399, .044]), thickness: .021 },
+    dorsal2: { front: at([.602, .172], [.625, .1555], [.639, .1435], [.649, .14]), trail: at([.66, .184], [.674, .171], [.661, .16], [.6565, .15], [.655, .1435], [.649, .14]) },
+    anal: { front: at([.625, .222], [.645, .24], [.66, .2485], [.673, .2505]), trail: at([.68, .208], [.695, .215], [.678, .229], [.682, .2415], [.673, .2505]) },
+    tail: {
+      front: at([.768, .271], [.75, .264], [.734, .249], [.715, .226], [.7, .204], [.706, .177], [.73, .159], [.77, .1355], [.81, .113], [.85, .093], [.89, .074], [.92, .06], [.95, .0535]),
+      trail: at([.768, .271], [.78, .26], [.781, .243], [.782, .226], [.786, .213], [.796, .202], [.82, .183], [.85, .156], [.88, .128], [.907, .106], [.925, .105], [.938, .083], [.95, .0535]),
+      thickness: .022,
     },
+    pectoral: { root: at.one([.235, .288]), front: [[-.012, -.022], [.014, .045], [.042, .105], [.074, .16], [.106, .202], [.134, .228], [.158, .233]], trail: [[.1, -.022], [.116, .01], [.103, .04], [.113, .1], [.139, .16], [.163, .206], [.158, .233]], droop: .4, thickness: .017 },
+    pelvic: { root: at.one([.53, .252]), front: [[0, -.012], [.03, .022], [.058, .036]], trail: [[.058, -.012], [.088, .002], [.074, .022], [.058, .036]], droop: .8 },
+    fin: (part, u, v, x, y, under) => {
+      const plain = mix(FIN, FLANK, .35 * u);
+      if (part === 'dorsal') return speckled(plain, .24 * (v - .7), u * .11, v * .12);
+      if (part === 'pectoral') return under ? lay(mix(BELLY, FLANK, .1), mix(FIN, BELLY, .25), .06 - Math.abs(v - .55 + .1 * lumps(u * 8, v * 14, 2)), .1, .3) : speckled(plain, .26 * (v - .68), u * .08, v * .24);
+      if (part === 'tail') return speckled(plain, Math.max(.4 * (.13 - v), .4 * (v - .9)), x, y);
+      if (part === 'pelvic') return speckled(mix(BELLY, plain, .5), .08 * (v - .5), u * .06, v * .06);
+      return lay(plain, DARK, v - .45, .2, .9);
+    },
+    eye: { at: at.one([.1, .2905]), radius: .0082, rings: eyeRings('#d8d2c0', '#a59d86', .55), dome: .4 },
+    gills: { lines: [at([.205, .253], [.204, .269], [.206, .285]), at([.214, .251], [.213, .268], [.2145, .286]), at([.2235, .251], [.222, .268], [.2215, .285]), at([.2325, .251], [.2295, .267], [.2275, .282]), at([.241, .252], [.237, .265], [.233, .278])], width: .0018, color: hex('#46423a') },
+    mouth: { line: at([.107, .3095], [.12, .3065], [.138, .3055], [.156, .3075], [.166, .3105]), color: hex('#5a5245') },
+    nostrils: { lines: [at([.0815, .299], [.0865, .304])], width: .0024, color: hex('#46423a') },
   });
-  ctx.eyes({ s: .062, theta: 1.25, radius: .0078, color: EYE, sink: .3 });
-  ctx.gills({ from: .162, to: .215, count: 5, top: 1.3, bottom: 2.05, halfWidth: .0016, slant: .007, color: GILL });
-  ctx.ribbon(Array.from({ length: 9 }, (_, i) => {
-    const t = i / 8, theta = Math.PI + (t - .5) * 1.35;
-    return [.066 + .026 * (2 * t - 1) ** 2, theta] as const;
-  }), (t) => .0017 * (.5 + .5 * Math.sin(Math.PI * t)), MOUTH);
-
-  ctx.spineBones();
-  bones.push(
-    { name: 'TailUpper', parent: 'Tail', position: tail.upper },
-    { name: 'TailLower', parent: 'Tail', position: tail.lower },
-    { name: 'Dorsal', parent: rig.dorsalParent, position: dorsal.base },
-    { name: 'PectoralL', parent: 'Root', position: pectorals[0] },
-    { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
-  );
-  return { mesh, bones };
 }
