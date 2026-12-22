@@ -95,7 +95,7 @@ function dancer(): MacroPerch {
 }
 
 /** How far back a sea fan leans (rad), so that seen from the camera above it is not edge-on. */
-export const FAN_LEAN = -.55;
+export const FAN_LEAN = -.85;
 /** The slow sway of a sea fan, and of the seahorse on it: how far it leans (x) and tips (z), rad. */
 export const fanSway = (t: number) => [.045 * Math.sin(t * .9) + .015 * Math.sin(t * 2.1), .025 * Math.sin(t * .7 + 1)] as const;
 

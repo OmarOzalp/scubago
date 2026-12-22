@@ -43,23 +43,23 @@ export const MACRO = {
  * Each creature's home: degrees around the island (0 to the right of the view, 90 toward the
  * camera) and how far out on the shelf (reach: the beach meets the shelf at .62). Clear of the
  * corals, the reef rock, every moray's dens (and the moray resting half out of one), octopus's
- * rock and anemone (all at once), the islets and one another, at every level; the camera side is
- * the most crowded, so homes there sit nearer the beach.
+ * rock and anemone (all at once), the islets and one another, at every level, and each deep enough
+ * for what lives there: a tall one (the seahorse on its fan, the worms) stands wholly under the water.
  */
 const HOMES: Record<MacroKind, { angle: number; reach: number }> = {
-  lobster: { angle: 0, reach: .5 },
-  pikachu: { angle: 30, reach: .5 },
-  'tree-worms': { angle: 84, reach: .3 },
-  seahorse: { angle: 111, reach: .32 },
-  harlequin: { angle: 138, reach: .32 },
-  dancer: { angle: 185, reach: .28 },
-  mantis: { angle: 240, reach: .5 },
-  clam: { angle: 264, reach: .44 },
-  pipefish: { angle: 298, reach: .45 },
-  chromodoris: { angle: 332, reach: .38 },
-  'wart-slug': { angle: 200, reach: .24 },
-  'coral-shrimp': { angle: 56, reach: .28 },
-  'squat-lobster': { angle: 221, reach: .27 },
+  lobster: { angle: 2, reach: .5 },
+  'tree-worms': { angle: 34, reach: .56 },
+  dancer: { angle: 56, reach: .3 },
+  'coral-shrimp': { angle: 84, reach: .34 },
+  seahorse: { angle: 112, reach: .44 },
+  harlequin: { angle: 138, reach: .36 },
+  'wart-slug': { angle: 202, reach: .32 },
+  'squat-lobster': { angle: 230, reach: .36 },
+  pikachu: { angle: 246, reach: .44 },
+  clam: { angle: 264, reach: .5 },
+  mantis: { angle: 286, reach: .42 },
+  chromodoris: { angle: 310, reach: .36 },
+  pipefish: { angle: 324, reach: .44 },
 };
 
 /** A creature's home on the reef. */

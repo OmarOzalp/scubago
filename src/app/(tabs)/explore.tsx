@@ -32,7 +32,7 @@ import { blankPose, createExplorer, createPoseBoard, EXPLORER, explorerViewKey, 
 import { AREAS, foundIslands, HOME_ISLAND, ISLAND_PLACES, ISLANDS, isIsland, islandOf, islandResidents } from '@/lib/archipelago';
 import { deriveHome } from '@/lib/home';
 import { perfReport } from '@/lib/perf-report';
-import { macroResidents } from '@/lib/macro-life';
+import { isMacroSpecies, macroResidents } from '@/lib/macro-life';
 import { useAppStore, useMySightings, useMyUserId, useSiteById } from '@/lib/store';
 import { marineModelFor, swimsInSchool, type Lineup, type MarineModel } from '@/lib/swimming';
 
@@ -405,7 +405,7 @@ export default function ExploreScreen() {
       <MeetCard entry={met} memory={memory} landscape={short} onWay={coming} onClose={parting}
         behaviour={encounter && encounter.id === met.species.id ? ENCOUNTER_LABELS[encounter.action] : undefined}
         onPage={() => router.push(`/species/${met.species.id}`)}
-        onInspect={marineModelFor(met.species) ? () => router.push({ pathname: '/inspect', params: { species: met.species.id } }) : undefined} />
+        onInspect={marineModelFor(met.species) || isMacroSpecies(met.species.id) ? () => router.push({ pathname: '/inspect', params: { species: met.species.id } }) : undefined} />
     </View>}
     {/* (lifted over the card while it is up) */}
     {!choosing && <View style={[styles.controls, { paddingBottom: controlsBottom, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">

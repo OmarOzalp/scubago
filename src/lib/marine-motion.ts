@@ -1094,7 +1094,7 @@ function softFloor(height: number, floor: number) {
   const h = Math.max(FLOOR_ROUND - Math.abs(height - floor), 0) / FLOOR_ROUND;
   return Math.max(height, floor) + h * h * FLOOR_ROUND / 4;
 }
-const ROOM_EASE = ease(2, 1 / 60), RISE_EASE = ease(5, 1 / 60), HELD_EASE = ease(20, 1 / 60), PITCH_EASE = { flying: ease(30, 1 / 60), leap: ease(9, 1 / 60), bottom: ease(4, 1 / 60), free: ease(1.6, 1 / 60) };
+const HELD_RATE = 20, ROOM_EASE = ease(2, 1 / 60), RISE_EASE = ease(5, 1 / 60), HELD_EASE = ease(HELD_RATE, 1 / 60), PITCH_EASE = { flying: ease(30, 1 / 60), leap: ease(9, 1 / 60), bottom: ease(4, 1 / 60), free: ease(1.6, 1 / 60) };
 /** With less room than this (units) between the lowest its middle may be and the highest, a body swimming in the water levels out (see settleHeight). */
 const LEVEL_ROOM = .3;
 /**
@@ -1376,6 +1376,8 @@ type Leap = {
   rate: number;
   /** How far over its path the bottom holds it now (units), eased. */
   held?: number;
+  /** The same for what is drawn between two steps, and when that was last worked out (s). */
+  lifted?: number; liftedAt?: number;
 };
 /** A follower's place beside and behind its leader: across and behind (units), moving `from` one `to` another in a trade. */
 type Place = { from: readonly [number, number]; to: readonly [number, number]; since: number; dip: number };
@@ -2370,7 +2372,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (runUp < 0) return false;
     const ex = a.x + hx * runUp, ez = a.z + hz * runUp;
     if (into) { into.exitX = ex; into.exitZ = ez; into.landX = ex + hx * c.length; into.landZ = ez + hz * c.length; }
-    if (deciding && ((!selected && !runUpClear(a, c, hx, hz, into?.start)) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
+    if (deciding && ((!selected && !approachClear(a, c, hx, hz, into?.start)) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
     // Deciding asks for a little more room than the last check, as the run-up may drift a little.
     const margin = c.islandMargin + (deciding ? .1 : 0), edge = c.frameEdge + (deciding ? -.03 : .02), view = c.view + (deciding ? 0 : .04);
     const { rise, gravity } = breachFlight(c), scale = ocean.world.x / WORLD.x;
@@ -2410,6 +2412,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * when there is none.
    */
   function leapHeading(a: Animal, c: BreachConfig, into: Leap) {
+    // (not out of a hard turn: it would go on round past the line it was judged along before it straightened, and by the reef that is into the wall)
+    if (c.trigger === 'depth' && Math.abs(a.turn) > LEAP_STRAIGHT) return null;
     for (const o of everyone) {
       if (o === a || o.group === a.group || o.base.halfLength < .7 || presence(o) < .1) continue;
       if (footprintGap(a.base, a.heading, o.base, o.heading, o.x - a.x, o.z - a.z) < c.crowd) return null;
@@ -2536,6 +2540,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
   /** How far over the bottom a leap's run-up keeps at its lowest (units, on top of what its body needs there). */
   const LEAP_FLOOR = .05, PLUNGE_STEEP = 1.5;
+  /** The hardest turn (rad/s) a rush from depth starts out of. */
+  const LEAP_STRAIGHT = .3;
   /** How far off its line a plunge may drift (units) as its heading is freed (leapLock): its bottom is judged that far to either side too. */
   const PLUNGE_DRIFT = .25;
   // In shallow water lift the body before rotating the long tail down.
@@ -2562,6 +2568,18 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (height + SWIM_LEVEL < floor + LEAP_FLOOR) return -1;
     }
     return distance;
+  }
+  /**
+   * Whether the whole run-up of a leap onto (hx, hz) keeps over the bottom: along that way, along the way it points now and half way between (it turns from
+   * the one to the other as it goes), both level and tipped as it will be, when its tail reaches far below where a level body's would.
+   */
+  function approachClear(a: Animal, c: BreachConfig, hx: number, hz: number, start?: { y: number; speed: number }) {
+    const turn = wrap(Math.atan2(hx, hz) - a.heading);
+    for (const share of Math.abs(turn) > .05 ? [1, .5, 0] : [1]) {
+      const way = a.heading + turn * share, x = Math.sin(way), z = Math.cos(way);
+      if (!runUpClear(a, c, x, z, start) || checkedApproach(a, c, x, z, 0) < 0) return false;
+    }
+    return true;
   }
   /** Whether a run-up along (hx, hz) from here keeps over the bottom (by `LEAP_FLOOR`), sampled through it. */
   function runUpClear(a: Animal, c: BreachConfig, hx: number, hz: number, start = { y: a.y, speed: (a.y - a.previous.y) / STEP }) {
@@ -4331,7 +4349,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // above where the bottom last put it (more than it can have come up to in a few steps) needs no looking at.
       if (pose.y - a.sunk < a.lo + CLEAR_WELL) {
         const lowest = lowestMiddle(seabed, a.hull, a.margin / 2, pose.x, pose.z, pose.heading, pose.pitch, pose.bank) - SWIM_LEVEL + a.sunk;
-        if (pose.y < lowest) pose.y = lowest;
+        // (tipped steeply through a leap's run-up or its plunge, a fin or the tail sweeps over the reef's bumps faster than a body moves: lifted over them softly,
+        // as in the steps, rather than thrown up and down: L.held)
+        const L = a.leap, lift = Math.max(0, lowest - pose.y);
+        if (!L) pose.y += lift;
+        else { const now = time + accumulator; L.lifted = L.lifted === undefined ? lift : L.lifted + (lift - L.lifted) * (1 - Math.exp(-HELD_RATE * Math.max(0, now - L.liftedAt!))); L.liftedAt = now; pose.y += L.lifted; }
       }
     }
     if (reef) {

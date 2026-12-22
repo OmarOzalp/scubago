@@ -30,17 +30,18 @@ function lumps(seed: number) {
   return mesh;
 }
 const k = (r: number) => (r > .4 ? 2 : 1);
-/** A table coral: tiers of wide, thin plates on a stalk, each a disc of short upright branchlets, scalloped and pale at its rim. */
+/** A table coral: three thin plates on a stalk, each a little lower and to one side of the last, a felt of short branchlets on top, lobed and pale at the rim. */
 function table(seed: number) {
-  const rand = random(seed), mesh = new Mesh();
-  tube(mesh, [[0, -.05, 0], [.02, .35, 0], [0, .8, 0]], (t) => .2 - .06 * t, 7, (t) => tint(.35 + .2 * t));
-  const tiers = 2 + Math.round(rand());
-  for (let tier = 0; tier < tiers; tier++) {
-    const R = 1 - tier * .24, y = .86 - tier * .26, ox = (rand() - .5) * .5 * tier, oz = (rand() - .5) * .5 * tier, tip = (rand() - .5) * .2, around = 26, rings = 4, rows: number[][] = [], from = mesh.count, first = mesh.indices.length;
+  const rand = random(seed), mesh = new Mesh(), start = rand() * 6.283;
+  tube(mesh, [[0, -.05, 0], [.02, .3, 0], [0, .7, 0]], (t) => .2 - .06 * t, 7, (t) => tint(.35 + .2 * t));
+  for (let tier = 0; tier < 3; tier++) {
+    const R = .6 + .06 * tier + .05 * rand(), y = .9 - tier * .24, away = start + tier * 2.25, off = [.18, .34, .4][tier], ox = Math.cos(away) * off, oz = Math.sin(away) * off, tip = (rand() - .5) * .16;
+    const around = 32, rings = 6, rows: number[][] = [], from = mesh.count, first = mesh.indices.length;
     for (let i = 0; i <= rings; i++) rows.push(Array.from({ length: around }, (_, j) => {
-      const a = j / around * Math.PI * 2, edge = 1 + (i === rings ? .13 * (j % 2 ? 1 : -.6) : 0) + .13 * (noise(Math.cos(a) * 2 + seed + tier, Math.sin(a) * 2) - .5) * (i / rings), r = R * i / rings * edge, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const bumps = noise(x * 12 + seed, z * 12);
-      return mesh.vertex([ox + x, y + .06 * (i / rings) ** 2 + x * tip + .045 * bumps * (i < rings ? 1 : .2), oz + z], [0, 1, 0], tint(lerp(.52, .9, bumps) * (i === 0 ? .8 : 1), smooth(.72, 1, i / rings) * .75));
+      // (each ring's corners half way between the last one's, so the felt of branchlets has no spokes)
+      const a = (j + i / 2) / around * Math.PI * 2, out = i / rings, lobe = .26 * (noise(Math.cos(a) * 1.7 + seed + tier * 5, Math.sin(a) * 1.7) - .5) + .1 * (noise(Math.cos(a) * 5 + seed, Math.sin(a) * 5 + tier) - .5);
+      const r = R * out * (1 + lobe * out), x = Math.cos(a) * r, z = Math.sin(a) * r, nub = random(seed * 997 + tier * 311 + i * 41 + j)(), growth = .5 + .5 * Math.sin(out * 15 + lobe * 9);
+      return mesh.vertex([ox + x, y + .07 * out ** 2 + x * tip + .05 * nub * (i < rings ? 1 : .3), oz + z], [0, 1, 0], tint(lerp(.42, .92, nub * .65 + growth * .35) * lerp(.72, 1, out) * (1 - .12 * tier), smooth(.7, 1, out) * .8));
     }));
     for (let i = 0; i < rings; i++) for (let j = 0; j < around; j++) mesh.quad(rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % around], rows[i][(j + 1) % around]);
     for (let t = first; t < mesh.indices.length; t += 3) [mesh.indices[t + 1], mesh.indices[t + 2]] = [mesh.indices[t + 2], mesh.indices[t + 1]];

@@ -24,13 +24,13 @@ const STAND: Record<MacroKind, { size: number; at: readonly [number, number, num
   'wart-slug': { size: .165, at: [0, PERCH['wart-slug'], 0] },
   dancer: { size: .31, at: [0, 0, 0] },
   // Side on to the camera, flat against its fan, on a branch near the top left; its sprig of the fan with it.
-  seahorse: { size: .17, at: [-.055, .19, -.092], yaw: -Math.PI / 2, lean: FAN_LEAN },
+  seahorse: { size: .17, at: [-.055, .148, -.168], yaw: -Math.PI / 2, lean: FAN_LEAN },
   // Hanging head down beside the feather star, its side to the camera.
   pipefish: { size: .27, at: [.12, .15, .05], yaw: -Math.PI / 2, pitch: .55, lean: -.85 },
   harlequin: { size: .19, at: [.02, .014, .03], yaw: -.6 },
   mantis: { size: .26, at: [0, 0, 0] },
   lobster: { size: .37, at: [0, 0, .07] },
-  'tree-worms': { size: .44, at: [0, .058, 0] },
+  'tree-worms': { size: .38, at: [0, .05, 0] },
   clam: { size: .42, at: [0, -.03, 0] },
   'coral-shrimp': { size: .28, at: [0, 0, .07], yaw: .35 },
   // On the side of its sponge that faces the camera.
