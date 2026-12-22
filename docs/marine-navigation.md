@@ -796,31 +796,35 @@ To see leaps without waiting, set `EXPO_PUBLIC_DOLPHIN_LEAPS=1` (restart Metro w
 
 ## Special moves
 
-Now and then a big animal does something special. Each species' leader makes its first move
+Now and then an animal does something special: every species has a move of its own, from a tiger
+shark circling for a look to a boxfish spinning on the spot. [animal-moves.md](animal-moves.md)
+lists them all, with what each is taken from. Each species' leader makes its first move
 soon after it is in the scene (`SCHEDULE.first`, 20–45 s, then waiting for its moment: a
-breach for a breath), so a scene shows one within about a minute of opening (16 of 20 test
-scenes within 60 s, all within 90 s; until it has, a move that finds no room tries again in
-8–16 s, `SCHEDULE.retryFirst`). After that each is due one every 1.5–3 minutes
-(`SCHEDULE.every`, 90–180 s). Only one animal in a scene makes one at a time, at least 30 s
-after the last started (`SCHEDULE.gap`). The leader's whole group waits while it is under way.
+breach for a breath), so a scene shows one within about a minute of opening (until it has, a
+move that finds no room tries again in 8–16 s, `SCHEDULE.retryFirst`). After that each is due
+one every 1.5–3 minutes (`SCHEDULE.every`, 90–180 s). Only one animal in a scene makes one at a
+time, at least 30 s after the last started (`SCHEDULE.gap`). The reef's own animals keep a
+schedule of their own (`REEF_ACTS`, reef-life.ts).
+
+The moves several species share, and the leaps steered to clear water:
 
 | Move | Who | When | What it does |
 | --- | --- | --- | --- |
 | Breach | humpback (a third of its moves) | as a breath begins | rises steeply, two-thirds clear of the water, rolls onto its side and crashes down |
 | Breach | orca (a quarter of its moves) | as a breath begins | a smaller, quicker side breach |
-| Tail slap (lobtailing) | humpback | at the top of a breath | head down, it raises its flukes and slaps them down three times |
+| Tail slap (lobtailing) | humpback, orca | at the top of a breath | head down, it raises its flukes and slaps them down three times |
 | Pectoral slap | humpback | at the top of a breath | rolls onto its side and slaps a long flipper on the water three times |
 | Flukes up | humpback, sperm whale | the breath before a sound-out | arches and lifts its flukes clear as it goes down |
 | Spy-hop | orca | at the top of a breath | rises vertically, head out of the water, holds and looks round, sinks back |
 | Porpoising | bottlenose, common and spinner dolphins | from where the pod swims | the pod speeds up in low, quick leaps, 3 to 6 each, each straight into the next |
 | Breach | great white | from depth | rockets up nearly vertically, clears the water and falls back on its side |
-| Tail whip | thresher shark | at depth | stops, then cracks its long upper tail lobe over its head |
 | Somersault | reef and oceanic mantas | at depth | slows nearly to a stop, lobes unfurled to feed, and loops backward three times |
-| Leap | reef and oceanic mantas, Munk's devil ray | from depth | leaps clear and comes down flat on its belly |
+| Leap | reef and oceanic mantas | from depth | leaps clear and comes down flat on its belly |
 
-- **Files.** `src/lib/special-moves.ts` holds the in-place acts (each a pose over time:
-  lift, pitch, roll, speed and the rig's arch, flipper, lobtail, whip and feeding), who does
-  what (`SPECIAL_MOVES`), how often (`SCHEDULE`, `WEIGHT`) and which move comes next (seeded,
+- **Files.** `src/lib/acts.ts` says what an act is (a pose over time: place, pitch, roll,
+  course, pace, the rig's inputs, gestures and colours); `src/lib/species-moves.ts` holds each
+  species' own and `src/lib/special-moves.ts` the shared ones, who does what
+  (`SPECIAL_MOVES`), how often (`SCHEDULE`, `WEIGHT`) and which move comes next (seeded,
   like the rest of the motion). The leaps' settings are in `src/lib/breach.ts`
   (`HUMPBACK_BREACH`, `ORCA_BREACH`, `GREAT_WHITE_BREACH`, `MANTA_LEAP`, `PORPOISE`), run by
   the same leap stages as the dolphins' breaths. `marine-motion.ts` picks the move, waits for

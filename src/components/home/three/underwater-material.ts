@@ -90,7 +90,7 @@ export const underwaterRimGLSL = animalRimGLSL('mix(uOceanShallow, vec3(1.0), .5
  * them that much farther back in depth than they are, so an open-water animal passing over the reef
  * is never hidden by an animal or rock on the bottom (as it never is by the seabed itself), while the
  * reef's own animals and rocks still hide one another as they should. An animal can be partly out
- * of sight in a den (setHide: shares of its length from the tail and from the head) and take on a
+ * of sight in a den (setHide: shares of its length from the tail and from the head), have dark bands run over it (setCloud) and take on a
  * color state (setTone: brightness, saturation and contrast about its own average). `seabed` (0 to 1)
  * tints a rock toward the water above it as the seabed's props are, rather than like an animal.
  */
@@ -137,7 +137,7 @@ export function prepareUnderwater(instance: Object3D, ocean: OceanUniforms = cre
   const depth = { value: 0 };
   const surfacing = { value: 0 };
   // Reef animals only: in-den cut (from the tail, from the head), color state (brightness, saturation, contrast, its average), depth bias, seabed tint.
-  const hide = { value: new Vector2(0, 0) }, tone = { value: new Vector4(1, 1, 1, .2) };
+  const hide = { value: new Vector4(0, 0, 0, 0) }, tone = { value: new Vector4(1, 1, 1, .2) };
   const bias = { value: reef?.bias ?? 0 }, seabed = { value: reef?.seabed ?? 0 };
   // One program for every animal, reef or open water: the reef's extra work is skipped (not merely neutral) when this is 0, so an
   // open-water animal comes out exactly as it did with a program of its own. (The anemones' sway is a program of its own.)
@@ -246,11 +246,13 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
               vDiveAlong = diveAlong;${lite ? '' : `
               vOceanXZ = oceanWorld.xz;`}`);
           shader.vertexShader = `uniform float diveReef;\nuniform float diveBias;\nvarying float vDiveAlong;\n${lite ? '' : 'varying vec2 vOceanXZ;\n'}${shader.vertexShader}`;
-          shader.fragmentShader = `uniform float diveReef;\nuniform vec2 diveHide;\nuniform vec4 diveTone;\nuniform float diveWater;\nuniform float diveSeabed;\nuniform vec3 uOceanSeabed;\nvarying float vDiveAlong;\n${shader.fragmentShader}`
+          shader.fragmentShader = `uniform float diveReef;\nuniform vec4 diveHide;\nuniform vec4 diveTone;\nuniform float diveWater;\nuniform float diveSeabed;\nuniform vec3 uOceanSeabed;\nvarying float vDiveAlong;\n${shader.fragmentShader}`
             .replace('#include <color_fragment>', `#include <color_fragment>
               if (diveReef > .5) {
                 // The part of it inside a den is out of sight.
                 if (vDiveAlong < diveHide.x || vDiveAlong > 1.0 - diveHide.y) discard;
+                // Dark bands running over a cuttlefish or an octopus, its skin pale between them.
+                diffuseColor.rgb *= 1.0 + diveHide.w * (.18 - .8 * smoothstep(.62, .3, abs(fract(vDiveAlong * 1.5 - diveHide.z) - .5) * 2.0));
               }
               // Its model's grade (animal-shading.ts), with a reef animal's color state: saturation, then contrast about its average shade, then brightness.
               float toneLuma = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
@@ -268,7 +270,7 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
             // (the surface over this animal: diveVeil, worked out before each draw)
             .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>${lite ? '' : underwaterUnveilGLSL('animalLook.x', 'diveVeil.a', 'diveVeil.rgb')}`);
         };
-        material.customProgramCacheKey = () => `marine-ocean-water-v6${lite ? '-lite' : ''}${sway ? '-anemone' : ''}`;
+        material.customProgramCacheKey = () => `marine-ocean-water-v7${lite ? '-lite' : ''}${sway ? '-anemone' : ''}`;
         materials.set(source, material);
       }
       return materials.get(source)!;
@@ -292,7 +294,9 @@ varying float submersion;\nvarying float vOceanDepth;\nvarying float vOceanHaze;
   return {
     depth, surfacing, setDepth: (value: number, rising = false) => { depth.value = value; surfacing.value = rising ? 1 : 0; },
     /** Reef animals: how much of it is inside a den, from the tail and from the head (shares of its length). */
-    setHide: (rear: number, front: number) => { hide.value.set(rear, front); },
+    setHide: (rear: number, front: number) => { hide.value.x = rear; hide.value.y = front; },
+    /** Reef animals: the dark bands running over it from tail to head (a cuttlefish's passing cloud): how many have gone by, and how strong they are (0 to 1). */
+    setCloud: (gone: number, strength: number) => { hide.value.z = gone; hide.value.w = strength; },
     /** Reef animals: its color state (1, 1, 1 is its own coloring), on top of its model's grade. */
     setTone,
     dispose: () => {

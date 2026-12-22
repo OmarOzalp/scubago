@@ -154,15 +154,18 @@ export const CLOSE_UP = {
  * - `uStageKey`, the key light in its view space (as uOceanKey is the water's: animalKeyInView), set by CloseUpStage from its camera each
  *   frame, and until then as /inspect's camera first looks (from (0, 3.8, 9) at (0, .2, 0));
  * - `uStageRim`, the rim's tint (CLOSE_UP.rimTint, as linear light), and `uStageCaustics` the caustics' (CLOSE_UP.caustics: strength, scale,
- *   speed, as the ocean's uOceanCaustics).
+ *   speed, as the ocean's uOceanCaustics);
+ * - `uStageMood`, the animal's colour state in a special move (acts.ts toneOf: brightness, saturation, contrast; 1, 1, 1 its own) and how strong
+ *   the dark bands running over it are, and `uStageBands`, how many have gone by, and its body's tail and length along z, bind pose (AnimatedMarine).
  */
-let stage: { uStageTime: { value: number }; uStageKey: { value: Vector3 }; uStageRim: { value: Color }; uStageCaustics: { value: Vector4 } } | null = null;
+let stage: { uStageTime: { value: number }; uStageKey: { value: Vector3 }; uStageRim: { value: Color }; uStageCaustics: { value: Vector4 }; uStageMood: { value: Vector4 }; uStageBands: { value: Vector3 } } | null = null;
 export function closeUpUniforms() {
   return stage ??= {
     uStageTime: { value: 0 },
     uStageKey: { value: animalKeyInView(new Matrix4().lookAt(new Vector3(0, 3.8, 9), new Vector3(0, .2, 0), new Vector3(0, 1, 0)).transpose(), new Vector3()) },
     uStageRim: { value: new Color(CLOSE_UP.rimTint) },
     uStageCaustics: { value: new Vector4(CLOSE_UP.caustics[0], CLOSE_UP.caustics[1], CLOSE_UP.caustics[2], 1) },
+    uStageMood: { value: new Vector4(1, 1, 1, 0) }, uStageBands: { value: new Vector3(0, -.5, 1) },
   };
 }
 
@@ -181,7 +184,7 @@ export const ANIMAL_PARS = 'uniform vec4 animalLook;\n';
 /** In the water only: the define the water's chunks are written for, and the key light in view space (ANIMAL_KEY, as uOceanKey: animalKeyInView). */
 const WATER_PARS = '#define ANIMAL_WATER\nuniform vec3 uOceanKey;\n#define ANIMAL_KEY uOceanKey\n';
 /** In the close-up only: its define, its key light in view space (uStageKey), its rim's tint, its clock and where each pixel is in the world. */
-const STAGE_PARS = '#define ANIMAL_STAGE\nuniform vec3 uStageKey;\n#define ANIMAL_KEY uStageKey\nuniform vec3 uStageRim;\nuniform float uStageTime;\nvarying vec3 vStageWorld;\n';
+const STAGE_PARS = '#define ANIMAL_STAGE\nuniform vec3 uStageKey;\n#define ANIMAL_KEY uStageKey\nuniform vec3 uStageRim;\nuniform float uStageTime;\nuniform vec4 uStageMood;\nuniform vec3 uStageBands;\nvarying vec3 vStageWorld;\nvarying float vStageAlong;\n';
 
 /**
  * The renderer's direct light with its terminator wrapped (Lambert's and Phong's chunks share the line), weighted by the look's
@@ -289,6 +292,11 @@ const STAGE_GLSL = /* glsl */ `
 	// Slow caustics: the light of the sunlit surface far above drifting over what faces up, lighting its own colour.
 	float stageCaustic = stageCaustics( vStageWorld.xz, uStageTime ) * smoothstep( -.2, .7, dot( normal, animalUp ) );
 	outgoingLight += diffuseColor.rgb * ( uStageCaustics.x * stageCaustic );`;
+/** GLSL for an animal's colour state in the close-up, as the water's (underwater-material.ts: dark bands running from tail to head, then saturation, contrast and brightness). */
+const MOOD_GLSL = /* glsl */ `
+	diffuseColor.rgb *= 1.0 + uStageMood.w * ( .18 - .8 * smoothstep( .62, .3, abs( fract( vStageAlong * 1.5 - uStageBands.x ) - .5 ) * 2.0 ) );
+	float moodLuma = dot( diffuseColor.rgb, vec3( .2126, .7152, .0722 ) );
+	diffuseColor.rgb = max( vec3( 0.0 ), ( mix( vec3( moodLuma ), diffuseColor.rgb, uStageMood.y ) - .25 ) * uStageMood.z + .25 ) * uStageMood.x;`;
 /**
  * The close-up's own light (marine-animal-v2: animalMaterial, out of the water, on /inspect's stage: CLOSE_UP), on a Lambert shader: the
  * animals' light keyed by ANIMAL_KEY as in the water (the sheen at the key light, the back keeping all its light: uStageKey, worked out
@@ -299,9 +307,10 @@ const STAGE_GLSL = /* glsl */ `
 export function shadeCloseUp(shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, look: { value: Vector4 }) {
   light(shader, look, false, true, `${STAGE_PARS}${STAGE_CAUSTICS_GLSL}\n`);
   Object.assign(shader.uniforms, closeUpUniforms());
-  shader.vertexShader = `varying vec3 vStageWorld;\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
-	vStageWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${STAGE_GLSL}${animalRimGLSL('uStageRim', CLOSE_UP.rim.toFixed(2))}
+  shader.vertexShader = `varying vec3 vStageWorld;\nvarying float vStageAlong;\nuniform vec3 uStageBands;\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+	vStageWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+	vStageAlong = ( position.z - uStageBands.y ) / uStageBands.z;`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${MOOD_GLSL}`).replace('#include <opaque_fragment>', `${STAGE_GLSL}${animalRimGLSL('uStageRim', CLOSE_UP.rim.toFixed(2))}
 	#include <opaque_fragment>`);
 }
 

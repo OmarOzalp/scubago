@@ -1,4 +1,5 @@
 import type { MoveId } from './special-moves';
+import { SPECIES_MOVES, SPECIES_MOVE_IDS, type SpeciesMoveId } from './species-moves';
 import type { MacroKind } from './macro-life';
 import type { MarineModel } from './swimming';
 
@@ -9,14 +10,16 @@ export const PREPARE_SECONDS = 4;
 /** Order is specific to a diver's invitation. Spontaneous moves retain their own weights. */
 export const SIGNATURES: Partial<Record<MarineModel, readonly MoveId[]>> = {
   'great-white-shark': ['great-white-breach'],
-  'humpback-whale': ['humpback-breach', 'tail-slap', 'pec-slap'],
-  orca: ['orca-breach', 'spy-hop'],
+  'humpback-whale': ['humpback-breach', 'bubble-net', 'tail-slap', 'pec-slap'],
+  orca: ['orca-breach', 'spy-hop', 'tail-slap'],
   'reef-manta': ['somersault', 'manta-leap'],
   'oceanic-manta': ['somersault', 'manta-leap'],
-  'bottlenose-dolphin': ['porpoise'], 'common-dolphin': ['porpoise'], 'spinner-dolphin': ['porpoise'],
+  'bottlenose-dolphin': ['tail-walk', 'porpoise'], 'common-dolphin': ['pitch-poling', 'porpoise'], 'spinner-dolphin': ['spinning-leap', 'porpoise'],
 };
 
+/** What the explorer says each animal is doing: its species' own moves say it themselves (species-moves.ts). */
 export const ENCOUNTER_LABELS = {
+  ...(Object.fromEntries(SPECIES_MOVE_IDS.map((id) => [id, SPECIES_MOVES[id].label])) as Record<SpeciesMoveId, string>),
   'humpback-breach': 'Breaching',
   'orca-breach': 'Sideways breach',
   'great-white-breach': 'Ambush breach',
@@ -30,10 +33,8 @@ export const ENCOUNTER_LABELS = {
   'pec-slap': 'Flipper slap',
   'flukes-up': 'Flukes up',
   'spy-hop': 'Spyhopping',
-  'tail-whip': 'Tail whip',
   somersault: 'Feeding loop',
   breathe: 'Surfacing for air',
-  turn: 'Banking turn',
   feeding: 'Feeding turn',
   display: 'Raising its sail',
   roll: 'Barrel roll',

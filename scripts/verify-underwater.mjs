@@ -231,7 +231,7 @@ for (const name of MODELS) {
     // Lite animals have the animals' light but no caustics (the lite ocean has none either).
     assert(shader.fragmentShader.includes('float animalRim = 1.0 - saturate(') && !shader.fragmentShader.includes('oceanCaustics('), `${name}: lite animals must not draw caustics`);
     // A separate program key, so three.js never reuses the full-quality program for lite animals.
-    assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v6-lite');
+    assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v7-lite');
   });
   lite.dispose();
   // The animals the island's look leans on most have a grade of their own, and the open-water ones' backs are not what their vertices average.
@@ -277,7 +277,7 @@ for (const name of MODELS) {
         assert.equal(shader.uniforms.diveReef.value, 1, `${name}: the reef's extra work is off for a reef animal`);
         assert(shader.vertexShader.includes('if (diveReef > .5) gl_Position.z'), `${name}: the set-back must wait on the reef flag`);
         // One program for every animal, reef or open water (the reef's work is behind the flag).
-        assert.equal(material.customProgramCacheKey(), lite ? 'marine-ocean-water-v6-lite' : 'marine-ocean-water-v6');
+        assert.equal(material.customProgramCacheKey(), lite ? 'marine-ocean-water-v7-lite' : 'marine-ocean-water-v7');
       });
       b.traverse((object) => {
         if (!object.isMesh) return;
@@ -302,7 +302,7 @@ for (const name of MODELS) {
       assert(shader.fragmentShader.includes('if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed'));
       // The waves refract the whole animal together: their slope is read at its middle (on the CPU, once a draw), never per vertex (which bent long bodies).
       assert(shader.vertexShader.includes('vec2 oceanShift = diveSlope *') && !shader.vertexShader.includes('oceanSlope(oceanWorld.xz)') && !shader.vertexShader.includes('oceanSlope((modelMatrix'));
-      assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v6');
+      assert.equal(material.customProgramCacheKey(), 'marine-ocean-water-v7');
     });
   }
   // Set back far enough: an octopus on the shelf is drawn behind a whale shark at the bottom of its swimming

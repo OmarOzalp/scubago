@@ -34,7 +34,7 @@ export const GESTURE_EASE = 16, SHIVER_RATE = 6.5;
 type Add = (bone: string, x: number, y: number, z: number) => void;
 type Kind = 'shark' | 'manta' | 'stingray' | 'sunfish' | 'turtle' | 'cetacean' | 'octopus' | 'cuttlefish' | 'moray' | 'pinniped' | 'jelly';
 /** A backbone's share of a curl (rad at 1), joint by joint from the front, and of a hunch. */
-const SPINE = ['Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail'], CURL = [.22, .28, .32, .32, .28], HUNCH = [0, .07, .1, .12, .1], SHIVER = [.03, .04, .05, .06, .07];
+const SPINE = ['Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail'], CURL = [.22, .28, .32, .32, .28], HUNCH = [0, .1, .15, .18, .15], SHIVER = [.03, .04, .05, .06, .07];
 
 /** Lay a gesture over a rig's stroke: turns added (rad) to its bones' own, `shake` the phase of its shivers. */
 export function addGesture(kind: Kind, g: Gesture, shake: number, add: Add, arms: readonly { name: string; angle: number }[]) {
@@ -61,7 +61,8 @@ export function addGesture(kind: Kind, g: Gesture, shake: number, add: Add, arms
   } else if (kind === 'stingray') {
     for (let i = 1; i <= 6; i++) { add(`RimL${i}`, 0, 0, .45 * fins + .7 * left + .16 * shiver * Math.sin(shake - i)); add(`RimR${i}`, 0, 0, -.45 * fins - .7 * right - .16 * shiver * Math.sin(shake - i)); }
     add('Head', nod, head, 0);
-    for (let i = 1; i <= 3; i++) add(`Tail${i}`, .22 * hunch, -.3 * curl - .4 * wag, 0);
+    // (its tail arched right over its back, the tip pointing forward: a stingray's threat)
+    for (let i = 1; i <= 3; i++) add(`Tail${i}`, .92 * hunch, -.3 * curl - .4 * wag, 0);
   } else if (kind === 'sunfish') {
     add('PectoralL', 0, -.6 * spread, .7 * fins); add('PectoralR', 0, .6 * spread, -.7 * fins);
     for (let i = 1; i <= 3; i++) add(`Clavus${i}`, 0, -.3 * wag - .2 * curl, 0);
@@ -77,6 +78,9 @@ export function addGesture(kind: Kind, g: Gesture, shake: number, add: Add, arms
       add(`Arm${side}D1`, -.35 * fins + .3 * spread, s * .7 * spread, 0); add(`Arm${side}D2`, 0, s * .3 * spread, 0);
     }
     add('Head', nod, head + .06 * shiver * Math.sin(shake), 0);
+  } else if (kind === 'jelly') {
+    // (a nautilus's hood shut, its tentacles drawn in: each arm swung in toward the middle, tip most)
+    for (const { name, angle } of arms) { const c = Math.cos(angle), s = Math.sin(angle); add(`Arm${name}A`, .4 * hunch * c, 0, -.4 * hunch * s); add(`Arm${name}B`, .7 * hunch * c, 0, -.7 * hunch * s); }
   } else if (kind === 'octopus') {
     for (const { name, angle } of arms) {
       const side = angle > 0 ? 1 : -1, front = .5 + .5 * Math.cos(angle), lift = (-.62 * fins * (.7 + .3 * front) - .9 * (side > 0 ? left : right) * front ** 2), c = Math.cos(angle), s = Math.sin(angle);

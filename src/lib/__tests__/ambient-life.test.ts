@@ -238,7 +238,7 @@ console.log('RESULT ' + JSON.stringify({ uploads, version, sway: !!mesh.geometry
   const line = run.stdout.split('\n').find((l) => l.startsWith('RESULT '));
   if (!line) throw new Error(`the anemones could not be built:\n${run.stderr}`);
   const found = JSON.parse(line.slice(7));
-  expect(found).toEqual({ uploads: 0, version: 0, sway: true, key: 'marine-ocean-water-v6-anemone', chunk: true });
+  expect(found).toEqual({ uploads: 0, version: 0, sway: true, key: 'marine-ocean-water-v7-anemone', chunk: true });
 }, 130000);
 
 test('the fish mesh, built for real: one instanced draw on the island\'s water clock, never tapped, left out of the kept picture, culled with its island', () => {

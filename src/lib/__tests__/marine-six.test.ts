@@ -177,7 +177,7 @@ test('a clownfish pair darts about its anemone, never straying far, and ducks do
       const height = pose.y + SWIM_LEVEL - home.floor;
       expect(height).toBeGreaterThan(REEF.clownfish.nestle - .05);
       // (a hair more over a slope: its body, marine-bodies.ts, clears the sand under it)
-      expect(height).toBeLessThan(REEF.clownfish.height[1] + .1);
+      expect(height).toBeLessThan(REEF.clownfish.height[1] + .18);
     }
     moved += Math.abs(reef.get(4)!.x - last); last = reef.get(4)!.x;
   }

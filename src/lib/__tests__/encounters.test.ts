@@ -5,6 +5,8 @@ import type { MarineModel } from '../swimming';
 import { explorerFrameZ } from '../explorer-view';
 import { flatSeabed } from '../../test-support/flat-seabed';
 import { hullOf, lowestMiddle } from '../marine-bodies';
+import { OCEAN } from '../ocean';
+import { SWIM_LEVEL } from '../ocean-depth';
 import { createSeabed } from '../seabed';
 import { swimDrive } from '../../components/home/three/swim-rig-driver';
 import { breachFlight, breachHeight, GREAT_WHITE_BREACH } from '../breach';
@@ -160,33 +162,62 @@ test('moving away before takeoff cancels a run-up and leaves the signature avail
   expect(actions).toContain('humpback-breach');
 });
 
-test('a dolphin has room for a short porpoising pass, with an exit and a landing', () => {
-  const m = swimmer('bottlenose-dolphin');
-  expect(m.encounter(0)).toBe('porpoise');
-  run(m, 2);
+test('a dolphin walks on its tail, and asked again goes porpoising', () => {
+  const m = swimmer('bottlenose-dolphin'), told: string[] = [];
+  const ask = () => { const now = m.encounter(0, (action) => told.push(action)); if (now && !told.includes(now)) told.push(now); };
+  ask();
+  let high = -Infinity, upright = 0;
+  for (let i = 0; i < 12 * 30; i++) { run(m, 1 / 30); const p = m.get(0)!; if (p.pitch < -1.4 && p.y > high) { high = p.y; upright++; } }
+  expect(told).toEqual(['tail-walk']);
+  // (its middle over the water, standing on its tail)
+  expect(high).toBeGreaterThan(OCEAN.surfaceLevel - SWIM_LEVEL + .1);
+  expect(upright).toBeGreaterThan(3);
   expect(m.splashes.filter((s) => s.lane === 0 && !s.breath).length).toBeGreaterThanOrEqual(2);
+  run(m, 6);
+  ask();
+  run(m, 6);
+  expect([...new Set(told)]).toEqual(['tail-walk', 'porpoise']);
 });
 
-test('a turtle rises, leaves a ring and resumes its own breathing cycle', () => {
+test('a turtle goes down to scrub its shell on the bottom, rocking, and comes back to its depth', () => {
   const m = swimmer('green-turtle');
   const start = m.get(0)!.y;
-  expect(m.encounter(0)).toBe('breathe');
-  run(m, 4);
-  expect(m.get(0)!.y).toBeGreaterThan(start + .25);
-  expect(m.splashes.some((s) => s.lane === 0 && s.breath)).toBe(true);
+  expect(m.encounter(0)).toBe('shell-scrub');
+  let rocked = 0, low = Infinity;
+  for (let i = 0; i < 8 * 30; i++) { run(m, 1 / 30); const p = m.get(0)!; rocked = Math.max(rocked, Math.abs(p.bank)); low = Math.min(low, p.y - (m.inspect(0)!.bottom.lo - SWIM_LEVEL)); }
+  expect(rocked).toBeGreaterThan(.25);
+  expect(low).toBeLessThan(.03);
+  expect(m.puffs.some((p) => p.time > 1 && !p.bubbles)).toBe(true);
+  // (and not again until it is done)
   expect(m.encounter(0)).toBeNull();
-  run(m, 8);
-  expect(m.get(0)!.y).toBeLessThan(start + .2);
+  run(m, 6);
+  expect(m.inspect(0)!.move).toBeNull();
+  expect(m.get(0)!.y).toBeGreaterThan(start - .35);
 });
 
-test('a tap turns the group once, and its cooldown waits while the simulation is paused', () => {
+test('a tap asks once, its cooldown waits while the simulation is paused, and the animal goes on its way after', () => {
   const m = swimmer('whale-shark');
   const direction = m.inspect(0)!.direction;
-  expect(m.encounter(0)).toBe('turn');
+  expect(m.encounter(0)).toBe('vertical-feeding');
   for (let i = 0; i < 300; i++) m.step(1 / 30, false);
   expect(m.encounter(0)).toBeNull();
-  expect(m.inspect(0)!.direction).toBe(-direction);
+  let upright = 0;
+  for (let i = 0; i < 12 * 30; i++) { run(m, 1 / 30); upright = Math.min(upright, m.get(0)!.pitch); }
+  expect(upright).toBeLessThan(-1.2);
+  expect(m.inspect(0)!.direction).toBe(direction);
   expect(m.encounter(9)).toBeNull();
+});
+
+test('nobody only turns: whatever is near, every tap that is answered is answered with the animal\'s own move', () => {
+  const m = createMarineMotion([{ model: 'blue-shark', lane: 0 }, { model: 'mola-mola', lane: 1 }, { model: 'hawksbill-turtle', lane: 2 }, { model: 'queen-angelfish', lane: 3 }], 1, { seed: .37 });
+  run(m, 2);
+  const own: Record<number, string> = { 0: 'snake-back', 1: 'sunbathing', 2: 'brace-tug', 3: 'fin-flick' }, told = new Set<number>();
+  for (let second = 0; second < 90; second++) {
+    const lane = second % 4, action = m.encounter(lane);
+    if (action) { expect([lane, action]).toEqual([lane, own[lane]]); told.add(lane); }
+    run(m, 1);
+  }
+  expect([...told].sort()).toEqual([0, 1, 2, 3]);
 });
 
 test('a tap cannot bring an unseen animal out early or leave a move queued', () => {
@@ -197,14 +228,22 @@ test('a tap cannot bring an unseen animal out early or leave a move queued', () 
   expect(m.inspect(0)!.move).toBeNull();
 });
 
-test('clownfish dart, morays retreat, and octopuses take a checked path', () => {
+test('clownfish wriggle into their anemone, morays lean out of their den, and dark clouds run over an octopus', () => {
   const fish = swimmer('clownfish');
-  expect(fish.encounter(0)).toBe('dart');
-  expect(fish.reef!.inspect(0)!.state).toBe('dart');
-  const eel = swimmer('giant-moray');
-  expect(eel.encounter(0)).toBe('retreat');
-  expect(eel.reef!.inspect(0)!.state).toBe('retreat');
-  expect(['jet', 'crawl']).toContain(swimmer('day-octopus').encounter(0));
+  expect(fish.encounter(0)).toBe('anemone-wriggle');
+  run(fish, 2);
+  expect(fish.get(0)!.gesture!.fins).toBeDefined();
+  const eel = swimmer('giant-moray'), inside = eel.get(0)!.hide![0];
+  expect(eel.encounter(0)).toBe('lean-lunge');
+  run(eel, 5.8);
+  expect(eel.get(0)!.hide![0]).toBeLessThan(inside - .3);
+  expect(eel.get(0)!.gesture!.gape).toBeGreaterThan(.8);
+  run(eel, 6);
+  expect(eel.get(0)!.hide![0]).toBeCloseTo(inside, 1);
+  const octopus = swimmer('day-octopus');
+  expect(octopus.encounter(0)).toBe('passing-cloud');
+  run(octopus, 4.5);
+  expect(octopus.get(0)!.cloud![1]).toBeGreaterThan(.95);
 });
 
 test('the school scatters once and regroups on its own', () => {
@@ -217,28 +256,33 @@ test('the school scatters once and regroups on its own', () => {
   expect(m.school!.state.mood).toBe('calm');
 });
 
-test('a sea lion rolls all the way round and levels out, a sailfish raises its sail', () => {
+test('a sea lion loops the loop and levels out, a sailfish raises its sail and slashes', () => {
   const lion = swimmer('california-sea-lion');
-  expect(lion.encounter(0)).toBe('roll');
-  run(lion, .75);
-  expect(Math.abs(lion.get(0)!.bank)).toBeGreaterThan(2.4);
-  run(lion, 1);
+  expect(lion.encounter(0)).toBe('clap-loop');
+  let over = 0;
+  for (let i = 0; i < 5 * 30; i++) { run(lion, 1 / 30); over = Math.max(over, Math.abs(lion.get(0)!.pitch)); }
+  expect(over).toBeGreaterThan(2.8);
+  run(lion, 4);
   expect(Math.abs(lion.get(0)!.bank)).toBeLessThan(.6);
+  expect(Math.abs(lion.get(0)!.pitch)).toBeLessThan(.5);
   const sailfish = swimmer('sailfish');
-  expect(sailfish.encounter(0)).toBe('display');
-  run(sailfish, 1);
+  expect(sailfish.encounter(0)).toBe('sail-slash');
+  run(sailfish, 1.2);
   expect(sailfish.get(0)!.sail).toBe(1);
+  run(sailfish, 1.7);
+  expect(Math.abs(sailfish.get(0)!.gesture!.head)).toBeGreaterThan(.5);
 });
 
-test('a barracuda accelerates through its own dash and an ordinary ray does not request a manta leap', () => {
+test('a barracuda hangs still, then darts; an ordinary ray does not leap as a manta does', () => {
   const fish = swimmer('great-barracuda');
-  const speed = fish.get(0)!.speed;
-  expect(fish.encounter(0)).toBe('dash');
-  run(fish, 1);
-  expect(fish.get(0)!.speed).toBeGreaterThan(speed);
+  expect(fish.encounter(0)).toBe('hang-dart');
+  run(fish, 3);
+  expect(fish.get(0)!.speed).toBeLessThan(.1);
+  let quickest = 0;
+  for (let i = 0; i < 60; i++) { run(fish, 1 / 30); quickest = Math.max(quickest, fish.get(0)!.pace); }
+  expect(quickest).toBeGreaterThan(4);
   const ray = createMarineMotion([{ model: 'manta', speciesId: 'marbled-ray', lane: 0 }]);
-  expect(ray.encounter(0)).toBe('turn');
-  expect(ray.inspect(0)!.move).toBeNull();
+  expect(ray.encounter(0)).toBe('snout-plough');
 });
 
 test('every small reef creature responds and returns to idle in both graphics modes', () => {

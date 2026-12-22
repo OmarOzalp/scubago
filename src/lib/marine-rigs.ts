@@ -170,7 +170,7 @@ export type SharkRig = {
    * full height), and how far it stands raised when nothing says otherwise. `SwimDrive.sail` sets it
    * (0 folded, 1 fully raised); sideways it still sways with the stroke.
    */
-  sail?: { folded: number; cruise: number };
+  sail?: { folded: number; cruise: number; /** How fast it stands up and folds (1/s), where not a sailfish's: a triggerfish's locking spine snaps. */ snap?: number };
   /** A head that sweeps from side to side as it swims (a hammerhead scanning the water): how far either way (rad), at half the tail's rate. */
   scan?: number;
 };
@@ -404,6 +404,8 @@ export type JellyRig = {
   tilt: number; spin: number;
   /** Rise with each pulse (bell diameters). */
   bob: number;
+  /** A colony of garden eels, not a jellyfish: its arms draw down into the sand (BURROWERS). */
+  burrows?: boolean;
 };
 
 export type SwimRigSpec = SharkRig | MantaRig | StingrayRig | SunfishRig | TurtleRig | CetaceanRig | OctopusRig | CuttlefishRig | MorayRig | PinnipedRig | JellyRig;
@@ -1014,10 +1016,10 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // Triggerfish swim balistiform: the second dorsal and the anal fin ripple together while the body stays stiff,
   // the tail folded until a burst.
   'clown-triggerfish': {
-    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
+    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .41,
     frequency: 1.5, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .55, lag: 1.15, anal: .2 }, idle: .08, hover: .4,
+    dorsal: .02, sail: { folded: .42, cruise: 0, snap: 16 }, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .55, lag: 1.15, anal: .2 }, idle: .08, hover: .4,
   },
   // The porcupinefish sculls slowly on its pectorals, dorsal and anal fins, the stiff body barely bending, the tail
   // used to steer and for the odd burst.
@@ -1025,7 +1027,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .58,
     frequency: 1.4, wavelength: .9, tailAmplitude: .06, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .14, pectoral: { flap: .22, pitch: .1, turn: .7, climb: .3, row: .6 }, roll: .02, bend: .4, median: { sweep: .6, lag: .35, anal: 0 }, idle: .1, hover: .5,
+    dorsal: .14, pectoral: { flap: .22, pitch: .1, turn: .7, climb: .3, row: .6 }, puff: { wide: .78, high: .72 }, roll: .02, bend: .4, median: { sweep: .6, lag: .35, anal: 0 }, idle: .1, hover: .5,
   },
   // Parrotfish row along on their pectorals (labriform), the body barely bending, and kick with the tail only to
   // dash off or to cross a gap between coral heads.
@@ -1049,14 +1051,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .58,
     frequency: 0.9, wavelength: .9, tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .14, pectoral: { flap: .2, pitch: .1, turn: .7, climb: .3, row: .6 }, roll: .02, bend: .45, median: { sweep: .6, lag: .35, anal: 0 }, idle: .1, hover: .5,
+    dorsal: .14, pectoral: { flap: .2, pitch: .1, turn: .7, climb: .3, row: .6 }, puff: { wide: .62, high: .62 }, roll: .02, bend: .45, median: { sweep: .6, lag: .35, anal: 0 }, idle: .1, hover: .5,
   },
   // Balistiform like the clown triggerfish: the second dorsal and anal fins ripple together, the body stiff.
   'queen-triggerfish': {
-    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
+    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .34,
     frequency: 1.2, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .5, lag: .8, anal: .15 }, idle: .08, hover: .4,
+    dorsal: .02, sail: { folded: .42, cruise: 0, snap: 16 }, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .5, lag: .8, anal: .15 }, idle: .08, hover: .4,
   },
   // Butterflyfish row with their pectorals and flick the disc with short sculls of the tail, turning neatly on the spot.
   'masked-butterflyfish': {
@@ -1088,17 +1090,17 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   },
   // Balistiform like the queen triggerfish: the second dorsal and anal fins ripple together, the body stiff.
   'picasso-triggerfish': {
-    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
+    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .45,
     frequency: 1.6, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .55, lag: 1.25, anal: .2 }, idle: .08, hover: .4,
+    dorsal: .02, sail: { folded: .42, cruise: 0, snap: 16 }, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .55, lag: 1.25, anal: .2 }, idle: .08, hover: .4,
   },
   // Balistiform like the queen triggerfish: the second dorsal and anal fins ripple together, the body stiff.
   'titan-triggerfish': {
-    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
+    kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .4,
     frequency: 0.85, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .5, lag: .8, anal: .15 }, idle: .08, hover: .4,
+    dorsal: .02, sail: { folded: .42, cruise: 0, snap: 16 }, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .5, lag: .8, anal: .15 }, idle: .08, hover: .4,
   },
   // A trumpetfish drifts rod-straight with barely a stir of the little tail, the body stiff, now and then lunging.
   'trumpetfish': {
@@ -1272,7 +1274,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // A colony of garden eels, each on one of the rig's eight arms (two parts, hinged at the sand and half way up): they lean and bow in
   // the current, each in its own time, the upper half after the lower. No bell to pulse, nothing turning.
   'garden-eel': {
-    kind: 'jelly', frequency: .34, squeeze: 0, stretch: 0, contract: .5, sway: .13, lag: .8, trail: .02, tilt: .05, spin: 0, bob: 0,
+    kind: 'jelly', frequency: .34, squeeze: 0, stretch: 0, contract: .5, sway: .13, lag: .8, trail: .02, tilt: .05, spin: 0, bob: 0, burrows: true,
   },
   // Holding on by its tail, it sways with the water about its holdfast, stiff in its armour; only the see-through fin on its back
   // flutters, and the small ones behind its cheeks, as it turns its head to look. (Its dorsal fin is on `TailUpper`, which sweeps from side to side.)
@@ -1365,12 +1367,15 @@ export function rigBones(model: SwimRigModel): readonly string[] {
 }
 /** What keeps its size on a puffer blown up: the tail and the fins, each shrunk by as much as the body under it grows. */
 const PUFF_KEEPS = ['TailBase', 'PectoralL', 'PectoralR', ...MEDIAN_BONES];
+/** A colony of garden eels: each on one of the jellyfish rig's arms, drawn down into its burrow by shortening it from the sand up. */
+const BURROWERS = Array.from({ length: JELLY_ARMS }, (_, i) => `Arm${i + 1}A`);
+const JELLY_ARM_LIST = Array.from({ length: JELLY_ARMS }, (_, i) => ({ name: `${i + 1}`, angle: jellyArmAngle(i) }));
 /** Bones a rig also scales (the mantles that breathe and squeeze), besides rotating them. */
 export function scaledBones(model: SwimRigModel): readonly string[] {
   const spec = SWIM_RIGS[model];
   if (spec.kind === 'shark' && spec.puff) return ['Root', ...PUFF_KEEPS];
   if (spec.kind === 'shark' && spec.sail) return ['Dorsal'];
-  if (spec.kind === 'jelly') return ['Bell', 'Rim'];
+  if (spec.kind === 'jelly') return spec.burrows ? ['Bell', 'Rim', ...BURROWERS] : ['Bell', 'Rim'];
   return spec.kind === 'octopus' || spec.kind === 'cuttlefish' ? ['Mantle'] : [];
 }
 
@@ -1572,7 +1577,9 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
   const gesture = () => {
     const g = state.gesture, keep = 1 - g.still;
     if (g.still) { for (let i = 0; i < rotation.length; i++) rotation[i] *= keep; offset.x *= keep; offset.y *= keep; }
-    addGesture(spec.kind, g, state.shake, add, OCTOPUS_ARMS);
+    addGesture(spec.kind, g, state.shake, add, spec.kind === 'octopus' ? OCTOPUS_ARMS : spec.kind === 'jelly' && !spec.burrows ? JELLY_ARM_LIST : []);
+    // (one after another, quick as they are: a wave across the colony)
+    if (spec.kind === 'jelly' && spec.burrows) BURROWERS.forEach((bone, i) => setScale(bone, 1, 1 - .97 * smooth(0, 1, 1.5 * g.hunch - .07 * i), 1));
     if (spec.kind === 'shark' && spec.puff) {
       const wide = 1 + spec.puff.wide * g.puff, high = 1 + spec.puff.high * g.puff;
       setScale('Root', wide, high, 1);
@@ -1639,7 +1646,7 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       // A sail folds quickly for a burst and rises more slowly.
       if (spec.kind === 'shark' && spec.sail) {
         const sail = clamp(drive.sail ?? spec.sail.cruise, 0, 1);
-        state.sail = ease(state.sail, sail, sail < state.sail ? 3.5 : 1.8, dt);
+        state.sail = ease(state.sail, sail, spec.sail.snap ?? (sail < state.sail ? 3.5 : 1.8), dt);
       }
       // A manta's lobes unfurl as it slows, turns or feeds, and roll up again as it cruises on.
       if (spec.kind === 'manta' && spec.cephalic > 0) state.unfurl = ease(state.unfurl, unfurled(pace, drive), 1.2, dt);

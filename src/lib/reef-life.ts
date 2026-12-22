@@ -1,11 +1,13 @@
 import { createShoreField, islandScale, seabedProps, shoreDistance, shorePolygons, type IslandShape, type ShoreField } from './island-outline';
 import { hullOf, lowestMiddle } from './marine-bodies';
 import { followerLane } from './marine-groups';
+import { poseAct, restingPose, toneOf, type Act, type ActPose } from './acts';
+import { SPECIES_MOVES, type SpeciesMoveId } from './species-moves';
 import type { MarinePose } from './marine-motion';
 import type { Encounter } from './encounters';
 import { OCEAN, seabedProfile, shelfStretch } from './ocean';
 import { SWIM_LEVEL } from './ocean-depth';
-import { clamp, ease, smoothstep, wrap } from './steering';
+import { clamp, ease, smoothstep, variation, wrap } from './steering';
 import type { MarineModel } from './swimming';
 
 /**
@@ -124,6 +126,16 @@ export const REEF = {
    */
   rooted: { lift: .002, lean: { 'garden-eel': 1, 'common-seahorse': 0 }, most: .25, settle: 1, pace: { 'garden-eel': 0, 'common-seahorse': .55 } },
 } as const;
+
+/** Each reef animal's own special move (species-moves.ts), made now and then, and when it is tapped; when (s): its first, then every so often; and how long after its mate a clownfish joins in. */
+const REEF_MOVES: Record<ReefModel, SpeciesMoveId> = {
+  'day-octopus': 'passing-cloud', 'giant-pacific-octopus': 'web-parachute', 'blue-ringed-octopus': 'ring-flash', 'mimic-octopus': 'flatfish-pose', 'coconut-octopus': 'two-arm-walk',
+  'flamboyant-cuttlefish': 'neon', 'broadclub-cuttlefish': 'hypnotic-stripes', 'giant-cuttlefish': 'zebra-display', 'giant-moray': 'lean-lunge', 'green-moray': 'crevice-back', 'wolf-eel': 'den-coil',
+  clownfish: 'anemone-wriggle', 'garden-eel': 'sink-away', 'common-seahorse': 'greeting-dance',
+};
+const REEF_ACTS = { first: [30, 70], every: [90, 180], mate: .35 } as const;
+/** The states each kind may begin its move from: settled, or about its everyday business. */
+const ACT_FROM: Record<Kind, readonly string[]> = { octopus: ['rest', 'crawl', 'pause', 'home', 'face'], cuttlefish: ['hover', 'cruise', 'coast'], moray: ['den'], clownfish: ['hover', 'dart'], rooted: ['rooted'] };
 
 const O = REEF.octopus, F = REEF.cuttlefish, M = REEF.moray, C = REEF.clownfish, R = REEF.rooted;
 /** The moray's body length (units; the green moray and the wolf eel are drawn as long): how far its body reaches into and out of a den. */
@@ -324,6 +336,12 @@ type Dweller = {
   arrival: Arrival | null; fade: number;
   /** Its place in its kind's list of dens, rocks, anemones or reef edges (reefRocks); and, leaving the island, seconds since it began to (null otherwise). */
   slot: number; leaving: number | null;
+  /**
+   * Its special move under way (REEF_MOVES): how long it has run (s), the side it is made to, how far it has turned it (rad) and moved it (body
+   * lengths), and where it stood and how it lay as it began. The move's pose now; when its next is due (s), and how many it has made.
+   */
+  act: { act: Act; since: number; side: number; turned: number; moved: number; y: number; pitch: number; bank: number; rest: number } | null;
+  acting: ActPose; nextAct: number; acts: number;
   /** Choices made so far (each roll is indexed by this). */
   rolls: number;
   pose: MarinePose;
@@ -339,6 +357,8 @@ const OFFSTAGE = { depth: 1, surfacing: false, y: SWIM_LEVEL, opacity: 0, visibl
  */
 export function createReefLife(members: readonly { model: ReefModel; lane: number }[], level: number, options: {
   seed?: number; arriving?: readonly number[]; shape?: IslandShape;
+  /** `false`: no special moves of their own accord (tapped, they still make them): for tests of their everyday lives. */
+  acts?: boolean;
   /** The bare seabed exactly as it is drawn (seabed.ts, `exact`), for the animals that lie on it; else the formula it is drawn from. */
   bottom?: () => (x: number, z: number) => number;
   /** How much stands on the bottom at a point (units: a coral head, a rock): the garden eels and the seahorse settle where nothing does. */
@@ -401,7 +421,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     previous: { x: 0, z: 0, y: 0, heading: 0, bank: 0, pitch: 0 }, state: 'rest', since: 0, length: 0,
     tx: 0, tz: 0, ty: 0, aim: 0, legs: 0, jetSpeed: 0, den: 0, nextJet: 0, alarm: 0, calm: -Infinity,
     lift: 0, rest: 0, jet: 0, ground: 1, tone: [1, 1, 1], hide: [0, 0],
-    angle: 0, rock: null, dens: [], spots: [], first: null, arrival: arriving ? { stage: 'offstage', since: 0 } : null, fade: 1, rolls: 0, slot: 0, leaving: null,
+    angle: 0, rock: null, dens: [], spots: [], first: null, act: null, acting: restingPose(), nextAct: Infinity, acts: 0, arrival: arriving ? { stage: 'offstage', since: 0 } : null, fade: 1, rolls: 0, slot: 0, leaving: null,
     pose: { x: 0, y: 0, z: 0, heading: 0, bank: 0, effort: 1, pace: 0, turn: 0, speed: 0, climb: 0, pitch: 0, air: 0, rest: 0, jet: 0, ground: 1, tone: [1, 1, 1], hide: [0, 0] },
   });
   /** Its den, rock, anemone or stretch of reef edge, by its place in its kind's list (a clownfish's mate shares the first's). */
@@ -1140,6 +1160,55 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if (d.since >= R.settle) { stand(d); set(d, 'rooted'); }
   }
 
+  // --- Their special moves ---
+  /** Whether it may begin its move: about its everyday business, nothing alarming near, not arriving or leaving. */
+  const mayAct = (d: Dweller) => !d.act && !d.alarm && d.leaving === null && (!d.arrival || d.arrival.stage === 'arrived') && ACT_FROM[d.kind].includes(d.state);
+  function beginAct(d: Dweller, delay = 0) {
+    const { act } = SPECIES_MOVES[REEF_MOVES[d.model]] as { act: Act };
+    d.act = { act, since: -delay, side: variation(d.lane + 61, d.acts) < .5 ? 1 : -1, turned: 0, moved: 0, y: d.y, pitch: d.pitch, bank: d.bank, rest: d.rest };
+    if (delay) return;
+    d.acts++;
+    dueAct(d, act.duration);
+    for (const mate of dwellers) if (mate.first === d && mayAct(mate)) beginAct(mate, REEF_ACTS.mate);
+  }
+  function dueAct(d: Dweller, after = 0) {
+    const [least, most] = d.acts ? REEF_ACTS.every : REEF_ACTS.first;
+    d.nextAct = time + after + least + (most - least) * variation(d.lane * 5.3 + seed * 131 + 7, d.acts);
+  }
+  /** One step of its move, in place of its everyday business, which it takes up again after: where it was, or a little way on. */
+  function progressAct(d: Dweller, dt: number) {
+    const M = d.act!, size = REEF_SIZE[d.model], p = d.acting;
+    M.since += dt;
+    if (M.since >= M.act.duration) {
+      d.act = null; d.y = M.y; d.pitch = M.pitch; d.bank = M.bank; d.turn = 0; d.climb = 0;
+      if (d.kind === 'octopus') d.y = clear(d.model, d.x, d.z, d.heading) + O.lift;
+      return;
+    }
+    poseAct(M.act, M.since, M.side, p);
+    d.speed += (0 - d.speed) * ease(5, dt);
+    const turn = p.course - M.turned, along = (p.ahead - M.moved) * size;
+    M.turned = p.course;
+    d.heading = wrap(d.heading + turn); d.turn = turn / dt;
+    if (along) {
+      const x = d.x + Math.sin(d.heading) * along, z = d.z + Math.cos(d.heading) * along;
+      // (where there is room to: an octopus on its patch, a cuttlefish over its reef edge; an eel in its den, more or less of it out)
+      if (d.kind === 'octopus' ? octopusGround(d, x, z) : d.kind === 'cuttlefish' ? cuttlefishRoom(d, x, z) : d.kind !== 'rooted') {
+        d.x = x; d.z = z; M.moved = p.ahead;
+        // (its hover's height with the bottom under it, as it glides on)
+        if (d.kind === 'cuttlefish') { const [low, high] = heights(d.model, x, z); M.y += (clamp(M.y, low, high) - M.y) * ease(4, dt); }
+        if (d.kind === 'moray') d.hide[0] = clamp(d.hide[0] - along / length, 0, .95);
+      } else M.moved = p.ahead;
+    }
+    // Its height: a hop or a hover over where it stood (the octopus's over the bottom under it now), no higher than the water over its head.
+    const foot = d.kind === 'octopus' ? clear(d.model, d.x, d.z, d.heading) + O.lift : M.y;
+    const top = OCEAN.surfaceLevel - SWIM_LEVEL - hullOf(d.model).crest, y = Math.min(foot + p.rise * size, Math.max(foot, top));
+    d.climb = clamp((y - d.y) / dt / .05, -1, 1);
+    d.y = y;
+    d.pitch = (p.pitch ?? M.pitch) + p.tip; d.bank = M.bank + p.roll;
+    if (d.kind === 'octopus') { d.rest += (0 - d.rest) * ease(3, dt); d.lift = 0; }
+    d.jet = p.jet; d.ground = d.kind === 'octopus' ? 1 - Math.max(p.jet, smoothstep(0, .1, p.rise)) : d.ground;
+  }
+
   /** A new discovery arriving: the octopus edges out from beside its rock, the cuttlefish glides in from the deep side of the reef edge, the moray comes out of its den; the garden eels and the seahorse come into view where they stand. */
   function enter(d: Dweller) {
     settleIn(d);
@@ -1179,6 +1248,14 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if ((done && d.fade >= 1) || A.since > ARRIVAL_LIMIT) { A.stage = 'arrived'; A.since = 0; d.fade = 1; }
   }
 
+  /** Leaving: it fades out where it is, a moray drawing back into its den as it does. */
+  function leave(d: Dweller, dt: number) {
+    if (d.leaving === null) return;
+    d.leaving += dt;
+    d.fade = Math.min(d.fade, Math.max(0, 1 - d.leaving / LEAVE_FADE) ** 1.5);
+    if (d.kind === 'moray') { d.alarm = 1; d.calm = time; }
+  }
+
   function publishOne(d: Dweller, t: number) {
     const p = d.previous, pose = d.pose;
     pose.x = p.x + (d.x - p.x) * t;
@@ -1194,6 +1271,12 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     pose.rest = d.rest; pose.jet = d.jet; pose.ground = d.ground;
     pose.tone![0] = d.tone[0]; pose.tone![1] = d.tone[1]; pose.tone![2] = d.tone[2];
     pose.hide![0] = d.hide[0]; pose.hide![1] = d.hide[1];
+    // Its special move: what its body does, and its colours over the ones it had.
+    const act = d.act ? d.acting : null;
+    pose.gesture = act ?? undefined; pose.kick = act?.kick ?? 0;
+    if (act) toneOf(act, pose.tone!, d.tone);
+    pose.cloud ??= [0, 0];
+    pose.cloud[0] = d.act?.since ?? 0; pose.cloud[1] = act?.cloud ?? 0;
   }
 
   return {
@@ -1206,6 +1289,9 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     encounter(lane: number): Encounter | null {
       const d = byLane.get(lane);
       if (!d || d.first || d.leaving !== null || d.alarm || (d.arrival && d.arrival.stage !== 'arrived')) return null;
+      // Its species' own move; caught in the middle of something else, what it would do anyway.
+      if (d.act) return null;
+      if (mayAct(d)) { beginAct(d); return REEF_MOVES[d.model]; }
       if (d.kind === 'octopus' && ['rest', 'crawl', 'pause'].includes(d.state)) {
         if (planJet(d)) return 'jet';
         if (planWalk(d)) return 'crawl';
@@ -1251,6 +1337,9 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       for (const d of dwellers) {
         remember(d);
         if (d.arrival?.stage === 'offstage') continue;
+        if (d.nextAct === Infinity && !d.first) dueAct(d);
+        if (!d.act && time >= d.nextAct) { if (mayAct(d) && options.acts !== false) beginAct(d); else d.nextAct = time + 4; }
+        if (d.act) { progressAct(d, dt); progressArrival(d, dt); leave(d, dt); continue; }
         d.since += dt;
         if (d.kind === 'octopus') stepOctopus(d, visitors, dt);
         else if (d.kind === 'cuttlefish') stepCuttlefish(d, visitors, dt);
@@ -1258,12 +1347,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
         else if (d.kind === 'rooted') stepRooted(d);
         else stepMoray(d, visitors, dt);
         progressArrival(d, dt);
-        if (d.leaving !== null) {
-          // Leaving: it fades out where it is, a moray drawing back into its den as it does.
-          d.leaving += dt;
-          d.fade = Math.min(d.fade, Math.max(0, 1 - d.leaving / LEAVE_FADE) ** 1.5);
-          if (d.kind === 'moray') { d.alarm = 1; d.calm = time; }
-        }
+        leave(d, dt);
       }
       const gone = dwellers.find((d) => !d.first && d.leaving !== null && d.fade <= 0);
       if (gone) drop(gone, true);

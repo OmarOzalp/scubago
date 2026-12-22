@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SceneCanvas as Canvas } from '@/components/home/three/scene-canvas';
@@ -7,21 +7,24 @@ import { CLOSE_UP_TURN, frameCloseUp, SceneCamera, turnBy, type Turn } from '@/c
 import { useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { AnimatedMarine } from '@/components/home/three/animated-marine';
+import { AnimatedMarine, type Performance } from '@/components/home/three/animated-marine';
 import { CLOSE_UP } from '@/components/home/three/animal-shading';
 import { CloseUpStage } from '@/components/home/three/close-up-stage';
 import { frameMacro, MacroCloseUp, useMacroModel } from '@/components/home/three/macro-close-up';
 import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environment';
 import { useMarineModels } from '@/components/home/three/use-marine-models';
-import { OnWater, Radius, Space } from '@/constants/theme';
+import { Button } from '@/components/ui';
+import { OnWater, Radius, Size, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSceneActive } from '@/hooks/use-scene-active';
 import { CATALOG_BY_ID } from '@/lib/catalog';
+import { ENCOUNTER_LABELS } from '@/lib/encounters';
 import { isMacroSpecies } from '@/lib/macro-life';
 import { inspectionModel, MARINE_ART } from '@/lib/marine-art';
+import { actOf, SPECIAL_MOVES, type MoveId } from '@/lib/special-moves';
 import type { Group } from 'three';
 
-const noSubscription = () => () => undefined;
+const noSubscription = () => () => undefined, NO_MOVES: readonly MoveId[] = [];
 
 /** A closer look at an animal, turning slowly in open water: one of the swimmers, or one of the reef's small creatures. */
 export default function InspectScreen() {
@@ -49,6 +52,19 @@ export default function InspectScreen() {
   const onAction = useCallback((e: AccessibilityActionEvent) => {
     turn.current.yaw += (e.nativeEvent.actionName === 'turnRight' ? 1 : -1) * CLOSE_UP_TURN.step; redraw.current?.();
   }, []);
+  // Its species' special moves, made here one after another as the button is pressed, and which it is making now.
+  const moves = (model && SPECIAL_MOVES[model]) || NO_MOVES, performs = useRef<Performance | null>(null);
+  const [making, setMaking] = useState<{ id: MoveId } | null>(null), [made, setMade] = useState(0);
+  useEffect(() => {
+    if (!making) return;
+    const done = setTimeout(() => setMaking(null), actOf(making.id).duration * 1000);
+    return () => clearTimeout(done);
+  }, [making]);
+  const perform = () => {
+    const id = moves[made % moves.length];
+    performs.current = { act: actOf(id), since: 0, side: made % 2 ? -1 : 1 };
+    setMaking({ id }); setMade(made + 1);
+  };
   // On the web this page is pre-rendered as HTML at build time, when it has no ?species= or ?model=, so the HTML says "No swimming
   // model". The first client render does have them, and React rejects the mismatch (error #418). While hydrating, draw what the HTML
   // had (an empty page); the real page follows at once.
@@ -67,7 +83,7 @@ export default function InspectScreen() {
         <SceneCamera inspect frame={frame} />
         <SanctuaryEnvironment habitat="lagoon" level={1} active={active} inspect />
         <group ref={held}>{small && creature.gltf && standing ? <MacroCloseUp species={small} gltf={creature.gltf} active={active} turn={turn} pivot={standing.frame.pivot} y={standing.y} />
-          : model && gltf ? <AnimatedMarine model={model} gltf={gltf} lane={0} active={active} inspect turn={turn} pivot={frame?.pivot} /> : null}</group>
+          : model && gltf ? <AnimatedMarine model={model} gltf={gltf} lane={0} active={active} inspect turn={turn} pivot={frame?.pivot} performs={performs} /> : null}</group>
         <CloseUpStage active={active} frame={frame} subject={held} />
       </Canvas></View></GestureDetector></SceneBoundary> : failed
         ? <SceneUnavailable onRetry={retry} />
@@ -76,6 +92,10 @@ export default function InspectScreen() {
     <View style={[styles.caption, { backgroundColor: theme.background }]}>
       <ThemedText type="title" accessibilityRole="header">{name}</ThemedText>
       <ThemedText type="callout" themeColor="textSecondary">{line}</ThemedText>
+      {active && gltf && moves.length > 0 && <View style={styles.move}>
+        {making ? <ThemedText type="headline" accessibilityLiveRegion="polite">{ENCOUNTER_LABELS[making.id]}</ThemedText>
+          : <Button size="md" variant="secondary" onPress={perform} title={moves.length > 1 && made > 0 ? 'See another move' : 'See its special move'} />}
+      </View>}
       <ThemedText type="footnote" themeColor="textSecondary">Drag to turn it around</ThemedText>
       {params.preview === '1' && <ThemedText type="footnoteStrong" themeColor="textSecondary">Preview only. Nothing in your collection changes.</ThemedText>}
     </View>
@@ -90,5 +110,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, textAlign: 'center', alignSelf: 'center', justifyContent: 'center', paddingTop: 120 },
   // The caption is a sheet over the foot of the water: page colour, big top corners.
   caption: { padding: Space.s6, gap: Space.s2, marginTop: -Radius.xl, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl },
+  // (as tall with the move's name as with the button)
+  move: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: Size.buttonMd, marginTop: Space.s2 },
   empty: { padding: Space.s6 },
 });

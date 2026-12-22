@@ -98,8 +98,9 @@ export function fishContext(shape: FishShape) {
    * A fin along the back or the belly: from `from` to `to` along the body, out to its free edge (points from the front ray's tip to the last
    * ray's), its base buried `sink`. Its outer part sways with `bone` (the dorsal's: 'Dorsal'), if given.
    */
-  function ridge(options: { from: number; to: number; edge: Points; under?: boolean; paint: FinPaint; bone?: string; /** One it swims with (SharkRig.median): in three parts, front to back. */ ripple?: boolean; cols?: number; rows?: number; sink?: number; bow?: number; base?: Points }) {
-    const outline = options.under ? belly : back, sink = (options.sink ?? .012) * (options.under ? -1 : 1), edge = flat(options.edge);
+  function ridge(options: { from: number; to: number; edge: Points; under?: boolean; paint: FinPaint; bone?: string; /** A triggerfish's locking spine: its outline drawn half folded, and how many times as high it stands up on `Dorsal` (SharkRig.sail). */ erect?: number; /** One it swims with (SharkRig.median): in three parts, front to back. */ ripple?: boolean; cols?: number; rows?: number; sink?: number; bow?: number; base?: Points }) {
+    const outline = options.under ? belly : back, sink = (options.sink ?? .012) * (options.under ? -1 : 1), drawn = flat(options.edge);
+    const edge = options.erect ? (t: number) => { const p = drawn(t), foot = back(ctx.sOf(p.z)); p.y = foot + (p.y - foot) * options.erect!; return p; } : drawn;
     const base = options.base ? flat(options.base) : (t: number) => { const s = options.from + (options.to - options.from) * t; return new Vector3(0, outline(s) - sink, ctx.z(s)); };
     const names = MEDIAN_BONES.slice(options.under ? 3 : 0, options.under ? 6 : 3);
     if (options.ripple) names.forEach((name, i) => {
@@ -115,6 +116,7 @@ export function fishContext(shape: FishShape) {
       skin: (p, v, t) => {
         const weights = ctx.skin(Math.min(ctx.sOf(p.z), .97));
         if (options.ripple) return blendSkins(weights, parts(t), .95 * smoothstep(.04, .4, v));
+        if (options.erect) return blendSkins(weights, { Dorsal: 1 }, smoothstep(0, .3, v));
         return options.bone ? blendSkins(weights, { [options.bone]: 1 }, .85 * smoothstep(.15, .8, v)) : weights;
       },
     });
