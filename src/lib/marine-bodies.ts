@@ -26,7 +26,7 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'tiger-shark': [.26, .4, .19, .34, .42, .56, 1.42],
   'great-white-shark': [.27, .43, .15, .38, .4, .6, 1.44],
   'shortfin-mako': [.25, .43, .12, .43, .58, .48, 1.44],
-  'basking-shark': [.32, .38, .39, .37, .46, .51, 1.56],
+  'basking-shark': [.23, .38, .19, .37, .46, .52, 1.56],
   'scalloped-hammerhead': [.2, .3, .11, .29, .46, .38, 1.28],
   'great-hammerhead': [.24, .33, .11, .3, .61, .45, 1.36],
   'reef-manta': [.1, .4, 0, .1, .32, 1.11, 1.36],

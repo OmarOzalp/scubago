@@ -7,8 +7,8 @@ import type { MarineModel } from './swimming';
  */
 export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
   'silvertip-shark': '#767677', 'harbor-seal': '#929392', 'sperm-whale': '#5f5c5e', 'oceanic-manta': '#505253', 'grey-reef-shark': '#808484',
-  'circular-batfish': '#91938f', 'marine-iguana': '#525855', 'spotted-eagle-ray': '#615c5b', 'common-minke-whale': '#5b5e61',
-  'basking-shark': '#94928d', 'giant-grouper': '#626761', 'short-finned-pilot-whale': '#35373c', orca: '#393b40', 'giant-sea-bass': '#414249',
+  'circular-batfish': '#91938f', 'basking-shark': '#7c7b77', 'marine-iguana': '#525855', 'spotted-eagle-ray': '#615c5b',
+  'common-minke-whale': '#5b5e61', 'giant-grouper': '#626761', 'short-finned-pilot-whale': '#35373c', orca: '#393b40', 'giant-sea-bass': '#414249',
   'leatherback-turtle': '#6c7074', 'marbled-ray': '#454b4d', 'humpback-whale': '#3a3e43', 'reef-manta': '#3d4346', 'bull-shark': '#807d77',
   'great-white-shark': '#5f6468', 'tiger-shark': '#646e6c', 'galapagos-shark': '#655f5b', 'southern-stingray': '#615c56',
   'oceanic-whitetip': '#7e7b73', 'whale-shark': '#6c7477', 'common-dolphin': '#3a3d45', 'star-puffer': '#a9a79d', 'yellowhead-jawfish': '#c8cdc2',
