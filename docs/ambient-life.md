@@ -8,71 +8,13 @@ tappable, counted with the animals, or named in the scene's label.
 
 ## Wind
 
-`src/components/home/three/coast-material.ts` gives every coast's flat, vertex-coloured solid the wind, in the vertex
-shader (`COAST_SWAY_GLSL`, after `#include <begin_vertex>`). The coasts' geometry is not touched, so nothing is baked
-again (`assets/baked/mesh` and `mesh-fresh.test.ts` are unchanged).
+Everything that grows on an island is drawn with one material (`createPlantMaterial`, `three/land/land-material.ts`), whose vertex shader is the wind.
 
-- **Gusts.** Gusts roll across each island the way the volcano's steam drifts (`WIND.way`). Each crown swings in them,
-  and its leaflets flutter at the tips (`WIND`).
-- **What moves is told by height alone.** Nothing moves below a coast's band (`from`). A vertex there costs one compare
-  and exits before any trig. The weight then grows as `smoothstep(from, to, y)²`, so the band's foot barely moves and
-  the crowns sway in full. Because the weight depends only on where a vertex is, a crown never parts from its trunk.
-- **Where the ground rises,** the band rises with it (`rise`: the Kelp Forest's hill). In a calm circle nothing moves
-  at all (`calm`: up to `COAST_CALM` = 4).
-- **One program for every coast.** Every coast's material comes from `createCoastMaterial`, with its own uniforms and
-  the same code. That leaves exactly two coast programs, one- and two-sided. `verify-warm-up` builds every coast's
-  material and checks this.
-- **Rising islets.** An islet's rising copy (`islet-material.ts`, `submerge`) chains the coast's sway: the same uniforms
-  and the same code, so nothing snaps when the islet's own material comes back.
-
-| Coast | Wind (`*_WIND`) | What sways | What stands still |
-| --- | --- | --- | --- |
-| Coral Reef (`REEF_WIND`), its islets and the level-4 palm (offset) | from `TOP` + 0.065 to 0.3, 0.02 | palm crowns, the forest's canopy | the beach, the jetty, the boat (below the band) |
-| Shipwreck (`WRECK_WIND`) and its islets | from `TOP` + 0.08 to 0.3, 0.02 | palms, sea grape | the lighthouse, the keeper's hut, the funnel, the foremast and its yard (calm circles); the hull and her bow (below the band) |
-| Mangroves (`MANGROVE_WIND`) | from `TOP` + 0.2 to 0.4, 0.016 | the canopy | mud, prop roots, the boardwalk, the egrets |
-| Kelp Forest (`KELP_WIND`) | from `TOP` + 0.105 to `TOP` + 0.405 over the hill, 0.01 (half) | the cypresses | grass, rock, sea stacks |
-| Volcanic Pinnacle (`STILL`) | none | nothing: the cone rises far above any band | everything; it shares the coast program only |
-| The bank's cays (`BANK_WIND`) | from 0.06 to 0.3, 0.02 | the palms' upper trunks and crowns | the cays, the shrubs, the rocks |
-
-Measured with the shader's JavaScript twin (`coastSwayAt`) over the built coasts (`coast-sway.test.ts`):
-
-- Nothing moves below `TOP` + 0.05 on any coast, nor in the wreck cay's calm circles.
-- Palm tips peak at 0.019 to 0.021 units. The kelp's cypresses peak at 0.0098 units.
-- In the zoomed explorer (about 146 points a unit), a crown tip moves 1.6 points from one second to the next (median
-  of each 6 s window's largest step), and at most 3.4 points.
-- On Home's card the same sway is under a point. That is a stir, not a flap.
-
-A frame-difference mask of 6 s of the zoomed explorer changes on the crowns and nowhere else on land. The beaches, the
-jetty, the boat, the lighthouse and the wreck's hull stay the same.
-
-### What the wind costs
-
-A vertex below its coast's band costs one compare. A vertex in the band costs about 50 arithmetic operations, four of
-them sines (the gust, its slow swell, the crown's swing and the leaflets' flutter). The Kelp Forest's hill adds a
-distance, a divide and a pow, and each of the Shipwreck's calm circles a distance and a smoothstep. No other coast pays
-for either: the lift runs behind a uniform test, and the calm loop stops at the coast's own count (`uCoastBand.w`).
-
-How much of each coast is in its band (measured with `coastSwayAt` over the built coasts):
-
-| Coast | Vertices | In the band |
-| --- | --- | --- |
-| Coral Reef | 45,393 | 61%: the forest's canopy fills the band from its foot up |
-| Mangroves | 105,339 | 52% |
-| Shipwreck | 9,117 | 44%, a quarter of them in calm circles |
-| Kelp Forest | 12,102 | 19% |
-| The bank's cays | 5,280 | 7% |
-| Volcanic Pinnacle | | none (`STILL`) |
-
-Raising the reef's band foot would save little. Its vertices are spread right through the band: 61% are above the foot
-as it is, and still 50% above a foot 0.08 higher.
-
-Measured in SwiftShader (headless Chrome running the GPU on the CPU), with each coast drawn many times into a 48-pixel
-canvas so that the vertex stage is what is timed: the wind costs 0.21 ms a draw of the reef's coast, 1.03 ms of the
-mangroves' and 0.11 ms of the wreck's. Before the hill and the calm circles were made conditional, it cost 0.44, 1.33 and
-0.22 ms. Home runs at about 65 ms a frame in SwiftShader on that machine, so the wind is about a third of a percent of
-it. A Home /perf A/B in one build (every coast exiting at the first compare against the wind, alternating, governor
-off) is in the item's report. On a phone the reef's coast in the wind is about 1.4 million operations a frame, well
-under a tenth of a millisecond of its GPU; that has not been measured on a device.
+- **Gusts** roll across each island the way the volcano's steam drifts. Each plant bends from its foot, more the higher up it is, its crown swings in the gusts
+  and its leaves flutter. Each plant swings in its own time.
+- The ground and what is built never move, being other materials. (The Shipwreck's flag of cloth and the boats are still too.)
+- The shadows of the clouds drift the same way over the land, the water and the plants (`CLOUD_GLSL`).
+- **Cost:** about 40 operations a plant's corner, four sines among them, in the draw that draws the plant anyway: no draw call and no JavaScript of its own.
 
 ## Reef fish
 
@@ -171,6 +113,26 @@ cuttlefish; now it costs 0.09 ms.
 
 Its 8 puffs (4 in lite quality) are one instanced mesh with an opacity per puff (`createSteamMaterial`): one draw, not 8.
 
+## Seabirds
+
+`seabirds.tsx` puts a few birds over each island: white terns over the Coral Reef, frigatebirds over the volcano, pelicans
+off the kelp coast, egrets over the mangroves and gulls round the Shipwreck (`FLOCKS`). They mostly glide on wide,
+drifting rings, lean into their turns and beat their wings for a while now and then, each with its shadow running over the
+water and the land below. An island's birds and shadows are one instanced draw of 18 triangles a bird, moved wholly in the
+vertex shader on the water's clock. At night they are gone.
+
+## Clouds on the water
+
+The soft cloud shadows that drift over the land (`CLOUD_GLSL` in `land/land-material.ts`) run on over the sea: the water
+works them out at its vertices and darkens itself and what lies in it (`ocean-mesh.ts`, full quality).
+
+## Lights at night
+
+`night-lights.tsx` lights each island at dusk: the lantern on the Coral Reef's landing, its dive hut, its boat and a fire on
+the beach; the lookout's windows; the landing among the mangroves; the glow over the lava; and the Shipwreck's lighthouse,
+whose beam goes round every 14 seconds (`NIGHT_LIGHTS`). One draw an island, added to what is on the screen. By day every
+corner of it is in one place, so nothing is drawn.
+
 ## Costs
 
 | | Before | After |
@@ -178,7 +140,7 @@ Its 8 puffs (4 in lite quality) are one instanced mesh with an opacity per puff 
 | Shader programs (verify-warm-up, exact) | full 14 / lite 13 | full 16 / lite 15: the fish and the anemones; the coasts still 2, the steam 1. The warm-up links the fish's program for every island and the anemones' for every reef or wreck, even where none are drawn (nothing swimming there yet, no clownfish): 2 links at a first launch that may go unused |
 | Draw calls | the steam 8 (lite 4) | the steam 1; +1 an island in view for its fish |
 | Triangles | | +1,500 at most an island on full (150 fish × 10), +750 on lite |
-| Per vertex | | the coasts: one compare below the band, about 50 operations and four sines in it (see "What the wind costs"); the fish: their mill and a 12-slot scatter loop |
+| Per vertex | | the plants: about 40 operations (see "Wind"); the fish: their mill and a 12-slot scatter loop |
 | JavaScript a frame | the anemones' loop, 0.35 ms (jitless) | none for the wind, the fish or the anemones; filling an island's movers, 21 µs (jitless; 8 µs with the JIT) on every island, not only the kelp's |
 
 The /perf A/B numbers are in the item's report.

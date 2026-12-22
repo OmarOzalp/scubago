@@ -73,20 +73,24 @@ test('a geometry shared by several meshes is converted once, and things that are
 
 // The grade each model takes in the water (animal-shading.ts): a grade only, never a recolour, and the one its look says it has.
 describe('a model\'s grade in the water', () => {
-  const GREYS = ['shark', 'grey-reef-shark', 'blacktip-reef-shark', 'humpback-whale', 'orca'] as const;
+  const GREYS = ['shark', 'grey-reef-shark', 'blacktip-reef-shark', 'humpback-whale', 'orca', 'bottlenose-dolphin'] as const;
   const SLATES = ['oceanic-whitetip', 'great-white-shark', 'tiger-shark', 'scalloped-hammerhead', 'bull-shark'] as const;
   const DARKS = ['manta', 'reef-manta', 'oceanic-manta', 'sperm-whale'] as const;
   const COLOURFUL = ['garibaldi', 'clownfish', 'king-angelfish', 'reef-fish', 'lionfish', 'green-turtle', 'hawksbill-turtle'] as const;
-  const PLAIN = ['bottlenose-dolphin', 'day-octopus', 'mola-mola', 'giant-moray'] as const;
+  const PLAIN = ['day-octopus', 'mola-mola', 'giant-moray'] as const;
 
-  test('grey and slate sharks and the whales take contrast and light, never more colour', () => {
+  test('grey and slate sharks, the whales and the dolphins take contrast, light and a little of their own colour, and less of the water\'s', () => {
     for (const model of [...GREYS, ...SLATES, ...DARKS]) {
-      const [saturation, contrast, brightness] = animalGrade(model);
-      expect(saturation).toBe(1);
-      expect(contrast).toBeGreaterThanOrEqual(1.1);
-      expect(contrast).toBeLessThanOrEqual(1.3);
-      expect(brightness).toBeGreaterThan(1.05);
+      const [saturation, contrast, brightness, water] = animalGrade(model);
+      // (over a third more would turn a brown-grey shark orange, and more contrast than this blackens a back)
+      expect(saturation).toBeGreaterThanOrEqual(1.15);
+      expect(saturation).toBeLessThanOrEqual(1.33);
+      expect(contrast).toBeGreaterThanOrEqual(1.4);
+      expect(contrast).toBeLessThanOrEqual(1.6);
+      expect(brightness).toBeGreaterThanOrEqual(1.05);
       expect(brightness).toBeLessThanOrEqual(1.5);
+      expect(water).toBeGreaterThanOrEqual(.5);
+      expect(water).toBeLessThan(1);
     }
     // The slate-backed sharks, no paler than the deep water, take the most light; the paler grey ones less.
     for (const slate of SLATES) for (const grey of GREYS) expect(animalGrade(slate)[2]).toBeGreaterThan(animalGrade(grey)[2]);
@@ -104,15 +108,15 @@ describe('a model\'s grade in the water', () => {
     }
   });
 
-  test('the whale shark, its back as dark as the deep water, takes the most light, its spots no more apart; the grey ones all of the water\'s tint', () => {
+  test('the whale shark, its back as dark as the deep water, takes the most light, and enough contrast that its spots stay the brightest of it', () => {
     const [saturation, contrast, brightness, water] = animalGrade('whale-shark');
-    expect(saturation).toBe(1);
-    expect(contrast).toBeGreaterThanOrEqual(1);
-    expect(contrast).toBeLessThanOrEqual(1.1);
+    expect(saturation).toBeLessThanOrEqual(1.33);
+    expect(contrast).toBeGreaterThanOrEqual(1.5);
+    expect(contrast).toBeLessThanOrEqual(1.7);
     for (const model of [...GREYS, ...SLATES, ...DARKS]) expect(brightness).toBeGreaterThan(animalGrade(model)[2]);
-    expect(brightness).toBeLessThanOrEqual(3);
-    for (const model of [...GREYS, ...SLATES, ...DARKS, 'whale-shark'] as const) expect(animalGrade(model)[3]).toBe(1);
-    expect(water).toBe(1);
+    // At 2.7 its whole back went a pale grey.
+    expect(brightness).toBeLessThanOrEqual(2.4);
+    expect(water).toBeLessThan(1);
   });
 
   test('a model with nothing of its own, a prop and no model are drawn as painted', () => {

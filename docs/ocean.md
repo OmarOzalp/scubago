@@ -8,14 +8,13 @@ which numbers to change to tune it. Every tunable lives in `OCEAN` in
 
 ## How it works
 
-**Surface.** A jittered triangle lattice (about 2,050 vertices, `facetSize` 0.42)
-is displaced in the vertex shader by four wave layers: a broad swell, a cross
-swell, a medium chop and a small ripple. Each layer has its own heading,
-wavelength and speed, and their periods are not multiples of one another, so the
-pattern travels across the water and never pulses in place. Crests roll forward
-only slightly (`roll`), which keeps the water calm rather than choppy. Waves fade
-out over the beach (`waveShoaling`), so the waterline laps gently. Each triangle
-is shaded with its own flat normal, which gives the low-poly facets.
+**Surface.** A jittered triangle lattice (`facetSize` 0.42) is displaced in the
+vertex shader by four wave layers: a broad swell, a cross swell, a medium chop and a
+small ripple. Each has its own heading, wavelength and speed, and their periods are not
+multiples of one another, so the pattern travels across the water and never pulses in
+place. Crests roll forward only slightly (`roll`), and waves fade out over the beach
+(`waveShoaling`), so the waterline laps gently. The triangles themselves never show: all
+that is seen of the surface comes from the ripples below.
 
 **Depth.** `buildDepthField(level, islands)` bakes a 128 × 128 map from the island's
 shoreline (larger with more islands: see [Islands in one ocean](#islands-in-one-ocean)),
@@ -53,13 +52,19 @@ explorer's bank cays and its other islands' islets have sides as steep, in water
 
 **Surface layer.** The surface itself is mostly clear (`opacity`: 0.16 in the
 shallows, 0.3 over deep water) and uses premultiplied blending, so what is below
-stays visible. It adds:
+stays visible. Three sizes of wind ripples, each running its own way at its own pace
+(one 128 x 128 tile, `ocean-ripples.ts`), lie over it (`ripples`):
 
-- a restrained Fresnel sky reflection that grows slightly toward the far water;
-- soft sun highlights on only the few facets tilted toward the sun (`specular`);
-- short offshore whitecaps, rolling reef breaks and a thin wash that drains off the beach.
+- the water's own colour comes up lighter through a face leaning to the sun and darker through one
+  leaning away (`shade`), and faces leaning away reflect some sky (`sky`);
+- the sun sparkles on the sharpest few (`sparkle`), less of it out over the deep water where the animals swim (`deepCalm`);
+- foam, torn into lace along the tile's web, where waves break on the reef and run up the beach (`foam`), and a
+  thin line of it round the bank's tiny cays;
+- the lagoon's light spreads about a unit out into the deep water round a reef, so that where the wall outside
+  faces away from the camera the reef does not end as if cut out;
+- the clouds' shadows drift over sea and land alike.
 
-Out over deep water, where the animals swim, the facets and glints calm by up to 55%
+Out over deep water, where the animals swim, the sparkle calms by up to 55%
 (`deepCalm`, from 1.2 to 2.6 deep; lite reads the depth from its baked opacity), so
 the sea behind them is a quiet backdrop rather than a field of shards as busy as they are.
 
@@ -124,7 +129,7 @@ by the ocean's first layer (the seabed, or the lite backdrop, drawn before any a
 **Vivid animals.** Three things make the animals pop out of the darker sea:
 
 - *The unveil.* The surface layer veils whatever is under it in about a third of the
-  water's colour. An animal's shader lays on beforehand 60% of what that layer will take
+  water's colour. An animal's shader lays on beforehand 75% of what that layer will take
   away (`underwater.unveil`, after its colour conversion: `(c - v S) / (1 - v)`), with the
   surface's colour and opacity over that animal worked out on the CPU before each draw
   (`surfaceOver`: the depth map read as the shaders read it, clearing at the waterline as
@@ -138,12 +143,13 @@ by the ocean's first layer (the seabed, or the lite backdrop, drawn before any a
 - *A grade per model* (`GRADE` in `animal-shading.ts`, beside `SHEEN`): saturation,
   contrast about the model's own back (the up-facing surface by area, as the camera sees
   it), brightness, and how much of the water's own colour it takes with depth (its share
-  of the tint: 1 all of it). Paler grey sharks, the humpback and the orca take 1.25
-  contrast and 1.12 brightness; slate-backed sharks 1.1 and 1.5; the whale shark, whose
-  back is as dark as the deep water, 1.1 and 2.7; the manta and the sperm whale 1.25 and
-  1.15; the colourful fish and turtles 1.15 to 1.25 saturation and .7 of the water's tint,
-  so their colour keeps its hue deeper down. A grade only, never a recolour, so the field
-  guide's markings stay true. A reef animal's colour states (reef-life.ts) go on top of it
+  of the tint: 1 all of it). The paler grey sharks, the whales, the dolphins and the seals take
+  1.55 contrast, 1.05 brightness and 1.25 saturation; the slate-backed sharks 1.45, 1.3 and
+  1.3; the whale shark, whose back is as dark as the deep water, 1.6, 2.2 and 1.3 (at 2.7 its
+  whole back went a pale grey and lost its spots); the manta and the sperm whale 1.4, 1.1 and
+  1.2. All of them take .7 of the water's tint. The colourful fish and turtles take 1.15 to
+  1.25 saturation and half of the water's tint, so their colour keeps its hue deeper down.
+  A grade only, never a recolour, so the field guide's markings stay true. A reef animal's colour states (reef-life.ts) go on top of it
   and keep their own average shade. (Less of the tint does not part a dark back from the
   water: at an animal's depth the tint is a paler blue than the deep water seen from
   above, so it only darkens it toward the water's shade. Light does.)
@@ -176,10 +182,9 @@ and animals drawn later cover it; it keeps the canvas's alpha opaque (a lowered 
 the page show through and paled it). Full quality only.
 
 **Cost.** The ocean adds two draw calls, the surface (about 3,900 triangles) and
-the seabed (about 4,600). Waves are evaluated per vertex, and reflection and foam
-break-up are per vertex too. Each surface or seabed pixel does one depth-map
-fetch, one facet normal and a few blend terms, plus the caustics' seven sines at full
-quality. The seabed works out the coral's three noises only where there is coral, and the
+the seabed (about 4,600). Waves are evaluated per vertex. A surface pixel reads the depth map once and the
+ripples' tile three times (once more near a shore or a reef, for the foam); a seabed pixel reads the depth map
+and the ground's tile, and the ripples' tile for the caustics at full quality. The seabed works out the coral's three noises only where there is coral, and the
 caustics only under water shallower than three times their fade depth. There are no
 render targets, screen reads or post-processing. Animals add no
 draw calls for their light, caustics, unveil or grade; their shadows add one per island, and none while
@@ -259,25 +264,14 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   wide screen: `waterReach` in explorer-view.ts). With the two islands in the explorer, the water
   is about 14,900 vertices and the seabed 9,200; with all five, about 22,300 and 16,000, and on the
   widest screen at most 55,200 and 25,300 (16-bit indices allow 65,536).
-- **Drifting reflections.** Both quality tiers keep the same wind patches at every
-  Explorer zoom. The 128×128 texture in `ocean-ripples.ts` packs two surface slopes,
-  a broad swell and the edges of foam bubbles into 64 KiB. Each ocean owns its GPU texture
-  and the CPU bytes are shared. Filtering averages out short ripples as the view
-  pulls back. These samples move in world space, so panning keeps reflections on the water.
-  Full quality combines two directions and speeds, bends one with the other and uses
-  the slopes for sky reflections and glints. Lite uses one
-  wave direction. Both sample the same tile at a finer scale for foam.
-- **Whitecaps.** The main swell, glints and foam travel on one current in world
-  space. Smaller ripples cross it and bubbles fall slightly behind the crest.
-  Each crest builds and dissolves over about 3.4 to 4.9 seconds. The next crest
-  varies in position, length and angle. Neighboring patches have independent
-  start times and periods, and the foam and reflections follow the same
-  gently curved paths to break up diagonal rows.
-  Both graphics settings use the ocean clock, so pausing holds the foam in place.
+- **Ripples.** Both quality tiers read the same tile, in world space, so panning keeps the light on the water. Mipmaps
+  average out short ripples as the view pulls back, so nothing flickers. No foam breaks out on the open sea.
 - **Breaking waves.** The water lattice carries distances to the nearest shore and
   the coral crest, plus how much reef is present at a pass (`aSurf`). These values
   are computed once with the lattice. A wave breaks in sections on the reef, then
-  reaches the sand and pulls back over a 6.2-second cycle. The two graphics settings
+  reaches the sand and pulls back over a 7.5-second cycle. The foam tile breaks its lip
+  into lace, so the surf along the reef is a broken line of white water and not a drawn
+  outline. The two graphics settings
   share the same timing, so switching quality keeps the wave in place. The animation
   uses the existing ocean clock and adds no render pass. It leaves the waves that
   move animals unchanged.
@@ -286,7 +280,7 @@ card, every island found in the explorer (`docs/island-explorer.md#one-ocean`).
   effect fades at sunset and again under moonlight. The quality governor can still
   switch it off.
 - **Time of day.** `litWater` adjusts the ambient colour of the seabed and surface.
-  Only the surface adds the reflection (`oceanGleam`). At sunset the glints turn amber
+  Only the surface adds the sky and the sun's sparkle. At sunset the glints turn amber
   and the shallows keep their turquoise. Check the wide view at sunset whenever these
   shaders change. Periodic reflections are particularly visible across open water.
 
@@ -391,9 +385,9 @@ keeps the palette, halo, waves and animal tinting, but:
 
 - the static seabed and water colors are baked into one texture per level, and the ocean is
   drawn as a single opaque layer over the wave lattice;
-- facet shading is held flat per triangle and highlights are evaluated per vertex;
+- the ripples and the foam are the same, laid over those colours;
 - animals skip the per-vertex wave math and take the surface tint in their own shader
-  (40% of it, where full quality unveils 60% of its separate layer);
+  (40% of it, where full quality unveils 75% of its separate layer);
 - no caustics and no animal shadows (the animals keep their light, sheen and rim).
 
 On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Force a tier with
@@ -404,25 +398,22 @@ On a CPU renderer this cuts the frame cost from about 84 ms to about 32 ms. Forc
 
 | To get… | Change first | Then |
 | --- | --- | --- |
-| Bigger waves | `waves.large.amplitude` (keep the four amplitudes summing under ~0.08) | `waves.medium.amplitude` for more facet play |
+| Bigger waves | `waves.large.amplitude` (keep the four amplitudes summing under ~0.08) | `ripples.shade` for livelier light |
 | Slower waves | every `waves.*.speed` by the same factor | longer `wavelength` for broader swells |
 | Clearer water | lower `opacity.deep` / `opacity.shallow` | raise `seabedVisibility` |
 | Bluer water | `palettes.<habitat>.mid` and `.deep` toward blue | lower `shoreDepthRange.deep` so blue arrives sooner |
 | More turquoise shallows | a more saturated `palettes.<habitat>.shallow` | raise `shoreDepthRange.mid`; widen `seabed.shelfWidth` |
 | Deeper underwater visibility | raise `underwater.visibility` | raise `underwater.clearDepth`; lower `tintStrength` |
-| More or less reflection | `reflection.strength` | `specular.strength` for the facet highlights |
-| Crisper or softer facets | `facetShading` | `specular.softness` (0 = crisp, 1 = smooth) |
+| More or less reflection | `ripples.sky` | `ripples.sparkle` for the sun |
 | Less shore foam | `foam.strength` (0 disables beach and reef foam) | `foam.depth` for the residual waterline |
 | Subtler caustics | `caustics.strength` (0 disables them) | `caustics.depth` to keep them nearer the surface; `caustics.scale` for finer cells |
 | Glossier or duller animals | the species' `SHEEN` (strength, sharpness) in `animal-shading.ts` | `ANIMAL_LOOK` for every other animal; its last term is the rim |
-| Animals that pop more or sit deeper in the water | `underwater.unveil` (keep it near .6, or they sit on the water) | a model's `GRADE` brightness and contrast; `underwater.hazeShare` |
-| A calmer or livelier open sea | `deepCalm.amount` | `facetShading`, `specular.strength` |
+| Animals that pop more or sit deeper in the water | `underwater.unveil` (keep it under .8, or they sit on the water) | a model's `GRADE` brightness and contrast; `underwater.hazeShare` |
+| A calmer or livelier open sea | `deepCalm.amount` | `ripples.shade`, `ripples.sparkle` |
 | A more or less saturated lagoon | `absorption` | `palettes.<habitat>.shallow` |
 | A shorter or longer haze | `edgeFade.start` (motion's clear-view bound follows it) | — |
 | Darker or softer shadows | `MARINE_SHADOW.opacity` (`src/lib/marine-shadow.ts`) | `reach` for how high an animal still casts one; `deep` for how deep the water may be |
 
-Keep `specular.tilt` above about three times `specular.spread`. Otherwise flat
-water catches the sun too, and the whole surface washes out.
 
 ## Verifying
 

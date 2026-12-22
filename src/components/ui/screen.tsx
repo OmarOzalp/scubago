@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { TitleText } from '@/components/ui/figures';
+import { Paper } from '@/components/ui/paper';
 import { isHovered } from '@/components/ui/press';
 import { SiteFooter } from '@/components/ui/site-footer';
 import { usePageChrome, type PageChrome } from '@/components/ui/web-frame';
@@ -37,7 +39,7 @@ const GutterContext = createContext<number>(Space.s4);
 export const useScreenGutter = () => use(GutterContext);
 
 /**
- * The page: the page colour, safe areas, a centred column 720 wide at most with the 16 gutter, and 16
+ * The page: a sheet of the journal's paper, safe areas, a centred column 720 wide at most with the 16 gutter, and 16
  * between blocks (a Section adds 16 more above itself, so sections are 32 apart).
  *
  * On a website (medium and wide, docs/design.md "On the web") the column is 720 or 1200 wide with a 24 or 32
@@ -65,22 +67,29 @@ export function Screen({ children, kind = 'pushed', scroll = true, width = 'read
   if (!scroll) {
     return (
       <GutterContext value={gutter}>
-        <View style={[styles.fill, { backgroundColor: theme.background }, column]}>
-          {bar}
-          {children}
+        <View style={[styles.fill, { backgroundColor: theme.background }]}>
+          <Paper />
+          <View style={[styles.fill, column]}>
+            {bar}
+            {children}
+          </View>
         </View>
       </GutterContext>
     );
   }
   return (
     <GutterContext value={gutter}>
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" {...scrollProps} style={[styles.fill, { backgroundColor: theme.background }, scrollProps.style]} contentContainerStyle={desktop ? styles.grow : undefined}>
-        <View style={column}>
-          {bar}
-          {children}
-        </View>
-        {footer}
-      </ScrollView>
+      {/* The sheet stays put and the writing moves over it. */}
+      <View style={[styles.fill, { backgroundColor: theme.background }]}>
+        <Paper />
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" {...scrollProps} style={[styles.fill, scrollProps.style]} contentContainerStyle={desktop ? styles.grow : undefined}>
+          <View style={column}>
+            {bar}
+            {children}
+          </View>
+          {footer}
+        </ScrollView>
+      </View>
     </GutterContext>
   );
 }
@@ -125,9 +134,9 @@ export function ScreenTitle({ title, subtitle, actions, accessory, numberOfLines
     <View style={styles.titleRow}>
       <View style={styles.titleText}>
         <View style={styles.titleLine}>
-          <Text accessibilityRole="header" numberOfLines={numberOfLines} style={[TypeScale.display, styles.shrink, { color: theme.text }]}>
+          <TitleText accessibilityRole="header" numberOfLines={numberOfLines} style={[TypeScale.display, styles.shrink, { color: theme.text }]}>
             {title}
-          </Text>
+          </TitleText>
           {accessory}
         </View>
         {subtitle ? <Text style={[TypeScale.footnote, { color: theme.textSecondary }]}>{subtitle}</Text> : null}
@@ -149,15 +158,15 @@ export type SectionProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** A headline over its content, 12 above it; 32 from the block before it. */
+/** A Fell title over its content, 12 above it; 32 from the block before it. */
 export function Section({ title, action, accessory, children, flush = false, style }: SectionProps) {
   const theme = useTheme();
   return (
     <View style={[styles.section, !flush && styles.sectionGap, style]}>
       <View style={styles.sectionHeader}>
-        <Text accessibilityRole="header" numberOfLines={1} style={[TypeScale.headline, styles.shrink, styles.grow, { color: theme.text }]}>
+        <TitleText accessibilityRole="header" numberOfLines={1} style={[TypeScale.section, styles.shrink, styles.grow, { color: theme.text }]}>
           {title}
-        </Text>
+        </TitleText>
         {accessory}
         {action ? <SectionLink {...action} /> : null}
       </View>

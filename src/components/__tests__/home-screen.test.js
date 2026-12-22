@@ -335,7 +335,7 @@ describe('the line under the island', () => {
 
 describe('the tip over the island', () => {
   // (both ways in: an animal's page, and the island full screen, which a tap on the water opens)
-  const TIP = 'Tap an animal to meet it, or the water to dive in.';
+  const TIP = 'Tap to dive in.';
 
   test('is said once: the first time an animal swims there, and never again', async () => {
     mockSightings = logged(REEF);
@@ -412,7 +412,7 @@ describe('a diver with animals', () => {
     await render();
     const link = root.root.findAll((n) => n.props.accessibilityRole === 'link' && n.props.accessibilityHint === 'Opens your islands')[0];
     expect(link.props.accessibilityLabel).toContain('5 more animals for wider turquoise shallows');
-    expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    expect(StyleSheet.flatten(typeof link.props.style === 'function' ? link.props.style({ pressed: false }) : link.props.style).minHeight).toBeGreaterThanOrEqual(44);
     await act(async () => link.props.onPress());
     expect(router.push).toHaveBeenCalledWith('/rewards/islands');
   });

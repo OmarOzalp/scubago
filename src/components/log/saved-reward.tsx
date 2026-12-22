@@ -4,21 +4,25 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomBar } from '@/components/dive/bottom-bar';
 import { Bookplate } from '@/components/dive/marks';
-import { Stamp } from '@/components/journal/stamp';
+import { FirstRecord } from '@/components/log/first-record';
 import { NewBadgesCelebration } from '@/components/rewards/new-badges';
 import { CARD_GAP, SpeciesCard, onGridLayout, useCardGrid } from '@/components/species-card';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { TitleText } from '@/components/ui/figures';
+import { Paper } from '@/components/ui/paper';
 import { ProgressBar } from '@/components/ui/progress';
+import { Section } from '@/components/ui/screen';
 import { MaxContentWidth, Size, Space, TypeScale } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 import { UNLISTED_ID } from '@/lib/catalog';
-import { formatDiveNumber, milestoneAt } from '@/lib/dives';
+import { islandOf } from '@/lib/archipelago';
+import { milestoneAt } from '@/lib/dives';
 import { leave } from '@/lib/leave';
 import { islandGrowth, rarityFind } from '@/lib/log-reward';
 import { RARITY_TEXT } from '@/lib/rarity';
 import type { BadgeResult } from '@/lib/rewards';
 import { useGoToSection } from '@/lib/sections';
+import { islandPresence } from '@/lib/swimming';
 import type { Species } from '@/lib/types';
 
 /** What a save did: how many sightings went in, the species that were new to the diver, and the page. */
@@ -36,10 +40,9 @@ export type LogResult = {
 };
 
 /**
- * After saving: a reward, not a receipt. The animals just added (as picture cards, with the rarity now
- * said), which of them are new to the field guide, how much the island grew, and any badge earned. Then
- * Done, or See your island. The stamp stays as a small touch. Nothing moves under Reduce Motion.
- * (More on the page itself, such as asking a buddy to sign, is on the dive's page.)
+ * After saving: a reward, not a receipt. First each animal the diver had never logged, drawn into their guide one at a time
+ * (`FirstRecord`; Skip goes past them). Then the dive: what was on it, how much the island grew, any badge earned, and Done or See
+ * your island. Nothing moves under Reduce Motion. (More on the page itself, such as asking a buddy to sign, is on the dive's page.)
  */
 export function SavedReward({
   result,
@@ -64,6 +67,8 @@ export function SavedReward({
   const growth = islandGrowth(dexNumber - newSpecies.length, dexNumber);
   const newIds = new Set(newSpecies.map((s) => s.id));
   const [inner, setInner] = useState(393 - 2 * Space.s4);
+  // Which new animal is being drawn in; past the last of them, the dive.
+  const [drawing, setDrawing] = useState(0);
   // Three across, two at large text sizes (as the picker does), so long names fit.
   const { cardWidth } = useCardGrid(Math.min(inner, 400));
 
@@ -73,32 +78,50 @@ export function SavedReward({
   const done = dive && (!dive.written || endOnPage) ? openPage! : () => leave('/');
   // A dive written without animals can have them added now: the same steps, on its page.
   const addWhatYouSaw = dive?.written && count === 0 ? () => router.replace({ pathname: '/log/new', params: { dive: dive.id, then: 'page' } }) : undefined;
-  const title = dive?.written ? 'Dive saved' : dive ? `Added to ${formatDiveNumber(dive.number)}` : 'Saved';
+  const title = dive?.written ? `Dive ${dive.number} saved` : dive ? `Added to dive ${dive.number}` : 'Saved';
+
+  const first = newSpecies[drawing];
+  if (first) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background }]} onLayout={onGridLayout((width) => setInner(width - 2 * Space.s4))}>
+        <Stack.Screen
+          options={{
+            title: 'New to your guide',
+            headerTitle: '',
+            headerLeft: () => null,
+            headerRight: () => <Button title="Skip" variant="plain" size="md" accessibilityHint="Goes to the dive" onPress={() => setDrawing(newSpecies.length)} />,
+          }}
+        />
+        <FirstRecord
+          key={first.id}
+          species={first}
+          index={drawing + 1}
+          of={newSpecies.length}
+          guideCount={dexNumber - newSpecies.length + drawing + 1}
+          diveNumber={dive?.number}
+          width={inner + 2 * Space.s4}
+          onNext={() => setDrawing(drawing + 1)}
+          onMeet={islandPresence(first) !== null ? () => goToSection({ pathname: '/explore', params: { island: islandOf(first.id), follow: first.id } }) : undefined}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* The form's own back arrow steps back through its steps; here the navigator's leaves. */}
-      <Stack.Screen options={{ title: 'Saved', headerLeft: undefined }} />
+      <Stack.Screen options={{ title: 'Saved', headerTitle: '', headerLeft: undefined, headerRight: undefined }} />
+      <Paper />
       <ScrollView contentContainerStyle={styles.scroll} onLayout={onGridLayout((width) => setInner(width - 2 * Space.s4))}>
-        <View style={styles.head}>
-          <Stamp
-            lines={dive?.written ? [formatDiveNumber(dive.number).toUpperCase(), siteName.toUpperCase().slice(0, 22)] : ['Logged', siteName.toUpperCase().slice(0, 22)]}
-            animate
-            delay={150}
-            rotate={-6}
-            style={styles.stampCentre}
-          />
-          <Text accessibilityRole="header" style={[TypeScale.hero, styles.center, { color: theme.text }]}>
+        <View>
+          <TitleText accessibilityRole="header" style={[TypeScale.display, { color: theme.text }]}>
             {title}
-          </Text>
-          <Text style={[TypeScale.body, styles.center, { color: theme.textSecondary }]}>{siteName}</Text>
+          </TitleText>
+          <Text style={[TypeScale.callout, { color: theme.textSecondary }]}>{siteName}</Text>
         </View>
 
         {animals.length > 0 ? (
-          <View style={styles.section}>
-            <Text accessibilityRole="header" style={[TypeScale.headline, { color: theme.text }]}>
-              {animals.length === 1 ? 'You added' : `You added ${animals.length} animals`}
-            </Text>
+          <Section title="Seen on this dive" flush>
             <View style={styles.grid}>
               {animals.map((s) => {
                 const find = s.id === UNLISTED_ID ? null : rarityFind(s.rarity);
@@ -115,7 +138,7 @@ export function SavedReward({
                 );
               })}
             </View>
-          </View>
+          </Section>
         ) : null}
 
         {growth ? <IslandGrowth growth={growth} /> : null}
@@ -130,9 +153,9 @@ export function SavedReward({
         ) : null}
       </ScrollView>
       <BottomBar maxWidth={440}>
-        <Button title="Done" onPress={done} />
+        <Button title="Done" variant="log" onPress={done} />
         {/* Home, with this dialog and whatever page it was opened over closed. */}
-        <Button title="See your island" variant="secondary" icon="home" onPress={() => goToSection('/')} />
+        <Button title="See your island" variant="secondary" icon="islet" onPress={() => goToSection('/')} />
         {onLogMore ? (
           <Pressable onPress={onLogMore} accessibilityRole="button" accessibilityLabel="Log another dive" style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}>
             <Text style={[TypeScale.bodyStrong, { color: theme.tint }]}>Log another dive</Text>
@@ -147,26 +170,22 @@ export function SavedReward({
 function IslandGrowth({ growth }: { growth: NonNullable<ReturnType<typeof islandGrowth>> }) {
   const theme = useTheme();
   return (
-    <Card style={styles.growth}>
+    <View style={[styles.growth, { borderTopColor: theme.rule }]}>
       <Text accessibilityLiveRegion="polite" style={[TypeScale.headline, { color: theme.text }]}>
         {growth.text}
       </Text>
       {growth.unlock ? <Text style={[TypeScale.callout, { color: theme.textSecondary }]}>{growth.unlock}</Text> : null}
       {growth.bar ? <ProgressBar fraction={growth.fraction} from={growth.from} accessibilityLabel="Progress to the next island level" max={100} now={Math.round(growth.fraction * 100)} /> : null}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { padding: Space.s4, paddingBottom: Space.s6, gap: Space.s6, width: '100%', maxWidth: Math.min(440, MaxContentWidth), alignSelf: 'center' },
-  head: { alignItems: 'center', gap: Space.s2, paddingTop: Space.s2 },
-  center: { textAlign: 'center' },
-  // The stamp's own alignSelf is flex-start: centre it over the title.
-  stampCentre: { alignSelf: 'center', marginBottom: Space.s2 },
   stretch: { alignSelf: 'stretch' },
   section: { gap: Space.s3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: CARD_GAP },
-  growth: { gap: Space.s2 },
+  growth: { gap: Space.s2, borderTopWidth: 1, paddingTop: Space.s4 },
   link: { minHeight: Size.hit, alignItems: 'center', justifyContent: 'center' },
 });

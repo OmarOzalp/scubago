@@ -22,7 +22,7 @@ export type CardProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** The one card: backgroundElement, radius lg, a soft shadow (dark: a hairline), padding 16. */
+/** A slip of lighter stock laid on the page: cut corners, a hair of shadow (dark: a hairline), 16 inside. For one thing worth lifting off the page; a list or a set of facts is ruled straight onto it. */
 export function Card({ children, padded = true, level = 'card', onPress, accessibilityRole, accessibilityLabel, accessibilityHint, accessibilityState, testID, style }: CardProps) {
   const surface = useSurface(level);
   const scale = usePressScale();

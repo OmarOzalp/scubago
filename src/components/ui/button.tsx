@@ -33,12 +33,12 @@ export type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** The one button family. Radius md, label Figtree 700 16, no outlines; disabled at 40%. */
+/** The one button family: a red slip for the one main action, a ruled one for the others, plain words for the least; disabled at 40%. */
 export function Button({ title, onPress, variant = 'primary', size = 'lg', icon, loading = false, disabled = false, accessibilityLabel, accessibilityHint, testID, style }: ButtonProps) {
   const theme = useTheme();
   const scheme = useSchemeName();
   const scale = usePressScale();
-  const { fill, ink } = colours(variant, theme, OnFill[scheme]);
+  const { fill, ink, edge } = colours(variant, theme, OnFill[scheme]);
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -53,9 +53,10 @@ export function Button({ title, onPress, variant = 'primary', size = 'lg', icon,
       style={(state) => [
         styles.button,
         { minHeight: size === 'lg' ? Size.buttonLg : Size.buttonMd, backgroundColor: fill, opacity: disabled ? 0.4 : 1 },
+        edge ? { borderWidth: 1, borderColor: edge } : null,
         (variant === 'plain' || variant === 'quiet' || variant === 'destructivePlain') && styles.plain,
-        // Under the mouse (web): a filled button deepens a shade; a plain one gets a soft fill of its colour.
-        isHovered(state) && !inactive && (fill === 'transparent' ? { backgroundColor: variant === 'destructivePlain' ? theme.dangerSoft : theme.lagoonSoft } : styles.hover),
+        // Under the mouse (web): a filled button deepens a shade; a ruled or plain one takes a breath of colour.
+        isHovered(state) && !inactive && (fill === 'transparent' ? { backgroundColor: ink === theme.danger ? theme.dangerSoft : theme.hover } : styles.hover),
         scale(state.pressed && !inactive),
         style,
       ]}>
@@ -69,21 +70,21 @@ export function Button({ title, onPress, variant = 'primary', size = 'lg', icon,
   );
 }
 
-function colours(variant: ButtonVariant, theme: ReturnType<typeof useTheme>, on: (typeof OnFill)['light' | 'dark']) {
+function colours(variant: ButtonVariant, theme: ReturnType<typeof useTheme>, on: (typeof OnFill)['light' | 'dark']): { fill: string; ink: string; edge?: string } {
   switch (variant) {
     case 'log':
-      return { fill: theme.coral, ink: on.coral };
+      return { fill: theme.log, ink: on.log };
     case 'secondary':
-      return { fill: theme.lagoonSoft, ink: theme.tint };
+      return { fill: 'transparent', ink: theme.text, edge: theme.textTertiary };
     case 'plain':
     case 'quiet':
       return { fill: 'transparent', ink: theme.tint };
     case 'destructive':
-      return { fill: theme.dangerSoft, ink: theme.danger };
+      return { fill: 'transparent', ink: theme.danger, edge: theme.danger };
     case 'destructivePlain':
       return { fill: 'transparent', ink: theme.danger };
     default:
-      return { fill: theme.lagoon, ink: on.lagoon };
+      return { fill: theme.action, ink: on.action };
   }
 }
 

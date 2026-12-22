@@ -1,139 +1,40 @@
 /**
- * Green sea turtle (Chelonia mydas): a low, broad, heart-shaped carapace of smooth, flat, juxtaposed
- * scutes (five vertebrals, four pairs of costals, a ring of marginals, none of them serrated) in
- * marbled olive and brown, each scute streaked outward from its center with amber and dark brown; a
- * small, blunt, rounded head with one pair of prefrontal scales and cream-edged plates; long,
- * paddle-like front flippers with one claw each and small rounded rear flippers; a pale plastron.
- * The shell is rigid; the flippers, head and tail carry the rig's bones.
- *
- * Built from the shared hard-shell parts, like the loggerhead and the hawksbill.
- *
- * Model space: head tip at z = +0.5, tail tip at z = -0.5 (one body length).
+ * Green sea turtle (Chelonia mydas): a broad, smooth, heart-shaped shell whose plates (five down the middle, four a side, a ring round the edge) meet in thin pale seams, each
+ * streaked outward from its corner in brown, cream and gold like a sunburst; a small, round, blunt head; long front flippers and short rear ones tiled with dark scales
+ * between cream seams; pale yellow beneath. Shaped and coloured from photographs of it swimming.
  */
-import { Vector3 } from 'three';
-import { clamp, curve, eye, hex, MeshBuilder, mix, smoothstep, type RGB } from './kit';
-import type { BoneSpec } from './export';
-import { buildCarapace, buildFrontFlippers, buildPlastron, buildRearFlippers, buildTail, headLine, headPlate, headSurface, loftHead, type HeadSection, type ScutePaint } from './hard-shell';
+import { hex, mix, smoothstep, type RGB } from './kit';
+import { lumps } from './draw';
+import { buildTurtle, sunburst, type Plate } from './turtle-kit';
 
-const OLIVES = ['#6c5b2f', '#7a6832', '#5f5028', '#84723a', '#6a5c35', '#76683b'].map(hex);
-const STREAK_DARK = hex('#32281a'), STREAK_AMBER = hex('#b08c3a'), RIM = hex('#8b7b45'), SEAM = hex('#34291a');
-const PLASTRON = hex('#e2d8aa'), PLASTRON_EDGE = hex('#cdbf8c'), PLASTRON_SEAM = hex('#b3a672');
-const SKIN = hex('#65583a'), SKIN_DARK = hex('#4c4128'), SCALE_EDGE = hex('#cdc08a'), SKIN_BELOW = hex('#d9cfa2'), BEAK = hex('#4c4430'), EYE = hex('#0b0d0b');
-const FLIPPER = hex('#5a4e33'), FLIPPER_EDGE = hex('#c9bb86'), FLIPPER_BELOW = hex('#d2c89d'), CLAW = hex('#e8dfb8'), CLAW_TIP = hex('#4a3d2a');
+const BROWN = hex('#8a5a34'), DARK = hex('#4b2f1c'), GOLD = hex('#c79a4e'), CREAM = hex('#efe3b0'), OLIVE = hex('#8c8246');
 
-const hash = (a: number, b: number) => {
-  const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-  return v - Math.floor(v);
+const shell = (p: Plate): RGB => {
+  const ray = sunburst(p, 26, p.kind === 'marginal' ? 7 : 3), r = Math.hypot(p.dx, p.dz);
+  let c = mix(BROWN, OLIVE, .45 + .4 * lumps(p.x * 7 + 3, p.z * 7, 5));
+  c = mix(c, DARK, .6 * smoothstep(.62, .28, ray));
+  c = mix(c, GOLD, .5 * smoothstep(.5, .78, ray));
+  // The cream runs out from the plate's corner and breaks up toward its edge.
+  c = mix(c, CREAM, .6 * smoothstep(.68, .9, ray + .1 * lumps(p.x * 40, p.z * 40, 8)) * smoothstep(.0, .03, r));
+  return mix(c, BROWN, .5 * smoothstep(.035, 0, r));
 };
 
-/** Marbled olive-brown: each vertex round a scute's edge starts a streak inward, dark brown or amber, so the scute looks sunburst. */
-function paintScute(s: ScutePaint): RGB {
-  const base = OLIVES[Math.floor(hash(s.seed, 5) * OLIVES.length)];
-  if (s.edge === 0) return mix(base, STREAK_AMBER, .16);
-  const r = hash(s.seed + s.i * 1.7, s.i), reach = hash(s.seed * 2.3, s.i + 40), tone = hash(s.seed + 3, s.i * 2.1);
-  const covered = reach > (1 - s.edge) * 1.2;
-  let color = base;
-  if (covered && r > .5) color = mix(base, STREAK_DARK, .35 + .4 * tone);
-  else if (covered && r < .22) color = mix(base, STREAK_AMBER, .45 + .3 * tone);
-  if (s.kind === 'marginal') color = mix(color, RIM, .45 * smoothstep(.9, 1, s.rho));
-  return s.edge === 1 ? mix(color, SEAM, .3) : color;
-}
-
-/** The head's top and bottom profile and width: short, rounded and blunt, with a beak that does not hook. */
-const TOP = curve([[.19, .03], [.24, .044], [.29, .052], [.34, .055], [.39, .05], [.42, .042], [.445, .031], [.462, .019], [.474, .006], [.48, -.008]]);
-const BOTTOM = curve([[.19, -.03], [.24, -.04], [.29, -.044], [.34, -.045], [.39, -.043], [.43, -.039], [.455, -.035], [.47, -.032], [.48, -.032]]);
-const WIDTH = curve([[.19, .036], [.24, .052], [.29, .061], [.34, .064], [.39, .058], [.42, .05], [.445, .039], [.462, .027], [.474, .015], [.48, .007]]);
-const section = (z: number): HeadSection => ({ cy: (TOP(z) + BOTTOM(z)) / 2, hh: (TOP(z) - BOTTOM(z)) / 2, hw: WIDTH(z) });
-
-export function buildGreenTurtle() {
-  const mesh = new MeshBuilder();
-  const bones: BoneSpec[] = [];
-  const CENTER = -.02;
-
-  // --- Carapace and plastron: a broad heart, smooth plain scutes, four pairs of costals ---
-  const { plan, rimQs } = buildCarapace(mesh, {
-    width: [[0, 0], [.01, .13], [.05, .27], [.12, .36], [.22, .415], [.32, .435], [.44, .428], [.56, .392], [.68, .332], [.8, .25], [.9, .156], [.97, .07], [1, 0]],
-    front: .29, back: -.42, center: CENTER, ring: .88,
-    dome: { height: .112, power: .6, keel: .004, keelWidth: .06 },
-    marginals: { count: 12, from: .075, to: .93, tooth: () => 0 },
-    waists: [[.07, .05], [.22, .045], [.38, .045], [.54, .043], [.7, .037], [.86, .03]],
-    corners: [[.14, .068], [.3, .072], [.46, .072], [.62, .064], [.77, .05]],
-    seams: [{ corner: 2, reach: .37 }, { corner: 3, reach: .53 }, { corner: 4, reach: .69 }],
-    pillow: .005, lip: 0, skirt: 'none', seam: SEAM,
-    paint: paintScute,
-  });
-  buildPlastron(mesh, plan, rimQs, CENTER, {
-    depth: .054,
-    paint: (_x, _z, edge) => mix(PLASTRON, PLASTRON_EDGE, smoothstep(.55, 1, edge) * .8),
-    seams: { at: [.16, .3, .46, .64, .8], color: PLASTRON_SEAM, half: .0022 },
-  });
-
-  // --- Head and neck: a small, blunt head, dark above with cream-edged scales ---
-  const zs = [.19, .225, .26, .295, .33, .36, .39, .415, .435, .452, .465, .474];
-  loftHead(mesh, {
-    zs, sides: 12, section,
-    color: (_p, z, theta, k) => {
-      const below = Math.cos(theta) < -.35;
-      if ((k === 4 || k === 8) && z > .38) return BEAK;
-      if (below) return z > .45 ? BEAK : SKIN_BELOW;
-      if (z > .452) return BEAK;
-      // Dark scales edged in cream: about a third of the vertices around a ring are pale, more toward the cheeks.
-      const side = smoothstep(.9, 1.9, Math.min(theta, 2 * Math.PI - theta));
-      const pale = hash(k * 1.3 + 2, Math.round(z * 100)) > .66 ? .5 : 0;
-      return mix(mix(SKIN, SKIN_DARK, .35 * (1 - clamp((z - .3) / .1))), SCALE_EDGE, clamp(.3 * side + pale));
-    },
-    skin: (z) => ({ Root: 1 - smoothstep(.2, .27, z), Head: smoothstep(.2, .27, z) }),
-    snout: { p: new Vector3(0, -.013, .481), color: BEAK },
-    neck: { p: new Vector3(0, .004, .18), color: SKIN },
-  });
-  for (const side of [1, -1]) {
-    const p = headSurface(section, .385, side * 1.05);
-    eye(mesh, p, new Vector3(side, .35, .3), .009, EYE, { Head: 1 }, .6);
-  }
-  // The mouth's line, from the beak back under the eye.
-  for (const side of [1, -1]) {
-    headLine(mesh, section, ([[.478, 1.95], [.455, 1.99], [.425, 2.04], [.39, 2.1], [.355, 2.2], [.33, 2.33]] as const).map(([z, t]) => [z, t * side] as const), .035, BEAK, { Head: 1 });
-  }
-  // The head's plates: the frontal, one pair of prefrontals between the eyes, and the supraoculars.
-  const PLATE = hex('#4a3d25');
-  headPlate(mesh, section, .335, .378, -.3, .3, PLATE, SCALE_EDGE, { Head: 1 });
-  for (const side of [1, -1]) {
-    headPlate(mesh, section, .385, .44, side * .05, side * .5, PLATE, SCALE_EDGE, { Head: 1 });
-    headPlate(mesh, section, .34, .385, side * .6, side * .98, PLATE, SCALE_EDGE, { Head: 1 });
-  }
-
-  // --- Front flippers: long, broad paddles swept back from under the front of the shell, one claw each ---
-  buildFrontFlippers(mesh, bones, {
-    le: [[.19, -.012, .17], [.36, -.02, .165], [.52, -.03, .07], [.65, -.036, -.09]],
-    te: [[.21, -.024, .04], [.36, -.03, .02], [.5, -.035, -.07], [.65, -.036, -.09]],
-    stations: 9, chordPoints: 6,
-    thickness: (v) => .04 * (1 - .6 * v),
-    color: (v, u, face) => {
-      if (face < 0) return mix(FLIPPER_BELOW, FLIPPER_EDGE, smoothstep(.8, 1, u) * .5);
-      // Big pale-edged scales along the leading edge, a few flecks over the rest.
-      const edge = (1 - smoothstep(0, .2, u)) * (hash(Math.round(v * 11), 3) > .3 ? .8 : .3);
-      const fleck = hash(Math.round(v * 9), Math.round(u * 5)) > .75 ? .28 : 0;
-      return mix(FLIPPER, FLIPPER_EDGE, clamp(Math.max(edge, fleck, smoothstep(.85, 1, u) * .7)));
-    },
-    shoulder: [.2, -.02, .12], elbow: [.44, -.03, .06], elbowAt: .45,
-    claws: { at: [.6], length: .022, radius: .0058, color: CLAW, tip: CLAW_TIP },
-  });
-
-  // --- Rear flippers: small rounded paddles either side of the tail ---
-  buildRearFlippers(mesh, bones, {
-    le: [[.13, -.018, -.31], [.23, -.024, -.37], [.27, -.027, -.46]],
-    te: [[.1, -.022, -.37], [.18, -.026, -.44], [.27, -.027, -.46]],
-    thickness: (v) => .024 * (1 - .6 * v),
-    color: (u, face) => (face < 0 ? FLIPPER_BELOW : mix(FLIPPER, FLIPPER_EDGE, Math.max(smoothstep(.75, 1, u) * .7, (1 - smoothstep(0, .25, u)) * .4))),
-    root: [.13, -.02, -.34],
-  });
-
-  buildTail(mesh, SKIN, -.39, -.45, -.5, .022, -.012);
-
-  bones.push(
-    { name: 'Root', parent: null, position: new Vector3(0, 0, CENTER) },
-    { name: 'Head', parent: 'Root', position: new Vector3(0, .004, .26) },
-    { name: 'Tail', parent: 'Root', position: new Vector3(0, -.012, -.4) },
-  );
-  return { mesh, bones };
-}
+export const buildGreenTurtle = () => buildTurtle({
+  outline: [[0, .012], [.015, .09], [.05, .175], [.12, .248], [.22, .294], [.33, .312], [.45, .308], [.57, .286], [.69, .245], [.8, .186], [.9, .112], [.97, .05], [1, .006]],
+  front: .29, back: -.42, height: [[0, .012], [.05, .05], [.15, .09], [.3, .118], [.45, .122], [.6, .11], [.78, .078], [.92, .036], [1, .008]],
+  plates: { middle: [[.07, .058], [.15, .094], [.225, .064], [.31, .102], [.39, .066], [.475, .1], [.55, .06], [.635, .086], [.71, .046], [.785, .064], [.87, .034]], seams: [[.31, .3], [.475, .5], [.635, .7]], ring: .86, edge: 12 },
+  shell, seam: { color: hex('#f1e8c6'), width: .0024 }, belly: hex('#f1e6b8'), bellySeam: hex('#d3c284'),
+  head: {
+    top: [[.17, .032], [.24, .046], [.3, .054], [.36, .057], [.41, .05], [.445, .036], [.468, .018], [.48, -.004]],
+    bottom: [[.17, -.036], [.24, -.044], [.3, -.046], [.36, -.045], [.41, -.043], [.445, -.039], [.468, -.033], [.48, -.026]],
+    wide: [[.17, .04], [.24, .05], [.3, .06], [.36, .063], [.41, .054], [.445, .04], [.468, .024], [.48, .003]],
+    eye: [.404, .02], eyeSize: .0185, mouth: [[.478, -.014], [.455, -.019], [.425, -.021], [.39, -.017], [.37, -.011]],
+  },
+  skin: { scale: hex('#4a3a26'), scale2: hex('#7a5130'), seam: hex('#efe4bd'), below: hex('#efe4c0'), beak: hex('#b89f6b'), beakStreak: hex('#5b472b'), iris: hex('#241d18'), neck: hex('#8f8156') },
+  scales: { head: .026, flipper: .034 },
+  frontFlipper: {
+    le: [[.15, -.008, .235], [.29, -.014, .262], [.43, -.022, .2], [.55, -.03, .07], [.645, -.036, -.1]], te: [[.2, -.022, .075], [.31, -.026, .115], [.42, -.03, .075], [.53, -.034, -.02], [.645, -.036, -.1]], shoulder: [.2, -.02, .12], elbow: [.44, -.03, .06],
+  },
+  rearFlipper: { le: [[.12, -.018, -.29], [.21, -.022, -.33], [.262, -.026, -.41], [.255, -.028, -.475]], te: [[.1, -.022, -.38], [.15, -.025, -.425], [.2, -.027, -.465], [.255, -.028, -.475]], root: [.13, -.02, -.34] },
+  claws: [.55],
+});

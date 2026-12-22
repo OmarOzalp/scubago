@@ -30,8 +30,8 @@ if (!('FileReader' in globalThis)) {
   (globalThis as Record<string, unknown>).FileReader = NodeFileReader;
 }
 
-export function assemble(model: SwimRigModel, mesh: MeshBuilder, layout: BoneSpec[]) {
-  const order = rigBones(model);
+/** `order`: the bones the model must have, in the skeleton's order (a swimming animal's, its rig's; a small reef creature's, those of its design: build-macro.ts). */
+export function assemble(model: string, mesh: MeshBuilder, layout: BoneSpec[], order: readonly string[] = rigBones(model as SwimRigModel)) {
   const missing = order.filter((name) => !layout.some((b) => b.name === name));
   if (missing.length) throw new Error(`${model}: missing bones ${missing.join(', ')}`);
   const byName = new Map<string, Bone>();
@@ -62,16 +62,18 @@ export function assemble(model: SwimRigModel, mesh: MeshBuilder, layout: BoneSpe
   geometry.setAttribute('position', new Float32BufferAttribute(mesh.positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(mesh.normals, 3));
   // Opaque models keep plain RGB colors; any translucent vertex makes them RGBA and the material blended.
-  const translucent = mesh.alphas.some((a) => a < 1);
-  geometry.setAttribute('color', translucent
+  const translucent = mesh.clear || mesh.alphas.some((a) => a < 1);
+  // (none at all where the skin's picture has every colour: the app takes a corner without one as white)
+  if (!mesh.painted) geometry.setAttribute('color', translucent
     ? new Float32BufferAttribute(mesh.alphas.flatMap((a, i) => [mesh.colors[i * 3], mesh.colors[i * 3 + 1], mesh.colors[i * 3 + 2], a]), 4)
     : new Float32BufferAttribute(mesh.colors, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(mesh.places.flatMap((place) => mesh.sheet.uv(place)), 2));
   geometry.setAttribute('skinIndex', new Uint8BufferAttribute(joints, 4));
   geometry.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4));
   geometry.setIndex(new Uint16BufferAttribute(mesh.indices, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  const material = new MeshStandardMaterial({ name: 'Painted skin', vertexColors: true, roughness: .8, metalness: 0, side: DoubleSide, transparent: translucent });
+  const material = new MeshStandardMaterial({ name: 'Painted skin', vertexColors: !mesh.painted, roughness: .8, metalness: 0, side: DoubleSide, transparent: translucent });
   const skinned = new SkinnedMesh(geometry, material);
   skinned.name = `${model}-body`;
   const group = new Group();
@@ -111,8 +113,8 @@ export function bakeSwim(model: SwimRigModel, bones: Map<string, Bone>, samples 
   return new AnimationClip('Swim', duration, tracks);
 }
 
-export async function exportGlb(group: Group, clip: AnimationClip): Promise<ArrayBuffer> {
+export async function exportGlb(group: Group, clip?: AnimationClip): Promise<ArrayBuffer> {
   const exporter = new GLTFExporter();
-  const result = await exporter.parseAsync(group, { binary: true, animations: [clip], onlyVisible: false });
+  const result = await exporter.parseAsync(group, { binary: true, animations: clip ? [clip] : [], onlyVisible: false });
   return result as ArrayBuffer;
 }

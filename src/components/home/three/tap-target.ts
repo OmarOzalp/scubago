@@ -15,9 +15,12 @@ export const MARINE_SIZE = {
   'marine-iguana': .95, 'galapagos-shark': 2.3, 'thresher-shark': 2.9, 'giant-trevally': .95, 'king-angelfish': .5,
   dugong: 1.6, sawfish: 2.7, 'lemon-shark': 2.3, 'southern-stingray': 1, tarpon: 1.5,
   'grey-reef-shark': 1.95, 'blacktip-reef-shark': 1.65, 'whitetip-reef-shark': 1.8, 'hawksbill-turtle': 1.15, 'napoleon-wrasse': 1.45, 'bumphead-parrotfish': 1.15,
-  'sand-tiger-shark': 2.5, 'loggerhead-turtle': 1.35, 'goliath-grouper': 1.75, lionfish: .5, batfish: .62,
+  'sand-tiger-shark': 2.5, 'loggerhead-turtle': 1.35, 'goliath-grouper': 1.75, lionfish: .5,
   'bull-shark': 2.3, 'bull-ray': 1.2, 'cownose-ray': 1.05,
   'nurse-shark': 2.3, 'zebra-shark': 2.3, 'tasselled-wobbegong': 1.7, 'blue-shark': 2.3, 'common-minke-whale': 2.8, 'short-finned-pilot-whale': 2.4, 'west-indian-manatee': 1.8, 'common-dolphin': 1.5, 'basking-shark': 2.6, 'spinner-dolphin': 1.4, 'great-hammerhead': 2.4, 'shortfin-mako': 2.4, 'silvertip-shark': 2.3, 'olive-ridley-turtle': 1.2, 'weedy-seadragon': .6, 'giant-sea-bass': 1.75, 'bat-ray': 1.3, 'silky-shark': 2.3, 'angelshark': 1.7, 'queen-angelfish': .5, 'emperor-angelfish': .5, 'moorish-idol': .5, 'french-angelfish': .5, 'blue-tang': .4, 'bluespotted-ribbontail-ray': .7, 'yellow-boxfish': .35, 'clown-triggerfish': .5, 'porcupinefish': .5, 'stoplight-parrotfish': .55, 'oriental-sweetlips': .5, 'star-puffer': .6, 'queen-triggerfish': .55, 'masked-butterflyfish': .35, 'sea-goldie': .3, 'yellowhead-jawfish': .3, 'mandarinfish': .3, 'stonefish': 0.45, 'leaf-scorpionfish': 0.35, 'giant-frogfish': 0.45, 'crocodilefish': 0.85, 'flying-gurnard': 0.55, 'munks-devil-ray': 1.0, 'marbled-ray': 1.25, 'giant-guitarfish': 1.9, 'marbled-electric-ray': 0.6, 'lingcod': 1.1, 'pygmy-sweeper': .28, 'longnose-hawkfish': .35, 'trumpetfish': .6, 'titan-triggerfish': .8, 'picasso-triggerfish': .5, 'raccoon-butterflyfish': .35, 'bluestreak-cleaner-wrasse': .35,
+  'yellowfin-tuna': 1.6, 'dogtooth-tuna': 1.5, 'ribbon-eel': 1.25,
+  'epaulette-shark': 1.2, 'brownbanded-bamboo-shark': 1.4, 'bowmouth-guitarfish': 2.1, 'giant-grouper': 1.95, 'potato-cod': 1.5, 'chevron-barracuda': 1.35, 'circular-batfish': .62, 'banded-sea-krait': 1.6,
+  'bigfin-reef-squid': .8, 'bobtail-squid': .42, 'chambered-nautilus': .7,
   ...REEF_SIZE,
 } as const;
 
@@ -47,7 +50,14 @@ export const TAP_SHAPES: Partial<Record<keyof typeof MARINE_SIZE, { z: number; h
   'day-octopus': { z: -.04, halfWidth: .3, halfLength: .32 },
   'giant-cuttlefish': { z: 0, halfWidth: .22, halfLength: .45 },
   'giant-moray': { z: .22, halfWidth: .09, halfLength: .3 },
+  'giant-pacific-octopus': { z: -.02, halfWidth: .36, halfLength: .4 }, 'blue-ringed-octopus': { z: -.08, halfWidth: .26, halfLength: .34 }, 'mimic-octopus': { z: 0, halfWidth: .3, halfLength: .3 },
+  'coconut-octopus': { z: -.02, halfWidth: .3, halfLength: .3 }, 'broadclub-cuttlefish': { z: 0, halfWidth: .22, halfLength: .45 }, 'flamboyant-cuttlefish': { z: 0, halfWidth: .22, halfLength: .45 },
+  'green-moray': { z: .22, halfWidth: .09, halfLength: .3 },
+  'wolf-eel': { z: .24, halfWidth: .1, halfLength: .28 },
   clownfish: { z: 0, halfWidth: .2, halfLength: .45 },
+  // (over the whole colony, and over the seahorse's body)
+  'garden-eel': { z: 0, halfWidth: .4, halfLength: .4 },
+  'common-seahorse': { z: .02, halfWidth: .2, halfLength: .25 },
 };
 
 /** A model's body at rest, in its own units: the middle of its box and the box's size. */

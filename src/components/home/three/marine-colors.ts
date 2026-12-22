@@ -1,4 +1,5 @@
-import { BufferAttribute, MeshLambertMaterial, type BufferGeometry, type Color, type InterleavedBufferAttribute, type Mesh, type Object3D, type Side } from 'three';
+import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, SRGBColorSpace, type BufferGeometry, type Color, type InterleavedBufferAttribute, type Mesh, type Object3D, type Side, type Texture } from 'three';
+import { readSkin, type SkinInfo } from '@/lib/marine-skin';
 import { ANIMAL_LOOK, lookUniform, shadeCloseUp, type AnimalLook } from './animal-shading';
 
 /** The close-up's program (animalMaterial): one for every animal, out of the water. */
@@ -43,16 +44,59 @@ export function standardizeVertexColors(root: Object3D): void {
   });
 }
 
+/** A picture for an animal's skin from its pixels (RGBA bytes as the screen shows them, row by row). */
+function skinTexture(pixels: Uint8Array<ArrayBuffer>, width: number, height: number) {
+  const texture = new DataTexture(pixels, width, height);
+  texture.colorSpace = SRGBColorSpace;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+let plain: Texture | undefined;
+/** A white pixel: the skin of whatever has none of its own (the first three models, the reef's rocks), so that all of them share one program. */
+export const plainSkin = () => plain ??= skinTexture(new Uint8Array(4).fill(255), 1, 1);
+
+/** A model's painted skin (marine-skin.ts), from the bytes its file carries. */
+export const paintedSkin = (bytes: Uint8Array, info: SkinInfo): Texture => skinTexture(readSkin(bytes, info) as Uint8Array<ArrayBuffer>, info.width, info.height);
+
 /**
- * The material a parsed model's meshes are given in place of the glTF's: diffuse shading and vertex colors (every mesh has them now,
+ * The skin's colour at each corner of a mesh, times the corner's own: linear light, three numbers a corner (what the averages an animal's
+ * grade works about are taken over: underwater-material.ts). Null for a mesh with no colours.
+ */
+export function skinColors(geometry: BufferGeometry, map: Texture | null | undefined): Float32Array | null {
+  const color = geometry.attributes.color, uv = geometry.attributes.uv;
+  if (!color) return null;
+  const out = new Float32Array(color.count * 3), image = map?.image as { data?: Uint8Array; width: number; height: number } | undefined;
+  for (let i = 0; i < color.count; i++) {
+    let r = 1, g = 1, b = 1;
+    if (image?.data && uv) {
+      const x = Math.min(image.width - 1, Math.floor(uv.getX(i) * image.width)), y = Math.min(image.height - 1, Math.floor(uv.getY(i) * image.height)), at = (y * image.width + x) * 4;
+      r = LINEAR[image.data[at]]; g = LINEAR[image.data[at + 1]]; b = LINEAR[image.data[at + 2]];
+    }
+    out[i * 3] = color.getX(i) * r; out[i * 3 + 1] = color.getY(i) * g; out[i * 3 + 2] = color.getZ(i) * b;
+  }
+  return out;
+}
+/** A byte as the screen shows it, as linear light. */
+const LINEAR = Float32Array.from({ length: 256 }, (_, i) => (i / 255 <= .04045 ? i / 255 / 12.92 : ((i / 255 + .055) / 1.055) ** 2.4));
+
+/**
+ * The material a parsed model's meshes are given in place of the glTF's: diffuse shading, its painted skin (`skin`) and vertex colors (every mesh has them now,
  * see above), and what of the glTF material Lambert has too, with the animals' own light (animal-shading.ts: wrapped diffuse,
  * counter-shading, the species' sheen in `look`, and a rim). The look is kept in `userData`, so the copies the water makes of it
  * (prepareUnderwater) keep it too. Made here so that the warm-up (warm-up.ts) draws its stand-in animal with exactly the same.
  */
-export function animalMaterial(source: { color: Color; side: Side; transparent: boolean; opacity: number; alphaTest: number; depthWrite: boolean; depthTest: boolean }, look: AnimalLook = ANIMAL_LOOK) {
+export function animalMaterial(source: { color: Color; side: Side; transparent: boolean; opacity: number; alphaTest: number; depthWrite: boolean; depthTest: boolean }, look: AnimalLook = ANIMAL_LOOK, skin: Texture = plainSkin()) {
   const material = new MeshLambertMaterial({
-    color: source.color, vertexColors: true, side: source.side, transparent: source.transparent, opacity: source.opacity,
-    alphaTest: source.alphaTest, depthWrite: source.depthWrite, depthTest: source.depthTest,
+    color: source.color, vertexColors: true, map: skin, side: source.side, opacity: source.opacity,
+    // (blended, in one pass, so that a skin's clear fins show the water through them: every animal alike, for one program)
+    transparent: true, forceSinglePass: true,
+    // (and what is clear all through, round a seadragon's painted leaves, is not there at all)
+    alphaTest: Math.max(source.alphaTest, .04), depthWrite: source.depthWrite, depthTest: source.depthTest,
   });
   material.userData.animalLook = look;
   // As drawn in the close-up, on /inspect's stage (animal-shading.ts, shadeCloseUp; in a scene the water's copy replaces this): one program

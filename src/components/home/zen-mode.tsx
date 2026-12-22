@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Space.s2 },
   name: { ...TypeScale.headline, color: OnWater.panel, flexShrink: 1 },
   hint: { ...TypeScale.footnoteStrong, textAlign: 'center', color: OnWater.night.light },
-  key: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' },
+  key: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.key, alignItems: 'center', justifyContent: 'center' },
   exit: { minHeight: Size.hit, borderRadius: Radius.pill, paddingHorizontal: Space.s4, backgroundColor: OnWater.panel, justifyContent: 'center', flexShrink: 1 },
   exitText: { ...TypeScale.subheadStrong, color: OnWater.ink, textAlign: 'center' },
 });

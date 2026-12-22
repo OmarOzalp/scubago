@@ -1,165 +1,90 @@
 /**
- * Whale shark (Rhincodon typus): a huge, flattened, truncated head with a wide
- * terminal mouth and small eyes; a thick body with longitudinal ridges that
- * tapers slowly to a keeled tail stock; a large rearward first dorsal and a big
- * semi-lunate tail. Dark blue-gray with pale spots between pale vertical and
- * horizontal lines, and a white belly.
+ * Whale shark (Rhincodon typus): the biggest fish there is. A broad, flat head cut off square, its wide mouth at the very front; a tiny eye just
+ * behind the mouth's corner; long gill slits over the pectorals. Slate above, crowded with pale dots on the head, then a chequerboard down
+ * the flanks: columns of pale spots, bigger lower down, between thin pale bars, along low ridges that run back to the tail. White below.
+ * The first dorsal is far back, the pectorals long and spotted, the tail tall.
+ * Traced from a photograph of its side.
  */
-import { Vector3 } from 'three';
+import type { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { hex, MeshBuilder, mix, noise, smoothstep, TAU, type RGB } from './kit';
-import { sharkContext, type SharkDesign } from './shark';
+import { hex, mix, smoothstep, type RGB } from './kit';
+import { lay, lumps, mottle, scattered, stroke, traced } from './draw';
+import { drawLine, drawnShark, eyeRings, girth, shade } from './shark-kit';
 
-const TOP = hex('#3b5360'), FLANK = hex('#4c6570'), BELLY = hex('#eef0ea');
-const SPOT = hex('#e4ebe6'), LINE = hex('#c9d6d2'), GILL = hex('#2b3e47'), EYE = hex('#0b1215'), MOUTH = hex('#1d2a30');
+const BACK = hex('#3e4d55'), FLANK = hex('#50616a'), BELLY = hex('#eef0ea'), SPOT = hex('#eef1ea'), GILL = hex('#26333a');
+const at = traced({ snout: [.07, .176], end: .998, level: [.5, .165] });
 
-const rig = SWIM_RIGS['whale-shark'] as SharkRig;
-const BOUNDARY = 1.8;
-const RIDGES = [.52, 1.0, 1.42];
+const dark = shade(
+  at([.07, .186], [.1, .192], [.14, .199], [.18, .211], [.23, .214], [.27, .206], [.32, .207], [.42, .211], [.52, .213], [.58, .2], [.65, .188], [.74, .185], [.83, .187]),
+  at([.07, .181], [.1, .185], [.14, .189], [.18, .2], [.23, .204], [.27, .196], [.32, .196], [.42, .199], [.52, .2], [.58, .184], [.65, .176], [.74, .175], [.83, .177]),
+);
+const ridges = [
+  stroke(at([.29, .113], [.4, .12], [.52, .133], [.65, .148], [.8, .162]), .0012), stroke(at([.28, .122], [.4, .134], [.52, .146], [.65, .157], [.8, .167]), .0014),
+  stroke(at([.3, .15], [.42, .157], [.54, .163], [.67, .1685], [.8, .1705]), .0014),
+];
+const shaded = ridges.map((ridge) => (x: number, y: number) => ridge(x, y + .0035));
 
-export const WHALE_SHARK: SharkDesign = {
-  rig, nose: .4, bodyEnd: .8, frontDome: .007,
-  width: [[0, .074], [.02, .083], [.06, .089], [.12, .092], [.2, .094], [.3, .093], [.4, .087], [.5, .075], [.6, .059], [.68, .043], [.74, .03], [.78, .02], [.8, .013]],
-  top: [[0, .019], [.02, .03], [.06, .042], [.12, .056], [.2, .071], [.3, .083], [.4, .085], [.5, .077], [.6, .061], [.68, .044], [.74, .029], [.78, .021], [.8, .018]],
-  bottom: [[0, .021], [.02, .029], [.06, .037], [.12, .048], [.2, .06], [.3, .069], [.4, .068], [.5, .059], [.6, .046], [.68, .033], [.74, .023], [.78, .017], [.8, .015]],
-  center: [[0, -.008], [.08, -.005], [.2, -.001], [.4, 0], [.6, .003], [.8, .006]],
-  squareTop: [[0, 2.9], [.1, 2.6], [.3, 2.3], [.6, 2.2], [.8, 2]],
-  squareBottom: [[0, 3.4], [.1, 3], [.3, 2.5], [.6, 2.3], [.8, 2]],
-  keel: [[.62, 0], [.7, .006], [.755, .01], [.785, .005], [.8, 0]],
-  ridges: RIDGES.map((angle, i) => ({ angle, height: [[.16, 0], [.24, .0035 - i * .0005], [.6, .003 - i * .0005], [.72, 0]] as [number, number][] })),
-  rings: 36, columnsAbove: 6, columnsBelow: 5,
-  boundary: () => BOUNDARY, boundaryGap: .05,
-  paint: (s, theta, p) => {
-    const flank = mix(TOP, FLANK, smoothstep(.5, 1.7, theta) * .6);
-    return mix(flank, BELLY, smoothstep(BOUNDARY - .02, BOUNDARY + .02, theta + .02 * noise(p.z * 30, 4)) * smoothstep(-.01, .03, s));
-  },
-};
+const back = at([.07, .176], [.071, .17], [.075, .165], [.085, .158], [.1, .152], [.13, .143], [.16, .132], [.2, .121], [.24, .111], [.28, .1055], [.33, .1035], [.4, .104], [.46, .107], [.52, .1155], [.55, .122], [.59, .1305], [.64, .1375], [.68, .143], [.73, .152], [.77, .158], [.8, .1625], [.84, .167]);
+const belly = at([.07, .176], [.071, .1795], [.075, .1815], [.085, .184], [.1, .1885], [.13, .203], [.16, .2185], [.2, .233], [.25, .24], [.3, .2385], [.36, .232], [.42, .228], [.5, .2265], [.55, .223], [.59, .216], [.65, .209], [.7, .204], [.74, .1985], [.78, .1915], [.8, .189], [.84, .188]);
+const thick = [[0, 0], [.0015, .045], [.005, .064], [.015, .078], [.04, .09], [.08, .1], [.14, .107], [.22, .109], [.32, .102], [.42, .086], [.52, .066], [.62, .045], [.7, .031], [.76, .022], [.83, .013]] as const;
+const waist = [[0, .5], [.05, .4], [.15, .5], [.4, .5], [.8, .5]] as const;
+const round = girth({ back, belly, thick, waist });
 
-/** A tiny four-point spot; at gameplay scale these read as dots and keep the asset light. */
-function dot(ctx: ReturnType<typeof sharkContext>, s: number, theta: number, r: number, color: RGB) {
-  const mesh = ctx.mesh;
-  mesh.begin();
-  const gs = ctx.raw(s + .002, theta).sub(ctx.raw(s - .002, theta)).length() / .004;
-  const gt = ctx.raw(s, theta + .01).sub(ctx.raw(s, theta - .01)).length() / .02;
-  const ids = [0, 1, 2, 3].map((i) => {
-    const a = TAU * i / 4;
-    const ps = s + Math.cos(a) * r / gs, pt = theta + Math.sin(a) * r / gt;
-    return mesh.vertex(ctx.surface(ps, pt, .001), color, ctx.skin(ps), ctx.normal(ps, pt));
-  });
-  mesh.quad(ids[0], ids[1], ids[2], ids[3]);
-  mesh.end({ closed: false, normals: false, outward: (i) => new Vector3(mesh.normals[i * 3], mesh.normals[i * 3 + 1], mesh.normals[i * 3 + 2]) });
-}
-
-/** The wide terminal mouth: a dark lens across the lower front face. */
-function mouth(ctx: ReturnType<typeof sharkContext>, mesh: MeshBuilder) {
-  const w = ctx.width(0), h = ctx.bottom(0), c = ctx.center(0), top = ctx.top(0);
-  const bulge = WHALE_SHARK.frontDome!;
-  const onFace = (x: number, y: number) => {
-    const q = Math.min(1, Math.hypot(x / w, (y - c) / (y < c ? h : top)));
-    return new Vector3(x, y, ctx.z(0) + bulge * (1 - q * q) + .0012);
-  };
-  mesh.begin();
-  const n = 9, rows: number[][] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, x = (t * 2 - 1) * w * .9;
-    const open = .3 * h * (1 - (x / (w * .92)) ** 2) ** .7;
-    const y = c - .42 * h + .12 * h * (x / w) ** 2;
-    rows.push([y + open * .45, y - open * .55].map((yy) => mesh.vertex(onFace(x, yy), MOUTH, { Head: 1 }, new Vector3(0, 0, 1))));
+/** The pattern: rows of spots run back along the body at these places round it (0 the middle of the back, 1 its widest), in columns, with thin bars between. */
+const ROWS = [[.0, .003], [.2, .003], [.4, .0032], [.59, .0036], [.77, .0041], [.95, .0048], [1.14, .0048]] as const, COLUMN = .0305;
+const wobble = (i: number, j: number) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v) - .5; };
+function pattern(c: RGB, x: number, p: Vector3) {
+  const { share, around, quarter } = round(x, p), flank = smoothstep(.222, .24, x), thin = 1 - .5 * smoothstep(.45, .8, x);
+  // The head: small dots, crowded, a little bigger over the gills.
+  const dots = scattered(x / .0132, around / .0128, 2, .72);
+  c = lay(c, SPOT, (.2 + .05 * dots.own - dots.near) * .013 - .003 * smoothstep(.215, .25, x), .0009, .92 * (1 - flank));
+  if (!flank) return c;
+  const lean = .1 * around;
+  for (const [j, [row, r]] of ROWS.entries()) {
+    const shift = .5 * (j % 2), i = Math.round((x + lean) / COLUMN - shift), cx = (i + shift + .14 * wobble(i, j)) * COLUMN - lean;
+    c = lay(c, SPOT, r * thin * flank * (.95 + .35 * wobble(i, j + 7)) - Math.hypot(x - cx, (share - row - (j ? .035 * wobble(i + 9, j) : 0)) * quarter), .0009, .96);
   }
-  for (let i = 0; i < n; i++) mesh.quad(rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]);
-  mesh.end({ closed: false, normals: false, outward: () => new Vector3(0, 0, 1) });
+  const turn = (x + lean + .007 * lumps(x * 14, around * 24, 6)) / COLUMN * 2 - .5, bar = Math.abs(turn - Math.round(turn)) * COLUMN / 2;
+  return lay(c, SPOT, .0009 * flank - bar - .004 * smoothstep(1.1, 1.2, share), .0011, .42 * flank * (1 - .75 * smoothstep(.5, .78, x)));
 }
 
 export function buildWhaleShark() {
-  const ctx = sharkContext(WHALE_SHARK);
-  const { mesh, bones } = ctx;
-  ctx.body();
-  const finColor = (p: Vector3, v: number, u: number) => mix(TOP, FLANK, .2 * u + .15 * v);
-  const dorsal = ctx.midlineFin({
-    le: [[-.012, .435], [0, .44], [.03, .458], [.065, .486], [.09, .508], [.102, .522]],
-    te: [[-.012, .552], [0, .557], [.008, .562], [.022, .546], [.05, .532], [.08, .525], [.102, .522]],
-    height: .102, thickness: .022, bone: 'Dorsal', color: finColor,
-  });
-  ctx.midlineFin({
-    le: [[-.01, .676], [0, .68], [.02, .694], [.032, .706]],
-    te: [[-.01, .718], [0, .722], [.006, .726], [.02, .712], [.032, .706]],
-    height: .032, thickness: .01, stations: 5, color: finColor,
-  });
-  ctx.midlineFin({
-    le: [[-.01, .7], [0, .703], [.016, .716], [.026, .726]],
-    te: [[-.01, .738], [0, .741], [.006, .744], [.016, .731], [.026, .726]],
-    height: .026, thickness: .009, stations: 5, ventral: true,
-    color: (_p, v) => mix(FLANK, BELLY, .45 - .2 * v),
-  });
-  const pectorals = ctx.pairedFin({
-    rootS: .205, theta: 2.02, span: .18, droop: .36, sweep: .28, thickness: .022,
-    le: [[-.015, 0], [0, 0], [.04, .014], [.09, .042], [.13, .075], [.162, .108], [.18, .13]],
-    te: [[-.015, .09], [0, .092], [.035, .094], [.08, .1], [.12, .108], [.158, .118], [.18, .13]],
-    bone: (left) => (left ? 'PectoralL' : 'PectoralR'),
-    color: (_p, v, u) => mix(TOP, FLANK, .15 + .1 * u + .1 * v),
-  });
-  ctx.pairedFin({
-    rootS: .525, theta: 2.42, span: .06, droop: .9, sweep: .15, thickness: .012, stations: 5,
-    le: [[-.01, 0], [0, 0], [.03, .018], [.06, .044]],
-    te: [[-.01, .055], [0, .056], [.03, .053], [.05, .049], [.06, .044]],
-    color: (_p, v) => mix(FLANK, BELLY, .4 - .2 * v),
-  });
-  const axis = ctx.center(rig.joints[4]);
-  const tail = ctx.caudalFin({
-    low: axis - .112, high: axis + .168,
-    le: [[axis - .112, .93], [axis - .08, .878], [axis - .045, .822], [axis - .016, .78], [axis + .004, .765], [axis + .02, .772], [axis + .05, .81], [axis + .09, .87], [axis + .13, .93], [axis + .155, .972], [axis + .168, 1]],
-    te: [[axis - .112, .93], [axis - .08, .922], [axis - .045, .9], [axis - .015, .872], [axis + .004, .862], [axis + .03, .886], [axis + .075, .93], [axis + .12, .968], [axis + .15, .99], [axis + .168, 1]],
-    thickness: (y) => .004 + .022 * Math.max(0, 1 - Math.abs(y - axis) / .13) ** 1.3,
-    upperPivot: .06, lowerPivot: .04, stations: 18,
-    color: (p, _v, u) => mix(TOP, FLANK, .12 + .12 * u + (p.y < axis ? .2 : 0)),
-  });
-  ctx.eyes({ s: .046, theta: 1.46, radius: .0052, color: EYE, sink: .3 });
-  ctx.gills({ from: .152, to: .225, count: 5, top: 1.12, bottom: 1.92, halfWidth: .0022, slant: .012, color: GILL });
-  mouth(ctx, mesh);
-
-  // Pale ridge lines and the vertical bars that complete the checkerboard.
-  for (const side of [1, -1]) {
-    for (const [i, angle] of RIDGES.entries()) {
-      const from = .2 + .02 * i, to = .7 - .03 * i;
-      ctx.ribbon(Array.from({ length: 9 }, (_, j) => [from + (to - from) * j / 8, side * (angle + .004)] as const), (t) => .0022 * Math.sin(Math.PI * (.05 + .9 * t)) ** .4, LINE);
-    }
-    for (let j = 0; j < 11; j++) {
-      const s = .245 + j * .043;
-      const bottom = BOUNDARY - .08 - .25 * smoothstep(.45, .7, s);
-      ctx.ribbon(Array.from({ length: 4 }, (_, k) => [s + .004 * k / 3, side * (.62 + (bottom - .62) * k / 3)] as const), (t) => .0019 * Math.sin(Math.PI * (.1 + .8 * t)) ** .5, LINE);
-    }
-  }
-  // Spots: rows between the pale lines on the body, smaller and denser on the head.
-  const rows = [.2, .78, 1.22, 1.62];
-  for (const side of [1, -1]) {
-    for (let j = 0; j < 23; j++) {
-      const s = .228 + j * .0215;
-      if (s > .72) break;
-      for (const [r, theta] of rows.entries()) {
-        if (r === 3 && (s > .52 || j % 2)) continue;
-        const jitter = .004 * noise(j * 3.3 + r * 7.1, side);
-        dot(ctx, s + jitter, side * (theta + .05 * noise(j * 1.9 + r, 5 + side)), .0068 - .0012 * smoothstep(.55, .72, s), SPOT);
+  return drawnShark({
+    rig: SWIM_RIGS['whale-shark'] as SharkRig, nose: .4, texels: [512, 216],
+    back, belly, thick, waist, above: [[0, 2.6], [.1, 2.5], [.3, 2.2], [.8, 2]], below: [[0, 2.4], [.12, 2.4], [.4, 2.2], [.8, 2]],
+    paint: (x, y, up, p) => {
+      let c = mix(mix(FLANK, BACK, smoothstep(.35, .85, up)), BACK, .4 * mottle(x * 18, y * 34, 3));
+      for (const ridge of shaded) c = lay(c, GILL, ridge(x, y), .003, .5);
+      for (const ridge of ridges) c = lay(c, mix(FLANK, SPOT, .3), ridge(x, y), .0015, .55);
+      return mix(BELLY, pattern(c, x, p), dark(x, y));
+    },
+    dorsal: { front: at([.44, .125], [.47, .1045], [.495, .09], [.518, .0705], [.538, .06], [.553, .056], [.5645, .0555]), trail: at([.57, .14], [.591, .13], [.578, .114], [.574, .1], [.577, .085], [.578, .07], [.5735, .0595], [.5645, .0555]), thickness: .024 },
+    dorsal2: { front: at([.665, .152], [.68, .138], [.695, .128], [.711, .1225]), trail: at([.72, .162], [.731, .1535], [.722, .143], [.718, .133], [.7165, .1265], [.711, .1225]) },
+    anal: { front: at([.675, .2], [.7, .212], [.717, .22], [.73, .2225]), trail: at([.73, .194], [.75, .1945], [.739, .205], [.7355, .215], [.73, .2225]) },
+    tail: {
+      front: at([.884, .3], [.867, .29], [.85, .266], [.834, .236], [.822, .211], [.809, .186], [.8, .163], [.828, .146], [.851, .125], [.88, .097], [.91, .0695], [.95, .0355], [.98, .0145], [.998, .0095]),
+      trail: at([.884, .3], [.889, .284], [.887, .26], [.883, .231], [.8815, .207], [.883, .193], [.889, .178], [.904, .154], [.924, .124], [.946, .0905], [.965, .059], [.981, .034], [.99, .021], [.998, .0095]),
+      thickness: .026,
+    },
+    pectoral: { root: at.one([.275, .2]), front: [[-.012, -.022], [.022, .04], [.062, .092], [.1, .133], [.137, .162], [.158, .172]], trail: [[.1, -.022], [.118, .01], [.108, .036], [.116, .082], [.139, .13], [.158, .172]], droop: .4, thickness: .02 },
+    pelvic: { root: at.one([.545, .218]), front: [[0, -.012], [.025, .016], [.052, .034]], trail: [[.045, -.012], [.07, .002], [.058, .016], [.052, .034]], droop: .8 },
+    fin: (part, u, v, x, y, under) => {
+      if (under || part === 'anal') return mix(BELLY, FLANK, .12);
+      if (part === 'tail') {
+        const lower = 1 - smoothstep(.18, .42, v), spots = scattered(x / .022, y / .024, 6, .8);
+        return lay(mix(BACK, mix(FLANK, BELLY, .45), lower * smoothstep(.2, .7, u) * .9), SPOT, (.13 - spots.near) * .022 - .003 * (1 - smoothstep(.3, .42, v)) - .002 * smoothstep(.7, .8, v), .0012, .85);
       }
-      if (j % 2 === 0) dot(ctx, s + .01, side * .47, .006, SPOT);
-    }
-    // Head: a jittered grid of small spots, offset on alternate rows.
-    for (let row = 0; row < 7; row++) {
-      const s = .03 + row * .027;
-      for (let col = 0; col < 6; col++) {
-        const theta = .14 + col * .245 + (row % 2) * .12 + .05 * noise(row * 6 + col, 9 + side);
-        if (theta > 1.5 || (s < .06 && theta > 1.2)) continue;
-        dot(ctx, s + .006 * noise(row * 5.7 + col * 2.3, 13 + side), side * theta, .0046, SPOT);
-      }
-    }
-  }
-
-  ctx.spineBones();
-  bones.push(
-    { name: 'TailUpper', parent: 'Tail', position: tail.upper },
-    { name: 'TailLower', parent: 'Tail', position: tail.lower },
-    { name: 'Dorsal', parent: rig.dorsalParent, position: dorsal.base },
-    { name: 'PectoralL', parent: 'Root', position: pectorals[0] },
-    { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
-  );
-  return { mesh, bones };
+      const across = part === 'dorsal' ? .13 : part === 'pectoral' ? .1 : .06, long = part === 'dorsal' ? .085 : part === 'pectoral' ? .2 : .05, cell = part === 'dorsal' ? .0175 : .0125;
+      const spots = scattered(u * across / cell, v * long / cell, part === 'dorsal' ? 5 : 4, .7);
+      return lay(mix(BACK, FLANK, .4 * u), SPOT, (.17 + .06 * spots.own - spots.near) * cell - (part === 'dorsal' ? .004 * smoothstep(.55, .75, v) : part === 'dorsal2' ? .004 : 0), .001, .9);
+    },
+    eye: { at: at.one([.115, .1785]), radius: .0066, rings: eyeRings('#87949a', '#15191b', .75), dome: .5 },
+    gills: { lines: [at([.226, .144], [.222, .17], [.224, .196]), at([.243, .139], [.2385, .168], [.24, .197]), at([.259, .137], [.255, .165], [.2555, .195]), at([.274, .136], [.27, .163], [.27, .191]), at([.288, .138], [.284, .162], [.284, .187])], width: .0019, color: GILL },
+    extra: (fish) => {
+      // The mouth, right across the front, with its thick lower lip.
+      const lip = at([.0712, .1792], [.078, .1815], [.088, .1835], [.098, .187]);
+      drawLine(fish, lip.map(([x, y]) => [x, y - .0045] as const), .0045, mix(BELLY, FLANK, .25), { lift: .001 });
+      drawLine(fish, lip, (t) => .0045 * (1 - .5 * t), hex('#1d272c'));
+    },
+  });
 }

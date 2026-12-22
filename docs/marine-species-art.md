@@ -916,7 +916,7 @@ borrowed the leafy seadragon's model before.
 Giant sea bass: derived from the goliath grouper's file and checked against a side-on plate and kelp-forest photos of
 both colour phases. The body was narrowed and its profile given a humped nape, the tail cut square and its stock
 slimmed, the spiny dorsal given standing spines; the first draft's spots were too many, too even and too black, and its
-soft fins too big. It borrowed the goliath grouper's model before; the giant grouper and potato cod still do.
+soft fins too big. It borrowed the goliath grouper's model before.
 
 Bat ray: derived from the spotted eagle ray's file and checked against photos from above, on the sand and swimming.
 The wing tips were brought forward and the trailing edge straightened, so the disc reads broader and less swept than
@@ -931,7 +931,7 @@ with the generic shark before, the last species that was.
 Angelshark: built on the tasselled wobbegong's flat-shark design (no beard, no mosaic) and checked against a top-view
 plate and photos on the sand. The first wings came out lens-shaped with a spike where the edges crossed at the tip; they
 became broad triangles with rounded corners. The spots were cut down to fine speckles, mostly dark. It was drawn as the
-southern stingray before; the cast-roles example of a borrowed body shape is now the bowmouth guitarfish.
+southern stingray before.
 
 Queen angelfish: derived from the king angelfish's file (the same genus and build) and checked against side views and a
 close-up of the head. The first colours were too dull and its fins too dark a blue: the body was brightened to
@@ -1152,3 +1152,75 @@ Review notes (studio renders; the app's `/inspect` close-ups):
 Previews: `docs/art-previews/munks-devil-ray.png`, `marbled-ray.png`, `giant-guitarfish.png` and `marbled-electric-ray.png`
 (the same studio framing). All four load, animate and read as their species in `/inspect` (web). They were not looked for
 on the island itself.
+
+## Batch v15: the last five
+
+The last five species drawn as the generic reef fish have models of their own, drawn as `docs/animal-models.md` says (traced from
+openly licensed photographs of the living animals; measurements and colours only). No species in the catalogue is left on the
+three family models, which stay for one added without art.
+
+| Species | Model | Rig | Motion | Triangles | GLB bytes |
+|---|---|---|---|---|---|
+| Yellowfin tuna | `yellowfin-tuna` | `shark` | stiff body, quick beats of the tail alone | 3465 | 102964 |
+| Dogtooth tuna | `dogtooth-tuna` | `shark` | easy passes along the wall, sudden bursts | 3416 | 103696 |
+| Ribbon eel | `ribbon-eel` | `moray` | loops along close over the sand, stops often, jaws agape | 2401 | 81936 |
+| Spotted garden eels | `garden-eel` | `jelly` | stay in place: each of the seven sways on its own two joints | 3652 | 111972 |
+| Common seahorse | `common-seahorse` | `shark` | stays in place: its fins flutter, its head turns a little | 3992 | 140272 |
+
+- The two tunas still swim as the school in the open sea (`SCHOOL_SPECIES`, `tuna-school.ts`): their models are for the close-up
+  and "See in 3D". The school's own small fish (`tuna-geometry.ts`) took the yellowfin's yellow sickles and finlets and its band
+  of gold, at the same number of triangles.
+- The ribbon eel is a grown male (blue; the young are black, the females yellow). Its mouth is drawn open and the rig's jaw only
+  opens it a little more with each breath.
+- The garden eels are one model: seven eels on seven of the jellyfish rig's eight arms (hinged at the sand and half way up; no bell to
+  pulse), on a patch of sand that fades out at its edge.
+- The seahorse uses the shark rig's names for other parts: its dorsal fin is on `TailUpper` (which sweeps from side to side), the
+  seagrass leaves on `Dorsal`, and the spine's bones run up its trunk from the foot of the stem to its head.
+- The garden eels and the seahorse are the reef's own animals (`reef-life.ts`, `rooted`): see `docs/marine-navigation.md`.
+
+## Batch v16: ten that borrowed a relative's body
+
+Ten species drawn until now with a look-alike's model have their own, traced from openly licensed photographs as the last were
+(`docs/animal-models.md`). What tells each from the animal it borrowed:
+
+| Species | Model | Borrowed | Told by | Rig | Triangles | GLB bytes |
+|---|---|---|---|---|---|---|
+| Epaulette shark | `epaulette-shark` | whitetip reef shark | the white-ringed eyespot over each pectoral, dark spots, fins like legs | `shark` | 3898 | 121928 |
+| Brownbanded bamboo shark | `brownbanded-bamboo-shark` | whitetip reef shark | broad faint bands, white barbels and gill slits, two equal dorsals | `shark` | 3898 | 120560 |
+| Bowmouth guitarfish | `bowmouth-guitarfish` | southern stingray | the round shovel of a head, thorn ridges, tall dorsals, white spots | `shark` | 4836 | 147632 |
+| Giant grouper | `giant-grouper` | goliath grouper | plain slate grey, golden fins crowded with black spots | `shark` | 3374 | 133260 |
+| Potato cod | `potato-cod` | goliath grouper | pale grey with big, dark, ragged ovals; dark pectorals | `shark` | 3374 | 140108 |
+| Chevron barracuda | `chevron-barracuda` | great barracuda | slimmer; eighteen even, bent bars, no blotches | `shark` | 3180 | 111344 |
+| Circular batfish | `circular-batfish` | longfin batfish | rounder, shorter fins, yellow edged black; dark flecks, no blotch | `shark` | 3288 | 108172 |
+| Green moray | `green-moray` | giant moray | one plain green, a small head, a hump running into a tall fin | `moray` | 2262 | 83584 |
+| Wolf eel | `wolf-eel` | giant moray | a huge pale domed head, thick lips, round fans of pectorals, eyespots | `moray` | 2494 | 145160 |
+| Banded sea krait | `banded-sea-krait` | (none: it was not on the islands) | black bands on sky blue, a black and yellow head, a paddle tail | `moray` | 2356 | 81808 |
+
+- The green moray, the wolf eel and the krait share `eel-kit.ts` (the body with lips that open, the mouth, the eyes, the folds of fin).
+- The epaulette shark walks: its pectorals row one after the other as it goes (the rig's `row`). Its pelvics have no bones of their own and
+  stay still.
+- The krait, a snake, is drawn a little stouter behind the head than life, or it would be a thread on the map. It breathes at the surface.
+- The green moray and the wolf eel live in dens (`reef-life.ts`), and are drawn as long as the giant moray, whose dens they use.
+- The longfin batfish's model (`batfish`) is no longer drawn for any species in the catalogue.
+
+## Batch v17: the octopuses, cuttlefish and squid, and the nautilus
+
+Nine cephalopods: six drawn until now as the day octopus or the giant cuttlefish, three that were not on the islands at all.
+
+| Species | Model | Told by | Rig | Lives | Triangles | GLB bytes |
+|---|---|---|---|---|---|---|
+| Giant Pacific octopus | `giant-pacific-octopus` | a brick-red tent, wrinkled skin, a huge baggy mantle, horns, coiled arms | `octopus` | reef: walks | 4142 | 156672 |
+| Blue-ringed octopus | `blue-ringed-octopus` | electric blue rings on ochre, a lemon of a mantle, short arms | `octopus` | reef: walks | 3840 | 157520 |
+| Mimic octopus | `mimic-octopus` | very long arms banded brown and white, eyes on horned stalks | `octopus` | reef: walks | 3670 | 137812 |
+| Coconut octopus | `coconut-octopus` | sitting in half a coconut; dark veins, blue-white suckers | `octopus` | reef: walks, never jets | 3864 | 158460 |
+| Broadclub cuttlefish | `broadclub-cuttlefish` | zebra bars on buff, very broad drooping arms | `cuttlefish` | reef edge: hovers | 3632 | 127096 |
+| Flamboyant cuttlefish | `flamboyant-cuttlefish` | purple, white and yellow, flaps, magenta arms; stands on two of them | `cuttlefish` | reef: walks | 3568 | 120256 |
+| Bigfin reef squid | `bigfin-reef-squid` | one clear fin all round a glassy, wine-red bullet | `cuttlefish` | open water, in twos to fours | 3184 | 111284 |
+| Bobtail squid | `bobtail-squid` | round, huge silver eyes, fins like ears, a net of green and blue | `cuttlefish` | open water, close over the bottom | 3380 | 146368 |
+| Chambered nautilus | `chambered-nautilus` | a coiled, striped shell, a hood, many thin tentacles | `jelly` | open water, shell first | 3140 | 114060 |
+
+- `cephalopod-kit.ts` has an octopus's parts (arms laid along a line, the skirt of web, the head and mantle, eyes, flaps of skin), `cuttle-kit.ts` a cuttlefish's or squid's.
+- The nautilus's model faces the way it goes: its shell's back is at +Z and its tentacles trail. Its tentacles are on the jellyfish rig's arms; the bell, which is its
+  shell, never squeezes. No clean side view of a living *Nautilus pompilius* was found among the open photographs, so its body is traced from a Palau nautilus
+  (*N. belauensis*), and its stripes from *pompilius* shells.
+- The flamboyant cuttlefish has the cuttlefish's rig and the octopus's way of life (`reef-life.ts`).

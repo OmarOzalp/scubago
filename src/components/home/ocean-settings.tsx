@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   title: { ...TypeScale.headline, color: OnWater.ink, flex: 1 },
   close: { minHeight: Size.hit, minWidth: Size.hit, justifyContent: 'center', alignItems: 'flex-end' },
   tile: { flex: 1, alignItems: 'center', gap: Space.s1, padding: Space.s1, borderRadius: Radius.md, borderWidth: 2, borderColor: 'transparent' },
-  selected: { borderColor: Colors.light.tint, backgroundColor: Colors.light.lagoonSoft },
+  selected: { borderColor: Colors.light.tint, backgroundColor: Colors.light.actionSoft },
   horizon: { alignSelf: 'stretch', height: 58, paddingTop: Space.s2, alignItems: 'center', justifyContent: 'space-between', borderRadius: Radius.sm, overflow: 'hidden' },
   sea: { width: '100%', height: 20, alignItems: 'center' },
   glint: { marginTop: Space.s1, width: 20, height: 2, borderRadius: Radius.pill },

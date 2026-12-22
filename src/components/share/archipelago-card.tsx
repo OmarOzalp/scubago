@@ -1,15 +1,14 @@
 import { useEffect, useId, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { IslandArt } from '@/components/home/island-art';
-import { Type } from '@/constants/theme';
 import { HOME_ISLAND, ISLANDS, type IslandId } from '@/lib/archipelago';
 import type { Species } from '@/lib/types';
 
 import { ISLAND_COUNT, trimNumber } from './card-data';
 import { PlateTile } from './card-tile';
-import { BODY_SIZE, CARD_COLORS, CardCanvas, CardText, nameLayout, useCardPalette } from './card-kit';
+import { BODY_SIZE, CARD_COLORS, CardCanvas, CardFacts, CardText, FACTS_HEIGHT, nameLayout, Sheet, SoftShadow } from './card-kit';
 
 export interface ArchipelagoCardProps {
   /** The diver's name for their island. */
@@ -38,53 +37,56 @@ export interface ArchipelagoCardProps {
   onSettled?: () => void;
 }
 
-const GAP = 18;
-const TITLE_HEIGHT = 150;
-const LEDGER_HEIGHT = 124;
-const LABEL_ROW = 36;
-const TILE_HEIGHT = 262;
-const FRAME = 10;
+const GAP = 30;
+const RANK = 52;
+const LABEL_ROW = 58;
+const TILE_HEIGHT = 268;
+const TILE_GAP = 28;
+/** The white border of the print. */
+const BORDER = 18;
+/** How the three plates lean on the page. */
+const LEANS = [-1.2, 0.9, -0.7];
 
-/** The diver's archipelago as a card: the island and its name, how far it has grown, and their three rarest finds. 1080×1350. */
+/** The diver's archipelago as a card: a print of the island over its name, how far it has grown, and their three rarest finds. 1080×1350. */
 export function ArchipelagoCard({ name, rank, level, speciesCount, islandsFound, islandsTotal = ISLAND_COUNT, sitesDived, rarest, islands = [HOME_ISLAND], snapshot, framing, onSettled }: ArchipelagoCardProps) {
   const finds = rarest.slice(0, 3);
   const title = nameLayout(name, 104);
-  const titleHeight = TITLE_HEIGHT - 104 + title.lines * title.lineHeight;
-  const blocks = [titleHeight, LEDGER_HEIGHT, ...(finds.length ? [LABEL_ROW + TILE_HEIGHT] : [])];
+  const titleHeight = title.lines * title.lineHeight + (rank ? RANK : 0);
+  const blocks = [titleHeight, FACTS_HEIGHT, ...(finds.length ? [LABEL_ROW + TILE_HEIGHT] : [])];
   const heroHeight = BODY_SIZE.height - blocks.reduce((sum, h) => sum + h, 0) - blocks.length * GAP;
 
   return (
     <CardCanvas eyebrow="My archipelago" gap={GAP}>
-      <View style={{ height: titleHeight, alignItems: 'center', justifyContent: 'center' }}>
-        <CardText kind="title" numberOfLines={title.lines} style={{ fontSize: title.size, lineHeight: title.lineHeight, textAlign: 'center' }}>
+      <Hero height={heroHeight} islands={islands} snapshot={snapshot} framing={framing} onSettled={onSettled} />
+
+      <View style={{ height: titleHeight }}>
+        <CardText kind="title" numberOfLines={title.lines} style={{ fontSize: title.size, lineHeight: title.lineHeight }}>
           {name}
         </CardText>
         {rank ? (
-          <CardText kind="label" tone="soft" numberOfLines={1} style={styles.rank}>
+          <CardText kind="note" tone="soft" numberOfLines={1} style={{ lineHeight: RANK }}>
             {rank}
           </CardText>
         ) : null}
       </View>
 
-      <Hero height={heroHeight} islands={islands} level={level} snapshot={snapshot} framing={framing} onSettled={onSettled} />
-
-      <View style={[styles.ledger, { height: LEDGER_HEIGHT }]}>
-        <Figure value={String(level)} label="Level" first />
-        <Figure value={String(speciesCount)} label="Species" />
-        <Figure value={String(islandsFound)} unit={`/${islandsTotal}`} label="Islands" />
-        <Figure value={String(sitesDived)} label={sitesDived === 1 ? 'Site dived' : 'Sites dived'} />
-      </View>
+      <CardFacts
+        facts={[
+          { label: 'Level', value: String(level) },
+          { label: 'Species', value: String(speciesCount) },
+          { label: 'Islands', value: String(islandsFound), unit: `of ${islandsTotal}` },
+          { label: sitesDived === 1 ? 'Site dived' : 'Sites dived', value: String(sitesDived) },
+        ]}
+      />
 
       {finds.length ? (
         <View>
-          <View style={[styles.labelRow, { height: LABEL_ROW }]}>
-            <CardText kind="label" tone="soft">
-              My rarest finds
-            </CardText>
-          </View>
+          <CardText kind="section" style={{ height: LABEL_ROW }}>
+            My rarest finds
+          </CardText>
           <View style={styles.finds}>
-            {finds.map((s) => (
-              <PlateTile key={s.id} species={s} width={(BODY_SIZE.width - 2 * FIND_GAP) / 3} height={TILE_HEIGHT} tier />
+            {finds.map((s, i) => (
+              <PlateTile key={s.id} species={s} width={(BODY_SIZE.width - 2 * TILE_GAP) / 3} height={TILE_HEIGHT} lean={LEANS[i]} tier />
             ))}
           </View>
         </View>
@@ -93,45 +95,22 @@ export function ArchipelagoCard({ name, rank, level, speciesCount, islandsFound,
   );
 }
 
-const FIND_GAP = 20;
-
-function Figure({ value, unit, label, first }: { value: string; unit?: string; label: string; first?: boolean }) {
-  const palette = useCardPalette();
-  return (
-    <View style={[styles.figure, !first && { borderLeftWidth: 2, borderLeftColor: palette.rule }]}>
-      <View style={styles.figureValue}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.figureNumber, { color: palette.ink }]}>
-          {value}
-        </Text>
-        {unit ? (
-          <Text allowFontScaling={false} numberOfLines={1} style={[styles.figureUnit, { color: palette.soft }]}>
-            {unit}
-          </Text>
-        ) : null}
-      </View>
-      <Text allowFontScaling={false} numberOfLines={1} style={[styles.figureLabel, { color: palette.soft }]}>
-        {label.toUpperCase()}
-      </Text>
-    </View>
-  );
-}
-
 // ── The hero ─────────────────────────────────────────────────────────────────────────────────────
 
-/** Where each island sits in the illustration (centre, as shares of the frame) and how wide it is (a share of the frame's height). */
-const SLOTS: { x: number; y: number; w: number }[] = [
-  { x: 0.5, y: 0.5, w: 1.28 },
-  { x: 0.17, y: 0.34, w: 0.64 },
-  { x: 0.84, y: 0.7, w: 0.62 },
-  { x: 0.83, y: 0.26, w: 0.5 },
-  { x: 0.2, y: 0.78, w: 0.52 },
+/** Where each island's print lies in the illustration (its centre, as shares of the frame), how wide it is (a share of the frame's height) and how it leans (degrees). */
+const SLOTS: { x: number; y: number; w: number; lean: number }[] = [
+  { x: 0.5, y: 0.5, w: 1.02, lean: -1.5 },
+  { x: 0.15, y: 0.36, w: 0.66, lean: -5 },
+  { x: 0.85, y: 0.62, w: 0.66, lean: 4 },
+  { x: 0.78, y: 0.2, w: 0.5, lean: -3 },
+  { x: 0.22, y: 0.84, w: 0.5, lean: 5 },
 ];
 
-function Hero({ height, islands, level, snapshot, framing, onSettled }: { height: number; islands: IslandId[]; level: number; snapshot?: string; framing?: boolean; onSettled?: () => void }) {
+function Hero({ height, islands, snapshot, framing, onSettled }: { height: number; islands: IslandId[]; snapshot?: string; framing?: boolean; onSettled?: () => void }) {
   const id = `hr${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const width = BODY_SIZE.width;
-  const innerW = width - 2 * FRAME;
-  const innerH = height - 2 * FRAME;
+  const innerW = width - 2 * BORDER;
+  const innerH = height - 2 * BORDER;
   // A snapshot covers the illustration once it has loaded; if it fails, the illustration stays.
   const [shot, setShot] = useState<'loading' | 'loaded' | 'failed'>(snapshot ? 'loading' : 'failed');
   const [lastShot, setLastShot] = useState(snapshot);
@@ -147,8 +126,8 @@ function Hero({ height, islands, level, snapshot, framing, onSettled }: { height
   const hideArt = framing || (!!snapshot && shot === 'loading');
   const list = [HOME_ISLAND, ...islands.filter((i) => i !== HOME_ISLAND)].slice(0, SLOTS.length);
   return (
-    <View style={[styles.hero, { width, height }]}>
-      <View style={styles.heroInner}>
+    <Sheet width={width} height={height} lean={-0.8} padding={BORDER}>
+      <View style={styles.hero}>
         <Svg width={innerW} height={innerH} style={StyleSheet.absoluteFill}>
           <Defs>
             <LinearGradient id={`${id}w`} x1="0" y1="0" x2="0" y2="1">
@@ -167,13 +146,20 @@ function Hero({ height, islands, level, snapshot, framing, onSettled }: { height
             opacity={0.5}
           />
         </Svg>
-        {hideArt ? null : list.map((island, i) => {
-          // A lone island is drawn larger, to fill the water.
-          const slot = list.length === 1 ? { x: 0.5, y: 0.52, w: 1.62 } : SLOTS[i];
-          const w = slot.w * innerH;
+        {hideArt ? null : list.length === 1 ? (
+          // The picture is square: laid as wide as the print and cut to it.
+          <View style={{ position: 'absolute', left: 0, top: (innerH - innerW) / 2, width: innerW, height: innerW }}>
+            <IslandArt habitat={ISLANDS[list[0]]} />
+          </View>
+        ) : list.map((island, i) => {
+          // Each island's photograph laid on the page, Home's the biggest, the others tucked round it.
+          const slot = SLOTS[i], w = slot.w * innerH;
           return (
-            <View key={island} style={{ position: 'absolute', left: slot.x * innerW - w / 2, top: slot.y * innerH - (w * 390) / 840, width: w, height: (w * 390) / 420 }}>
-              <IslandArt habitat={ISLANDS[island]} level={island === HOME_ISLAND ? level : Math.min(level, 3)} />
+            <View key={island} style={[styles.print, { left: slot.x * innerW - w / 2, top: slot.y * innerH - w / 2, width: w, height: w, transform: [{ rotate: `${slot.lean}deg` }] }]}>
+              <SoftShadow drop={6} scale={0.7} />
+              <View style={styles.printed}>
+                <IslandArt habitat={ISLANDS[island]} />
+              </View>
             </View>
           );
         })}
@@ -188,7 +174,7 @@ function Hero({ height, islands, level, snapshot, framing, onSettled }: { height
           />
         ) : null}
       </View>
-    </View>
+    </Sheet>
   );
 }
 
@@ -199,15 +185,8 @@ function waves(w: number, h: number): string {
 }
 
 const styles = StyleSheet.create({
-  rank: { marginTop: 6 },
-  hero: { borderRadius: 34, borderWidth: 3.5, borderColor: CARD_COLORS.ink, backgroundColor: CARD_COLORS.sheet, padding: FRAME },
-  heroInner: { flex: 1, borderRadius: 24, overflow: 'hidden' },
-  ledger: { flexDirection: 'row', borderTopWidth: 3.5, borderBottomWidth: 3.5, borderColor: CARD_COLORS.ink, backgroundColor: `${CARD_COLORS.sheet}CC` },
-  figure: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  figureValue: { flexDirection: 'row', alignItems: 'baseline', height: 80 },
-  figureNumber: { fontFamily: Type.display, fontSize: 72, lineHeight: 80 },
-  figureUnit: { fontFamily: Type.bodyBold, fontSize: 36, lineHeight: 44 },
-  figureLabel: { fontFamily: Type.label, fontSize: 25, lineHeight: 30, letterSpacing: 2 },
-  labelRow: { justifyContent: 'center' },
-  finds: { flexDirection: 'row', gap: FIND_GAP, justifyContent: 'center' },
+  hero: { flex: 1, overflow: 'hidden' },
+  print: { position: 'absolute' },
+  printed: { flex: 1, padding: 12, backgroundColor: CARD_COLORS.sheet, borderRadius: 3 },
+  finds: { flexDirection: 'row', gap: TILE_GAP },
 });

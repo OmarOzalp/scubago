@@ -110,5 +110,5 @@ export function Seal({ label = 'Verified', color, rotate = 10, animate = false, 
 
 /** A small "New" tag for things the diver hasn't had before: the design system's sun Tag. */
 export function NewBadge({ label = 'New', style }: { label?: string; style?: StyleProp<ViewStyle> }): ReactNode {
-  return <Tag label={label} tone="sun" style={style} />;
+  return <Tag label={label} tone="fresh" style={style} />;
 }

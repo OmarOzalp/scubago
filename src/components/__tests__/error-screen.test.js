@@ -17,7 +17,7 @@ jest.mock('@/global.css', () => ({}));
 jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(async () => undefined), hideAsync: jest.fn(async () => undefined) }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 jest.mock('@/lib/store', () => ({ useAppStore: (select) => select({ init: async () => undefined, storageProblem: null }) }));
-jest.mock('@/components/animated-icon', () => ({ AnimatedSplashOverlay: () => null }));
+jest.mock('@/components/splash-overlay', () => ({ SplashOverlay: () => null }));
 jest.mock('@/components/storage-problem', () => ({ StorageProblem: () => null }));
 
 let root;

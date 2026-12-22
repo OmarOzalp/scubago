@@ -863,17 +863,44 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     pause: { every: 12, hold: 6, slow: .05, burst: 1.5, dash: .5 },
   },
   // A small school gliding gently round the wreck, close together.
-  batfish: {
-    cruise: .22, swing: .14, swingPeriod: 14, surge: 0, turnRate: .5, turnEase: .6, bank: .25, bankMax: .1, bankEase: 1.6, lazyRoll: 0, tilt: 0,
-    halfLength: .28, halfWidth: .12, personalSpace: .14, avoidance: 1, islandClearance: .6, roam: [.05, .6], roamPeriod: 30, patrol: .1,
-    depth: -.02, bob: .025, bobPeriod: 10,
-  },
   // Reef animals keep to the reef: the octopus on the seabed shelf, the cuttlefish over the reef edge,
   // the moray in its crevice, the clownfish in their anemone (their behavior is in reef-life.ts).
   'day-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .5, halfWidth: .55, habitat: 'seabed' },
+  'giant-pacific-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .48, halfWidth: .45, habitat: 'seabed' },
+  'blue-ringed-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .29, halfWidth: .22, habitat: 'seabed' },
+  'mimic-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .45, halfWidth: .5, habitat: 'seabed' },
+  'coconut-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .36, halfWidth: .36, habitat: 'seabed' },
+  // (a cuttlefish that walks the bottom as they do)
+  'flamboyant-cuttlefish': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .27, halfWidth: .12, habitat: 'seabed' },
+  'broadclub-cuttlefish': { ...FAMILY, cruise: .13, turnRate: .55, halfLength: .36, halfWidth: .16, habitat: 'reef-edge' },
   'giant-cuttlefish': { ...FAMILY, cruise: .13, turnRate: .55, halfLength: .43, halfWidth: .2, habitat: 'reef-edge' },
   'giant-moray': { ...FAMILY, cruise: .2, turnRate: .75, halfLength: .83, halfWidth: .09, habitat: 'crevice' },
+  'green-moray': { ...FAMILY, cruise: .2, turnRate: .75, halfLength: .83, halfWidth: .09, habitat: 'crevice' },
+  'wolf-eel': { ...FAMILY, cruise: .2, turnRate: .75, halfLength: .83, halfWidth: .11, habitat: 'crevice' },
   clownfish: { ...FAMILY, cruise: .16, turnRate: 3, halfLength: .25, halfWidth: .1, habitat: 'anemone' },
+  // Two that never leave their place: the garden eels in their burrows, the seahorse holding on to its seagrass.
+  'garden-eel': { ...FAMILY, cruise: .02, turnRate: .2, halfLength: .4, halfWidth: .4, habitat: 'seabed' },
+  'common-seahorse': { ...FAMILY, cruise: .02, turnRate: .2, halfLength: .1, halfWidth: .05, habitat: 'seabed' },
+  // Hangs in the water over the seagrass with a few of its own kind, all facing one way, drifts on with its fin rippling, and hangs again; startled, it is off in a dash.
+  'bigfin-reef-squid': {
+    cruise: .2, swing: .16, swingPeriod: 11, surge: 0, turnRate: .7, turnEase: .8, bank: .25, bankMax: .1, bankEase: 1.8, lazyRoll: 0, tilt: 0,
+    halfLength: .38, halfWidth: .14, personalSpace: .16, avoidance: 1, islandClearance: .6, roam: [.05, .6], roamPeriod: 30, patrol: .1,
+    depth: 0, bob: .03, bobPeriod: 7, weave: .2, weavePeriod: 9,
+    pause: { every: 13, hold: 6, slow: .12, burst: 2, dash: .5 },
+  },
+  // A thumb-sized hoverer, close over the sand on its two round fins: a little way, a stop, a little way.
+  'bobtail-squid': {
+    cruise: .09, swing: .25, swingPeriod: 7, surge: 0, turnRate: 1, turnEase: 1, bank: .2, bankMax: .1, bankEase: 2.2, lazyRoll: 0, tilt: 0,
+    halfLength: .2, halfWidth: .15, personalSpace: .11, avoidance: 1, islandClearance: .55, roam: [0, .25], roamPeriod: 22, patrol: 0,
+    depth: -.2, bob: .02, bobPeriod: 5, weave: .25, weavePeriod: 6, sway: .02,
+    pause: { every: 9, hold: 5, slow: .06, burst: 1.8, dash: .4 },
+  },
+  // Drifts along the drop-off shell first, pumped on by its funnel, slow and rocking, never quite still.
+  'chambered-nautilus': {
+    cruise: .1, swing: .22, swingPeriod: 9, surge: 0, turnRate: .3, turnEase: .45, bank: .08, bankMax: .04, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .34, halfWidth: .13, personalSpace: .16, avoidance: 1, islandClearance: .75, roam: [.1, .7], roamPeriod: 46, patrol: 0,
+    depth: 0, bob: .05, bobPeriod: 8, weave: .2, weavePeriod: 15,
+  },
   // Family representatives stand in for species without their own model.
   shark: FAMILY,
   manta: { ...FAMILY, cruise: .31, turnRate: .3, turnEase: .45, halfLength: .9, halfWidth: .8, islandClearance: 1.05, leaps: { 'manta-leap': MANTA_LEAP } },
@@ -898,6 +925,81 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: .45, halfWidth: .5, personalSpace: .2, avoidance: .8, islandClearance: .9, roam: [.15, .9], roamPeriod: 38, patrol: 0,
     depth: -.02, bob: .06, bobPeriod: 13,
   },
+  // Never still: a fast, straight cruise far out in the blue, stiff-bodied, with sudden, harder runs. (On the islands the tuna swim as a school, tuna-school.ts:
+  // this is for one on its own.)
+  'yellowfin-tuna': {
+    cruise: .58, swing: .08, swingPeriod: 20, surge: .3, turnRate: .55, turnEase: .75, bank: .5, bankMax: .24, bankEase: 2.2, lazyRoll: 0, tilt: 0,
+    halfLength: .78, halfWidth: .18, personalSpace: .25, avoidance: .9, islandClearance: .95, roam: [.4, 1.1], roamPeriod: 40, patrol: .7,
+    depth: .02, bob: .04, bobPeriod: 16,
+  },
+  // It patrols the reef wall in easy passes, comes in for a look, then is off in a burst.
+  'dogtooth-tuna': {
+    cruise: .46, swing: .12, swingPeriod: 22, surge: .2, turnRate: .5, turnEase: .7, bank: .48, bankMax: .22, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .74, halfWidth: .15, personalSpace: .25, avoidance: .9, islandClearance: .85, roam: [.25, 1], roamPeriod: 38, patrol: .55,
+    depth: -.02, bob: .035, bobPeriod: 17, weave: .1, weavePeriod: 14,
+    pause: { every: 28, hold: 3, slow: .5, burst: 2.2, dash: 1.4 },
+  },
+  // A ribbon eel loops along close over the sand, stops often with its head up and its jaws agape, and goes on.
+  'ribbon-eel': {
+    cruise: .09, swing: .2, swingPeriod: 11, surge: 0, turnRate: .5, turnEase: .7, bank: .1, bankMax: .05, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .58, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .25], roamPeriod: 28, patrol: 0,
+    depth: -.2, bob: .01, bobPeriod: 9, weave: .2, weavePeriod: 9, sway: .02,
+    pause: { every: 20, hold: 9, slow: .15, burst: 1.3, dash: .5 },
+  },
+  // It walks: over the reef flat on its paired fins, slowly, winding its way between the rocks, and stops often, propped on them.
+  'epaulette-shark': {
+    cruise: .12, swing: .2, swingPeriod: 12, surge: 0, turnRate: .55, turnEase: .7, bank: .06, bankMax: .03, bankEase: 1.5, lazyRoll: 0, tilt: 0,
+    halfLength: .56, halfWidth: .16, personalSpace: .15, avoidance: 1, islandClearance: .6, roam: [0, .35], roamPeriod: 34, patrol: 0,
+    depth: -.4, bob: .002, bobPeriod: 14, weave: .3, weavePeriod: 9,
+    pause: { every: 18, hold: 7, slow: .04, burst: 1.5, dash: .6 },
+  },
+  // Asleep under the coral for most of the day; then off along the bottom, slim and sinuous, to another ledge.
+  'brownbanded-bamboo-shark': {
+    cruise: .19, swing: .12, swingPeriod: 20, surge: 0, turnRate: .45, turnEase: .6, bank: .2, bankMax: .08, bankEase: 1.3, lazyRoll: 0, tilt: 0,
+    halfLength: .65, halfWidth: .2, personalSpace: .18, avoidance: .95, islandClearance: .65, roam: [.05, .5], roamPeriod: 40, patrol: .1,
+    depth: -.35, bob: .006, bobPeriod: 18, weave: .15, weavePeriod: 11,
+    pause: { every: 26, hold: 15, slow: .02, burst: 1.4, dash: .8 },
+  },
+  // Big and solid, a shark's tail behind a ray's wings: it cruises close over the sand in long, slow, straight runs.
+  'bowmouth-guitarfish': {
+    cruise: .28, swing: .1, swingPeriod: 26, surge: 0, turnRate: .32, turnEase: .45, bank: .3, bankMax: .12, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .97, halfWidth: .4, personalSpace: .26, avoidance: .85, islandClearance: .85, roam: [.05, .8], roamPeriod: 52, patrol: .25,
+    depth: -.2, bob: .02, bobPeriod: 23,
+    pause: { every: 38, hold: 8, slow: .1, burst: 1.3, dash: 1.2 },
+  },
+  // The giant of the wreck: it hangs in its shade, moves off a little way with a few heavy beats, and hangs again.
+  'giant-grouper': {
+    cruise: .13, swing: .1, swingPeriod: 22, surge: 0, turnRate: .28, turnEase: .4, bank: .18, bankMax: .07, bankEase: 1, lazyRoll: 0, tilt: 0,
+    halfLength: .9, halfWidth: .3, personalSpace: .26, avoidance: .9, islandClearance: .75, roam: [0, .45], roamPeriod: 54, patrol: 0,
+    depth: -.16, bob: .015, bobPeriod: 20,
+    pause: { every: 20, hold: 10, slow: .05, burst: 1.2, dash: .6 },
+  },
+  // Bold and curious: it comes along the reef to look, hangs a while on its dark fins, and goes on.
+  'potato-cod': {
+    cruise: .17, swing: .14, swingPeriod: 18, surge: 0, turnRate: .4, turnEase: .5, bank: .22, bankMax: .09, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .7, halfWidth: .24, personalSpace: .22, avoidance: .9, islandClearance: .7, roam: [.05, .55], roamPeriod: 44, patrol: 0,
+    depth: -.14, bob: .02, bobPeriod: 16, weave: .15, weavePeriod: 12,
+    pause: { every: 16, hold: 6, slow: .07, burst: 1.3, dash: .6 },
+  },
+  // A school on the move, all turning together: never hanging still as the great barracuda does, never dashing.
+  'chevron-barracuda': {
+    cruise: .32, swing: .1, swingPeriod: 19, surge: 0, turnRate: .45, turnEase: .6, bank: .4, bankMax: .14, bankEase: 1.7, lazyRoll: 0, tilt: 0,
+    halfLength: .66, halfWidth: .1, personalSpace: .2, avoidance: .9, islandClearance: .75, roam: [.1, .75], roamPeriod: 34, patrol: .5,
+    depth: 0, bob: .025, bobPeriod: 17, weave: .12, weavePeriod: 13,
+  },
+  // Tame and nosy, a few together round the wreck and up over it.
+  'circular-batfish': {
+    cruise: .22, swing: .16, swingPeriod: 13, surge: 0, turnRate: .5, turnEase: .6, bank: .25, bankMax: .1, bankEase: 1.6, lazyRoll: 0, tilt: 0,
+    halfLength: .28, halfWidth: .12, personalSpace: .14, avoidance: 1, islandClearance: .6, roam: [.05, .6], roamPeriod: 28, patrol: .1,
+    depth: -.02, bob: .03, bobPeriod: 10,
+  },
+  // A sea snake at work: it winds along low over the coral, nosing into one hole after another, and every so often goes up, head first, for a breath.
+  'banded-sea-krait': {
+    cruise: .2, swing: .2, swingPeriod: 10, surge: 0, turnRate: .6, turnEase: .8, bank: .08, bankMax: .04, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .7, halfWidth: .14, personalSpace: .13, avoidance: 1, islandClearance: .6, roam: [0, .45], roamPeriod: 26, patrol: 0,
+    depth: -.1, bob: .02, bobPeriod: 10, weave: .35, weavePeriod: 9, sway: .03,
+    breathe: { every: 32, rise: 2.8, hold: 1.6, clearance: .05 }, pitch: .8,
+  },
 };
 
 /**
@@ -913,6 +1015,9 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
   'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1, 'bluespotted-ribbontail-ray': .9, 'yellow-boxfish': .9, 'clown-triggerfish': 1, 'porcupinefish': .9, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': .9, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1.1, 'yellowhead-jawfish': .9, 'mandarinfish': .9, 'stonefish': 1, 'leaf-scorpionfish': 1, 'giant-frogfish': 1, 'crocodilefish': 1.3, 'flying-gurnard': 1, 'munks-devil-ray': 1.1, 'marbled-ray': 1, 'giant-guitarfish': 0.9, 'marbled-electric-ray': 0.9, 'lingcod': 1, 'pygmy-sweeper': 1, 'longnose-hawkfish': 1, 'trumpetfish': .9, 'titan-triggerfish': 1, 'picasso-triggerfish': 1, 'raccoon-butterflyfish': 1, 'bluestreak-cleaner-wrasse': 1.1,
+  'yellowfin-tuna': 1.25, 'dogtooth-tuna': 1.2, 'ribbon-eel': 1.2,
+  'bigfin-reef-squid': 1.2, 'bobtail-squid': 1.2, 'chambered-nautilus': 1.2,
+  'epaulette-shark': 1.1, 'brownbanded-bamboo-shark': 1.1, 'bowmouth-guitarfish': 1, 'giant-grouper': 1, 'potato-cod': 1, 'chevron-barracuda': 1.15, 'circular-batfish': 1, 'banded-sea-krait': 1.15,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from
@@ -989,7 +1094,7 @@ function softFloor(height: number, floor: number) {
   const h = Math.max(FLOOR_ROUND - Math.abs(height - floor), 0) / FLOOR_ROUND;
   return Math.max(height, floor) + h * h * FLOOR_ROUND / 4;
 }
-const ROOM_EASE = ease(2, 1 / 60), PITCH_EASE = { flying: ease(30, 1 / 60), leap: ease(9, 1 / 60), bottom: ease(4, 1 / 60), free: ease(1.6, 1 / 60) };
+const HELD_RATE = 20, ROOM_EASE = ease(2, 1 / 60), RISE_EASE = ease(5, 1 / 60), HELD_EASE = ease(HELD_RATE, 1 / 60), PITCH_EASE = { flying: ease(30, 1 / 60), leap: ease(9, 1 / 60), bottom: ease(4, 1 / 60), free: ease(1.6, 1 / 60) };
 /** With less room than this (units) between the lowest its middle may be and the highest, a body swimming in the water levels out (see settleHeight). */
 const LEVEL_ROOM = .3;
 /**
@@ -1051,8 +1156,10 @@ const MOST_PACE = 2.2;
 const RIDGE_EVERY = 6;
 /** How many steps apart an animal looks ahead for the bottom rising under it. */
 const LOOK_EVERY = 10;
+/** How quickly (a second) an animal climbs for a wall rising in front of it. */
+const CLIMB = 2.4;
 /** How far ahead (s) an animal looks along its way for the bottom rising under it, and how fast (units/s) its aim sinks back after it has risen over something. */
-const LOOK_AHEAD = [1.2, 2.6] as const;
+const LOOK_AHEAD = [.4, .8, 1.2, 1.7, 2.6] as const;
 /** How fast (units/s) the envelope of the bottom under an animal sinks back after a rise: slowly, for most, which then ride over broken ground; quickly for a bottom-dweller, which follows it. */
 const ENVELOPE_FALL = .3, ENVELOPE_FALL_BOTTOM = 1;
 /** How long (s) before an animal returns from a dive (see ocean-depth.ts) the others start making room for it. */
@@ -1267,6 +1374,10 @@ type Leap = {
   config: BreachConfig; side: number;
   /** How fast its path climbs now (units/s): the body pitches along it, not along a height the bottom may hold up. */
   rate: number;
+  /** How far over its path the bottom holds it now (units), eased. */
+  held?: number;
+  /** The same for what is drawn between two steps, and when that was last worked out (s). */
+  lifted?: number; liftedAt?: number;
 };
 /** A follower's place beside and behind its leader: across and behind (units), moving `from` one `to` another in a trade. */
 type Place = { from: readonly [number, number]; to: readonly [number, number]; since: number; dip: number };
@@ -1526,6 +1637,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   let seabed = bake();
   /** The bare bottom as it is drawn, with the big things on it (the steamer), for the animals that lie on it: the reef's own (reef-life.ts). */
   const underReef = (x: number, z: number) => seabed.exact(x, z) + Math.max(0, seabed.solid(x, z) - seabed.ground(x, z));
+  /** How much stands on the bottom at a point (coral heads, rocks, the steamer), for the animals of the reef that settle on open sand. */
+  const standing = (x: number, z: number) => seabed.floor(x, z) - seabed.ground(x, z);
   const seed = options.seed ?? 0;
   const hunts = options.pursuits && (shape === 'reef' || shape === 'kelp') ? createPursuits<Animal>(shape, level, seed) : null;
   // The reef's animals keep to the reef (reef-life.ts); everything here is the open water's, which pays them no attention.
@@ -1533,7 +1646,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const members = everyMember.filter((m) => !onReef(m));
   const reefMembers = everyMember.flatMap((m) => (onReef(m) && isReefModel(m.model) ? [{ model: m.model, lane: m.lane }] : []));
   // (made when the first of them joins the island, if none is there to begin with)
-  const reefLife = (start: typeof reefMembers, at: number) => createReefLife(start, at, { seed, arriving: options.arriving, shape, bottom: () => underReef });
+  const reefLife = (start: typeof reefMembers, at: number) => createReefLife(start, at, { seed, arriving: options.arriving, shape, bottom: () => underReef, stands: () => standing });
   let reef = reefMembers.length ? reefLife(reefMembers, level) : null, reefVersion = reef?.version ?? 0;
   /**
    * Species on the island: dives are staggered among them (see ocean-depth.ts); group members count once. As species come and go
@@ -1671,17 +1784,23 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function survey(a: Animal, now = false) {
     // The bottom under it is read every other step and the slope ahead of it every tenth (staggered, so they are not all in one step):
     // the bottom changes slowly under a swimmer, and what is drawn is checked against it again every frame (publish).
-    // (leaping, every step: its pitch swings fast, and a bottom read every other step would hold it up in steps)
+    // (leaping, or with the bottom close under what is drawn of it, every step: read every other step, a wall would hold it up in steps)
     const tick = Math.round(time / STEP) + a.lane;
-    if (now || tick % 2 === 0 || (a.leap && a.leap.stage !== 'settle')) {
+    if (now || tick % 2 === 0 || (a.leap && a.leap.stage !== 'settle') || a.y - a.sunk < a.lo + CLEAR_WELL) {
       const roll = a.bank + a.spin;
       a.lo = lowestMiddle(seabed, a.hull, a.margin, a.x, a.z, a.heading, a.pitch, roll) - SWIM_LEVEL;
       a.hi = SURFACE_Y - hullTop(a.hull, a.pitch, roll) - SWIM_LEVEL;
       // Looking ahead along its heading, so it rises for a slope before it reaches it.
       if (now || tick % LOOK_EVERY === 0) {
-        const hx = Math.sin(a.heading), hz = Math.cos(a.heading);
+        // (round the turn it is in, as far as it will have turned by then: straight ahead, the wall it turns over is not there until it is on it)
+        // (one dodging under a hunter turns too hard for where it would be in seconds to be where it is going: it looks only just ahead, and keeps down)
+        const dodging = hunts?.current()?.prey === a;
         let ahead = -Infinity;
-        for (const seconds of LOOK_AHEAD) ahead = Math.max(ahead, lowestMiddle(seabed, a.hull, a.margin, a.x + hx * a.speed * seconds, a.z + hz * a.speed * seconds, a.heading, a.pitch, roll) - SWIM_LEVEL);
+        for (const seconds of LOOK_AHEAD) {
+          if (dodging && seconds > LOOK_AHEAD[0]) break;
+          const turned = clamp(a.turn * seconds, -1.2, 1.2), way = a.heading + turned / 2, far = a.speed * seconds;
+          ahead = Math.max(ahead, lowestMiddle(seabed, a.hull, a.margin, a.x + Math.sin(way) * far, a.z + Math.cos(way) * far, a.heading + turned, a.pitch, roll) - SWIM_LEVEL);
+        }
         a.seen = ahead;
       }
     }
@@ -2256,7 +2375,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (runUp < 0) return false;
     const ex = a.x + hx * runUp, ez = a.z + hz * runUp;
     if (into) { into.exitX = ex; into.exitZ = ez; into.landX = ex + hx * c.length; into.landZ = ez + hz * c.length; }
-    if (deciding && ((!selected && !runUpClear(a, c, hx, hz, into?.start)) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
+    if (deciding && ((!selected && !(c.trigger === 'depth' ? approachClear : runUpClear)(a, c, hx, hz, into?.start)) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
     // Deciding asks for a little more room than the last check, as the run-up may drift a little.
     const margin = c.islandMargin + (deciding ? .1 : 0), edge = c.frameEdge + (deciding ? -.03 : .02), view = c.view + (deciding ? 0 : .04);
     const { rise, gravity } = breachFlight(c), scale = ocean.world.x / WORLD.x;
@@ -2296,6 +2415,10 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    * when there is none.
    */
   function leapHeading(a: Animal, c: BreachConfig, into: Leap) {
+    // (not out of a hard turn: it would go on round past the line it was judged along before it straightened, and by the reef that is into the wall)
+    if (c.trigger === 'depth' && Math.abs(a.turn) > LEAP_STRAIGHT) return null;
+    // (nor while it climbs or sinks fast, over a wall or off one: tipped to that path at once, its body would snap to it)
+    if (c.trigger === 'depth' && Math.abs(a.y - a.previous.y) > LEAP_LEVEL * STEP) return null;
     for (const o of everyone) {
       if (o === a || o.group === a.group || o.base.halfLength < .7 || presence(o) < .1) continue;
       if (footprintGap(a.base, a.heading, o.base, o.heading, o.x - a.x, o.z - a.z) < c.crowd) return null;
@@ -2422,6 +2545,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
   /** How far over the bottom a leap's run-up keeps at its lowest (units, on top of what its body needs there). */
   const LEAP_FLOOR = .05, PLUNGE_STEEP = 1.5;
+  /** The hardest turn (rad/s), and the quickest rise or fall (units/s), a rush from depth starts out of. */
+  const LEAP_STRAIGHT = .3, LEAP_LEVEL = .15;
   /** How far off its line a plunge may drift (units) as its heading is freed (leapLock): its bottom is judged that far to either side too. */
   const PLUNGE_DRIFT = .25;
   // In shallow water lift the body before rotating the long tail down.
@@ -2448,6 +2573,18 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       if (height + SWIM_LEVEL < floor + LEAP_FLOOR) return -1;
     }
     return distance;
+  }
+  /**
+   * Whether the whole run-up of a leap from depth onto (hx, hz) keeps over the bottom: along that way, along the way it points now and half way between (it turns from
+   * the one to the other as it goes), both level and tipped as it will be, when its tail reaches far below where a level body's would.
+   */
+  function approachClear(a: Animal, c: BreachConfig, hx: number, hz: number, start?: { y: number; speed: number }) {
+    const turn = wrap(Math.atan2(hx, hz) - a.heading);
+    for (const share of Math.abs(turn) > .05 ? [1, .5, 0] : [1]) {
+      const way = a.heading + turn * share, x = Math.sin(way), z = Math.cos(way);
+      if (!runUpClear(a, c, x, z, start) || checkedApproach(a, c, x, z, 0) < 0) return false;
+    }
+    return true;
   }
   /** Whether a run-up along (hx, hz) from here keeps over the bottom (by `LEAP_FLOOR`), sampled through it. */
   function runUpClear(a: Animal, c: BreachConfig, hx: number, hz: number, start = { y: a.y, speed: (a.y - a.previous.y) / STEP }) {
@@ -2718,7 +2855,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function rise(a: Animal, target: number) {
     const was = a.level;
-    a.level += (target - a.level) * ease(.9, STEP);
+    // (quicker up where the bottom ahead comes up to it: a wall it has seen is climbed before it is there. In open water it rises as gently as it sinks)
+    a.level += (target - a.level) * ease(target > a.level ? .9 + (CLIMB - .9) * smoothstep(-.12, .1, a.ahead - a.level) : .9, STEP);
     // However gently it eases, never lower than its body clears the bottom here.
     if (a.level < a.lo) a.level = a.lo;
     a.slope += ((a.level - was) / STEP - a.slope) * ease(3, STEP);
@@ -2754,12 +2892,16 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     // (a leap's plunge meeting it rounds off along it, a little above, rather than turning a corner at it: eased in and out at the leap's ends)
     const L = a.leap, round = !L || L.stage === 'settle' ? 0 : L.stage === 'build' ? smoothstep(0, .5, L.since)
       : L.stage === 'reentry' ? 1 - smoothstep(L.config.reentry - .5, L.config.reentry, L.since) : 1;
-    const floor = Math.max(height, a.lo), y = round ? floor + (softFloor(height, a.lo) - floor) * round : floor;
+    const floor = Math.max(height, a.lo);
+    let y = round ? floor + (softFloor(height, a.lo) - floor) * round : floor;
+    // (tipped steeply through its run-up or its plunge, a long body's tail sweeps over every bump of the bottom: what holds it up comes and goes softly)
+    if (L) { L.held = L.held === undefined ? y - height : L.held + (y - height - L.held) * HELD_EASE; y = height + L.held; }
     a.climb = clamp((y - a.y) / STEP / (m.bob * TAU / m.bobPeriod + .02), -1, 1);
     a.y = y;
     // A dive may take it only as far down as the water leaves it, easing as the bottom rises under it and never more than it has.
-    const room = y - a.lo;
-    a.room = Number.isFinite(a.room) ? Math.min(room, a.room + (room - a.room) * ROOM_EASE) : room;
+    // (it looks where it is going, so it has begun to come up before the bottom does: the bottom's steps never lift it all at once)
+    const room = Math.max(0, y - a.lo), soon = Math.max(0, y - a.ahead);
+    a.room = Number.isFinite(a.room) ? Math.min(room, a.room + (soon - a.room) * (soon < a.room ? RISE_EASE : ROOM_EASE)) : soon;
     // How far it may sink for what is drawn of it, looked at while a dive is under way or about to be (staggered, every few steps).
     if ((Math.round(time / STEP) + a.lane) % REACH.every === 0 && (below(diveOf(a, time)) || below(diveOf(a, time + REACH.ahead)))) {
       const reach = viewReach(a);
@@ -3946,7 +4088,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const inward = entering ? 0 : smoothstep(.93, 1.02, edgeAhead.edge) * 2 + smoothstep(.97, 1.02, edgeHere.edge) * 2 + Math.max(0, edgeHere.edge - 1) * 10;
     const bx = edgeAhead.nx * inward, bz = edgeAhead.nz * inward;
     const wx = rx + ax + ix + bx, wz = rz + az + iz + bz;
-    a.want += ((wx * wx + wz * wz > 1e-8 ? wrap(Math.atan2(wx, wz) - a.heading) : 0) - a.want) * ease(2, STEP);
+    // (lining up for a leap it holds the line that was judged clear, as a leader does: bent off it by the frame, it came down on its leader)
+    const lining = a.leap?.stage === 'build' ? a.leap.heading : wx * wx + wz * wz > 1e-8 ? Math.atan2(wx, wz) : a.heading;
+    a.want += (wrap(lining - a.heading) - a.want) * ease(2, STEP);
     // It turns as its leader turns, plus what it takes to hold its course, a little nimbler than the species
     // usually is; a leap holds its heading.
     const nimble = a.leap?.stage === 'build' ? LINE_UP : 1.3, lock = leapLock(a), turnRate = m.turnRate * nimble, turnEase = m.turnEase * nimble;
@@ -4212,7 +4356,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // above where the bottom last put it (more than it can have come up to in a few steps) needs no looking at.
       if (pose.y - a.sunk < a.lo + CLEAR_WELL) {
         const lowest = lowestMiddle(seabed, a.hull, a.margin / 2, pose.x, pose.z, pose.heading, pose.pitch, pose.bank) - SWIM_LEVEL + a.sunk;
-        if (pose.y < lowest) pose.y = lowest;
+        // (tipped steeply through a leap's run-up or its plunge, a fin or the tail sweeps over the reef's bumps faster than a body moves: lifted over them softly,
+        // as in the steps, rather than thrown up and down: L.held)
+        const L = a.leap, lift = Math.max(0, lowest - pose.y);
+        if (!L) pose.y += lift;
+        else { const now = time + accumulator; L.lifted = L.lifted === undefined ? lift : L.lifted + (lift - L.lifted) * (1 - Math.exp(-HELD_RATE * Math.max(0, now - L.liftedAt!))); L.liftedAt = now; pose.y += L.lifted; }
       }
     }
     if (reef) {

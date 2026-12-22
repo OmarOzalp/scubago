@@ -5,17 +5,15 @@ import RootLayout from '@/app/_layout';
 
 // The root layout, with its fonts, splash and stack standing by: only the options each screen is given matter here.
 jest.mock('@/global.css', () => ({}));
-jest.mock('@expo-google-fonts/courier-prime/700Bold', () => ({ CourierPrime_700Bold: 1 }));
-jest.mock('@expo-google-fonts/figtree/500Medium', () => ({ Figtree_500Medium: 1 }));
-jest.mock('@expo-google-fonts/figtree/600SemiBold', () => ({ Figtree_600SemiBold: 1 }));
-jest.mock('@expo-google-fonts/figtree/700Bold', () => ({ Figtree_700Bold: 1 }));
-jest.mock('@expo-google-fonts/figtree/800ExtraBold', () => ({ Figtree_800ExtraBold: 1 }));
-jest.mock('@expo-google-fonts/fraunces/500Medium', () => ({ Fraunces_500Medium: 1 }));
-jest.mock('@expo-google-fonts/fraunces/500Medium_Italic', () => ({ Fraunces_500Medium_Italic: 1 }));
-jest.mock('@expo-google-fonts/fraunces/600SemiBold', () => ({ Fraunces_600SemiBold: 1 }));
+jest.mock('@expo-google-fonts/alegreya/500Medium', () => ({ Alegreya_500Medium: 1 }));
+jest.mock('@expo-google-fonts/alegreya/500Medium_Italic', () => ({ Alegreya_500Medium_Italic: 1 }));
+jest.mock('@expo-google-fonts/alegreya-sans/500Medium', () => ({ AlegreyaSans_500Medium: 1 }));
+jest.mock('@expo-google-fonts/alegreya-sans/700Bold', () => ({ AlegreyaSans_700Bold: 1 }));
+jest.mock('@expo-google-fonts/alegreya-sans/800ExtraBold', () => ({ AlegreyaSans_800ExtraBold: 1 }));
+jest.mock('@expo-google-fonts/im-fell-english/400Regular', () => ({ IMFellEnglish_400Regular: 1 }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(async () => undefined), hideAsync: jest.fn(async () => undefined) }));
-jest.mock('@/components/animated-icon', () => ({ AnimatedSplashOverlay: () => null }));
+jest.mock('@/components/splash-overlay', () => ({ SplashOverlay: () => null }));
 jest.mock('@/components/storage-problem', () => ({ StorageProblem: () => null }));
 jest.mock('@/lib/store', () => ({ useAppStore: (select) => select({ init: () => {} }) }));
 jest.mock('expo-router', () => {

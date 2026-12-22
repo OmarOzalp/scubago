@@ -11,7 +11,7 @@ import type { MarineModel } from './swimming';
  * bumphead parrotfish move in herds and raccoon butterflyfish go about in pairs; California sea lions
  * play in twos and threes, spotted eagle rays fly in squadrons and golden jellyfish drift in swarms;
  * orcas travel in pods, and sea otters float together in rafts; common dolphins race in pods, pilot whales stay in their family pods, cownose rays travel in schools and pygmy sweepers
- * hang in clouds. Grey reef sharks gather on the outer
+ * hang in clouds; bigfin reef squid hang in the water in small groups, side by side. Grey reef sharks gather on the outer
  * reef (now and then a second one), and batfish school round wrecks.
  */
 export const GROUP_SIZES: Readonly<Record<string, readonly [number, number]>> = {
@@ -30,6 +30,7 @@ export const GROUP_SIZES: Readonly<Record<string, readonly [number, number]>> = 
   'grey-reef-shark': [1, 2],
   'circular-batfish': [3, 5],
   'raccoon-butterflyfish': [2, 2],
+  'bigfin-reef-squid': [2, 4],
   'california-sea-lion': [2, 3],
   'spotted-eagle-ray': [3, 4],
   'golden-jellyfish': [4, 6],
@@ -75,9 +76,12 @@ export const GROUP_STYLES: Partial<Record<MarineModel, GroupStyle>> = {
   'cownose-ray': {
     places: [[.7, .5], [-.7, .55], [.05, 1.05]], wander: .09, wanderPeriod: 13, swapEvery: 0, swapTime: 5, dip: .22, depthSpread: .07, stagger: 0, skip: 0,
   },
-  // A school of chevron barracuda: close, parallel, slowly wheeling.
+  // A school of barracuda: close, parallel, slowly wheeling (the chevron's own, slimmer, closer still).
   'great-barracuda': {
     places: [[.3, .35], [-.3, .5], [.05, .9], [-.35, 1.05]], wander: .1, wanderPeriod: 12, swapEvery: 30, swapTime: 4, dip: .14, depthSpread: .06, stagger: 0, skip: 0,
+  },
+  'chevron-barracuda': {
+    places: [[.24, .28], [-.25, .4], [.04, .74], [-.29, .88]], wander: .08, wanderPeriod: 12, swapEvery: 26, swapTime: 4, dip: .12, depthSpread: .06, stagger: 0, skip: 0,
   },
   // A swarm: scattered round the first, at different heights, each pulsing along on its own.
   'golden-jellyfish': {
@@ -124,12 +128,16 @@ export const GROUP_STYLES: Partial<Record<MarineModel, GroupStyle>> = {
     places: [[.9, 1.3]], wander: .3, wanderPeriod: 22, swapEvery: 60, swapTime: 6, dip: .2, depthSpread: .1, stagger: 0, skip: 0,
   },
   // A school of batfish round the wreck: close, stacked a little in depth, gliding together.
-  batfish: {
+  'circular-batfish': {
     places: [[.32, .3], [-.3, .42], [.1, .75], [-.34, .9]], wander: .1, wanderPeriod: 10, swapEvery: 24, swapTime: 3, dip: .1, depthSpread: .08, stagger: .4, skip: 0,
   },
   // A loyal pair of raccoon butterflyfish: side by side, a little behind, drifting over the coral together.
   'raccoon-butterflyfish': {
     places: [[.26, .3]], wander: .1, wanderPeriod: 9, swapEvery: 30, swapTime: 3, dip: .08, depthSpread: .04, stagger: 0, skip: 0,
+  },
+  // A handful of reef squid: side by side in a loose line, all facing one way, keeping their places.
+  'bigfin-reef-squid': {
+    places: [[.44, .16], [-.42, .22], [.86, .42]], wander: .07, wanderPeriod: 11, swapEvery: 40, swapTime: 3.5, dip: .1, depthSpread: .07, stagger: 0, skip: 0,
   },
   // A cloud of pygmy sweepers: tight, stacked a little in depth, drifting together in the shade.
   'pygmy-sweeper': {
@@ -156,7 +164,7 @@ export const GROUP_BUDGET = { full: 4, lite: 3 };
  * then a jellyfish swarm (alone, a jellyfish is hardly one), then hammerheads, eagle rays and shoals.
  */
 const PRIORITY: Partial<Record<MarineModel, number>> = {
-  'bottlenose-dolphin': 0, 'common-dolphin': 0, 'spinner-dolphin': 0, 'california-sea-lion': 1, orca: 1, 'short-finned-pilot-whale': 1, 'sea-otter': 2, 'golden-jellyfish': 2, 'scalloped-hammerhead': 3, 'spotted-eagle-ray': 4, 'cownose-ray': 4, 'giant-trevally': 4, 'lemon-shark': 3, tarpon: 4, 'great-barracuda': 5, 'reef-fish': 6, 'bumphead-parrotfish': 4, 'grey-reef-shark': 5, batfish: 4,
+  'bottlenose-dolphin': 0, 'common-dolphin': 0, 'spinner-dolphin': 0, 'california-sea-lion': 1, orca: 1, 'short-finned-pilot-whale': 1, 'sea-otter': 2, 'golden-jellyfish': 2, 'scalloped-hammerhead': 3, 'spotted-eagle-ray': 4, 'cownose-ray': 4, 'giant-trevally': 4, 'lemon-shark': 3, tarpon: 4, 'great-barracuda': 5, 'reef-fish': 6, 'bumphead-parrotfish': 4, 'grey-reef-shark': 5, 'chevron-barracuda': 5, 'circular-batfish': 4,
 };
 
 const hash = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 100003; return h; };

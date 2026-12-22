@@ -138,50 +138,42 @@ test('each island says whether it has risen, how many residents are found, and w
   expect(onOpenSpecies).toHaveBeenCalledWith(kelp.next[0].speciesId);
 });
 
-test('a collection card shows how many are found and what is left, and its animals in the collection\'s own order', async () => {
+test('a collection card shows how many are found and what is left, in few words', async () => {
   const sharks = rewards.collections.find((c) => c.id === 'family-shark');
   const onPress = jest.fn();
   await act(async () => { root = create(<CollectionCard collection={sharks} onPress={onPress} />); });
   expect(sharks.found).toBe(3);
   expect(collectionLabel(sharks)).toBe(`Sharks, 3 of ${sharks.total} found. ${sharks.hint}`);
   expect(labelsOf(root)).toContain(collectionLabel(sharks));
-  // The ring and the plates say the rest: the card says "3 of 20", and what is left is in the words a screen reader reads.
+  // The line and the drawings say the rest: the card says "3 of 20", and what is left is in the words a screen reader reads.
   expect(textOf(root)).toContain(`3 of ${sharks.total}`);
   expect(textOf(root)).not.toContain('found');
   await act(async () => root.root.find((n) => n.props.accessibilityLabel === collectionLabel(sharks) && typeof n.props.onPress === 'function').props.onPress());
   expect(onPress).toHaveBeenCalled();
 });
 
-test('a card lays its animals out in the collection\'s order, the found ones painted and the missing ones in pencil', async () => {
-  // Only the great hammerhead, the second of the pair, is logged: it stays second, painted, after the pencil scalloped.
+test('a set shows five of its animals: the found ones first, inked, then the next to find in pencil', async () => {
+  const plates = (r) => r.root.findAll((n) => n.type === 'plate').map((n) => [n.props.id, n.props.found]);
   const hammerheads = evaluateRewards({ ...logbook, sightings: [...logbook.sightings, seen('great-hammerhead', 'yongala', '2026-06-02')] }).collections.find((c) => c.id === 'set-hammerheads');
   expect(hammerheads.memberIds).toEqual(['scalloped-hammerhead', 'great-hammerhead']);
   await act(async () => { root = create(<CollectionCard collection={hammerheads} />); });
-  const plates = (r) => r.root.findAll((n) => n.type === 'plate').map((n) => [n.props.id, n.props.found]);
-  expect(plates(root)).toEqual([['scalloped-hammerhead', false], ['great-hammerhead', true]]);
+  expect(plates(root)).toEqual([['great-hammerhead', true], ['scalloped-hammerhead', false]]);
   await act(async () => root.unmount());
 
-  // A set with its first animal found and the rest not: the order is the set's, not "found first".
-  const mantas = rewards.collections.find((c) => c.id === 'set-mantas-and-devils');
-  await act(async () => { root = create(<CollectionCard collection={mantas} />); });
-  expect(plates(root)).toEqual(mantas.memberIds.map((id) => [id, id === 'reef-manta']));
-  await act(async () => root.unmount());
-
-  // A big collection shows the first of its members, in order, and says how many more.
-  const reef = rewards.collections.find((c) => c.id === 'area-coral-reef');
-  await act(async () => { root = create(<CollectionCard collection={reef} />); });
-  expect(plates(root).map(([id]) => id)).toEqual(reef.memberIds.slice(0, 11));
-  expect(textOf(root)).toContain(`+${reef.total - 11}`);
+  const sharks = rewards.collections.find((c) => c.id === 'family-shark');
+  await act(async () => { root = create(<CollectionCard collection={sharks} />); });
+  expect(plates(root).map(([, found]) => found)).toEqual([true, true, true, false, false]);
+  expect(plates(root).slice(3).map(([id]) => id)).toEqual(sharks.memberIds.filter((id) => !sharks.foundIds.includes(id)).slice(0, 2));
 });
 
-test('a finished collection says so with its day, a stamp and no "to go"', async () => {
+test('a finished collection is stamped, and a screen reader hears its day', async () => {
   const done = evaluateRewards({
     ...logbook,
     sightings: [...logbook.sightings, seen('scalloped-hammerhead', 'shark-yolanda', '2026-06-02'), seen('great-hammerhead', 'yongala', '2026-06-03')],
   }).collections.find((c) => c.id === 'set-hammerheads');
   expect(done.completed).toBe(true);
   await act(async () => { root = create(<CollectionCard collection={done} />); });
-  expect(textOf(root)).toContain('Complete · 3 June 2026');
+  expect(textOf(root)).toContain('Complete');
   expect(collectionLabel(done)).toBe('Hammerheads, complete, 3 June 2026');
 });
 

@@ -3,23 +3,21 @@ import type { KelpPlant } from '@/lib/kelp';
 import { OCEAN } from '@/lib/ocean';
 
 /**
- * Giant kelp's colors: olive-brown stipes, olive-gold blades lightening toward their tips, the
- * yellowish gas floats at their bases, the dark holdfast, and the sunlit golden-tan canopy.
+ * Giant kelp's colors, from photographs taken over a bed in the sun: brown stipes, the fronds olive in the shade and amber where the light comes
+ * through them, the yellowish gas floats at their bases, and the dark holdfast.
  */
-const STIPE = new Color('#56401A'), BLADE = new Color('#866022'), BLADE_DARK = new Color('#584315'), BLADE_TIP = new Color('#BC902D');
-const FLOAT = new Color('#DAAD49'), HOLDFAST = new Color('#3A3422'), CANOPY = new Color('#735316'), CANOPY_SUN = new Color('#AF7A21'), CANOPY_TIP = new Color('#D5AE45');
-/** The canopy's dense mat of floating fronds under the blades lying on it. */
-const MAT = new Color('#413818'), MAT_EDGE = new Color('#65511D');
+const STIPE = new Color('#5B4319'), BLADE = new Color('#7A6424'), BLADE_DARK = new Color('#4F4A1C'), BLADE_TIP = new Color('#A98A34');
+const FLOAT = new Color('#D9B45A'), HOLDFAST = new Color('#3A3422'), CANOPY = new Color('#5C5220'), CANOPY_SUN = new Color('#8C722B'), CANOPY_TIP = new Color('#C6A146');
 
 export type KelpDetail = {
   /** Blades per unit of a stipe's rise, and at most per stipe. */
   bladeDensity: number; maxBlades: number;
-  /** Pairs of blades along each stipe's canopy. */
-  canopyPairs: number;
+  /** Blades along each stipe's canopy. */
+  canopyBlades: number;
 };
 export const KELP_DETAIL: Record<'full' | 'lite', KelpDetail> = {
-  full: { bladeDensity: 6, maxBlades: 8, canopyPairs: 5 },
-  lite: { bladeDensity: 3, maxBlades: 4, canopyPairs: 4 },
+  full: { bladeDensity: 6, maxBlades: 7, canopyBlades: 24 },
+  lite: { bladeDensity: 3, maxBlades: 4, canopyBlades: 14 },
 };
 
 const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -126,51 +124,43 @@ export function buildKelpGeometry(plants: readonly KelpPlant[], detail: KelpDeta
         blade(attach, dir, flow, (.11 + .05 * hash(seed, k + 70)) * size, .03 * size, riseAt, 0, stipePhase, tone, BLADE_TIP, seed + k);
       }
 
-      // The canopy: the stipe lies along the surface and streams with the current, blades fanning
-      // from it on both sides, lying on the water.
-      const heading = flow.clone().applyAxisAngle(UP, (hash(seed, 9.9) - .5) * .8);
-      const across = new Vector3(-heading.z, 0, heading.x);
+      // The canopy: the stipe lies along the surface and streams with the current in long, lazy curves, its blades in two loose rows down its
+      // sides, swept back along it: small where it surfaces, longest a third of the way down, small again at its growing tip.
+      const heading = flow.clone().applyAxisAngle(UP, (hash(seed, 9.9) - .5) * .9);
+      const across = new Vector3(-heading.z, 0, heading.x), curl = (hash(seed, 10.3) - .5) * .5;
       const length = canopy * (.75 + .5 * hash(seed, 8.8));
-      const runner = (u: number) => topPoint.clone().addScaledVector(heading, length * u).addScaledVector(across, Math.sin(u * 3 + seed) * .04 * u)
+      const runner = (u: number) => topPoint.clone().addScaledVector(heading, length * u)
+        .addScaledVector(across, length * (curl * u * u + .06 * Math.sin(u * 7 + seed)))
         .setY(surface + .003 + .003 * Math.sin(u * 5 + seed));
-      // The mat first, so the blades lie over it: the floating fronds packed along the runner, an
-      // irregular patch on the water (a fan of triangles from its middle).
-      // A plume: narrow where the stipe surfaces, widening downstream, its edge ragged with fronds.
-      const rim = 10, mid = runner(.5);
-      const matPoint = (k: number): V => {
-        const a = Math.PI * 2 * k / rim, along = Math.cos(a), sideways = Math.sin(a);
-        const u = Math.min(1, Math.max(0, .5 + .56 * along)), ragged = .45 + .9 * hash(seed, k + 40);
-        const p = runner(u).addScaledVector(across, sideways * (.03 + .1 * u) * size * ragged);
-        return { p: p.setY(surface + .001), color: shade.copy(MAT_EDGE).lerp(CANOPY, hash(seed, k + 41) * .6).clone(), rise: 1, runner: u, flutter: .3, at: mid };
-      };
-      // Just clear of the water: the canopy rides the waves (kelp-forest.tsx), so it stays there.
-      const center: V = { p: mid.clone().setY(surface + .002), color: MAT, rise: 1, runner: .5, flutter: 0, at: mid };
-      for (let k = 0; k < rim; k++) tri(center, matPoint(k + 1), matPoint(k), stipePhase);
-      // Long, narrow blades streaming downstream from it at irregular angles and lengths, each on its round gas float, lying on the water.
-      const canopyBlades = detail.canopyPairs * 2 - 2;
-      for (let k = 0; k < canopyBlades; k++) {
-        const u = Math.min(1, (k + hash(seed, k + 60)) / canopyBlades), at = runner(u);
-        const sideSign = hash(seed, k + 61) < .5 ? 1 : -1;
-        const tone = shade.copy(CANOPY).lerp(CANOPY_SUN, hash(seed, k + 90)).lerp(BLADE_DARK, hash(seed, k + 91) * .35).clone();
-        const fan = .15 + .75 * hash(seed + sideSign, k);
-        const dir = heading.clone().multiplyScalar(Math.cos(fan)).addScaledVector(across, sideSign * Math.sin(fan)).setY(.02 + .04 * hash(seed, k + 62)).normalize();
-        const base = at.clone().addScaledVector(across, sideSign * .012);
-        const tipTone = tone.clone().lerp(CANOPY_TIP, .55);
-        blade(base, dir, heading, (.13 + .09 * hash(seed, k + 30)) * size, (.036 + .02 * hash(seed, k + 31)) * size, () => 1, u, stipePhase, tone, tipTone, seed + k * 2 + sideSign);
-        // The float: a small, round, yellowish bulb at the blade's base (every other blade).
-        if (k % 2) continue;
-        const f = .012 * size, ring = [0, 1, 2, 3].map((q): V => {
-          const a = Math.PI * q / 2 + k;
-          return { p: base.clone().add(new Vector3(Math.cos(a) * f, q % 2 ? f * .5 : 0, Math.sin(a) * f)), color: FLOAT, rise: 1, runner: u, flutter: 0, at: base };
-        });
-        quad(ring[0], ring[1], ring[2], ring[3], stipePhase);
+      const count = detail.canopyBlades, tone = shade.copy(CANOPY).lerp(CANOPY_SUN, .2 + .6 * hash(seed, 12.7)).clone();
+      for (let k = 0; k < count; k++) {
+        const u = Math.min(1, (k + .8 * hash(seed, k + 60)) / count), sideSign = k % 2 ? 1 : -1, base = runner(u);
+        const along = runner(Math.min(1, u + .05)).sub(runner(Math.max(0, u - .05))).setY(0).normalize(), out = new Vector3(-along.z, 0, along.x).multiplyScalar(sideSign);
+        // (the last few run on past the tip, closed up like a hand)
+        const open = (.5 + .55 * hash(seed, k + 30)) * (1 - .75 * u ** 3);
+        const long = (.085 + .075 * hash(seed, k + 31)) * size * (.55 + .75 * Math.sin(Math.PI * Math.min(1, .16 + .84 * u) ** .8)), wide = long * (.17 + .08 * hash(seed, k + 32));
+        const start = along.clone().multiplyScalar(Math.cos(open)).addScaledVector(out, Math.sin(open)), sweep = along.clone().addScaledVector(out, .25).normalize();
+        const mid = base.clone().addScaledVector(start, long * .5), tip = mid.clone().addScaledVector(sweep, long * .6), wing = new Vector3(-start.z, 0, start.x);
+        // Most lie on the water; some trail just under it, and fade into it (the ocean's tint).
+        const sunk = hash(seed, k + 33) < .35 ? .03 : .004, lift = .002 + .006 * hash(seed, k + 34);
+        const own = shade.copy(tone).lerp(BLADE_DARK, hash(seed, k + 35) * .5).clone(), lit = own.clone().lerp(CANOPY_TIP, .35 + .45 * hash(seed, k + 36));
+        const vertex = (p: Vector3, y: number, color: Color, flutter: number): V => ({ p: p.clone().setY(surface + y), color, rise: 1, runner: u, flutter, at: base });
+        // Folded along its midrib, one half a little toward the sun and the other away.
+        const root = vertex(base, lift, own, 0), end = vertex(tip, lift - sunk, lit, 1);
+        const left = vertex(mid.clone().addScaledVector(wing, wide), lift + .3 * wide, own, .5), right = vertex(mid.clone().addScaledVector(wing, -wide), lift + .3 * wide, lit, .5);
+        tri(root, end, left, stipePhase);
+        tri(root, right, end, stipePhase);
+        // The gas float at its foot, on every third blade.
+        if (k % 3) continue;
+        const f = .0085 * size, bulb = base.clone().addScaledVector(start, f * 1.5);
+        const corner = (a: number, b: number): V => vertex(bulb.clone().addScaledVector(start, a * f * 1.5).addScaledVector(wing, b * f), lift + .004, FLOAT, 0);
+        quad(corner(-1, 0), corner(0, -1), corner(1, 0), corner(0, 1), stipePhase);
       }
-      // The canopy's own stem along the surface.
-      for (let k = 0; k < 3; k++) {
-        const a = runner(k / 3), b = runner((k + 1) / 3);
-        const w = across.clone().multiplyScalar(.005);
-        const v = (p: Vector3, sign: number, u: number): V => ({ p: p.clone().addScaledVector(w, sign), color: STIPE, rise: 1, runner: u, flutter: 0, at: p });
-        quad(v(a, -1, k / 3), v(a, 1, k / 3), v(b, 1, (k + 1) / 3), v(b, -1, (k + 1) / 3), stipePhase);
+      // The canopy's own stem along the surface, narrowing to its tip.
+      const runs = detail.canopyBlades > 16 ? 6 : 4;
+      for (let k = 0; k < runs; k++) {
+        const v = (u: number, sign: number): V => { const p = runner(u); return { p: p.clone().addScaledVector(across, sign * .006 * (1 - .7 * u)), color: STIPE, rise: 1, runner: u, flutter: 0, at: p }; };
+        quad(v(k / runs, -1), v(k / runs, 1), v((k + 1) / runs, 1), v((k + 1) / runs, -1), stipePhase);
       }
     }
   });

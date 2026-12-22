@@ -25,8 +25,8 @@ beforeEach(() => { mockBuilt.length = 0; global.IS_REACT_ACT_ENVIRONMENT = true;
 
 test('each shore brings what it draws with, and every scene has an ocean, animals and coasts', () => {
   expect(kindsFor([])).toEqual(['ocean', 'animals', 'coast']);
-  // (an island brings its ambient fish: every island with something logged on it has them; the reef, its anemones' swaying program)
-  expect(kindsFor(['island'])).toEqual(['ocean', 'animals', 'coast', 'islet', 'ambient', 'reef', 'anemone']);
+  // (an island brings its ambient fish, which every island with something logged on it has, and its seabirds and lights; the reef, its anemones' swaying program)
+  expect(kindsFor(['island'])).toEqual(['ocean', 'animals', 'coast', 'islet', 'ambient', 'birds', 'reef', 'anemone']);
   expect(kindsFor(['kelp'])).not.toContain('anemone');
   expect(kindsFor(['kelp'])).toContain('kelp');
   expect(kindsFor(['volcanic'])).toContain('steam');
@@ -95,9 +95,9 @@ test('a kind already warmed is not done again, one not yet warmed is, and a repe
   expect(again.added).toBe(0);
   expect(gl.compile).toHaveBeenCalledTimes(first);
   const more = warmUp(gl, scene, camera, { habitats: ['island', 'volcanic'] });
-  expect(gl.compile).toHaveBeenCalledTimes(first + 1);
-  expect(mockBuilt[1].kinds).toEqual(['steam']);
-  expect(more.kinds).toEqual(['steam']);
+  expect(gl.compile).toHaveBeenCalledTimes(first + 2);
+  expect(mockBuilt[1].kinds).toEqual(['steam', 'lava']);
+  expect(more.kinds).toEqual(['steam', 'lava']);
 });
 
 test('the ocean\'s waters default to the number of different shores', () => {

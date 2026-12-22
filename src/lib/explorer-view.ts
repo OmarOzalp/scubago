@@ -344,7 +344,7 @@ export type FollowTarget = Pick<SwimmerPose, 'x' | 'z' | 'heading' | 'length' | 
  * - zoomed so its body is `fill` of the screen's width, within the zoom limits;
  * - and while it is to come into view (called in from those waiting its turn), it waits up to `wait` seconds for it.
  */
-export const FOLLOW = { omega: 2.5, lead: .2, leadEase: 1.5, fill: .28, height: .55, actionFill: .22, actionHeight: .4, wait: 60 };
+export const FOLLOW = { omega: 2.5, lead: .2, leadEase: 1.5, fill: .42, height: .6, actionFill: .3, actionHeight: .46, wait: 60 };
 
 /** A box on the water (world units, from x0 to x1 and z0 to z1). */
 type Box = { x0: number; x1: number; z0: number; z1: number };

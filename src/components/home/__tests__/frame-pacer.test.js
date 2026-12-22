@@ -28,11 +28,40 @@ afterEach(async () => {
   root = null;
   jest.useRealTimers();
 });
-const mount = async (fps = AMBIENT_FPS) => { await act(async () => { root = create(<FramePacer fps={fps} />); }); };
-const due = 1000 / AMBIENT_FPS - LEAD_MS;
+// The rate the quality governor falls back to: the one that is paced by a timer.
+const SLOW = 30;
+const mount = async (fps = SLOW) => { await act(async () => { root = create(<FramePacer fps={fps} />); }); };
+const due = 1000 / SLOW - LEAD_MS;
 
-test('an ambient scene draws 30 times a second', () => {
-  expect(AMBIENT_FPS).toBe(30);
+test('an ambient scene draws 60 times a second', () => {
+  expect(AMBIENT_FPS).toBe(60);
+});
+
+/** The screen's refreshes, `hz` a second for `seconds`; each frame asked for is drawn at the next one. */
+async function refreshes(hz, seconds) {
+  const queue = new Map();
+  let id = 0, drawn = 0;
+  const [ask, cancel] = [global.requestAnimationFrame, global.cancelAnimationFrame];
+  global.requestAnimationFrame = (callback) => { queue.set(++id, callback); return id; };
+  global.cancelAnimationFrame = (which) => { queue.delete(which); };
+  try {
+    await mount(AMBIENT_FPS);
+    for (let i = 1; i <= hz * seconds; i++) {
+      mockInvalidate.mockClear();
+      const due = [...queue.values()];
+      queue.clear();
+      for (const callback of due) callback(i * 1000 / hz);
+      if (mockInvalidate.mock.calls.length) { drawn++; mockFrame(); }
+    }
+    await act(async () => root.unmount());
+    root = null;
+    expect(queue.size).toBe(0);
+  } finally { global.requestAnimationFrame = ask; global.cancelAnimationFrame = cancel; }
+  return drawn / seconds;
+}
+test('at 60 it asks at every refresh of a 60 Hz screen and every second one of a 120 Hz screen, and stops with the scene', async () => {
+  expect(await refreshes(60, 2)).toBeCloseTo(60, 0);
+  expect(await refreshes(120, 2)).toBeCloseTo(60, 0);
 });
 
 test('it asks for the first frame at once, and for each next one a little before it is due, counted from the start of the frame', async () => {
@@ -80,7 +109,7 @@ test('following an animal for 20 s: the explorer’s camera asks for every refre
   const { OrthographicCamera } = require('three');
   const PHONE = { width: 390, height: 844, level: 1 }, explorer = createExplorer(PHONE);
   explorer.resize(PHONE);
-  await act(async () => { root = create(<><FramePacer fps={AMBIENT_FPS} /><ExplorerCamera explorer={explorer} /></>); });
+  await act(async () => { root = create(<><FramePacer fps={SLOW} /><ExplorerCamera explorer={explorer} /></>); });
   // A frame as the canvas runs it: its callbacks by priority (the pacer's first), the camera stepping the view.
   const camera = new OrthographicCamera();
   const draw = () => [...mockFrames.entries()].sort((a, b) => a[0] - b[0]).forEach(([, callback]) => callback({ camera }, 1 / 60));

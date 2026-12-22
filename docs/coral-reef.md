@@ -12,32 +12,14 @@ every species of an area that has no island of its own yet.
 
 ## The island
 
-`src/components/home/three/reef-coast.tsx` builds the cay as one flat-shaded, vertex-coloured mesh
-in the island's own (scaled) frame, from the building blocks it shares with the other coasts
-(`coast-geometry.ts`):
+How it is made: [land.md](land.md) (`scripts/art/land/reef.ts`). What is there:
 
-- **The shape.** The sandy bean Home's island always had (`OUTLINES.reef` in island-outline.ts).
-- **The beach.** White coral sand from the water up to a low berm (`TOP`), wet and darker at the
-  waterline, with a line of wrack (dried seagrass and coral rubble) along its top; slabs of grey
-  beach rock lie along the west shore (`ROCKS`).
-- **The forest.** Inland, a dense forest on a jittered lattice, rising a little toward the middle,
-  with clearings where the grass shows: mostly bright green, with paler, yellower pisonia and
-  darker grey-green she-oaks among it. Between it and the beach, a hedge of silvery shrubs.
-- **Palms.** Coconut palms lean out over the beach all round and stand among the trees: slender,
-  curving trunks under crowns of long fronds that arch up and droop, each a folded strip of
-  leaflets, the lowest ones yellowed.
-- **The jetty and the dive boat.** A jetty runs out from the north shore over the lagoon (`JETTY`
-  in `src/lib/reef-coast.ts`: the one stretch of shore with no den, rock, anemone or small life's
-  home off it) to a moored dive boat: a white hull with a blue stripe, a canopy over its stern and
-  dive tanks racked down its sides.
-- **What each level adds.** Showpiece corals in the lagoon grow in where the island's corals always
-  stood (`SEABED_PROPS`): a table coral and a brain coral from level 2, a staghorn thicket and a
-  reef rock from level 3; another palm among the trees from level 4; and from level 5 and 6 the
-  islets rise out on the reef as little cays of sand with shrubs and a palm or two.
-- **The wind.** The palms' crowns and the forest's canopy sway in gusts that roll across the cay
-  (`REEF_WIND`, `coast-material.ts`: docs/ambient-life.md). Its islets and the level-4 palm sway the
-  same (the palm with its place as an offset, as its geometry is made about its own foot). The
-  beach, the jetty and the boat stand below the wind's band and never move.
+- A low cay of white coral sand round a green hill: broad-leaved trees and she-oaks, grey rock breaking through at the top and along the west shore, a hedge
+  of beach shrubs and grass, and coconut palms leaning out over the beach.
+- A jetty from the north shore over the lagoon (`JETTY` in `src/lib/reef-coast.ts`: the one stretch of shore with no den, rock, anemone or small life's home
+  off it) to a moored dive boat, and a path from it past a thatched dive hut to the south beach.
+- **What each level adds.** Showpiece corals in the lagoon (`SEABED_PROPS`): a table coral and a brain coral from level 2, a staghorn thicket and a reef rock
+  from level 3; from levels 5 and 6 the islets rise out on the reef as little cays of sand with shrubs and a palm or two.
 
 ## The lagoon and the reef crest
 
@@ -67,10 +49,8 @@ same seabed: the octopus's rocks, the morays' dens, the anemone and the small li
 every time: bommies clustered in patch reefs across the outer lagoon, with bare sand between, more
 of them with every level (`cover`), and smaller corals crowding the crest's inner slope up to just
 under the surface (`clearance`), all of them out beyond the reef's dens, rocks and anemone and clear
-of the showpiece corals and the boat (`clear`). Each is one of a few kinds (`coralGeometry`):
-massive domes of porites, brain corals ridged in two tones, table corals of two or three uneven,
-tipped plates on a stalk, staghorn thickets pale at their tips, and soft corals and red and orange
-sea fans. `ReefCorals` draws them in one mesh on the bottom like the reef's rocks (drawn behind any
+of the showpiece corals and the boat (`clear`). Each is one of a few kinds, made once in `scripts/art/land/corals.ts`: brain corals worked over with winding
+ridges, tables felted with branchlets and pale at the growing rim, staghorn thickets pale at their tips, soft corals and sea fans. `ReefCorals` (`three/land/reef-corals.tsx`) draws them on the bottom like the reef's rocks (drawn behind any
 animal over them, `FLOOR_BIAS`), taking on the water over them; lite quality keeps half the crest's.
 
 ## Its animals

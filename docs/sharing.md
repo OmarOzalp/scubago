@@ -2,17 +2,16 @@
 
 A diver can share three things as a picture, 1080×1350 (4:5, a feed-friendly portrait) with the
 ScubaGo name on it: their **archipelago**, one **discovery** (a species they found) and one **dive
-page** from their logbook. The cards are drawn in the Reef Journal look ([design.md](design.md)):
-warm paper, navy ink, Fraunces headings, a typewriter face for labels, rarity-coloured edges, ruled
-lines, stamps and a watercolour wash.
+page** from their logbook. A card is a page of the same Field Journal as the app ([design.md](design.md)), about
+2.7 times the size: parchment, Fell titles, plates and prints of lighter stock laid a little crooked, ruled facts, stamps.
 
 The code:
 
 - `src/components/share/`
   - `discovery-card.tsx`, `dive-log-card.tsx`, `archipelago-card.tsx`: the three cards. Each is a
     plain component drawn at its design size (1080×1350).
-  - `card-kit.tsx`: what they share: the page (paper, wash, a double-ruled border, the wordmark, the
-    footer line), the type, the tier label and the framed plate. `card-tile.tsx` is the small plate
+  - `card-kit.tsx`: what they share: the page (its paper, the wordmark, the footer line), a sheet laid on it
+    with its shadow, the strip of facts, the round stamp and the type. `card-tile.tsx` is the small plate
     with its name; `card-art.tsx` draws a species' plate for a card.
   - `card-data.ts`: works out what goes on a card from the diver's records (and what never does).
   - `card-spec.ts`: the size, the share result and the messages, shared by the cards and the service.
@@ -46,29 +45,33 @@ A card goes out into the world, so only what the diver has shared goes on it (`c
   "Dived with" line the diver typed.
 - Example sightings (`isDemo`) and other divers' sightings are never the diver's.
 - A dive centre's stamp is drawn exactly as the dive's page draws it (same angle, ink and shape for the
-  same name, `stampLook`) and keeps reading **NOT VERIFIED**: the app draws it from the name the diver
+  same name, `stampLook`) and keeps reading **Not verified**: the app draws it from the name the diver
   wrote, and no centre has checked it.
 
 A card is a picture, not a screen. It uses fixed colours (`CARD_COLORS`, never `useTheme()`), so it is
 the same in light and dark mode, and its text ignores the phone's font-size setting
 (`allowFontScaling={false}`), so the layout is the one that was designed. The smallest lettering is
-25 to 28 px: about 9 to 10 pt when the card shows at phone width.
+26 to 30 px: about 10 pt when the card shows at phone width.
+
+On the web html2canvas draws the picture, and it is not a browser. It puts the `boxShadow` of anything that leans in the wrong place
+(so a sheet's shadow is `SoftShadow`, a few thin layers under it), stretches a picture that relies on `object-fit` (so a picture is
+given its own shape), and cannot use the page's fonts inside an SVG (so lettering is always text). After changing a card, look at the
+PNG itself, not only the preview.
 
 ## The cards
 
 Each card takes plain props, so another part of the app can draw one from its own data.
 
 **`DiscoveryCard`** (`species`, `firstSeenOn`, `siteName?`, `collectionNumber`, `observedNote?`,
-`tone?`): the species plate large in a frame edged in its rarity colour, the common name with the
-scientific name in italic, the tier label in the tier's colour, "First seen 12 Mar 2026 · Ras
-Mohammed", "No. 23 in my collection" (the order it joined the collection) and the area it lives in.
-Epic and legendary finds are on the **twilight** page (`tone="auto"`); `tone` forces either page.
-`observedNote` is a slot for a line of real data ("Recorded at 4% of Red Sea sites"), set in a sand
-strip under the facts. It is left out when empty, and nothing is made up.
+`tone?`): the species' plate as its page in the Field guide shows it, with "No. 23 in my collection" (the order it joined the
+collection) and its scientific name printed at the foot and the first record's stamp over a corner; then its name, its tier in the
+tier's colour, the area it lives in, and "First seen 12 Mar 2026 · Ras Mohammed". Epic and legendary finds are on the logbook's
+**cloth** cover, tooled in gold (`tone="auto"`); `tone` forces either page. `observedNote` is a slot for a line of real data
+("Recorded at 4% of Red Sea sites") under that. It is left out when empty, and nothing is made up.
 
 **`DiveLogCard`** (`number`, `siteName`, `region?`, `divedOn`, `maxDepthM?`, `bottomTimeMin?`,
-`waterTempC?`, `visibilityM?`, `species`, `centreName?`, `buddyName?`, `notes?`): the dive's number in
-the ruled `NO.` margin box, the site, region and day, the figures that were written (the others are
+`waterTempC?`, `visibilityM?`, `species`, `centreName?`, `buddyName?`, `notes?`): the site, region and day,
+the dive's number in the margin, the figures that were written (the others are
 left out), the animals seen as small plates with their names (up to six; past that the sixth tile says
 "+N more"), the buddy and the centre stamp. `species` is every animal seen, rarest first.
 

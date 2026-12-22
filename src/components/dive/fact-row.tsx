@@ -6,19 +6,18 @@ import { Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * One line of facts in a card of them: a small icon, what it is (secondary), and what it says (strong,
- * on the right, wrapping at spaces). Put FactRows in a `Card padded={false}`; each after the first draws
- * the inset hairline above itself.
+ * One line of facts: what it is (secondary), and what it says (strong, on the right, wrapping at spaces). Without an icon it is
+ * ruled onto the page; with one it is a line of a `Card padded={false}`, where each after the first draws the hairline above itself.
  */
 export function FactRow({
   icon,
   label,
   separator = false,
-  labelWidth = 96,
+  labelWidth = 112,
   accessibilityLabel,
   children,
 }: {
-  icon: IconName;
+  icon?: IconName;
   label: string;
   /** Draw the hairline above this row (every row but the first). */
   separator?: boolean;
@@ -30,9 +29,9 @@ export function FactRow({
 }) {
   const theme = useTheme();
   return (
-    <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={styles.row}>
-      {separator ? <View style={[styles.hairline, { backgroundColor: theme.rule }]} /> : null}
-      <Icon name={icon} size={18} color={theme.textSecondary} />
+    <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[styles.row, !icon && styles.rowOnPage]}>
+      {separator || !icon ? <View style={[styles.hairline, !icon && styles.hairlineOnPage, { backgroundColor: theme.rule }]} /> : null}
+      {icon ? <Icon name={icon} size={18} color={theme.textSecondary} /> : null}
       <Text style={[TypeScale.subhead, { color: theme.textSecondary, width: labelWidth }]}>{label}</Text>
       <View style={styles.value}>
         {typeof children === 'string' ? <Text style={[TypeScale.subheadStrong, styles.text, { color: theme.text }]}>{children}</Text> : children}
@@ -56,6 +55,13 @@ const styles = StyleSheet.create({
     left: Space.s4,
     right: 0,
     height: StyleSheet.hairlineWidth,
+  },
+  rowOnPage: {
+    minHeight: 40,
+    paddingHorizontal: 0,
+  },
+  hairlineOnPage: {
+    left: 0,
   },
   value: {
     flex: 1,

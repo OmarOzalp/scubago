@@ -33,7 +33,11 @@ for (const channel of [0, 1]) {
   assert(samples.some(v => v > 200) && samples.some(v => v < 55), 'the surface should catch light from both sides');
 }
 const film = ripple.image.data.filter((_, i) => i % 4 === 3);
-assert(film.some(v => v > 230) && film.filter(v => v === 0).length > film.length / 2, 'foam needs thin bright edges and clear gaps');
+assert(film.some(v => v > 230) && film.filter(v => v < 90).length > film.length / 5, 'the web needs bright lines and clear cells');
+const ground = uniforms.uOceanGround.value;
+assert.equal(ground.image.data.byteLength, 64 * 1024);
+assert.equal(ground.wrapS, RepeatWrapping);
+assert(ground.generateMipmaps);
 other.dispose();
 for (let level = 1; level <= 6; level++) {
   const field = buildDepthField(level);
@@ -44,8 +48,9 @@ for (let level = 1; level <= 6; level++) {
       // The reef wall follows 96 rays. The two islet levels add rings around the outer wall
       // (seabed-lattice.ts). Pin the shipped topology independently of the water budget.
       const rings = level >= 5 ? 42 : 32;
-      assert.equal(vertices, 96 * rings, `level ${level}: unexpected reef vertex count`);
-      assert.equal(triangles, 2 * 96 * (rings - 1), `level ${level}: unexpected reef triangle count`);
+      // (and one more corner, the island's middle, which the sand goes on to: a triangle for each ray)
+      assert.equal(vertices, 96 * rings + 1, `level ${level}: unexpected reef vertex count`);
+      assert.equal(triangles, 2 * 96 * (rings - 1) + 96, `level ${level}: unexpected reef triangle count`);
     } else {
       assert(vertices < 3000, `level ${level}: ${mesh.name} has ${vertices} vertices`);
       assert(triangles < 6000, `level ${level}: ${mesh.name} has ${triangles} triangles`);

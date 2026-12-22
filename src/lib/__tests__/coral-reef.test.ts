@@ -122,8 +122,8 @@ test('the Coral Reef\'s own animals have their own models, and swim as they do o
     expect(islandOf(id)).toBe('coral-reef');
     expect(marineModelFor({ id, category: 'fish' })).toBe(id);
   }
-  // The potato cod swims as its fellow giant grouper.
-  expect(marineModelFor({ id: 'potato-cod', category: 'fish' })).toBe('goliath-grouper');
+  // The potato cod has its own, no longer its fellow groupers'.
+  expect(marineModelFor({ id: 'potato-cod', category: 'fish' })).toBe('potato-cod');
   // The whitetip rests on the bottom, low and still for long spells; the blacktip keeps to the shallows, high in the water.
   const whitetip = MOVEMENT['whitetip-reef-shark'], blacktip = MOVEMENT['blacktip-reef-shark'], grey = MOVEMENT['grey-reef-shark'];
   expect(whitetip.depth).toBeLessThan(-.2);

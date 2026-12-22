@@ -52,8 +52,8 @@ The hero and character lists are judgement calls, recorded here for review:
 
 | Role | Models (own species) |
 | --- | --- |
-| Hero | whale shark, tiger shark, great white, scalloped hammerhead, reef manta, oceanic manta, sailfish, humpback, sperm whale, orca, oceanic whitetip, galapagos, thresher, sawfish, lemon, sand tiger, bull shark, nurse shark, zebra shark; green, hawksbill, loggerhead and leatherback turtles; and in groups: bottlenose dolphin, California sea lion, spotted eagle ray, golden jellyfish, sea otter, giant trevally, tarpon, grey reef shark, bumphead parrotfish, cownose ray |
-| Character | mola mola, day octopus, giant cuttlefish, giant moray, great barracuda, clownfish, harbor seal, garibaldi, leafy seadragon, marine iguana, king angelfish, dugong, southern stingray, blacktip and whitetip reef sharks, napoleon wrasse, goliath grouper, lionfish, batfish, bull ray, tasselled wobbegong |
+| Hero | whale shark, tiger shark, great white, scalloped hammerhead, reef manta, oceanic manta, sailfish, humpback, sperm whale, orca, oceanic whitetip, galapagos, thresher, sawfish, lemon, sand tiger, bull shark, nurse shark, zebra shark, bowmouth guitarfish; green, hawksbill, loggerhead and leatherback turtles; and in groups: bottlenose dolphin, California sea lion, spotted eagle ray, golden jellyfish, sea otter, giant trevally, tarpon, grey reef shark, bumphead parrotfish, cownose ray, chevron barracuda, circular batfish |
+| Character | mola mola, day octopus, giant Pacific, blue-ringed, mimic and coconut octopuses, giant, broadclub and flamboyant cuttlefish, bobtail squid, chambered nautilus, giant moray, great barracuda, clownfish, harbor seal, garibaldi, leafy seadragon, marine iguana, king angelfish, dugong, southern stingray, blacktip and whitetip reef sharks, napoleon wrasse, goliath grouper, lionfish, batfish, bull ray, tasselled wobbegong, ribbon eel, garden eels, common seahorse, epaulette and brownbanded bamboo sharks, giant grouper, potato cod, green moray, wolf eel, banded sea krait (and the two tunas, where there is no school) |
 | Generic | shark, manta, reef fish (every species drawn with them) |
 
 A species that swims in a group is a hero on a borrowed model too. The chevron barracuda (schools) is
@@ -66,32 +66,31 @@ model has a body shape as drawn (`BODY_SHAPES`), which the casting director keep
 
 | Shape | Models |
 | --- | --- |
-| Shark | the family shark, and every shark model; the sawfish (a ray, with a shark's body) |
+| Shark | the family shark, and every shark model; the sawfish and the guitarfish (rays, with a shark's body) |
 | Ray | the family manta, reef and oceanic mantas, spotted eagle, southern stingray (the angelshark borrows it), bull and cownose rays |
 | Turtle | green, hawksbill, loggerhead, leatherback |
 | Mammal | dolphin, sea lion, harbor seal, sea otter, dugong, humpback, sperm whale, orca |
 | Cephalopod | day octopus, giant cuttlefish |
 | Fish | the family reef fish and every other fish, the moray and the seadragon included |
-| Jellyfish, iguana | the golden jellyfish; the marine iguana |
+| Jellyfish, iguana, snake | the golden jellyfish; the marine iguana; the banded sea krait |
 
 `cast-roles.test.ts` checks the table against each species' family in the catalogue.
 
 ## Vivid backs
 
-From above, the camera sees mostly an animal's back. `BACK_COLOUR` is each model's mean back colour:
-the average vertex colour (`COLOR_0`) of the vertices whose normal points up (y over 0.6), read from its
-GLB and converted to sRGB. A back is vivid when it pops out of the water:
+From above, the camera sees mostly an animal's back. `BACK_COLOUR` is each model's mean back colour: its painted skin over the faces
+turned up (normal y over 0.6), by area. `npx tsx scripts/art/back-colour.ts` measures every model and writes the table: run it when a
+model's art changes. A back is vivid when it pops out of the water:
 
-- its colour is strong: `colourStrength`, the largest sRGB channel less the smallest, is at least 0.27
+- its colour is strong: `colourStrength`, the largest sRGB channel less the smallest, is at least 0.31
   (`VIVID_STRENGTH`). That is saturation times brightness, so a dark back has little however saturated;
 - its hue is not the water's: outside 140° to 240° (`WATER_HUES`). Every palette's shallow, mid and deep
   water in `ocean.ts` lies between 167° (the kelp's green-teal) and 215° (the open ocean's blue).
 
-The vivid models are: garibaldi, golden jellyfish, clownfish, hawksbill, leafy seadragon, lemon shark,
-loggerhead, day octopus and giant cuttlefish: the orange, gold and warm brown animals. The family
-models carry no vertex colours, so none of them is vivid. The threshold sits in a gap: the next
-strongest backs are the thresher (0.255, and navy, of the water's hues), the tasselled wobbegong
-(0.251) and the cownose ray (0.247).
+The vivid models are the orange, gold and warm brown animals, 21 of them: garibaldi, yellow boxfish, sea goldie, the masked and raccoon butterflyfish,
+leaf scorpionfish, seahorse, the two seadragons, giant frogfish, clownfish, golden jellyfish, sweetlips, pygmy sweeper, giant Pacific octopus, ribbon eel,
+titan triggerfish, moorish idol, hawksbill, bamboo shark and loggerhead (the list is pinned in `cast-roles.test.ts`). The family models have no skin, so
+none of them is vivid.
 
 An earlier measure, saturation alone above 0.35, also counted dark or blue backs: the zebra shark
 (#705c3e), the thresher (#303e71), the California sea lion, the cownose ray, the green turtle, the
@@ -118,7 +117,7 @@ cast taking the last places, as `pickSwimmers` does. `pickSwimmers` itself is un
 | A body shape not on the island yet | +1 (`newShape`) |
 | A third of a body shape (a third shark) | −2 (`thirdShape`) |
 | A hero, while fewer than 2 heroes are on | +2 (`hero`, `heroes`) |
-| A vivid back | +2 (`vivid`) |
+| A vivid back | +3 (`vivid`) |
 | Each turn waited since last on the island | +0.8 (`waited`) |
 
 The shape weights decide among the first heroes before the collection order does: on the demo Home the

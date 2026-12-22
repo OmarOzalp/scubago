@@ -21,6 +21,9 @@ export const MACRO_SPECIES = {
   'caribbean-spiny-lobster': 'lobster',
   'christmas-tree-worm': 'tree-worms',
   'giant-clam': 'clam',
+  'varicose-wart-slug': 'wart-slug',
+  'banded-coral-shrimp': 'coral-shrimp',
+  'hairy-squat-lobster': 'squat-lobster',
 } as const;
 export type MacroSpecies = keyof typeof MACRO_SPECIES;
 export type MacroKind = (typeof MACRO_SPECIES)[MacroSpecies];
@@ -33,27 +36,30 @@ export const MACRO = {
    */
   appear: 100, clear: 150,
   /** How far each creature's home reaches from its middle (units): perches keep this clear of the reef's props. */
-  radius: { chromodoris: .16, pikachu: .14, dancer: .2, seahorse: .2, pipefish: .18, harlequin: .2, mantis: .2, lobster: .3, 'tree-worms': .2, clam: .22 } satisfies Record<MacroKind, number>,
+  radius: { chromodoris: .16, pikachu: .14, dancer: .2, seahorse: .2, pipefish: .18, harlequin: .2, mantis: .2, lobster: .3, 'tree-worms': .22, clam: .22, 'wart-slug': .14, 'coral-shrimp': .18, 'squat-lobster': .14 } satisfies Record<MacroKind, number>,
 };
 
 /**
  * Each creature's home: degrees around the island (0 to the right of the view, 90 toward the
  * camera) and how far out on the shelf (reach: the beach meets the shelf at .62). Clear of the
  * corals, the reef rock, every moray's dens (and the moray resting half out of one), octopus's
- * rock and anemone (all at once), the islets and one another, at every level; the camera side is
- * the most crowded, so homes there sit nearer the beach.
+ * rock and anemone (all at once), the garden eels, the islets and one another, at every level, and each deep enough
+ * for what lives there: a tall one (the seahorse on its fan, the worms) stands wholly under the water.
  */
 const HOMES: Record<MacroKind, { angle: number; reach: number }> = {
-  lobster: { angle: 0, reach: .5 },
-  pikachu: { angle: 30, reach: .5 },
-  'tree-worms': { angle: 84, reach: .3 },
-  seahorse: { angle: 111, reach: .32 },
-  harlequin: { angle: 138, reach: .32 },
-  dancer: { angle: 185, reach: .28 },
-  mantis: { angle: 240, reach: .5 },
-  clam: { angle: 264, reach: .44 },
-  pipefish: { angle: 298, reach: .45 },
-  chromodoris: { angle: 332, reach: .38 },
+  lobster: { angle: 2, reach: .5 },
+  'tree-worms': { angle: 32, reach: .46 },
+  dancer: { angle: 56, reach: .3 },
+  'coral-shrimp': { angle: 84, reach: .34 },
+  seahorse: { angle: 112, reach: .44 },
+  harlequin: { angle: 138, reach: .36 },
+  'wart-slug': { angle: 202, reach: .32 },
+  'squat-lobster': { angle: 230, reach: .36 },
+  pikachu: { angle: 246, reach: .44 },
+  clam: { angle: 264, reach: .5 },
+  mantis: { angle: 286, reach: .42 },
+  chromodoris: { angle: 310, reach: .36 },
+  pipefish: { angle: 324, reach: .44 },
 };
 
 /** A creature's home on the reef. */

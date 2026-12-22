@@ -102,6 +102,9 @@ come close to the frame), the school slims into a stream along the middle and le
   out instead (a larger `fishClearance`, or less `SCHOOL_SLACK`) narrowed its band and split it.
 - **Frame.** It stays inside the frame, which grows with the level along with the large animals'
   (the school reads the shared ocean area live, so a level change widens its room gradually too).
+  Where the shelf comes near the frame both push at once, and between them they only press a fish sideways:
+  at the largest island their push back along the narrowing held the outer fish there lap after lap, and
+  the school was in pieces half the time.
 - **Stragglers.** A fish cut off from the school, by an islet or a crowd of animals, hurries back:
   up to about twice its cruising speed, following the lead's trail. When it is far round the island,
   it swims along the coast whichever way meets the school sooner, head-on if chasing would take

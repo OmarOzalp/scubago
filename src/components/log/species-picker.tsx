@@ -22,9 +22,9 @@ type Row =
   | { kind: 'cards'; key: string; species: Species[] }
   | { kind: 'else'; key: string };
 
-/** "Next", and how many animals are ticked once some are. */
+/** "Done", and how many animals are ticked once some are. */
 export function nextTitle(count: number): string {
-  return count === 0 ? 'Next' : `Next · ${count} ${count === 1 ? 'animal' : 'animals'}`;
+  return count === 0 ? 'Done' : `Add ${count} ${count === 1 ? 'animal' : 'animals'}`;
 }
 
 /**
@@ -193,10 +193,10 @@ function SomethingElse({ name, multi, checked, onPress }: { name: string; multi:
         trailing={
           multi ? (
             <View
-              style={[styles.check, { borderColor: checked ? theme.lagoon : theme.textTertiary, backgroundColor: checked ? theme.lagoon : 'transparent' }]}
+              style={[styles.check, { borderColor: checked ? theme.action : theme.textTertiary, backgroundColor: checked ? theme.action : 'transparent' }]}
               importantForAccessibility="no-hide-descendants"
               accessibilityElementsHidden>
-              {checked ? <Icon name="check" size={14} color={OnFill[scheme].lagoon} weight="bold" /> : null}
+              {checked ? <Icon name="check" size={14} color={OnFill[scheme].action} weight="bold" /> : null}
             </View>
           ) : (
             'chevron'

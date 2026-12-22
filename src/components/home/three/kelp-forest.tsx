@@ -1,14 +1,14 @@
 import { useContext, useEffect, useMemo } from 'react';
 import { DoubleSide, Mesh, MeshLambertMaterial, Vector4 } from 'three';
 import { KELP, kelpPlants } from '@/lib/kelp';
-import { builtOnce, useHeldGeometry } from './geometry-cache';
 import { buildKelpGeometry, KELP_DETAIL } from './kelp-geometry';
 import { createKelpMovers, KELP_MOVERS, KelpMoversContext, type KelpMovers } from './kelp-movers';
-import { meshKey } from './mesh-keys';
 import { createOceanUniforms, OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
 import { OceanContext } from './ocean-context';
 import { partPlantsGLSL, plantUniformsGLSL } from './plant-focus';
+import { useBuilt } from './land/land-assets';
 import { useSceneQuality } from './scene-quality';
+import { STAGE } from './stager';
 import { underwaterTintGLSL, underwaterVertexGLSL } from './underwater-material';
 import { holdStill } from './static-matrix';
 
@@ -74,7 +74,7 @@ varying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.wav
   return material;
 }
 
-/** The giant kelp's geometry at a level and quality tier: the one the geometry cache keeps (`meshKey.kelpForest`) and the bake ships (scripts/bake-meshes.ts). */
+/** The giant kelp's geometry at a level and quality tier. */
 export function kelpForestGeometry(level: number, lite: boolean) {
   const plants = kelpPlants(level, lite ? KELP.plants.lite : KELP.plants.full);
   const built = buildKelpGeometry(plants, KELP_DETAIL[lite ? 'lite' : 'full']);
@@ -91,9 +91,10 @@ export function kelpForestGeometry(level: number, lite: boolean) {
 export function KelpForest({ level }: { level: number }) {
   const ocean = useContext(OceanContext), movers = useContext(KelpMoversContext);
   const lite = useSceneQuality() === 'lite';
+  // (made once for each level and quality, and shared)
+  const geometry = useBuilt(`kelp:${level}:${lite}`, STAGE.props, function* () { yield; return kelpForestGeometry(level, lite); });
   const mesh = useMemo(() => {
-    // (made once for each level and quality, and shared: geometry-cache.ts)
-    const geometry = builtOnce(meshKey.kelpForest(level, lite), () => kelpForestGeometry(level, lite));
+    if (!geometry) return null;
     const mesh = new Mesh(geometry, createKelpMaterial(ocean ?? createOceanUniforms('kelp'), lite, movers ?? undefined));
     mesh.name = 'kelp-forest';
     mesh.renderOrder = 1;
@@ -101,9 +102,8 @@ export function KelpForest({ level }: { level: number }) {
     mesh.raycast = () => {};
     holdStill(mesh);
     return mesh;
-  }, [level, lite, ocean, movers]);
-  // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
-  useHeldGeometry(mesh.geometry);
-  useEffect(() => () => (mesh.material as MeshLambertMaterial).dispose(), [mesh]);
-  return <primitive object={mesh} />;
+  }, [geometry, lite, ocean, movers]);
+  // (only the material is this mesh's own to dispose)
+  useEffect(() => () => (mesh?.material as MeshLambertMaterial | undefined)?.dispose(), [mesh]);
+  return mesh && <primitive object={mesh} />;
 }

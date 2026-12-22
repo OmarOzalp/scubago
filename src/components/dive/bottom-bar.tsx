@@ -13,11 +13,11 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export function BottomBar({
   children,
-  maxWidth = MaxContentWidth,
+  maxWidth = MaxContentWidth - 2 * Space.s4,
   keyboardOpen = false,
 }: {
   children: ReactNode;
-  /** The content column's width, as the screen above it has it. */
+  /** The width of the words in the screen above (its column less the margins), so the button lines up with them. */
   maxWidth?: number;
   /** With the keyboard up there is no home indicator to clear. */
   keyboardOpen?: boolean;

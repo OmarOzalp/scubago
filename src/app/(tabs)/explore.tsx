@@ -32,7 +32,7 @@ import { blankPose, createExplorer, createPoseBoard, EXPLORER, explorerViewKey, 
 import { AREAS, foundIslands, HOME_ISLAND, ISLAND_PLACES, ISLANDS, isIsland, islandOf, islandResidents } from '@/lib/archipelago';
 import { deriveHome } from '@/lib/home';
 import { perfReport } from '@/lib/perf-report';
-import { macroResidents } from '@/lib/macro-life';
+import { isMacroSpecies, macroResidents } from '@/lib/macro-life';
 import { useAppStore, useMySightings, useMyUserId, useSiteById } from '@/lib/store';
 import { marineModelFor, swimsInSchool, type Lineup, type MarineModel } from '@/lib/swimming';
 
@@ -381,7 +381,7 @@ export default function ExploreScreen() {
             accessibilityValue={{ text: `${count} of ${total} species logged` }} onPress={() => visit(i)}
             style={({ pressed }) => [styles.row, here && styles.selected, { opacity: pressed ? 0.7 : 1 }]}>
             <View style={[styles.art, { backgroundColor: WATER[places[i].habitat] }]} pointerEvents="none">
-              <IslandArt habitat={places[i].habitat} level={home.level} />
+              <IslandArt habitat={places[i].habitat} />
             </View>
             <View style={styles.rowText}>
               <Text numberOfLines={1} style={styles.islandText}>{name}</Text>
@@ -405,7 +405,7 @@ export default function ExploreScreen() {
       <MeetCard entry={met} memory={memory} landscape={short} onWay={coming} onClose={parting}
         behaviour={encounter && encounter.id === met.species.id ? ENCOUNTER_LABELS[encounter.action] : undefined}
         onPage={() => router.push(`/species/${met.species.id}`)}
-        onInspect={marineModelFor(met.species) ? () => router.push({ pathname: '/inspect', params: { species: met.species.id } }) : undefined} />
+        onInspect={marineModelFor(met.species) || isMacroSpecies(met.species.id) ? () => router.push({ pathname: '/inspect', params: { species: met.species.id } }) : undefined} />
     </View>}
     {/* (lifted over the card while it is up) */}
     {!choosing && <View style={[styles.controls, { paddingBottom: controlsBottom, paddingRight: insets.right + Space.s4 }]} pointerEvents="box-none">
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0 },
   habitatText: { ...TypeScale.footnote, color: OnWater.inkSoft },
   listContent: { padding: Space.s2 },
-  selected: { backgroundColor: Colors.light.lagoonSoft, borderRadius: Radius.md },
+  selected: { backgroundColor: Colors.light.actionSoft, borderRadius: Radius.md },
   art: { width: 46, height: 46, borderRadius: Radius.pill, overflow: 'hidden' },
   count: { ...TypeScale.footnoteStrong, color: ON_WATER, fontVariant: ['tabular-nums'] },
   track: { height: 4, marginTop: Space.s1, backgroundColor: Colors.light.wash, borderRadius: Radius.pill },

@@ -3,8 +3,8 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
-import { areaColor, EmblemArt } from '@/components/rewards/emblem';
-import { medalPalette } from '@/components/rewards/palette';
+import { areaColor, EmblemArt, isAnimalEmblem } from '@/components/rewards/emblem';
+import { medalPalette, mix } from '@/components/rewards/palette';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
 import type { BadgeResult } from '@/lib/rewards';
 
@@ -67,6 +67,8 @@ export function BadgeMedal({ badge, size = 72, ribbon = false, reveal = false, d
   const scheme = useSchemeName();
   const area = badge.areaId;
   const palette = useMemo(() => medalPalette(badge, theme, scheme, area ? areaColor(area) : undefined), [badge, theme, scheme, area]);
+  // By lamplight an animal lies on a paler face, as its plate does (species-card.tsx): on a dark one a manta's back is lost.
+  const face = scheme === 'dark' && isAnimalEmblem(badge.emblem, area) ? mix(mix(theme.text, theme.backgroundElement, 0.24), palette.rim, 0.16) : palette.face;
   const motion = useMedalIn(delay);
   const height = ribbon ? size * 1.22 : size;
   const pips = badge.tier === 'gold' ? 3 : badge.tier === 'silver' ? 2 : badge.tier === 'bronze' ? 1 : 0;
@@ -90,7 +92,7 @@ export function BadgeMedal({ badge, size = 72, ribbon = false, reveal = false, d
             <Path d={RIM} fill={palette.shadow} transform="translate(0 2.2)" />
             <Path d={RIM} fill={palette.rim} stroke={palette.ink} strokeWidth={1.5} strokeLinejoin="round" />
             <Circle cx={CENTRE} cy={CENTRE} r={40.5} fill="none" stroke={palette.bevel} strokeWidth={2.6} />
-            <Circle cx={CENTRE} cy={CENTRE} r={38} fill={palette.face} stroke={palette.ink} strokeWidth={1.4} />
+            <Circle cx={CENTRE} cy={CENTRE} r={38} fill={face} stroke={palette.ink} strokeWidth={1.4} />
             <Circle cx={CENTRE} cy={CENTRE} r={34} fill="none" stroke={palette.ink} strokeWidth={0.9} strokeDasharray="1.2 2.6" opacity={0.32} />
             <Path d="M27 40 A25 25 0 0 1 43 26" fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" opacity={0.55} />
             {pips > 0 && size >= 56
@@ -109,7 +111,7 @@ export function BadgeMedal({ badge, size = 72, ribbon = false, reveal = false, d
                 cy={CENTRE}
                 r={46}
                 fill="none"
-                stroke={theme.lagoon}
+                stroke={theme.action}
                 strokeWidth={3.4}
                 strokeLinecap="round"
                 strokeDasharray={`${circumference * inked} ${circumference}`}

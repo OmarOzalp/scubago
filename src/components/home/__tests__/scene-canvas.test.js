@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { create } from 'react-test-renderer';
 import { PixelRatio, View } from 'react-native';
 import { nextFrameDelay, SceneCanvas } from '../three/scene-canvas.native';
-import { LEAD_MS } from '../three/frame-pacer';
+import { LEAD_MS, SLACK_MS } from '../three/frame-pacer';
 import { useSceneQuality } from '../three/scene-quality';
 import { FrameReport } from '../three/scene-performance';
-import { useGovernor } from '../three/governor';
+import { forgetRest, useGovernor } from '../three/governor';
 import { perfReport } from '@/lib/perf-report';
 
 let mockDevice = false;
@@ -48,6 +48,7 @@ beforeEach(() => {
   mockFrame = undefined;
   mockAfter.clear(); mockGl = {};
   mockDevice = false;
+  forgetRest();
   delete process.env.EXPO_PUBLIC_GL_BACKPRESSURE;
   jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
 });
@@ -117,9 +118,22 @@ test('the simulator renders the scene at lite quality', async () => {
   expect(root.root.findByType('probe').props.quality).toBe('lite');
 });
 
-test('on a phone an ambient scene draws 30 times a second: on demand, a frame asked for every 1/30 s while it animates', async () => {
+test('on a phone an ambient scene draws 60 times a second: on demand, a frame asked for at each refresh while it animates', async () => {
   mockDevice = true;
   await act(async () => { root = create(<SceneCanvas frameloop="always" />); });
+  await layout();
+  expect(root.root.findByType('canvas').props.frameloop).toBe('demand');
+  expect(mockInvalidate).toHaveBeenCalledTimes(1);
+  mockInvalidate.mockClear();
+  // (the test's clock refreshes every millisecond, faster than any screen: no frame is asked for sooner than SLACK_MS before it is due)
+  await act(async () => jest.advanceTimersByTime(1000));
+  expect(mockInvalidate.mock.calls.length).toBeGreaterThanOrEqual(60);
+  expect(mockInvalidate.mock.calls.length).toBeLessThanOrEqual(1000 / (1000 / 60 - SLACK_MS));
+});
+
+test('on a phone a scene asked for 30 is asked for a frame every 1/30 s while it animates', async () => {
+  mockDevice = true;
+  await act(async () => { root = create(<SceneCanvas frameloop="always" fps={30} />); });
   await layout();
   expect(root.root.findByType('canvas').props.frameloop).toBe('demand');
   expect(mockInvalidate).toHaveBeenCalledTimes(1);
@@ -134,7 +148,7 @@ test('on a phone an ambient scene draws 30 times a second: on demand, a frame as
   expect(mockInvalidate).toHaveBeenCalledTimes(1);
 });
 
-test('on a phone a paused scene schedules nothing, and asked for 60 it is a plain always-on loop', async () => {
+test('on a phone a paused scene schedules nothing, and one that is paused again stops', async () => {
   mockDevice = true;
   await act(async () => { root = create(<SceneCanvas frameloop="demand" />); });
   await layout();
@@ -142,19 +156,15 @@ test('on a phone a paused scene schedules nothing, and asked for 60 it is a plai
   mockInvalidate.mockClear();
   await act(async () => jest.advanceTimersByTime(1000));
   expect(mockInvalidate).not.toHaveBeenCalled();
-  await act(async () => root.update(<SceneCanvas frameloop="always" fps={60} />));
-  expect(root.root.findByType('canvas').props.frameloop).toBe('always');
-  expect(root.root.findByType('canvas').props.fps).toBeUndefined();
-  mockInvalidate.mockClear();
-  await act(async () => jest.advanceTimersByTime(1000));
-  expect(mockInvalidate).not.toHaveBeenCalled();
-  // Pausing a paced scene stops its timer.
-  await act(async () => root.update(<SceneCanvas frameloop="always" />));
-  mockInvalidate.mockClear();
-  mockFrame();
-  await act(async () => root.update(<SceneCanvas frameloop="demand" />));
-  await act(async () => jest.advanceTimersByTime(1000));
-  expect(mockInvalidate).not.toHaveBeenCalled();
+  for (const fps of [60, 30]) {
+    await act(async () => root.update(<SceneCanvas frameloop="always" fps={fps} />));
+    expect(root.root.findByType('canvas').props.fps).toBeUndefined();
+    mockFrame();
+    await act(async () => root.update(<SceneCanvas frameloop="demand" />));
+    mockInvalidate.mockClear();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(mockInvalidate).not.toHaveBeenCalled();
+  }
 });
 
 /**
@@ -199,20 +209,19 @@ async function drawFor(fake, seconds, jsMs = 0) {
   return frames;
 }
 
-const backpressured = async (cost) => {
+const backpressured = async (cost, fps = 30) => {
   mockDevice = true;
   const fake = slowGl(cost);
   mockGl = fake.gl;
   perfReport.reset();
   let governor;
   const Probe = () => { governor = useGovernor(); return null; };
-  await act(async () => { root = create(<SceneCanvas frameloop="always"><FrameReport name="phone" /><Probe /></SceneCanvas>); });
+  await act(async () => { root = create(<SceneCanvas frameloop="always" fps={fps}><FrameReport name="phone" /><Probe /></SceneCanvas>); });
   await layout();
   return { fake, governor: () => governor };
 };
 
 test('with back-pressure on, a phone whose GL thread falls behind never has more than 3 frames queued, and its wait is reported', async () => {
-  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
   const { fake } = await backpressured(60);
   await drawFor(fake, 3);
   expect(fake.flushes()).toBeGreaterThan(0);
@@ -223,7 +232,6 @@ test('with back-pressure on, a phone whose GL thread falls behind never has more
 });
 
 test('with back-pressure on, the governor steps the resolution within two windows when the GL thread is what keeps the frames waiting', async () => {
-  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
   const { fake, governor } = await backpressured(60);
   // (two judging windows of two seconds' frames, and a frame or so)
   await drawFor(fake, 4.3);
@@ -234,7 +242,7 @@ test('with back-pressure on, the governor steps the resolution within two window
   expect(change.glMs).toBeGreaterThan(change.jsMs);
   expect(fake.most()).toBeLessThanOrEqual(3);
   // The report follows it: the rungs it is on, and the change with what decided it.
-  expect(perfReport.sceneInfo('phone').rungs).toBe(`GPU ${governor().level()}/4 ${governor().current().name} · JS 0/3 as designed`);
+  expect(perfReport.sceneInfo('phone').rungs).toBe(`60 a second · GPU ${governor().level()}/4 ${governor().current().name} · JS 0/3 as designed`);
   expect(perfReport.notes('phone').at(-1).text).toMatch(/^governor GPU full to .+ \(\d+% late · JS [\d.]+ · GL wait [\d.]+ ms\)$/);
   // The canvas draws at the new resolution (its pixels a point: 2 as designed).
   expect(root.root.findByType('canvas').props.style.width * PixelRatio.get()).toBeCloseTo(360 * governor().current().dpr);
@@ -242,10 +250,11 @@ test('with back-pressure on, the governor steps the resolution within two window
 
 test('with back-pressure on, a phone whose GL thread keeps up draws as many frames as without it: a wait comes out of its frame’s slack', async () => {
   // JS 15 ms and GL 25 ms a frame at 30 fps: the GL thread keeps up when it overlaps the JavaScript; a frame that waits does not overlap it.
+  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '0';
   const plain = await backpressured(25);
   const without = await drawFor(plain.fake, 3, 15);
   await act(async () => root.unmount());
-  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
+  delete process.env.EXPO_PUBLIC_GL_BACKPRESSURE;
   const { fake, governor } = await backpressured(25);
   const frames = await drawFor(fake, 3, 15);
   expect(fake.flushes()).toBeGreaterThan(20);
@@ -255,7 +264,20 @@ test('with back-pressure on, a phone whose GL thread keeps up draws as many fram
   expect(perfReport.summary('phone').jsMean).toBeCloseTo(15, 0);
 });
 
-test('with back-pressure off (production) a phone never waits for the GL thread: frames queue as before and the JavaScript clock looks on time', async () => {
+test('a phone whose GL thread cannot draw 60 a second is given a steady 30 within a few seconds, every pixel kept, and the next canvas starts there', async () => {
+  const { fake, governor } = await backpressured(26, 60);
+  await drawFor(fake, 6);
+  expect(governor().restRate()).toBe(30);
+  expect([governor().level(), governor().jsLevel()]).toEqual([0, 0]);
+  expect(perfReport.sceneInfo('phone').fps).toBe(30);
+  expect(perfReport.notes('phone').at(-1).text).toMatch(/^governor at rest 60 a second to 30 a second /);
+  await act(async () => root.unmount());
+  const next = await backpressured(26, 60);
+  expect(next.governor().restRate()).toBe(30);
+});
+
+test('with back-pressure off a phone never waits for the GL thread: frames queue and the JavaScript clock looks on time', async () => {
+  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '0';
   const { fake, governor } = await backpressured(60);
   expect(mockSlots.some((slot) => slot.priority === -1001)).toBe(false);
   await drawFor(fake, 4.3);
@@ -266,7 +288,6 @@ test('with back-pressure off (production) a phone never waits for the GL thread:
 });
 
 test('back-pressure is never on in the simulator, which waits for its GL worker every frame anyway', async () => {
-  process.env.EXPO_PUBLIC_GL_BACKPRESSURE = '1';
   await act(async () => { root = create(<SceneCanvas frameloop="always" />); });
   await layout();
   expect(mockSlots.some((slot) => slot.priority === -1001)).toBe(false);

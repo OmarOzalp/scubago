@@ -110,14 +110,14 @@ test('Badges: no legend lines, no "Latest" strip, no dates under the medals; eac
   expect(copyWords(isListed)).toBeLessThanOrEqual(140);
 });
 
-test('Sets: a heading and an "x of y" per kind, "6 of 34" and the next step on a card, at most 90 words besides the cards', async () => {
+test('Sets: a heading and an "x of y" per kind, "6 of 34" on a card, at most 90 words besides the cards', async () => {
   await render(<SetsTab />);
   const shown = texts().join(' | ');
   expect(shown).not.toContain('Everyone who lives in each corner');
   expect(shown).not.toContain('Small sets worth chasing');
   expect(texts()).toContain('0 of 7');
   const reef = rewards.collections.find((c) => c.id === 'area-coral-reef');
-  expect(shown).toContain(`${reef.found} of ${reef.total} · ${reef.hint}`);
+  expect(shown).toContain(`${reef.found} of ${reef.total}`);
   expect(copyWords(isListed)).toBeLessThanOrEqual(90);
   const card = root.root.findAll((n) => n.props.accessibilityHint === 'Opens the collection' && label(n).startsWith(reef.title))[0];
   await act(async () => card.props.onPress());

@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   // An area still to find: its dot, its name and how many, a link (44 tall, a soft pill on the panel).
   find: {
     flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: Size.hit, paddingLeft: Space.s3, paddingRight: Space.s2,
-    borderRadius: Radius.pill, backgroundColor: Colors.light.lagoonSoft,
+    borderRadius: Radius.pill, backgroundColor: Colors.light.actionSoft,
   },
   dot: { width: Space.s2, height: Space.s2, borderRadius: Radius.pill },
   findText: { ...TypeScale.footnoteStrong, color: OnWater.ink, flexShrink: 1 },

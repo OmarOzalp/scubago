@@ -25,12 +25,12 @@ export type TextFieldProps = Omit<TextInputProps, 'style'> & {
   ref?: Ref<TextInputInstance>;
 };
 
-/** A labelled text input: 52 tall, surface fill with a hairline, a 2px tint ring while focused. */
+/** A labelled text input: a box ruled in sepia on lighter stock, 52 tall, its edge drawn twice as heavy while it is written in. */
 export function TextField({ label, helper, error, invalid, labelHidden, labelAccessory, inputStyle, style, onFocus, onBlur, multiline, ref, ...input }: TextFieldProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   const failed = !!error || !!invalid;
-  const edge = failed ? theme.danger : focused ? theme.tint : theme.cardBorder;
+  const edge = failed ? theme.danger : theme.field;
   return (
     <View style={[styles.field, style]}>
       {labelHidden ? null : labelAccessory ? (
@@ -97,11 +97,11 @@ export type SearchFieldProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** A search box: sunken fill, no border, radius md, a magnifier, and a clear button once something is typed. */
+/** A search box: a field like any other (a box means "write here"), with a magnifier, and a clear button once something is typed. */
 export function SearchField({ value, onChangeText, placeholder, accessibilityLabel, accessibilityHint, clearLabel = 'Clear search', onSubmit, autoFocus, onCancel, onPress, style }: SearchFieldProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
-  const box = [styles.search, { backgroundColor: theme.backgroundSelected, boxShadow: focused ? `0px 0px 0px 2px ${theme.tint}` : undefined }, style];
+  const box = [styles.search, { backgroundColor: theme.backgroundElement, borderColor: theme.field, boxShadow: focused ? `0px 0px 0px 1px ${theme.field}` : undefined }, style];
   if (onPress) {
     return (
       <Pressable onPress={onPress} accessibilityRole="search" accessibilityLabel={accessibilityLabel ?? placeholder} accessibilityHint={accessibilityHint} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>
@@ -115,7 +115,7 @@ export function SearchField({ value, onChangeText, placeholder, accessibilityLab
   return (
     <View style={styles.searchRow}>
       <View style={[box, styles.grow]}>
-        <Icon name="search" size={20} color={focused ? theme.tint : theme.textSecondary} />
+        <Icon name="search" size={20} color={theme.textSecondary} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -139,9 +139,7 @@ export function SearchField({ value, onChangeText, placeholder, accessibilityLab
         />
         {value ? (
           <Pressable onPress={() => onChangeText?.('')} accessibilityRole="button" accessibilityLabel={clearLabel} style={({ pressed }) => [styles.clear, { opacity: pressed ? 0.6 : 1 }]}>
-            <View style={[styles.clearDot, { backgroundColor: theme.textTertiary }]}>
-              <Icon name="close" size={11} color={theme.backgroundElement} weight="bold" />
-            </View>
+            <Icon name="close" size={16} color={theme.textSecondary} weight="bold" />
           </Pressable>
         ) : null}
       </View>
@@ -199,11 +197,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.s2,
-    minHeight: Size.hit,
+    minHeight: Size.hit + Space.s1,
     paddingLeft: Space.s3,
     paddingRight: 0,
+    borderWidth: 1,
     borderRadius: Radius.md,
-    ...continuous,
   },
   placeholder: {
     ...TypeScale.body,
@@ -221,13 +219,6 @@ const styles = StyleSheet.create({
     width: Size.hit,
     height: Size.hit,
     minHeight: Size.hit,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clearDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },

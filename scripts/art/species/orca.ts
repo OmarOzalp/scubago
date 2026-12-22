@@ -1,141 +1,47 @@
 /**
- * Orca (Orcinus orca): the largest dolphin, robust and powerful: a blunt, rounded head with no beak;
- * a tall, triangular dorsal fin standing straight up from mid-back (a bull's, nearly a fifth of its
- * length); big, broad, paddle-shaped flippers; a thick tail stock and broad flukes. Glossy black,
- * with crisp white markings: an oval patch above and behind each eye, the chin and throat, a band
- * down the belly that sweeps up into a lobe on each flank behind the dorsal fin, and the flukes'
- * undersides; a pale gray saddle across the back behind the dorsal fin.
+ * Orca (Orcinus orca), a grown male: a heavy, rounded body with a blunt head and barely a beak; a dorsal like a tall blade at mid-back; great
+ * round paddles for flippers; broad flukes. Jet black with crisp white: an oval patch above and behind the eye, the chin and throat, a strap
+ * down the belly that sweeps up each flank behind the dorsal, the flukes' undersides; a grey saddle behind the dorsal. Traced from photographs
+ * of one from its side under water (its outline and patches) and of a leaping male (his dorsal and saddle).
  */
-import { Vector3 } from 'three';
 import { SWIM_RIGS, type CetaceanRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, fin, hex, mix, smoothstep, TAU, type RGB } from './kit';
-import { sharkContext, type SharkDesign } from './shark';
+import { curve, hex, mix, smoothstep, type RGB } from './kit';
+import { area, lay, mottle, stroke } from './draw';
+import { straightened, tracedWhale } from './mammal-kit';
 
-const BLACK = hex('#14171a'), SHEEN = hex('#22272c'), WHITE = hex('#eef0ec'), SADDLE = hex('#8a9095');
-const EYE = hex('#050606'), BLOWHOLE = hex('#0c0e10');
+const BLACK = hex('#13151a'), SHEEN = hex('#23262d'), WHITE = hex('#f7f5ef'), GREY = hex('#9a9ea6'), LINE = hex('#0b0c0f');
 
-const rig = SWIM_RIGS.orca as CetaceanRig;
+const at = straightened([[.06, .19], [.2, .212], [.35, .232], [.5, .245], [.65, .255], [.8, .269], [.98, .283]]);
+const eyePatch = area(at([.116, .199], [.128, .194], [.145, .197], [.165, .206], [.182, .217], [.192, .228], [.184, .233], [.165, .231], [.145, .222], [.125, .211]));
+const chin = area([...at([.0685, .1975], [.08, .2045], [.1, .215], [.125, .2265], [.145, .2365], [.165, .245], [.19, .258], [.21, .274], [.22, .292]), [.2, -.3], [.012, -.3]], true);
+const flank = area(at([.462, .35], [.478, .32], [.49, .302], [.51, .289], [.54, .28], [.58, .2765], [.62, .281], [.647, .293], [.652, .306], [.636, .318], [.61, .33], [.6, .37], [.52, .4]));
+const saddle = area(at([.408, .178], [.425, .164], [.46, .15], [.5, .155], [.545, .17], [.52, .181], [.48, .19], [.45, .205], [.432, .225], [.418, .241], [.406, .239], [.402, .21]));
+const mouth = stroke(at([.062, .192], [.08, .203], [.1, .2135], [.125, .225], [.142, .233], [.149, .2325]), .0024);
+// The white strap under the body: half its width, along it.
+const strap = curve([[.15, 0], [.18, .042], [.22, .032], [.3, .024], [.4, .028], [.47, .04], [.6, .04], [.66, .02], [.74, .016], [.77, 0]]);
 
-/** Where the white reaches up the body (angle from the dorsal midline) at s: chin, a narrower band between the flippers, the belly, then the flank lobe. */
-const whiteEdge = (s: number) => {
-  const chin = 2.3 - .5 * smoothstep(.0, .06, s);
-  const narrow = 2.75;
-  const belly = 2.25;
-  const lobe = 1.1;
-  let edge = s < .2 ? chin + (narrow - chin) * smoothstep(.12, .24, s) : s < .4 ? narrow + (belly - narrow) * smoothstep(.32, .45, s) : belly;
-  // The flank lobe sweeps up behind the dorsal fin and runs back down toward the tail.
-  edge -= (belly - lobe) * smoothstep(.52, .6, s) * (1 - smoothstep(.68, .8, s));
-  return edge;
-};
-
-/**
- * The body's own colors: glossy black, the soft gray saddle behind the dorsal fin, and below the white
- * edge (where the body's columns meet in a crisp seam, ORCA.boundary) the white chin, belly and flank lobe.
- */
-function skinColor(s: number, theta: number): RGB {
-  const t = Math.abs(theta);
-  if (t > whiteEdge(s)) return mix(WHITE, hex('#dfe3df'), smoothstep(2.6, 3.1, t) * .5);
-  const color = mix(BLACK, SHEEN, smoothstep(.6, 1.4, t) * .5);
-  // The gray saddle behind the dorsal fin, fading at its edges.
-  const saddle = smoothstep(.62, .25, t) * smoothstep(.47, .52, s) * (1 - smoothstep(.58, .66, s));
-  return mix(color, SADDLE, saddle * .75);
-}
-
-export const ORCA: SharkDesign = {
-  rig, nose: .44, bodyEnd: .9, frontDome: .022,
-  // A blunt, rounded head with no beak (the melon swelling over a short, broad snout), deep and broad
-  // behind it; a long, thick body tapering to a deep tail stock.
-  width: [[0, .03], [.015, .044], [.04, .058], [.08, .07], [.14, .08], [.2, .087], [.28, .093], [.36, .094], [.44, .09], [.52, .08], [.6, .066], [.67, .05], [.73, .037], [.79, .026], [.84, .019], [.88, .015], [.9, .013]],
-  top: [[0, .03], [.015, .046], [.04, .062], [.08, .075], [.14, .086], [.2, .093], [.28, .1], [.36, .102], [.44, .098], [.52, .088], [.6, .075], [.67, .062], [.73, .052], [.79, .043], [.84, .035], [.88, .027], [.9, .02]],
-  bottom: [[0, .022], [.015, .034], [.04, .047], [.08, .06], [.14, .071], [.2, .08], [.28, .09], [.36, .093], [.44, .09], [.52, .08], [.6, .067], [.67, .054], [.73, .044], [.79, .035], [.84, .028], [.88, .021], [.9, .016]],
-  center: [[0, -.008], [.06, -.005], [.15, -.002], [.3, 0], [.6, .004], [.85, .007], [.9, .007]],
-  squareTop: [[0, 2], [.3, 2.05], [.6, 2], [.75, 1.8], [.9, 1.65]],
-  squareBottom: [[0, 2], [.3, 2.1], [.6, 2], [.75, 1.8], [.9, 1.65]],
-  rings: 48, columnsAbove: 8, columnsBelow: 7,
-  // The white's edge is a seam in the body's columns, so it stays crisp along every curve of the marking.
-  boundary: whiteEdge, boundaryGap: .025,
-  paint: skinColor,
-};
-
-/**
- * A smooth oval decal on the body at (s, theta): `rs` long (body lengths) and `rt` across (radians),
- * sloping by `slope` (radians of theta per body length: negative climbs toward the back on the left
- * flank), a hair off the skin so it never flickers.
- */
-function oval(ctx: ReturnType<typeof sharkContext>, s: number, theta: number, rs: number, rt: number, slope: number, color: RGB) {
-  const { mesh } = ctx;
-  mesh.begin();
-  const at = (a: number) => {
-    const u = rs * Math.cos(a);
-    return [s + u, theta + rt * Math.sin(a) + slope * u] as const;
-  };
-  const c = mesh.vertex(ctx.surface(s, theta, .0016), color, ctx.skin(s), ctx.normal(s, theta));
-  const ring = Array.from({ length: 16 }, (_, i) => {
-    const [ps, pt] = at(TAU * i / 16);
-    return mesh.vertex(ctx.surface(ps, pt, .0012), color, ctx.skin(ps), ctx.normal(ps, pt));
-  });
-  for (let i = 0; i < 16; i++) mesh.tri(c, ring[i], ring[(i + 1) % 16]);
-  mesh.end({ closed: false, normals: false, outward: (i) => new Vector3(mesh.normals[i * 3], mesh.normals[i * 3 + 1], mesh.normals[i * 3 + 2]) });
-}
-
-/** Half the fluke span, and the rounding at each tip (body lengths). */
-const FLUKE = .11, FLUKE_TIP = .012;
-
-export function buildOrca() {
-  const ctx = sharkContext(ORCA);
-  const { mesh, bones, z } = ctx;
-  ctx.body();
-
-  // The tall, triangular dorsal fin, standing nearly straight up, its tip barely trailing.
-  ctx.midlineFin({
-    le: [[-.012, .37], [0, .375], [.04, .392], [.08, .41], [.12, .43], [.15, .45], [.165, .462]],
-    te: [[-.012, .53], [0, .525], [.03, .51], [.07, .495], [.11, .48], [.14, .47], [.165, .462]],
-    height: .165, thickness: .022, color: (_p, v, u) => mix(BLACK, SHEEN, .2 + .15 * u + .1 * v),
-  });
-  // Big, broad, rounded paddle flippers low on the chest.
-  const flippers = ctx.pairedFin({
-    rootS: .2, theta: 2.3, span: .13, droop: .55, sweep: .35, thickness: .018,
-    le: [[-.012, 0], [0, 0], [.03, .008], [.06, .018], [.09, .03], [.115, .046], [.13, .066]],
-    te: [[-.012, .06], [0, .062], [.03, .078], [.06, .09], [.09, .095], [.115, .09], [.13, .066]],
-    bone: (left) => (left ? 'PectoralL' : 'PectoralR'),
-    color: () => BLACK,
-  });
-
-  // Broad flukes, black above and white below, swept back to rounded tips with a notch at the middle.
-  const tipS = .975;
-  const lead = (a: number) => .87 + .085 * (a / FLUKE) ** 1.5;
-  const trail = (a: number) => .955 + .022 * (a / FLUKE) ** 2 - .013 * Math.exp(-((a / .012) ** 2));
-  const margins = (a: number) => {
-    const inner = FLUKE - FLUKE_TIP;
-    const round = a <= inner ? 1 : Math.sqrt(Math.max(0, 1 - ((a - inner) / FLUKE_TIP) ** 2));
-    return { le: tipS - (tipS - lead(a)) * round, te: tipS + (trail(a) - tipS) * round };
-  };
-  const across = (v: number) => FLUKE * (1 - 2 * v);
-  const flukeY = ctx.center(.9);
-  fin(mesh, {
-    stations: 22, rootPoint: true, chordPoints: 7,
-    le: (v) => { const x = across(v), a = Math.abs(x); return new Vector3(x, flukeY, z(margins(a).le)); },
-    te: (v) => { const x = across(v), a = Math.abs(x); return new Vector3(x, flukeY, z(margins(a).te)); },
-    thickness: (v) => .006 + .018 * Math.max(0, 1 - Math.abs(across(v)) / FLUKE) ** 1.3,
-    side: new Vector3(0, 1, 0),
-    color: (_p, _v, u, face) => (face > 0 ? mix(BLACK, SHEEN, .2 * u) : mix(WHITE, BLACK, smoothstep(.75, .95, u))),
-    skin: (p) => blendSkins({ Tail: 1 }, { [p.x >= 0 ? 'FlukeL' : 'FlukeR']: 1 }, smoothstep(.035, .1, Math.abs(p.x))),
-  });
-
-  // The eye patch: a long white oval above and behind the eye, tilting up toward its rear, laid on the
-  // skin (painted into the body, its curved edge would step between vertices).
-  for (const side of [1, -1]) oval(ctx, .152, side * 1.18, .058, .17, side * -3, WHITE);
-  // Small eyes just ahead of and below the patch, and the blowhole.
-  ctx.eyes({ s: .098, theta: 1.62, radius: .006, color: EYE, sink: .35 });
-  ctx.spot(.15, 0, .006, BLOWHOLE, .45);
-
-  ctx.spineBones();
-  const flukeTip = (side: number) => new Vector3(side * .045, flukeY, z(.93));
-  bones.push(
-    { name: 'FlukeL', parent: 'Tail', position: flukeTip(1) },
-    { name: 'FlukeR', parent: 'Tail', position: flukeTip(-1) },
-    { name: 'PectoralL', parent: 'Root', position: flippers[0] },
-    { name: 'PectoralR', parent: 'Root', position: flippers[1] },
-  );
-  return { mesh, bones };
-}
+export const buildOrca = () => tracedWhale({
+  rig: SWIM_RIGS.orca as CetaceanRig, nose: .47,
+  back: at([.06, .1815], [.0608, .1745], [.0645, .1665], [.071, .1595], [.081, .1525], [.098, .1465], [.13, .1425], [.17, .14], [.22, .139], [.28, .141], [.35, .146], [.42, .152], [.48, .161], [.54, .172], [.6, .183], [.66, .196], [.72, .21], [.78, .225], [.83, .239], [.87, .2525], [.9, .264], [.925, .272]),
+  belly: at([.06, .1815], [.0612, .187], [.066, .1945], [.077, .205], [.095, .221], [.12, .24], [.15, .259], [.18, .275], [.21, .288], [.25, .302], [.3, .3175], [.35, .329], [.4, .3345], [.45, .3355], [.5, .334], [.55, .331], [.6, .328], [.66, .3235], [.72, .319], [.78, .314], [.83, .3085], [.87, .3], [.9, .291], [.925, .2835]),
+  thick: [[0, .001], [.001, .01], [.005, .021], [.014, .0325], [.03, .045], [.06, .06], [.1, .074], [.16, .089], [.24, .1], [.33, .102], [.43, .095], [.53, .08], [.63, .061], [.72, .042], [.8, .026], [.87, .015], [.95, .009]],
+  waist: [[0, .5], [.1, .42], [.3, .47], [1, .5]], above: [[0, 2], [.1, 2.1], [.35, 2.1], [.6, 1.95], [.8, 1.6], [1, 1.7]], below: [[0, 2], [.1, 2.1], [.35, 2.15], [.6, 1.95], [.8, 1.6], [1, 1.7]],
+  rings: 42, texels: [512, 176],
+  paint: (x, y, up, p) => {
+    let c: RGB = mix(BLACK, SHEEN, .35 * smoothstep(.2, .7, up));
+    c = lay(c, GREY, saddle(x, y) + .002 * mottle(x * 40, y * 40, 3), .004, .9);
+    c = lay(c, WHITE, up < .16 ? strap(x) - Math.abs(p.x) : -1, .003);
+    c = lay(c, WHITE, Math.max(flank(x, y), chin(x, y)), .002);
+    c = lay(c, WHITE, eyePatch(x, y), .002);
+    return lay(c, LINE, mouth(x, y), .0015);
+  },
+  dorsal: {
+    front: at([.335, .175], [.36, .15], [.383, .124], [.404, .092], [.424, .057], [.44, .028], [.452, .0105], [.461, .005], [.469, .009]),
+    trail: at([.482, .19], [.466, .158], [.4615, .13], [.462, .1], [.4645, .068], [.468, .04], [.4705, .02], [.469, .009]), thickness: .026, stations: 12,
+  },
+  flipper: { root: at.one([.222, .28]), front: [[-.012, -.025], [-.01, .012], [-.007, .05], [.004, .09], [.024, .126], [.05, .152], [.08, .161]], trail: [[.066, -.025], [.07, .01], [.088, .037], [.106, .067], [.116, .098], [.115, .128], [.103, .15], [.08, .161]], droop: .4, sweep: .2, thickness: .02 },
+  flukes: { front: [[.858, .004], [.875, .015], [.892, .034], [.915, .064], [.942, .096], [.97, .122], [.986, .132]], trail: [[.946, 0], [.959, .009], [.965, .027], [.963, .057], [.966, .092], [.976, .12], [.986, .132]], thickness: .026 },
+  fin: (part, u, v, under) => (part === 'fluke' && under ? lay(BLACK, WHITE, Math.min(.86 - u, u - .1, .9 - v, v - .1), .03) : mix(BLACK, SHEEN, .3 + .4 * u)),
+  eye: { at: at.one([.1135, .213]), radius: .0075, rings: [[1, hex('#1c1e24')], [.85, hex('#2c2420')], [.5, hex('#040506')]] },
+  extra: (whale) => whale.ribbon([[.105, 0], [.106, .06], [.11, .11]], (t) => .005 * (1 - .8 * t), hex('#050608'), .002),
+});

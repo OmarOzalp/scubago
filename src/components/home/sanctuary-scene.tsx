@@ -61,8 +61,11 @@ const SHOWCASE_SWIMMERS = (['whale-shark', 'great-white-shark', 'tiger-shark', '
   'harbor-seal', 'sea-otter', 'garibaldi', 'leafy-seadragon', 'orca',
   'marine-iguana', 'galapagos-shark', 'thresher-shark', 'giant-trevally', 'king-angelfish',
   'dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon', 'bull-shark', 'bull-ray', 'cownose-ray',
-  // The reef's animals keep to their own places on the reef (reef-life.ts): the moray's den, the octopus's rock, the cuttlefish's reef edge, the clownfish's anemone.
-  'giant-moray', 'day-octopus', 'giant-cuttlefish', 'clownfish'] as const)
+  // The reef's animals keep to their own places on the reef (reef-life.ts): the moray's den, the octopus's rock, the cuttlefish's reef edge, the clownfish's anemone, the garden eels' sand, the seahorse's seagrass.
+  'giant-moray', 'day-octopus', 'giant-cuttlefish', 'clownfish', 'garden-eel', 'common-seahorse',
+  'giant-pacific-octopus', 'blue-ringed-octopus', 'mimic-octopus', 'coconut-octopus', 'broadclub-cuttlefish', 'flamboyant-cuttlefish', 'bigfin-reef-squid', 'bobtail-squid', 'chambered-nautilus',
+  'ribbon-eel',
+  'epaulette-shark', 'brownbanded-bamboo-shark', 'bowmouth-guitarfish', 'giant-grouper', 'potato-cod', 'chevron-barracuda', 'circular-batfish', 'banded-sea-krait', 'green-moray', 'wolf-eel'] as const)
   .map((model, lane) => ({ model, lane }));
 /** And the reef's small life, every one, in the explorer. */
 const SHOWCASE_MACRO = Object.keys(MACRO_SPECIES) as MacroSpecies[];
@@ -89,6 +92,9 @@ export type SceneMoments = Pick<Arrivals, 'waiting' | 'now' | 'onArrived'> & {
   /** Moments are playing: the island's animals don't take turns meanwhile. */
   busy: boolean;
 };
+
+/** The island card's shape, width over height: a print a little taller than it is wide (home-layout.ts sizes a website's by it). */
+export const SCENE_ASPECT = 350 / 372;
 
 const SCHOOLED = SCHOOL_SPECIES.filter(swimsInSchool);
 const NONE: readonly string[] = [];
@@ -713,7 +719,7 @@ export function SanctuaryScene({ habitat, level, residents, islands, paused = fa
 }
 
 const styles = StyleSheet.create({
-  scene: { width: '100%', aspectRatio: 420 / 390 },
+  scene: { width: '100%', aspectRatio: SCENE_ASPECT },
   fill: { flex: 1 },
   canvas: { flex: 1 },
 });

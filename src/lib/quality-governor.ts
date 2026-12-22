@@ -6,6 +6,9 @@
  * Long stalls (a build step, a program compile, the app coming back) are not load and are not counted, and the governor can be held (while
  * the scene builds) so it only judges the steady scene.
  *
+ * First of all, whichever thread is behind, the scene at rest draws 30 times a second rather than 60 (REST_RATES): half the work, every pixel as
+ * sharp, and an even 30 looks better than a rate that wobbles between the two. Only a scene that cannot hold 30 goes on down the ladders below.
+ *
  * Two ladders, each shedding the cheapest loss first. A window of late frames whose JavaScript took most of the time the rate allows, and
  * whose lateness is not mostly the GL thread's, is the JavaScript's: fewer pixels would not help, so only the JS ladder steps (the islands off
  * focus at 20 steps a second, then the swimming at 30 steps under a finger too, then a steady 30 frames a second under a finger), and once it
@@ -24,6 +27,11 @@
 
 /** How far (a share of a frame's time, each frame) the GL thread may fall behind the pace before the frame that measured it counts late. */
 export const GL_BEHIND = .1;
+
+/** How often (a second) an ambient scene draws while nothing moves the view: as designed, and on a device that cannot hold that. */
+export const REST_RATES: readonly number[] = [60, 30];
+/** The faster rate is tried again only after this many times the good windows a step up of quality takes: each try that fails is seen. */
+const REST_PATIENCE = 3;
 
 export type GovernorLevel = {
   name: string;
@@ -46,8 +54,8 @@ export const GOVERNOR_LEVELS: readonly GovernorLevel[] = [
 ];
 
 /**
- * The JavaScript ladder. The swimming steps at the rate the picture is drawn (`swimCadence`): 30 times a second while the canvas is paced at 30
- * and nothing moves the view, 60 under a finger, while the view eases and on a canvas drawn at every refresh. `offFocus`: the steps a second of
+ * The JavaScript ladder. The swimming steps 30 times a second while nothing moves the view (`swimCadence`; what is drawn between two steps is
+ * worked out from both, so a picture drawn 60 times a second moves in each), 60 under a finger and while the view eases. `offFocus`: the steps a second of
  * an island that is not the one filling most of the screen (island-focus.ts; 0: as the one in focus). `quick`: the steps a second while the
  * canvas draws at every refresh. `touchFps`: how often the explorer draws under a finger or a glide (an even 30 looks smoother than a rate that
  * wobbles in the 40s). What is drawn is interpolated between steps, and `npm run verify:swim` at SWIM_CADENCE 30 and 20 finds 0 clipped.
@@ -63,13 +71,15 @@ export const JS_LEVELS: readonly JsLevel[] = [
 /** The fewest steps a second an island off focus takes while one of its animals leaps (island-focus.ts `leaping`): its arc is a showpiece. */
 export const LEAP_CADENCE = 30;
 
+/** The swimming's steps a second while nothing moves the view. */
+export const REST_CADENCE = 30;
 /**
- * The swimming's steps a second on a JS level: at the rate the picture is drawn (`fps`, the canvas's paced rate, unless `quick`: a finger is down
- * or the view eases, and the canvas draws at every refresh), and for an island off focus no more than its level allows, or LEAP_CADENCE while
+ * The swimming's steps a second on a JS level: REST_CADENCE at rest (never more than the picture is drawn, `fps`), the level's own while `quick`
+ * (a finger is down or the view eases, and the canvas draws at every refresh), and for an island off focus no more than its level allows, or LEAP_CADENCE while
  * one of its animals is `leaping`. Home's one island is always in focus. (Positional: it is asked every frame for every island.)
  */
 export function swimCadence(level: JsLevel, fps: number, quick: boolean, focused: boolean, leaping = false) {
-  const drawn = fps < 60 && !quick ? Math.min(level.quick, fps) : level.quick;
+  const drawn = quick ? level.quick : Math.min(level.quick, fps, REST_CADENCE);
   if (focused || level.offFocus <= 0) return drawn;
   return Math.min(drawn, leaping ? Math.max(level.offFocus, LEAP_CADENCE) : level.offFocus);
 }
@@ -99,28 +109,31 @@ export type GovernorOptions = {
   stallMs?: number;
   levels?: readonly GovernorLevel[];
   jsLevels?: readonly JsLevel[];
+  restRates?: readonly number[];
+  /** Start at this one of the rest rates (what another canvas of the visit has found the device holds: governor.tsx). */
+  startRest?: number;
   /** Start the resolution ladder at this level. */
   start?: number;
 };
 
-export type Ladder = 'gpu' | 'js';
+export type Ladder = 'rest' | 'gpu' | 'js';
 /** What the last window was judged: late frames the GPU's (or the GL thread's), late frames the JavaScript's, or on time. */
-export type Judged = Ladder | 'ok';
+export type Judged = 'gpu' | 'js' | 'ok';
 export type GovernorChange = { ladder: Ladder; from: number; to: number; at: number; missShare: number; jsMs: number; glMs: number };
 
 export function createGovernor(options: GovernorOptions = {}) {
   const {
     windowMs = 2000, missFactor = 1.5, badShare = .2, goodShare = .03, jsShare = .6, downAfter = 2, upAfter = 5, maxUpAfter = 40, flapMs = 20000, stallMs = 250,
-    levels = GOVERNOR_LEVELS, jsLevels = JS_LEVELS,
+    levels = GOVERNOR_LEVELS, jsLevels = JS_LEVELS, restRates = REST_RATES,
   } = options;
-  const at: Record<Ladder, number> = { gpu: Math.max(0, Math.min(levels.length - 1, options.start ?? 0)), js: 0 };
-  const top: Record<Ladder, number> = { gpu: levels.length - 1, js: jsLevels.length - 1 };
+  const at: Record<Ladder, number> = { rest: Math.max(0, Math.min(restRates.length - 1, options.startRest ?? 0)), gpu: Math.max(0, Math.min(levels.length - 1, options.start ?? 0)), js: 0 };
+  const top: Record<Ladder, number> = { rest: restRates.length - 1, gpu: levels.length - 1, js: jsLevels.length - 1 };
   let elapsed = 0, frames = 0, misses = 0, glMisses = 0, js = 0, gl = 0, waits = 0, sinceWait = 0;
   let bad = 0, badJs = 0, far = 0, good = 0, needUp = upAfter, clock = 0, lastUp = -Infinity, held = false;
   const restart = () => { elapsed = 0; frames = 0; misses = 0; glMisses = 0; js = 0; gl = 0; waits = 0; };
   let judged: Judged = 'ok';
   /** The ladders stepped down, a rung each, the latest last: a step up undoes the latest first. */
-  const lowered: Ladder[] = [];
+  const lowered: Ladder[] = Array.from({ length: at.rest }, () => 'rest');
   const changes: GovernorChange[] = [];
   const listeners = new Set<() => void>();
   const reset = () => { bad = 0; badJs = 0; far = 0; good = 0; };
@@ -174,8 +187,14 @@ export function createGovernor(options: GovernorOptions = {}) {
         judged = 'ok';
         if (share < goodShare) { good++; bad = 0; badJs = 0; far = 0; } else reset();
       }
+      // (the latest step down is the first undone; the rate at rest waits longest, and only where the JavaScript would fit in the faster one)
+      const latest = lowered[lowered.length - 1], faster = restRates[at.rest - 1] ?? 0;
+      const ready = latest === 'rest' ? good >= needUp * REST_PATIENCE && jsMean <= jsShare * 1000 / faster : !!latest && good >= needUp;
       if (bad >= downAfter) {
-        if (badJs * 2 >= bad) {
+        if (at.rest < top.rest && fps > restRates[at.rest + 1]) {
+          // Cheapest of all: half as many pictures a second while nothing moves the view, each as sharp as before.
+          down('rest', 1, share, jsMean, glMean);
+        } else if (badJs * 2 >= bad) {
           // Mostly the JavaScript's: its own ladder while it has a step left, and never the resolution (fewer pixels would not help).
           if (at.js < top.js) down('js', 1, share, jsMean, glMean);
           else reset();
@@ -189,7 +208,7 @@ export function createGovernor(options: GovernorOptions = {}) {
           while (to < top.js && jsLevels[to].touchFps >= jsLevels[at.js].touchFps) to++;
           down('js', to - at.js, share, jsMean, glMean);
         } else reset();
-      } else if (good >= needUp && lowered.length) {
+      } else if (ready) {
         lastUp = clock;
         const ladder = lowered.pop()!;
         set(ladder, at[ladder] - 1, share, jsMean, glMean);
@@ -206,10 +225,13 @@ export function createGovernor(options: GovernorOptions = {}) {
     /** The JavaScript ladder's. */
     jsLevel: () => at.js,
     jsCurrent: () => jsLevels[at.js],
+    /** How often (a second) the scene draws at rest, and which of the rates that is (0: as designed). */
+    restRate: () => restRates[at.rest],
+    restLevel: () => at.rest,
     /** How the last window was judged. */
     judged: () => judged,
     /** Both, for the report: "full", or e.g. "dpr 1.5, swimming at 30 steps". */
-    describe: () => [at.gpu ? levels[at.gpu].name : '', at.js ? jsLevels[at.js].name : ''].filter(Boolean).join(', ') || 'full',
+    describe: () => [at.rest ? `${restRates[at.rest]} a second at rest` : '', at.gpu ? levels[at.gpu].name : '', at.js ? jsLevels[at.js].name : ''].filter(Boolean).join(', ') || 'full',
     /** Good windows in a row it now takes to step up. */
     upAfter: () => needUp,
     changes: () => changes.slice(),

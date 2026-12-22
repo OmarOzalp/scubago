@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
+import { TitleText } from '@/components/ui/figures';
 import { Button, type ButtonVariant } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { IconTile } from '@/components/ui/list';
@@ -21,13 +22,13 @@ export type NoticeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** A banner the diver can close: sunSoft fill, radius md, an icon, callout text. */
+/** A slip the diver can put away: a warm fill, an icon, callout text. */
 export function Notice({ children, icon = 'info', tone = 'note', onDismiss, dismissLabel = 'Close this note', style }: NoticeProps) {
   const theme = useTheme();
   const danger = tone === 'danger';
   const ink = danger ? theme.danger : theme.text;
   return (
-    <View style={[styles.notice, { backgroundColor: danger ? theme.dangerSoft : theme.sunSoft }, style]}>
+    <View style={[styles.notice, { backgroundColor: danger ? theme.dangerSoft : theme.freshSoft }, style]}>
       <Icon name={icon} size={Size.icon} color={ink} />
       <Text style={[styles.text, { color: ink }]}>{children}</Text>
       {onDismiss ? <IconButton icon="close" on="bar" onPress={onDismiss} accessibilityLabel={dismissLabel} /> : null}
@@ -37,6 +38,8 @@ export function Notice({ children, icon = 'info', tone = 'note', onDismiss, dism
 
 export type EmptyStateProps = {
   icon: IconName;
+  /** A drawing in place of the icon (a pencil sketch of an animal on the blank first page). */
+  art?: ReactNode;
   title: string;
   /** One line. */
   message?: string;
@@ -44,16 +47,16 @@ export type EmptyStateProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Nothing here yet: a 56 icon tile, a headline, one line, one button. Centred, no box round it. */
-export function EmptyState({ icon, title, message, action, style }: EmptyStateProps) {
+/** Nothing here yet: a drawn sign, a Fell title, one line, one button. Centred, no box round it. */
+export function EmptyState({ icon, art, title, message, action, style }: EmptyStateProps) {
   const theme = useTheme();
   return (
     <View style={[styles.empty, style]}>
-      <IconTile icon={icon} size={56} />
+      {art ?? <IconTile icon={icon} size={56} />}
       <View style={styles.emptyText}>
-        <Text accessibilityRole="header" style={[TypeScale.headline, styles.center, { color: theme.text }]}>
+        <TitleText accessibilityRole="header" style={[TypeScale.title, styles.center, { color: theme.text }]}>
           {title}
-        </Text>
+        </TitleText>
         {message ? <Text style={[TypeScale.callout, styles.center, { color: theme.textSecondary }]}>{message}</Text> : null}
       </View>
       {action ? <Button title={action.title} onPress={action.onPress} variant={action.variant ?? 'primary'} icon={action.icon} size="md" style={styles.emptyButton} /> : null}

@@ -82,8 +82,8 @@ describe('the head tags written into each pre-rendered page (scripts/site-head.t
 describe('the first load', () => {
   it('preloads only the fonts of the first paint; the others are left to load when used', () => {
     const font = (face: string) => `<link rel="preload" href="/assets/___node_modules/@expo-google-fonts/x/${face}.0123abcd.ttf" as="font" crossorigin=""/>`;
-    const html = `<head>${['Fraunces_600SemiBold', 'Fraunces_500Medium_Italic', 'Figtree_500Medium', 'CourierPrime_700Bold'].map(font).join('')}<link rel="preload" href="/_expo/static/js/web/entry-1.js" as="script"/></head>`;
-    expect(withFirstPaintFonts(html)).toBe(`<head>${font('Fraunces_600SemiBold')}${font('Figtree_500Medium')}<link rel="preload" href="/_expo/static/js/web/entry-1.js" as="script"/></head>`);
+    const html = `<head>${['IMFellEnglish_400Regular', 'Alegreya_500Medium_Italic', 'AlegreyaSans_500Medium', 'AlegreyaSans_800ExtraBold'].map(font).join('')}<link rel="preload" href="/_expo/static/js/web/entry-1.js" as="script"/></head>`;
+    expect(withFirstPaintFonts(html)).toBe(`<head>${font('IMFellEnglish_400Regular')}${font('AlegreyaSans_500Medium')}<link rel="preload" href="/_expo/static/js/web/entry-1.js" as="script"/></head>`);
   });
 });
 

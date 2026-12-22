@@ -94,7 +94,10 @@ const press = async (node) => { await act(async () => node.props.onPress()); };
 const header = () => mockOptions.headerLeft({ tintColor: '#000' }).props;
 const field = (label) => root.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === label)[0];
 const typeInto = async (label, text) => { await act(async () => field(label).props.onChangeText(text)); };
+const labelled = (label) => root.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+/** From the page: the site's box opens the list of sites, and a tap on one comes back. */
 const pickSite = async () => {
+  await press(root.root.findAll((n) => /^(Choose the dive site|Site: .* Change it)$/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0]);
   await typeInto('Where did you dive?', SITE.name);
   await press(root.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(`${SITE.name},`) && typeof n.props.onPress === 'function')[0]);
 };
@@ -117,6 +120,8 @@ const checkboxes = () => {
   const all = root.root.findAll((n) => n.props.accessibilityRole === 'checkbox' && typeof n.props.onPress === 'function');
   return all.filter((n) => !all.some((o) => o !== n && o.findAll((c) => c === n).length > 0));
 };
+/** From the page: "Add an animal" opens the list of animals. */
+const openAnimals = async () => press(labelled('Add an animal') ?? labelled('Add another animal'));
 const tickFirstSpecies = async () => press(checkboxes()[0]);
 const openMore = async () => act(async () => {
   root.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && n.findAll((c) => c.children?.join?.('') === 'More details').length > 0)[0].props.onPress();
@@ -129,7 +134,7 @@ const { RARITY_COLOR } = require('@/lib/rarity');
 const flat = (style) => Object.assign({}, ...[typeof style === 'function' ? style({ pressed: false }) : style].flat(Infinity).filter(Boolean));
 
 describe('the animals step: picture cards', () => {
-  const goToAnimals = async () => { await render(); await pickSite(); };
+  const goToAnimals = async () => { await render(); await pickSite(); await openAnimals(); };
 
   test('the cards say the common name only: no Latin names, and no rarity word', async () => {
     await goToAnimals();
@@ -151,7 +156,7 @@ describe('the animals step: picture cards', () => {
     await goToAnimals();
     for (const card of checkboxes().slice(0, 4)) {
       const species = CATALOG.find((s) => s.commonName === card.props.accessibilityLabel);
-      expect(flat(card.findByProps({ testID: 'rarity-dot' }).props.style).backgroundColor).toBe(RARITY_COLOR[species.rarity]);
+      expect(flat(card.findByProps({ testID: 'rarity-edge' }).props.style).backgroundColor).toBe(RARITY_COLOR[species.rarity]);
     }
   });
 
@@ -168,38 +173,37 @@ describe('the animals step: picture cards', () => {
     expect(checkboxes().find((card) => card.props.accessibilityLabel === name).props['aria-checked']).toBe(false);
   });
 
-  test('the footer always says Next: with a count once something is ticked, never "Skip animals"', async () => {
+  test('the footer says Done, then how many it will add', async () => {
     await goToAnimals();
-    expect(byTitle('Next').props.disabled).toBe(false);
-    expect(byTitle('Skip animals')).toBeUndefined();
+    expect(byTitle('Done').props.disabled).toBe(false);
     await press(checkboxes()[0]);
     await press(checkboxes()[1]);
-    expect(byTitle('Next · 2 animals')).toBeDefined();
+    expect(byTitle('Add 2 animals')).toBeDefined();
   });
 
-  test('adding to a page that has none yet: Next waits for one animal', async () => {
+  test('adding to a page that has none yet: Done waits for one animal', async () => {
     mockState.dives = [{ id: 'd-26', userId: 'local', number: 26, siteId: SITE.id, divedOn: '2026-10-16', synced: true, createdAt: '2026-10-16T10:00:00Z' }];
     mockParams = { dive: 'd-26' };
     await render();
-    expect(byTitle('Next').props.disabled).toBe(true);
+    expect(byTitle('Done').props.disabled).toBe(true);
     await press(checkboxes()[0]);
-    expect(byTitle('Next · 1 animal').props.disabled).toBe(false);
+    expect(byTitle('Add 1 animal').props.disabled).toBe(false);
   });
 
-  test('the species page’s “I saw one!” opens it pre-filled: that animal is chosen, on the details', async () => {
+  test('the species page’s “I saw one!” opens it pre-filled: that animal is on the page', async () => {
     mockParams = { siteId: SITE.id, speciesId: 'reef-manta' };
     await render();
-    expect(header().label).toBe('Back to animals');
-    expect(texts()).toContain(`Dive at ${SITE.name}`);
-    await press(byTitle('Save dive'));
+    expect(header().label).toBe('Close');
+    expect(texts()).toEqual(expect.arrayContaining([SITE.name, 'Reef Manta Ray']));
+    await press(byTitle('Save dive 28'));
     expect(mockState.logDive).toHaveBeenCalledWith(expect.objectContaining({ sightings: [expect.objectContaining({ speciesId: 'reef-manta' })] }));
   });
 
-  test('the site page’s “Log a dive here” opens it on the animals, at that site', async () => {
+  test('the site page’s “Log a dive here” opens the page with that site filled in', async () => {
     mockParams = { siteId: SITE.id };
     await render();
-    expect(texts()).toContain('What did you see?');
-    expect(header().label).toBe('Back to site');
+    expect(labelled(`Site: ${SITE.name}. Change it`)).toBeDefined();
+    expect(labelled('Add an animal')).toBeDefined();
   });
 });
 
@@ -208,22 +212,27 @@ describe('the reward screen', () => {
     mockState.logDive = jest.fn(async () => ({ dive: { id: 'd-28', number: 28 }, newSpeciesIds }));
     await render();
     await pickSite();
+    await openAnimals();
     await press(checkboxes()[0]);
-    await press(byTitle('Next · 1 animal'));
-    await press(byTitle('Save dive'));
+    await press(byTitle('Add 1 animal'));
+    await press(byTitle('Save dive 28'));
   };
 
   test('shows each animal with its rarity said as “… find”, and which are new', async () => {
     await render();
     await pickSite();
+    await openAnimals();
     const card = checkboxes()[0];
     const picked = CATALOG.find((sp) => sp.commonName === card.props.accessibilityLabel);
     await press(card);
     mockState.logDive = jest.fn(async () => ({ dive: { id: 'd-28', number: 28 }, newSpeciesIds: [picked.id] }));
-    await press(byTitle('Next · 1 animal'));
-    await press(byTitle('Save dive'));
+    await press(byTitle('Add 1 animal'));
+    await press(byTitle('Save dive 28'));
+    // (past its drawing-in, to the dive)
+    await press(byTitle('Next'));
     const said = texts();
-    expect(said).toContain(picked.commonName);
+    // (its name, with "new" written after it)
+    expect(said.some((t) => t.startsWith(picked.commonName))).toBe(true);
     expect(said).toContain(`${picked.rarity[0].toUpperCase()}${picked.rarity.slice(1)} find`);
     expect(said.join(' ')).not.toContain('New in your field guide');
     expect(root.root.findAll((n) => /new in your field guide/.test(n.props.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
@@ -231,6 +240,7 @@ describe('the reward screen', () => {
 
   test('the island grew: said with the same stages Home uses', async () => {
     await writeDive(['reef-manta']);
+    await press(byTitle('Next'));
     // One new species for a diver with none: 1 of 3 on the way to the second stage.
     expect(texts().join(' ')).toContain('Your island grew: 2 more animals to the next level');
   });

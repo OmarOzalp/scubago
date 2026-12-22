@@ -53,7 +53,7 @@ export function CollectionDetailView({
         <ProgressRing
           fraction={fraction}
           size={72}
-          color={collection.completed ? theme.sun : undefined}
+          color={collection.completed ? theme.fresh : undefined}
           label={`${Math.round(fraction * 100)}%`}
           accessibilityLabel={`${collection.found} of ${collection.total} found${collection.hint && !collection.completed ? `, ${collection.hint} to go` : ''}`}
         />

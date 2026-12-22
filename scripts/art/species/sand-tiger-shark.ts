@@ -1,178 +1,57 @@
 /**
- * Sand tiger shark (Carcharias taurus): the bulky, slightly humpbacked "grey nurse" that hangs over
- * wrecks and ledges. A heavy body, deepest behind the head, behind a conical, flattened, pointed
- * snout with small eyes; a long mouth that reaches back behind the eyes, with rows of long, ragged,
- * needle-like teeth that jut out even with the mouth closed. Two large dorsal fins of nearly equal
- * size, the first set well back (nearer the pelvics than the pectorals), and an anal fin as big as
- * they are; short, broad pectorals; an asymmetric tail with a long upper lobe notched near its tip
- * and a short lower lobe. Light bronze-brown above with scattered reddish-brown spots, more of them
- * on the rear half; a pale belly.
+ * Sand tiger shark (Carcharias taurus): the snaggle-toothed shark of wrecks and gutters. A flat, sharp cone of a snout, a small pale eye, and a mouth
+ * whose long, thin teeth stand out in ragged rows even when it is shut. A bulky, hump-backed body; two dorsal fins of one size, both set far
+ * back, and an anal fin as big as they; a long upper tail lobe. Sandy grey-brown, paler below, with rust-brown spots scattered down the
+ * rear of the flanks and on the tail.
+ * Traced from a photograph of its side.
  */
-import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { hex, mix, noise, smoothstep, type RGB, type Skin } from './kit';
-import { eyeball, markedFins, outline, precaudalPits } from './reef-sharks';
-import { sharkContext, type SharkContext, type SharkDesign } from './shark';
+import { curve, hex, mix, smoothstep, type RGB } from './kit';
+import { lay, lumps, mottle, scattered } from './draw';
+import { drawnShark, eyeRings, levelled, slit, teeth } from './shark-kit';
 
-// Body: light bronze-brown above, a paler tan flank, a pale cream belly; reddish-brown spots.
-const BACK = hex('#9b8666'), FLANK = hex('#b4a084'), BELLY = hex('#f0e9da'), SPOT = hex('#85503a');
-// Fins: a little browner than the body, with a darker rear margin; ivory teeth on a darker gum line.
-const FIN = hex('#8a7556'), FIN_PALE = hex('#a89574'), FIN_UNDER = hex('#e9e0cc'), FIN_EDGE = hex('#6b5a41');
-const TOOTH = hex('#f1ead6'), TOOTH_ROOT = hex('#8f836a'), MOUTH = hex('#4f4333'), GILL = hex('#5b4e3b'), NARE = hex('#5d5040');
-const EYE = hex('#080806'), IRIS = hex('#5a4720'), LID = hex('#7d6c4a');
+const BACK = hex('#766e60'), FLANK = hex('#a99c88'), BELLY = hex('#f5efe3'), SPOT = hex('#7f5133'), FIN = hex('#887c6b'), WARM = hex('#b7a591'), DUSK = hex('#4a3b2e');
+const at = levelled({ snout: [.023, .166], end: .977, centre: [[.023, .168], [.1, .176], [.17, .1755], [.25, .167], [.35, .156], [.45, .1535], [.55, .161], [.65, .168], [.72, .172], [.8, .172]] });
+const line = curve(at([.023, .1735], [.07, .1865], [.11, .1885], [.16, .2], [.22, .21], [.28, .214], [.35, .211], [.42, .208], [.5, .211], [.55, .21], [.65, .2045], [.75, .195], [.83, .19]));
 
-const rig = SWIM_RIGS['sand-tiger-shark'] as SharkRig;
-
-/** Where the bronze back meets the pale belly: low on the flank, a little wavy. */
-const boundary = (s: number) => 1.82 + .05 * smoothstep(.06, .3, s) + .04 * noise(s * 12, 3);
-
-const skinColor = (s: number, theta: number, p: Vector3): RGB => {
-  const cloud = .03 * noise(p.z * 21 + p.y * 11, 5);
-  const upper = mix(BACK, FLANK, smoothstep(.15, 1.6, theta + cloud * 4));
-  return mix(upper, BELLY, smoothstep(boundary(s) - .08, boundary(s) + .08, theta));
+/** The rust spots: of every size, never in rows, and none on the head. */
+const spots = (c: RGB, x: number, y: number, amount: number) => {
+  const cell = .034, { near, own } = scattered(x / cell, y / cell, 11, 1);
+  return amount > 0 ? lay(c, SPOT, (own < .3 + .4 * amount ? .075 + .12 * ((own * 7) % 1) : -.3) * cell - near * cell + .0016 * lumps(x * 220, y * 220, 5), .0018, .8) : c;
 };
-
-export const SAND_TIGER_SHARK: SharkDesign = {
-  rig, nose: .4, bodyEnd: .8,
-  // A conical, flattened snout, a hump behind the head, a heavy body tapering to a slim, long tail stock.
-  width: [[0, 0], [.004, .008], [.012, .019], [.025, .031], [.045, .043], [.07, .055], [.1, .066], [.14, .077], [.2, .083], [.27, .086], [.34, .085], [.42, .078], [.5, .068], [.58, .054], [.65, .041], [.71, .03], [.76, .022], [.8, .014]],
-  top: [[0, 0], [.004, .007], [.012, .014], [.025, .024], [.045, .036], [.07, .05], [.1, .066], [.14, .08], [.2, .092], [.27, .098], [.34, .097], [.42, .088], [.5, .075], [.58, .059], [.65, .045], [.71, .033], [.76, .024], [.8, .017]],
-  bottom: [[0, 0], [.004, .006], [.012, .012], [.025, .019], [.045, .028], [.07, .04], [.1, .052], [.14, .064], [.2, .073], [.27, .078], [.34, .078], [.42, .072], [.5, .063], [.58, .05], [.65, .039], [.71, .03], [.76, .023], [.8, .018]],
-  center: [[0, -.01], [.05, -.006], [.12, -.001], [.3, .002], [.5, .004], [.8, .007]],
-  squareTop: [[0, 2.3], [.1, 2.2], [.3, 2.1], [.6, 2.05], [.8, 2]],
-  squareBottom: [[0, 2.4], [.1, 2.35], [.3, 2.4], [.6, 2.2], [.8, 2]],
-  rings: 46, columnsAbove: 7, columnsBelow: 5,
-  boundary, boundaryGap: .05,
-  paint: skinColor,
-};
-
-/** One long, needle-like tooth: a three-sided spike whose base is buried in the jaw. */
-function tooth(ctx: SharkContext, base: Vector3, along: Vector3, dir: Vector3, length: number, width: number, weights: Skin) {
-  const { mesh } = ctx;
-  const sideways = along.clone().normalize();
-  const fore = dir.clone().cross(sideways).normalize();
-  const root = base.clone().addScaledVector(dir, -.003);
-  mesh.begin();
-  const a = mesh.vertex(root.clone().addScaledVector(sideways, -width / 2), TOOTH_ROOT, weights);
-  const b = mesh.vertex(root.clone().addScaledVector(sideways, width / 2), TOOTH_ROOT, weights);
-  const c = mesh.vertex(root.clone().addScaledVector(fore, width * .45).addScaledVector(dir, .001), TOOTH_ROOT, weights);
-  const tip = mesh.vertex(base.clone().addScaledVector(dir, length), TOOTH, weights);
-  mesh.tri(a, b, tip); mesh.tri(b, c, tip); mesh.tri(c, a, tip);
-  mesh.end({ closed: false, outward: (i) => mesh.point(i).sub(root.clone().addScaledVector(dir, length * .3)) });
-}
-
-/**
- * Rows of teeth along both jaws, jutting out of the closed mouth: the upper row raked back and
- * the lower row forward so the two ranks cross and look ragged, the longest at the front.
- */
-function teeth(ctx: SharkContext, line: (t: number) => readonly [number, number]) {
-  const rows = [
-    { shift: 0, count: 9, length: .024, rake: .5, width: .0056 },
-    { shift: .0095, count: 8, length: .019, rake: -.55, width: .0052 },
-  ];
-  rows.forEach(({ shift, count, length, rake, width }, row) => {
-    for (let i = 0; i < count; i++) {
-      for (const side of [1, -1]) {
-        // Evenly along each half of the mouth, from just off the midline to near the corner.
-        const t = .5 + side * (.04 + .44 * (i + .5 * row) / count);
-        const [s, theta] = line(t);
-        const ps = s + shift * (1 - 2 * Math.abs(t - .5) * .5);
-        const jitter = noise(i * 3.7 + row * 11 + side * 5, 2);
-        const n = ctx.normal(ps, theta);
-        const p = ctx.surface(ps, theta, 0);
-        const [s2, th2] = line(t + .01);
-        const along = ctx.raw(s2, th2).sub(ctx.raw(s, theta));
-        const back = new Vector3(0, 0, -1).addScaledVector(n, -n.z);
-        // Raked along the jaw, flaring out from the midline, with a ragged lean to each tooth.
-        const dir = n.clone().multiplyScalar(1).addScaledVector(back.normalize(), rake * (.6 + .4 * jitter)).addScaledVector(along.clone().normalize(), side * .22 * (.5 + jitter)).normalize();
-        tooth(ctx, p, along, dir, length * (1 - .45 * Math.abs(t - .5) * 2 + .12 * jitter), width, ctx.skin(ps));
-      }
-    }
-  });
-}
 
 export function buildSandTigerShark() {
-  const ctx = sharkContext(SAND_TIGER_SHARK);
-  const { mesh, bones } = ctx;
-  const fins = markedFins(ctx);
-  ctx.body();
-
-  /** Brown, paler toward the front edge (standing fins are lit from the side, so they get a paler tone), darker along the rear margin. */
-  const brown = (u: number, rear = 0) => mix(mix(FIN, FIN_PALE, .25 + .3 * (1 - u)), FIN_EDGE, .6 * rear);
-  // Two big, nearly equal dorsal fins: upright, broad-based triangles with a rounded apex. The first
-  // stands well back, over the gap between the pectorals and the pelvics but nearer the pelvics.
-  const dorsal = fins.midline({
-    ...outline(.09, (t) => [.44 + .04 * t ** 1.2, .482 + .044 * (1 - t) ** 1.8 + .006 * Math.sqrt(1 - t) * t ** 8]),
-    height: .09, thickness: .02, bone: 'Dorsal', stations: 7, rear: .006,
-    color: (_p, _t, u, _f, info) => brown(u, info.rear),
+  return drawnShark({
+    rig: SWIM_RIGS['sand-tiger-shark'] as SharkRig, nose: .4, texels: [512, 160],
+    back: at([.023, .166], [.025, .1625], [.04, .158], [.07, .1535], [.1, .1505], [.13, .1445], [.16, .135], [.2, .12], [.24, .1065], [.29, .0935], [.35, .085], [.4, .081], [.45, .079], [.48, .08], [.52, .0905], [.557, .1035], [.6, .114], [.65, .1235], [.675, .128], [.71, .139], [.74, .1465], [.78, .15], [.83, .156]),
+    belly: at([.023, .166], [.025, .17], [.04, .1785], [.055, .185], [.07, .1885], [.077, .19], [.085, .1975], [.1, .203], [.13, .21], [.17, .217], [.22, .2245], [.265, .228], [.3, .227], [.34, .2245], [.4, .2225], [.47, .2215], [.53, .2205], [.58, .216], [.63, .211], [.68, .208], [.71, .204], [.75, .197], [.78, .1935], [.83, .19]),
+    thick: [[0, 0], [.004, .012], [.02, .026], [.05, .042], [.09, .055], [.15, .067], [.23, .076], [.32, .078], [.42, .073], [.52, .061], [.62, .044], [.7, .031], [.76, .021], [.8, .015], [.85, .009]],
+    waist: [[0, .5], [.1, .45], [.35, .45], [.85, .5]], above: [[0, 2.2], [.12, 2.1], [.8, 2]], below: [[0, 2.2], [.12, 2.5], [.4, 2.2], [.85, 2]],
+    paint: (x, y, up) => {
+      const sand = mix(mix(FLANK, BACK, smoothstep(.4, .88, up)), BACK, .35 * mottle(x * 22, y * 34, 18));
+      return lay(BELLY, spots(sand, x, y, smoothstep(.27, .4, x) * (1 - smoothstep(.93, .99, up))), y - line(x) + .005 * lumps(x * 45, y * 30, 7), .006);
+    },
+    dorsal: { front: at([.45, .095], [.475, .0745], [.495, .06], [.515, .0475], [.532, .0395], [.5445, .038]), trail: at([.545, .117], [.5615, .1045], [.553, .09], [.549, .07], [.5515, .053], [.5505, .0425], [.5445, .038]) },
+    dorsal2: { front: at([.65, .142], [.675, .122], [.69, .1055], [.705, .093], [.7195, .087], [.73, .0858]), trail: at([.73, .16], [.7455, .1465], [.7385, .131], [.7345, .115], [.7365, .1], [.7355, .0895], [.73, .0858]), thickness: .014 },
+    anal: { front: at([.685, .197], [.71, .217], [.73, .234], [.747, .247], [.761, .2525]), trail: at([.77, .186], [.787, .194], [.773, .21], [.767, .225], [.7685, .243], [.761, .2525]), thickness: .012 },
+    tail: {
+      front: at([.868, .2385], [.85, .232], [.832, .218], [.815, .203], [.799, .19], [.79, .1495], [.82, .134], [.86, .116], [.895, .1], [.925, .082], [.95, .061], [.965, .05], [.977, .0475]),
+      trail: at([.868, .2385], [.8745, .229], [.874, .213], [.8745, .199], [.878, .187], [.887, .175], [.902, .16], [.923, .138], [.941, .117], [.9525, .096], [.9585, .088], [.971, .071], [.977, .0475]),
+    },
+    pectoral: { root: at.one([.285, .211]), front: [[-.012, -.022], [.018, .036], [.048, .076], [.08, .108], [.104, .123], [.118, .125]], trail: [[.1, -.022], [.12, .008], [.119, .038], [.119, .074], [.124, .106], [.118, .125]], droop: .46, thickness: .017 },
+    pelvic: { root: at.one([.54, .212]), front: [[0, -.012], [.034, .022], [.07, .045]], trail: [[.066, -.012], [.1, .004], [.086, .024], [.07, .045]], droop: .7 },
+    fin: (part, u, v, x, y, under) => {
+      if (under) return lay(mix(BELLY, FLANK, .25), DUSK, Math.max(u - .97, v - .97), .08, .4);
+      const c = mix(FIN, WARM, part === 'pectoral' || part === 'pelvic' ? .1 + .3 * u : .35 + .45 * smoothstep(.1, .7, u));
+      return lay(part === 'tail' ? spots(c, x, y, 1) : part === 'pectoral' ? c : spots(c, u * .11 + (part === 'dorsal' ? 0 : .5), v * .1, .5), DUSK, Math.max(u - .95, part === 'tail' ? Math.max(.05 - v, v - .95) : v - .96), .08, .6);
+    },
+    eye: { at: at.one([.0885, .1605]), radius: .0085, rings: eyeRings('#8f8368', '#c9c79f', .4), pupil: slit(1.4), dome: .38 },
+    gills: { lines: [at([.232, .158], [.2345, .19], [.231, .221]), at([.2475, .157], [.249, .19], [.246, .221]), at([.262, .157], [.262, .19], [.259, .22]), at([.275, .158], [.274, .19], [.27, .219]), at([.2875, .16], [.283, .187], [.278, .216])], width: .002, color: hex('#5b4a38') },
+    mouth: { line: at([.076, .1895], [.088, .1875], [.103, .1885], [.12, .1935], [.138, .201]), width: .0052, color: hex('#5a2f2a') },
+    nostrils: { lines: [at([.0515, .1765], [.0575, .181])], width: .0026, color: hex('#54432f') },
+    extra: (fish) => {
+      const jaw = Array.from({ length: 12 }, (_, i) => .0765 + .0042 * i), edge = curve([[.076, .188], [.088, .1862], [.103, .1872], [.125, .194]]);
+      teeth(fish, jaw.flatMap((x, i) => [[at.one([x, edge(x) - .0005]), .0145 - .0005 * i + .0025 * ((i * 5) % 3), 10 * ((i % 3) - 1)] as const, [at.one([x + .002, edge(x) + .0065]), -.013 + .0005 * i - .0022 * ((i * 7) % 3), 12 * ((i % 2) - .5)] as const]), undefined, .16);
+    },
   });
-  fins.midline({
-    ...outline(.08, (t) => [.654 + .034 * t ** 1.2, .688 + .032 * (1 - t) ** 1.8 + .006 * Math.sqrt(1 - t) * t ** 6], .01),
-    height: .08, thickness: .016, stations: 6, rear: .005,
-    color: (_p, _t, u, _f, info) => brown(u, info.rear),
-  });
-  // The anal fin, a match for the second dorsal and just ahead of it.
-  fins.midline({
-    ...outline(.082, (t) => [.64 + .036 * t ** 1.2, .676 + .032 * (1 - t) ** 1.8 + .006 * Math.sqrt(1 - t) * t ** 6], .01),
-    height: .082, thickness: .016, stations: 6, ventral: true, rear: .005,
-    color: (_p, _t, u, _f, info) => mix(brown(u, info.rear), FIN_UNDER, .35),
-  });
-  // Short, broad pectorals, pointed at the tip.
-  const pectorals = fins.paired({
-    rootS: .243, theta: 2, span: .13, droop: .34, sweep: .08, thickness: .018, stations: 7, rear: .005,
-    ...outline(.13, (t) => {
-      const front = .06 * (.4 * t + .6 * t ** 1.8);
-      return [front, front + .098 * (1 - t) ** 1.1 + .02 * Math.sqrt(1 - t) * t ** 3];
-    }, 0),
-    bone: (left) => (left ? 'PectoralL' : 'PectoralR'),
-    color: (_p, v, u, _left, face, info) => (face > 0 ? brown(u, info.rear) : mix(FIN_UNDER, FIN_PALE, .3 * v + .15 * info.rear)),
-  });
-  // Pelvic fins, broad-based.
-  fins.paired({
-    rootS: .536, theta: 2.4, span: .07, droop: .8, sweep: .15, thickness: .012, stations: 5,
-    ...outline(.07, (t) => {
-      const front = .04 * (.4 * t + .6 * t ** 2);
-      return [front, front + .075 * (1 - t) ** .85 + .012 * Math.sqrt(1 - t) * t ** 3];
-    }, 0),
-    color: (_p, v, u, _left, face) => (face > 0 ? brown(u) : mix(FIN_UNDER, FIN_PALE, .3 * v)),
-  });
-  const axis = ctx.center(rig.joints[4]);
-  // The asymmetric tail: a long, tapering upper lobe with a notch near its tip and a short, pointed lower lobe.
-  const tail = fins.caudal({
-    low: axis - .066, high: axis + .205, rear: .006,
-    le: [[axis - .066, .91], [axis - .05, .878], [axis - .032, .846], [axis - .014, .818], [axis, .8], [axis + .012, .79], [axis + .03, .798], [axis + .06, .83], [axis + .1, .874], [axis + .14, .918], [axis + .17, .953], [axis + .18, .962], [axis + .19, .972], [axis + .198, .986], [axis + .205, 1]],
-    te: [[axis - .066, .91], [axis - .054, .905], [axis - .036, .888], [axis - .014, .866], [axis + .004, .855], [axis + .03, .875], [axis + .07, .905], [axis + .11, .935], [axis + .15, .962], [axis + .168, .972], [axis + .18, .969], [axis + .19, .981], [axis + .198, .992], [axis + .205, 1]],
-    thickness: (y) => .004 + .02 * Math.max(0, 1 - Math.abs(y - axis) / .12) ** 1.2,
-    upperPivot: .05, lowerPivot: .035, stations: 18,
-    color: (p, _y, u, _f, info) => brown(u - (p.y < axis ? .1 : 0), info.rear),
-  });
-  // Small eyes, set above and a little ahead of the mouth's corner.
-  for (const side of [1, -1]) eyeball(ctx, .085, side * 1.2, .0058, { pupil: EYE, iris: IRIS, lid: LID });
-  ctx.gills({ from: .182, to: .24, count: 5, top: 1.3, bottom: 2, halfWidth: .0017, slant: .008, color: GILL });
-  // The long mouth: a wide, low arc under the snout whose corners reach back behind the eyes.
-  const mouth = (t: number) => [.058 + .052 * (2 * t - 1) ** 2, Math.PI + (t - .5) * 2.9] as const;
-  ctx.ribbon(Array.from({ length: 15 }, (_, i) => mouth(i / 14)), (t) => .0022 * (.4 + .6 * Math.sin(Math.PI * t)), MOUTH, .0008);
-  teeth(ctx, mouth);
-  for (const side of [1, -1]) {
-    ctx.ribbon(Array.from({ length: 5 }, (_, i) => [.028 + .012 * i / 4, side * (Math.PI - .55 - .15 * i / 4)] as const),
-      (t) => .0017 * Math.sin(Math.PI * (.12 + .76 * t)) ** .6, NARE, .001);
-  }
-  // Reddish-brown spots scattered over the back and flanks, sparse on the front half, many on the rear.
-  for (let i = 0; i < 26; i++) {
-    const u = (i * .6180339887) % 1, w = (i * .7548776662 + .21) % 1;
-    const s = .15 + .6 * u ** .65, theta = .3 + 1.25 * w;
-    ctx.spot(s, (i % 2 ? 1 : -1) * theta, .0045 + .004 * (noise(i * 2.3, 6) * .5 + .5) * (.5 + s), SPOT, 1.3);
-  }
-
-  precaudalPits(ctx, mix(BACK, FIN_EDGE, .4), mix(BELLY, FIN_EDGE, .35));
-
-  ctx.spineBones();
-  bones.push(
-    { name: 'TailUpper', parent: 'Tail', position: tail.upper },
-    { name: 'TailLower', parent: 'Tail', position: tail.lower },
-    { name: 'Dorsal', parent: rig.dorsalParent, position: dorsal.base },
-    { name: 'PectoralL', parent: 'Root', position: pectorals[0] },
-    { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
-  );
-  return { mesh, bones };
 }

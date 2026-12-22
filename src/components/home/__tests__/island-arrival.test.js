@@ -26,16 +26,20 @@ jest.mock('../three/island-shape', () => ({ islandScale: () => 1 }));
 jest.mock('../three/kelp-movers', () => ({ createKelpMovers: () => ({}), KelpMoversContext: require('react').createContext(null) }));
 jest.mock('../three/islet-material', () => ({ submerge: () => () => undefined }));
 // The island's pieces, as they are made in the app: each wrapped in what brings a piece into a scene on show (Arriving), and the corals standing in for a mesh made in slices.
-jest.mock('../three/reef-coast', () => {
+jest.mock('../three/land/island-land', () => {
   const { Arriving: Arrive } = require('../three/staging');
-  return { ReefCoast: () => <Arrive><reefcoast /></Arrive>, ReefCorals: () => <Arrive><corals /></Arrive> };
+  const names = { reef: 'reefcoast', kelp: 'kelpcoast', volcanic: 'volcanic', mangrove: 'mangrove', wreck: 'wreck' };
+  return { IslandLand: ({ shape, children }) => <Arrive>{require('react').createElement(names[shape])}{children}</Arrive>, Afloat: () => null, Gift: () => null };
 });
-jest.mock('../three/kelp-coast', () => ({ KelpCoast: () => <kelpcoast /> }));
+jest.mock('../three/land/reef-corals', () => {
+  const { Arriving: Arrive } = require('../three/staging');
+  return { ReefCorals: () => <Arrive><corals /></Arrive>, ReefShowpieces: () => null, SunkenWreck: () => null };
+});
+jest.mock('../three/volcano-air', () => ({ VolcanoAir: () => null }));
+jest.mock('../three/seabirds', () => ({ Seabirds: () => null }));
+jest.mock('../three/night-lights', () => ({ NightLights: () => null }));
 jest.mock('../three/kelp-forest', () => ({ KelpForest: () => <kelpforest /> }));
-jest.mock('../three/volcanic-coast', () => ({ VolcanicCoast: () => <volcanic /> }));
-jest.mock('../three/mangrove-coast', () => ({ MangroveCoast: () => <mangrove /> }));
 jest.mock('../three/seagrass-meadow', () => ({ SeagrassMeadow: () => <seagrass /> }));
-jest.mock('../three/wreck-coast', () => ({ WreckCoast: () => <wreck /> }));
 jest.mock('../three/archipelago-sea', () => ({ ArchipelagoSea: () => <sea /> }));
 jest.mock('../three/ambient-fish', () => ({ AmbientFish: () => <fish /> }));
 

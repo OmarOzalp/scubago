@@ -1,4 +1,5 @@
 import { Color, Matrix4, ShaderChunk, Vector3, Vector4 } from 'three';
+import type { MacroSpecies } from '@/lib/macro-life';
 import type { MarineModel } from '@/lib/swimming';
 
 /**
@@ -35,58 +36,71 @@ export const ANIMAL_LOOK: AnimalLook = [1, .18, 18, .55];
 /** Not an animal (a rock, coral or the wreck sharing the animals' program): plain diffuse, as before. */
 export const PROP_LOOK: AnimalLook = [0, 0, 1, 0];
 
+/** What is drawn with the animals' light: a swimming animal's model, or a small reef creature's (macro-life.ts). */
+export type Drawn = MarineModel | MacroSpecies;
 /**
  * Each species' sheen (strength, sharpness), where it differs from ANIMAL_LOOK's: glossy, wet-skinned mammals; silver,
  * mirror-scaled fish; a turtle's polished shell; the sharks' sandpaper skin a little duller; soft-bodied animals matte.
  */
-const SHEEN: Partial<Record<MarineModel, readonly [number, number]>> = {
+const SHEEN: Partial<Record<Drawn, readonly [number, number]>> = {
+  // The reef's small creatures: wet slugs, glazed shells, and the matte ones that match a coral.
+  'anna-chromodoris': [.3, 26], 'pikachu-nudibranch': [.34, 28], 'spanish-dancer': [.2, 18], 'varicose-wart-slug': [.22, 24], 'harlequin-shrimp': [.35, 30], 'peacock-mantis-shrimp': [.4, 30], 'banded-coral-shrimp': [.25, 26], 'caribbean-spiny-lobster': [.25, 24],
+  'pygmy-seahorse': [.06, 12], 'ornate-ghost-pipefish': [.08, 14], 'hairy-squat-lobster': [.08, 14], 'christmas-tree-worm': [.05, 12], 'giant-clam': [.12, 18],
   'bottlenose-dolphin': [.5, 36], 'common-dolphin': [.5, 36], 'spinner-dolphin': [.5, 36], orca: [.55, 40], 'short-finned-pilot-whale': [.55, 40], 'humpback-whale': [.38, 28], 'common-minke-whale': [.42, 30], 'sperm-whale': [.38, 28],
   'california-sea-lion': [.45, 32], 'harbor-seal': [.45, 32], dugong: [.3, 24], 'west-indian-manatee': [.28, 22], 'sea-otter': [.08, 10],
-  'giant-trevally': [.55, 30], tarpon: [.6, 32], 'great-barracuda': [.5, 30], sailfish: [.45, 30],
+  'giant-trevally': [.55, 30], tarpon: [.6, 32], 'great-barracuda': [.5, 30], sailfish: [.45, 30], 'yellowfin-tuna': [.55, 32], 'dogtooth-tuna': [.55, 32], 'ribbon-eel': [.3, 24], 'garden-eel': [.12, 14], 'common-seahorse': [.08, 12],
+  'chevron-barracuda': [.5, 30], 'epaulette-shark': [.1, 14], 'brownbanded-bamboo-shark': [.12, 16], 'bowmouth-guitarfish': [.08, 14], 'giant-grouper': [.2, 18], 'green-moray': [.3, 24], 'wolf-eel': [.14, 16], 'banded-sea-krait': [.4, 28],
   'green-turtle': [.3, 26], 'hawksbill-turtle': [.32, 26], 'loggerhead-turtle': [.3, 26], 'olive-ridley-turtle': [.3, 26], 'leatherback-turtle': [.35, 22],
   'golden-jellyfish': [.4, 30], 'marine-iguana': [.2, 20],
+  'giant-pacific-octopus': [.08, 10], 'blue-ringed-octopus': [.12, 14], 'mimic-octopus': [.08, 10], 'coconut-octopus': [.12, 14], 'broadclub-cuttlefish': [.1, 12], 'flamboyant-cuttlefish': [.14, 14], 'bigfin-reef-squid': [.3, 24], 'bobtail-squid': [.35, 26], 'chambered-nautilus': [.35, 28],
   'day-octopus': [.08, 10], 'giant-cuttlefish': [.1, 12], 'giant-moray': [.3, 24], 'leafy-seadragon': [.06, 10], 'weedy-seadragon': [.06, 10],
+  // A ray's broad back faces the light all at once: any more than this and a manta's black one turns grey.
+  manta: [.05, 14], 'reef-manta': [.05, 14], 'oceanic-manta': [.05, 14], 'munks-devil-ray': [.07, 14], 'spotted-eagle-ray': [.07, 14], 'bat-ray': [.07, 14], 'bull-ray': [.08, 14], 'cownose-ray': [.08, 14],
+  'southern-stingray': [.06, 12], 'marbled-ray': [.05, 12], 'bluespotted-ribbontail-ray': [.08, 14], 'marbled-electric-ray': [.06, 12],
   shark: [.12, 16], 'whale-shark': [.12, 14], 'tiger-shark': [.12, 16], 'great-white-shark': [.14, 16], 'basking-shark': [.12, 14], 'giant-sea-bass': [.25, 20], 'silvertip-shark': [.12, 16], 'shortfin-mako': [.3, 30], 'great-hammerhead': [.12, 16], 'scalloped-hammerhead': [.12, 16],
 };
 
 /**
  * A model's grade in the water: its saturation, its contrast about its own average shade, its brightness, and how much of the water's
  * own colour it takes on with depth (underwaterTintGLSL; 1, 1, 1, 1: as painted, and all of the water's, as the kelp takes).
- * A grade only, never a recolour, so the field guide's markings stay true: grey sharks and the whales take more contrast (their pale
- * and dark markings apart) and more light (the slate-backed ones, whose backs are no paler than the deep water, the most, so that they
- * stand clear of it as the paler grey ones do), the dark-backed manta and sperm whale more light too, and the colourful fish and
- * turtles a little more of their own colour, which the water drains as it veils them, and less of the water's, so it keeps its hue.
- * The whale shark, whose slate back seen from above (its many white spots apart) is as dark as the deep water, takes the most light of
- * all, so that its body reads clear of the water as the other sharks' do, its spots still the brightest of it. (Taking less of the water's
- * tint does not part it from the water: at its depth the tint is a paler blue than the deep water seen from above, so less of it only
- * darkens its back toward the deep water's shade.)
+ * A grade only, never a recolour, so the field guide's markings stay true: the sharks, whales and dolphins take a good deal of contrast (a
+ * tiger shark's bars and a whale shark's spots read across the screen), a little more of their own colour, which the water drains as it
+ * veils them, and less of the water's; the slate-backed ones, whose backs are no paler than the deep water, more light too, so that they
+ * stand clear of it as the paler grey ones do, and the whale shark the most of all, short of paling the back its spots are seen against.
+ * The colourful fish and turtles take more of their own colour and half of the water's, so theirs keeps its hue.
  */
 export type AnimalGrade = readonly [saturation: number, contrast: number, brightness: number, water: number];
 /** As painted. */
 export const NO_GRADE: AnimalGrade = [1, 1, 1, 1];
-const GREY: AnimalGrade = [1, 1.25, 1.12, 1], SLATE: AnimalGrade = [1, 1.1, 1.5, 1], DARK: AnimalGrade = [1, 1.25, 1.15, 1];
-const WHALE_SHARK: AnimalGrade = [1, 1.1, 2.7, 1];
+const GREY: AnimalGrade = [1.25, 1.55, 1.05, .7], SLATE: AnimalGrade = [1.3, 1.45, 1.3, .7], DARK: AnimalGrade = [1.2, 1.4, 1.1, .7];
+const WHALE_SHARK: AnimalGrade = [1.3, 1.6, 2.2, .7];
 /** A colourful fish or turtle: `saturation` more of its own colour, and less of the water's (COLOURFUL_WATER). */
-const COLOURFUL_WATER = .7;
+const COLOURFUL_WATER = .5;
 const BRIGHT = (saturation: number, contrast = 1, brightness = 1): AnimalGrade => [saturation, contrast, brightness, COLOURFUL_WATER];
-const GRADE: Partial<Record<MarineModel, AnimalGrade>> = {
+const GRADE: Partial<Record<Drawn, AnimalGrade>> = {
+  'anna-chromodoris': BRIGHT(1.15), 'pikachu-nudibranch': BRIGHT(1.15), 'spanish-dancer': BRIGHT(1.15), 'varicose-wart-slug': BRIGHT(1.1), 'pygmy-seahorse': BRIGHT(1.15), 'ornate-ghost-pipefish': BRIGHT(1.15), 'harlequin-shrimp': BRIGHT(1.1),
+  'peacock-mantis-shrimp': BRIGHT(1.15), 'banded-coral-shrimp': BRIGHT(1.1), 'hairy-squat-lobster': BRIGHT(1.15), 'caribbean-spiny-lobster': BRIGHT(1.15), 'christmas-tree-worm': BRIGHT(1.15), 'giant-clam': BRIGHT(1.15),
   shark: GREY, 'grey-reef-shark': GREY, 'blacktip-reef-shark': GREY, 'lemon-shark': GREY, 'sand-tiger-shark': GREY, 'thresher-shark': GREY,
   'oceanic-whitetip': SLATE, 'great-white-shark': SLATE, 'bull-shark': SLATE, 'galapagos-shark': SLATE, 'whitetip-reef-shark': SLATE, 'blue-shark': SLATE, 'basking-shark': SLATE, 'great-hammerhead': SLATE, 'silvertip-shark': GREY, 'silky-shark': SLATE, 'queen-angelfish': BRIGHT(1.25), 'emperor-angelfish': BRIGHT(1.25), 'moorish-idol': BRIGHT(1.15), 'french-angelfish': DARK, 'blue-tang': BRIGHT(1.2), 'yellow-boxfish': BRIGHT(1.15), 'stoplight-parrotfish': BRIGHT(1.2), 'queen-triggerfish': BRIGHT(1.15), 'masked-butterflyfish': BRIGHT(1.15), 'sea-goldie': BRIGHT(1.15), 'yellowhead-jawfish': BRIGHT(1.15), 'mandarinfish': BRIGHT(1.2), 'stonefish': GREY, 'leaf-scorpionfish': BRIGHT(1.15), 'giant-frogfish': BRIGHT(1.15), 'crocodilefish': GREY, 'flying-gurnard': BRIGHT(1.1), 'munks-devil-ray': DARK, 'marbled-ray': DARK, 'giant-guitarfish': SLATE, 'marbled-electric-ray': SLATE, 'lingcod': SLATE, 'pygmy-sweeper': BRIGHT(1.15), 'longnose-hawkfish': BRIGHT(1.15), 'trumpetfish': BRIGHT(1.1), 'titan-triggerfish': BRIGHT(1.1), 'picasso-triggerfish': BRIGHT(1.15), 'raccoon-butterflyfish': BRIGHT(1.15), 'bluestreak-cleaner-wrasse': BRIGHT(1.15),
   'scalloped-hammerhead': SLATE, 'tiger-shark': SLATE, 'nurse-shark': SLATE, sawfish: SLATE,
   'whale-shark': WHALE_SHARK, 'humpback-whale': GREY, 'common-minke-whale': GREY, orca: GREY, 'short-finned-pilot-whale': GREY, 'sperm-whale': DARK,
+  'bottlenose-dolphin': GREY, 'common-dolphin': GREY, 'spinner-dolphin': GREY, 'california-sea-lion': GREY, 'harbor-seal': GREY, dugong: GREY, 'west-indian-manatee': GREY,
   manta: DARK, 'reef-manta': DARK, 'oceanic-manta': DARK,
   garibaldi: BRIGHT(1.15), clownfish: BRIGHT(1.2), 'king-angelfish': BRIGHT(1.25), lionfish: BRIGHT(1.2), 'reef-fish': BRIGHT(1.2),
-  'napoleon-wrasse': BRIGHT(1.2), 'bumphead-parrotfish': BRIGHT(1.2), batfish: BRIGHT(1.15), 'golden-jellyfish': BRIGHT(1.15),
+  'napoleon-wrasse': BRIGHT(1.2), 'bumphead-parrotfish': BRIGHT(1.2), 'golden-jellyfish': BRIGHT(1.15),
+  'giant-pacific-octopus': BRIGHT(1.15), 'blue-ringed-octopus': BRIGHT(1.25), 'mimic-octopus': BRIGHT(1.1, 1.1), 'coconut-octopus': BRIGHT(1.15), 'broadclub-cuttlefish': BRIGHT(1.15), 'flamboyant-cuttlefish': BRIGHT(1.25), 'bigfin-reef-squid': BRIGHT(1.15), 'bobtail-squid': BRIGHT(1.15), 'chambered-nautilus': BRIGHT(1.15),
   'leafy-seadragon': BRIGHT(1.2), 'weedy-seadragon': BRIGHT(1.2), sailfish: BRIGHT(1.2), 'giant-trevally': BRIGHT(1.15, 1.1, 1.04), tarpon: BRIGHT(1.15, 1.1, 1.04),
+  'yellowfin-tuna': BRIGHT(1.2, 1.1, 1.04), 'dogtooth-tuna': BRIGHT(1.15, 1.1, 1.04), 'ribbon-eel': BRIGHT(1.2), 'common-seahorse': BRIGHT(1.2),
+  'epaulette-shark': BRIGHT(1.15, 1.1), 'brownbanded-bamboo-shark': BRIGHT(1.15, 1.1), 'bowmouth-guitarfish': BRIGHT(1.2, 1.25, 1.1), 'giant-grouper': BRIGHT(1.2, 1.15, 1.1), 'circular-batfish': BRIGHT(1.15), 'green-moray': BRIGHT(1.2), 'banded-sea-krait': BRIGHT(1.15, 1.1),
   'green-turtle': BRIGHT(1.2), 'hawksbill-turtle': BRIGHT(1.2), 'loggerhead-turtle': BRIGHT(1.2), 'olive-ridley-turtle': BRIGHT(1.2), 'leatherback-turtle': BRIGHT(1.15, 1.15, 1.04),
 };
 
 /** Each model's look, made once, so the look a material carries also says whose grade it is (gradeOf). */
-const looks = new Map<MarineModel, AnimalLook>();
+const looks = new Map<Drawn, AnimalLook>();
 const grades = new WeakMap<AnimalLook, AnimalGrade>();
 
 /** The look an animal of this model is drawn with (`undefined`: a model with nothing of its own). */
-export function animalLook(model?: MarineModel): AnimalLook {
+export function animalLook(model?: Drawn): AnimalLook {
   if (!model) return ANIMAL_LOOK;
   let look = looks.get(model);
   if (!look) {
@@ -99,7 +113,7 @@ export function animalLook(model?: MarineModel): AnimalLook {
 }
 
 /** A model's grade in the water (AnimalGrade). */
-export const animalGrade = (model?: MarineModel): AnimalGrade => (model && GRADE[model]) || NO_GRADE;
+export const animalGrade = (model?: Drawn): AnimalGrade => (model && GRADE[model]) || NO_GRADE;
 /**
  * The grade for an animal's material, from the look it carries (animalMaterial keeps animalLook(model) in its userData; marine-loader.ts):
  * none for a look that is not a model's own (a prop's, the warm-up's stand-in).
@@ -155,6 +169,13 @@ export function closeUpUniforms() {
 /** How far past a body's shoulder the sun reaches (in the cosine of its angle: 0 is plain Lambert's edge), and where it is full. */
 const WRAP = .1, STEP = .75;
 
+/**
+ * The light on an animal from where it is looked at (a share of its own colour, where it faces the viewer): an underwater photographer's
+ * strobe, without which a flank, under a sun straight above, shows at half its colour and every bright fish looks muddy. Less in the
+ * water, whose grade already lifts each model (AnimalGrade).
+ */
+export const STROBE = { closeUp: .5, water: .22 };
+
 /** Declarations the animals' fragment shader needs (once, at its top). */
 export const ANIMAL_PARS = 'uniform vec4 animalLook;\n';
 /** In the water only: the define the water's chunks are written for, and the key light in view space (ANIMAL_KEY, as uOceanKey: animalKeyInView). */
@@ -187,6 +208,13 @@ function wrappedLights(chunk: 'lights_lambert_pars_fragment' | 'lights_phong_par
  * model it (and in the water, the water darkens it enough).
  */
 const afterLights = (keyed: boolean) => /* glsl */ `
+	// The strobe: its own colour, shown to whoever looks at it (STROBE).
+	#ifdef ANIMAL_WATER
+		const float strobe = ${STROBE.water.toFixed(2)};
+	#else
+		const float strobe = ${STROBE.closeUp.toFixed(2)};
+	#endif
+	reflectedLight.indirectDiffuse += material.diffuseColor * ( strobe * animalLook.x * smoothstep( 0.0, .9, dot( normal, geometryViewDir ) ) );
 	vec3 animalUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
 	float animalUpness = dot( normal, animalUp );
 	// Counter-shading: the belly paler (light bounced up off the sand), the back a touch darker.

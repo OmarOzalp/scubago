@@ -5,6 +5,7 @@
  * (nose +Z, Y up, +X on the animal's left).
  */
 import { Color, Vector3 } from 'three';
+import { Sheet, type Cell } from './sheet';
 
 export type RGB = [number, number, number];
 /** A color with its opacity (a jellyfish's translucent bell); RGB alone is opaque. */
@@ -125,6 +126,12 @@ export class MeshBuilder {
   alphas: number[] = [];
   skins: Skin[] = [];
   indices: number[] = [];
+  /** The model's skin: its painted parts (sheet.ts), and for each vertex which of them it lies on and where (none: its own colour alone). */
+  sheet = new Sheet();
+  places: ([cell: Cell, u: number, v: number] | null)[] = [];
+  /** Clear through and through, like a jellyfish: drawn in the order it is built, each part over the last (its material hides nothing behind it). */
+  clear = false;
+  private later: (() => void)[] = [];
   private start = { vertex: 0, index: 0 };
 
   get vertexCount() { return this.positions.length / 3; }
@@ -132,7 +139,29 @@ export class MeshBuilder {
 
   begin() { this.start = { vertex: this.vertexCount, index: this.indices.length }; }
 
-  vertex(p: Vector3, color: RGB | RGBA, skin: Skin, normal?: Vector3) {
+  /** Something to add once the design is done with (eyes, gathered as they are placed); `finish` runs them. */
+  last(work: () => void) { this.later.push(work); }
+  finish() {
+    for (const work of this.later.splice(0)) work();
+    // Parts in a few plain colours (teeth, spines) are put on the picture too, so that no corner need carry a colour of its own.
+    const plain = new Map<string, Cell>(), keys = this.places.map((place, i) => (place ? null : [this.colors[i * 3], this.colors[i * 3 + 1], this.colors[i * 3 + 2], this.alphas[i]].map((v) => v.toFixed(4)).join()));
+    if (new Set(keys).size > 80) return this;
+    keys.forEach((key, i) => {
+      if (key === null) return;
+      let cell = plain.get(key);
+      if (!cell) { const colour = key.split(',').map(Number); plain.set(key, cell = this.sheet.cell(0, 0, () => colour, [2, 2])); }
+      this.places[i] = [cell, .5, .5];
+      this.colors.splice(i * 3, 3, 1, 1, 1);
+      this.alphas[i] = 1;
+    });
+    return this;
+  }
+  /** Whether every corner's own colour is plain white: the picture has it all. */
+  get painted() { return this.places.every(Boolean) && this.colors.every((c) => c === 1) && this.alphas.every((a) => a === 1); }
+
+  /** A corner of the model. On a painted part (`place`), the part's own picture colours it and `color` only shades that. */
+  vertex(p: Vector3, color: RGB | RGBA, skin: Skin, normal?: Vector3, place?: [cell: Cell, u: number, v: number]) {
+    this.places.push(place ?? null);
     this.positions.push(p.x, p.y, p.z);
     this.normals.push(normal?.x ?? 0, normal?.y ?? 0, normal?.z ?? 0);
     this.colors.push(color[0], color[1], color[2]);
@@ -214,7 +243,11 @@ export type FinSpec = {
   spacing?: (t: number) => number;
   /** Close the root to a point too (a fin with two free tips, such as a caudal fin running lobe to lobe). */
   rootPoint?: boolean;
+  /** The fin's pictures, kept by a pair of fins so that both are painted once (left empty, filled in by the first). */
+  cells?: Cell[];
 };
+
+const WHITE: RGB = [1, 1, 1];
 
 /** Symmetric NACA-style half thickness at chord fraction u, for a section of unit maximum thickness. */
 function airfoil(u: number) {
@@ -229,9 +262,8 @@ export function fin(mesh: MeshBuilder, spec: FinSpec) {
     ? Array.from({ length: spec.stations }, (_, i) => spacing((i + 1) / (spec.stations + 1)))
     : Array.from({ length: spec.stations }, (_, i) => spacing(i / spec.stations));
   const mid = (v: number) => spec.le(v).add(spec.te(v)).multiplyScalar(.5);
-  mesh.begin();
-  const rings: number[][] = [];
-  for (const v of vs) {
+  /** The section at span position v: a point of it at chord fraction u, on the face `sign`. */
+  const section = (v: number) => {
     const le = spec.le(v), te = spec.te(v);
     const chord = te.clone().sub(le);
     const span = mid(Math.min(1, v + .02)).sub(mid(Math.max(0, v - .02)));
@@ -239,11 +271,35 @@ export function fin(mesh: MeshBuilder, spec: FinSpec) {
     if (normal.lengthSq() < .5) normal.copy(spec.side).normalize();
     if (normal.dot(spec.side) < 0) normal.negate();
     const thickness = spec.thickness(v);
+    return (u: number, sign: number) => le.clone().addScaledVector(chord, u).addScaledVector(normal, sign * airfoil(u) * thickness);
+  };
+  // Its picture: one for both faces, or one for each where they are coloured differently.
+  if (!spec.cells?.length) {
+    let chord = 0, span = 0;
+    for (let i = 0; i <= 8; i++) { chord = Math.max(chord, spec.le(i / 8).distanceTo(spec.te(i / 8))); if (i) span += mid(i / 8).distanceTo(mid((i - 1) / 8)); }
+    const faces = [.15, .5, .85].some((v) => [.1, .5, .9].some((u) => {
+      const at = section(v), a = spec.color(at(u, 1), v, u, 1), b = spec.color(at(u, -1), v, u, -1);
+      return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > .01;
+    }));
+    const made = (faces ? [1, -1] : [1]).map((face) => {
+      let row = -1, at = section(0);
+      return mesh.sheet.cell(chord, span, (u, v) => {
+        if (v !== row) { row = v; at = section(v); }
+        return spec.color(at(u, face), v, u, face);
+      });
+    });
+    if (spec.cells) spec.cells.push(...made); else spec = { ...spec, cells: made };
+  }
+  const cellOf = (sign: number) => (sign < 0 && spec.cells![1]) || spec.cells![0];
+  mesh.begin();
+  const rings: number[][] = [];
+  for (const v of vs) {
+    const at = section(v);
     const ring: number[] = [];
     const us = Array.from({ length: k }, (_, i) => (1 - Math.cos(Math.PI * i / (k - 1))) / 2);
     const add = (u: number, sign: number) => {
-      const p = le.clone().addScaledVector(chord, u).addScaledVector(normal, sign * airfoil(u) * thickness);
-      ring.push(mesh.vertex(p, spec.color(p, v, u, sign), spec.skin(p, v, u)));
+      const p = at(u, sign);
+      ring.push(mesh.vertex(p, WHITE, spec.skin(p, v, u), undefined, [cellOf(sign), u, v]));
     };
     us.forEach((u) => add(u, 1));
     us.slice(1, -1).reverse().forEach((u) => add(u, -1));
@@ -255,9 +311,9 @@ export function fin(mesh: MeshBuilder, spec: FinSpec) {
   }
   // Root cap (hidden inside the body) or a second free tip, and a pointed tip.
   const rootCenter = spec.rootPoint ? mid(0) : rings[0].reduce((acc, i) => acc.add(mesh.point(i)), new Vector3()).multiplyScalar(1 / m);
-  const root = mesh.vertex(rootCenter, spec.color(rootCenter, 0, .5, 1), spec.skin(rootCenter, 0, .5));
+  const root = mesh.vertex(rootCenter, WHITE, spec.skin(rootCenter, 0, .5), undefined, [cellOf(1), .5, 0]);
   const tipPoint = mid(1);
-  const tip = mesh.vertex(tipPoint, spec.color(tipPoint, 1, .5, 1), spec.skin(tipPoint, 1, .5));
+  const tip = mesh.vertex(tipPoint, WHITE, spec.skin(tipPoint, 1, .5), undefined, [cellOf(1), .5, 1]);
   const last = rings[rings.length - 1];
   for (let i = 0; i < m; i++) {
     mesh.tri(root, rings[0][(i + 1) % m], rings[0][i]);

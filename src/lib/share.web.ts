@@ -20,6 +20,7 @@ import {
   type ShareOptions,
   type ShareResult,
 } from '@/components/share/card-spec';
+import { PageColor } from '@/constants/page-color';
 
 export { CARD_SIZE, type ShareOptions, type ShareResult, type ShareStatus } from '@/components/share/card-spec';
 
@@ -74,7 +75,7 @@ async function captureNode(target: unknown): Promise<Blob> {
     scale: 1,
     useCORS: true,
     logging: false,
-    backgroundColor: '#FBF6EC',
+    backgroundColor: PageColor.light,
     onclone: (_doc, clone) => unscaleParents(clone),
   });
   // Exactly 1080×1350, whatever the browser did.

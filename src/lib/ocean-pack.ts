@@ -1,10 +1,11 @@
 import { ISLAND_PLACES, ISLANDS } from './archipelago';
+import { fineBytes, putFine, takeFine } from './fine-numbers';
 import { inflate } from './inflate';
 import { shapeFor, shorePolygons } from './island-outline';
 import type { OceanIsland } from './seabed';
 import { digestBytes, type SeabedBake } from './seabed-bake';
 import { depthGrid, habitatsOf, regionFiller } from './seabed-depth';
-import { oceanBox, seabedLatticeSteps, type Lattice, type LatticeKnown, type LatticeSource, type WaterExtent } from './seabed-lattice';
+import { oceanBox, RAYS, seabedLatticeSteps, type Lattice, type LatticeKnown, type LatticeSource, type WaterExtent } from './seabed-lattice';
 import type { Steps } from './slices';
 
 /**
@@ -35,8 +36,6 @@ const CODES: Record<string, string> = { island: 'r', kelp: 'k', volcanic: 'v', m
 const PLACES = Object.entries(ISLANDS).map(([id, habitat]) => ({ x: ISLAND_PLACES[id as keyof typeof ISLANDS][0], z: ISLAND_PLACES[id as keyof typeof ISLANDS][1], habitat: habitat as OceanIsland['habitat'], code: CODES[habitat] }));
 /** The explorer's water on a phone: this far each way from every island's middle (EXPLORER.reach in explorer-view.ts). The packs are for it only. */
 export const PACK_REACH = { x: 20, z: 20 } as const;
-/** The rays of an island's terrain (seabed-lattice.ts). */
-const RAYS = 96;
 
 /** The islands in the order a pack keeps them: north to south along the chain (by z). */
 export const chainOrder = <T extends { x: number; z: number }>(islands: readonly T[]) => [...islands].sort((a, b) => a.z - b.z || a.x - b.x);
@@ -87,7 +86,7 @@ type RegionsHeader = { v: number; name: string; columns: number; rows: number; c
 type TableHeader = { v: number; code: string; level: number; variants: { n: number }[] };
 
 const PACK_MAGIC = 0x4b504753, TABLE_MAGIC = 0x4b544753, REGIONS_MAGIC = 0x4b524753; // 'SGPK', 'SGTK', 'SGRK'
-const VERSION = 1;
+const VERSION = 2;
 const NO_DIGEST = '0'.repeat(16);
 
 /** Bytes laid out as a file: magic, version, the header (JSON) and then the sections each deflated, every one on a multiple of 8 bytes. */
@@ -133,10 +132,10 @@ export const readOceanTable = (source: ArrayBuffer | Uint8Array): OceanTable => 
 export type OceanRegions = { header: RegionsHeader; section(name: string): Uint8Array };
 export const readOceanRegions = (source: ArrayBuffer | Uint8Array): OceanRegions => readFile(source, REGIONS_MAGIC) as OceanRegions;
 
-const f64 = (bytes: Uint8Array) => new Float64Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 3);
-const f32 = (bytes: Uint8Array) => new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
+const f64 = (bytes: Uint8Array, width = 1) => takeFine(bytes, new Float64Array(bytes.length / 3), width);
+const f32 = (bytes: Uint8Array) => takeFine(bytes, new Float32Array(bytes.length / 3));
 const u32 = (bytes: Uint8Array) => new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
-const bytesOf = (values: ArrayLike<number>, array: Float64ArrayConstructor | Float32ArrayConstructor | Uint32ArrayConstructor) => {
+const bytesOf = (values: ArrayLike<number>, array: Uint32ArrayConstructor) => {
   const typed = values instanceof array ? values : array.from(values);
   return new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
 };
@@ -237,9 +236,9 @@ export function encodeOceanTable(code: string, level: number, tables: ReturnType
   const parts: [string, Uint8Array, number][] = [];
   const mine = [...tables.entries()].filter(([key]) => key.startsWith(`${code}|${level}|`)).map(([key, value]) => ({ n: Number(key.split('|')[2]), ...value })).sort((a, b) => a.n - b.n);
   for (const { n, y, xz } of mine) {
-    const yBytes = bytesOf(y, Float64Array);
+    const yBytes = putFine(y);
     parts.push([`y${n}`, compress(yBytes), yBytes.length]);
-    if (code === 'r') { const xzBytes = bytesOf(xz, Float64Array); parts.push([`xz${n}`, compress(xzBytes), xzBytes.length]); }
+    if (code === 'r') { const xzBytes = putFine(xz, 2); parts.push([`xz${n}`, compress(xzBytes), xzBytes.length]); }
   }
   return writeFile(TABLE_MAGIC, { v: VERSION, code, level, variants: mine.map(({ n }) => ({ n })) }, parts);
 }
@@ -258,12 +257,12 @@ export function encodeOceanPack(source: PackSource, tables: ReturnType<typeof ch
     planes.push(best.mode);
     parts.push([PLANE_NAMES[c], best.packed, texels]);
   }
-  const shoal = bytesOf(bake.shoaling!, Float32Array);
+  const shoal = putFine(bake.shoaling!);
   parts.push(['shoal', compress(shoal), shoal.length]);
   const positions = bake.lattice!.positions;
   const floor = new Float64Array(layout.floor);
   for (let v = 0; v < layout.floor; v++) floor[v] = positions[v * 3 + 1];
-  parts.push(['floor', compress(bytesOf(floor, Float64Array)), floor.length * 8]);
+  parts.push(['floor', compress(putFine(floor)), fineBytes(floor.length)]);
   // Each island's heights that are not its table's.
   const blocks: PackHeader['blocks'] = [], overIndex: number[] = [], overY: number[] = [];
   for (const { island, i } of order) {
@@ -277,7 +276,7 @@ export function encodeOceanPack(source: PackSource, tables: ReturnType<typeof ch
     }
     blocks.push({ code, n, over });
   }
-  const indexBytes = bytesOf(overIndex, Uint32Array), yBytes = bytesOf(overY, Float64Array);
+  const indexBytes = bytesOf(overIndex, Uint32Array), yBytes = putFine(overY);
   parts.push(['overIndex', compress(indexBytes), indexBytes.length], ['overY', compress(yBytes), yBytes.length]);
   const name = oceanPackName(level, islands, PACK_REACH)!;
   const header = { v: VERSION, name, level, columns, rows, floor: layout.floor, blocks, planes };
@@ -340,7 +339,7 @@ export function* unpackOcean(pack: OceanPack, tables: ReadonlyMap<string, OceanT
     if (!table || table.header.level !== level) throw new Error(`No table for ${block.code} at level ${level}`);
     const variant = table.header.variants.find((v) => v.n === block.n);
     if (!variant) throw new Error(`Table ${block.code} has no ${block.n} rings`);
-    const y = Float64Array.from(f64(table.section(`y${block.n}`)));
+    const y = f64(table.section(`y${block.n}`));
     for (let k = 0, v = 0; k < block.over; k++, at++) { v += overIndex[at]; y[v] = overY[at]; }
     heights.set(block.code, { n: block.n, y });
     yield;
@@ -351,7 +350,7 @@ export function* unpackOcean(pack: OceanPack, tables: ReadonlyMap<string, OceanT
     // The Coral Reef's rays are dear to find: its block comes whole.
     block: (which) => {
       if (code(which) !== 'r') return undefined;
-      const mine = heights.get('r')!, xz = f64(tables.get('r')!.section(`xz${mine.n}`)), vertices = new Float64Array(mine.y.length * 3);
+      const mine = heights.get('r')!, xz = f64(tables.get('r')!.section(`xz${mine.n}`), 2), vertices = new Float64Array(mine.y.length * 3);
       for (let v = 0; v < mine.y.length; v++) { vertices[v * 3] = xz[v * 2]; vertices[v * 3 + 1] = mine.y[v]; vertices[v * 3 + 2] = xz[v * 2 + 1]; }
       return { n: mine.n, vertices };
     },

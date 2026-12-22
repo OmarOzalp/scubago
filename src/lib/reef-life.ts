@@ -24,16 +24,22 @@ export type MarineHabitat = 'open-water' | 'seabed' | 'reef-edge' | 'crevice' | 
  * cuttlefish hovers and glides over its stretch of reef edge, higher in the water, and jets away from
  * a predator; the moray lies in its den with its head out and now and then moves to another den
  * nearby; a pair of clownfish dart about their anemone, never far from it, and duck down into its
- * tentacles when a big animal comes close. The open-water animals and the tuna school pay them no
+ * tentacles when a big animal comes close; the garden eels stand in their burrows and the seahorse holds
+ * on to its seagrass, and neither ever leaves its place. The open-water animals and the tuna school pay them no
  * attention; they notice large animals passing close above them.
  */
-export const REEF_SPECIES = { 'day-octopus': 'octopus', 'giant-cuttlefish': 'cuttlefish', 'giant-moray': 'moray', clownfish: 'clownfish' } as const;
+export const REEF_SPECIES = {
+  // (the flamboyant cuttlefish walks the bottom as the octopuses do)
+  'giant-pacific-octopus': 'octopus', 'blue-ringed-octopus': 'octopus', 'mimic-octopus': 'octopus', 'coconut-octopus': 'octopus', 'flamboyant-cuttlefish': 'octopus', 'broadclub-cuttlefish': 'cuttlefish',
+  'day-octopus': 'octopus', 'giant-cuttlefish': 'cuttlefish', 'giant-moray': 'moray', clownfish: 'clownfish', 'garden-eel': 'rooted', 'common-seahorse': 'rooted', 'green-moray': 'moray', 'wolf-eel': 'moray' } as const;
 export type ReefModel = keyof typeof REEF_SPECIES;
 type Kind = (typeof REEF_SPECIES)[ReefModel];
 export const isReefModel = (model: MarineModel): model is ReefModel => Object.hasOwn(REEF_SPECIES, model);
 
 /** How long the scene draws each reef model (world units); MARINE_SIZE (tap-target.ts) takes these. */
-export const REEF_SIZE: Record<ReefModel, number> = { 'day-octopus': 1.1, 'giant-cuttlefish': .85, 'giant-moray': 1.65, clownfish: .46 };
+export const REEF_SIZE: Record<ReefModel, number> = {
+  'giant-pacific-octopus': 1.05, 'blue-ringed-octopus': .6, 'mimic-octopus': 1.15, 'coconut-octopus': .85, 'flamboyant-cuttlefish': .55, 'broadclub-cuttlefish': .72,
+  'day-octopus': 1.1, 'giant-cuttlefish': .85, 'giant-moray': 1.65, clownfish: .46, 'garden-eel': .75, 'common-seahorse': .4, 'green-moray': 1.65, 'wolf-eel': 1.65 };
 
 /** A color state as (brightness, saturation, contrast); 1, 1, 1 is the model's own coloring. */
 type Tone = readonly [number, number, number];
@@ -49,6 +55,8 @@ export const REEF = {
     radius: .55,
     /** Its patch of shelf: between these reaches, within `spread` (rad) either way of its rock, every arm clear of the beach as seen. */
     reach: [.5, .98], spread: .5, clear: .62,
+    /** The giant Pacific octopus stands too tall for the shallowest of it: it keeps this much farther out (reach). */
+    tall: .1,
     /** Walking pace (units/s), fastest turn (rad/s) and how high its body sits off the bottom. */
     crawl: .1, turnRate: .9, lift: .005,
     /** Seconds resting by its rock (short enough that it is out on the reef at least once every 30 s); walks per outing; how often a walk ends in a pause, and for how long (s). */
@@ -109,10 +117,16 @@ export const REEF = {
     /** A large animal (half-length) within `near` (apparent gap) of the anemone sends them down into it, until all are `far` off for `calm` s. */
     wary: { size: .6, near: .45, far: .75, calm: 2 },
   },
+  /**
+   * The garden eels' colony and the seahorse, which stay where they stand: how high (units) their foot is off the bottom, a hair, so that it never
+   * clips it; how much of the bottom's slope they lie along (a share of it, and at most `most` rad); how often (s) they look at the bottom under them again; and
+   * the pace (a share of a cruise) their rigs keep up standing still, for the seahorse's fins, which never rest.
+   */
+  rooted: { lift: .002, lean: { 'garden-eel': 1, 'common-seahorse': 0 }, most: .25, settle: 1, pace: { 'garden-eel': 0, 'common-seahorse': .55 } },
 } as const;
 
-const O = REEF.octopus, F = REEF.cuttlefish, M = REEF.moray, C = REEF.clownfish;
-/** The moray's body length (units): how far its body reaches into and out of a den. */
+const O = REEF.octopus, F = REEF.cuttlefish, M = REEF.moray, C = REEF.clownfish, R = REEF.rooted;
+/** The moray's body length (units; the green moray and the wolf eel are drawn as long): how far its body reaches into and out of a den. */
 const length = REEF_SIZE['giant-moray'];
 
 /**
@@ -125,6 +139,7 @@ export const REEF_THREAT: Partial<Record<MarineModel, number>> = {
   'oceanic-whitetip': .9, 'sperm-whale': .3, 'oceanic-manta': .2, 'humpback-whale': .15, 'leatherback-turtle': .05, 'blue-shark': .85, 'common-minke-whale': .2, 'short-finned-pilot-whale': .3, 'common-dolphin': .6, 'basking-shark': .1, 'spinner-dolphin': .55, 'great-hammerhead': .9, 'shortfin-mako': 1, 'silvertip-shark': .9, 'weedy-seadragon': 0, 'silky-shark': .8, 'queen-angelfish': 0, 'emperor-angelfish': 0, 'moorish-idol': 0, 'french-angelfish': 0, 'blue-tang': 0, 'bluespotted-ribbontail-ray': 0, 'yellow-boxfish': 0, 'clown-triggerfish': 0, 'porcupinefish': 0, 'stoplight-parrotfish': 0, 'oriental-sweetlips': 0, 'star-puffer': 0, 'queen-triggerfish': 0, 'masked-butterflyfish': 0, 'sea-goldie': 0, 'yellowhead-jawfish': 0, 'mandarinfish': 0, 'stonefish': 0, 'leaf-scorpionfish': 0, 'giant-frogfish': 0, 'crocodilefish': 0, 'flying-gurnard': 0, 'munks-devil-ray': .15, 'marbled-ray': .1, 'giant-guitarfish': .3, 'marbled-electric-ray': 0, 'lingcod': 0, 'pygmy-sweeper': 0, 'longnose-hawkfish': 0, 'trumpetfish': 0, 'titan-triggerfish': 0, 'picasso-triggerfish': 0, 'raccoon-butterflyfish': 0, 'bluestreak-cleaner-wrasse': 0,
   orca: 1, 'harbor-seal': .65, 'sea-otter': .55, garibaldi: .05, 'leafy-seadragon': 0,
   'galapagos-shark': .9, 'thresher-shark': .5, 'giant-trevally': .6, 'king-angelfish': 0, 'marine-iguana': 0,
+  'chevron-barracuda': .4, 'bowmouth-guitarfish': .3,
   'lemon-shark': .85, 'bull-shark': .9, 'bull-ray': .1, 'cownose-ray': .1, sawfish: .4, tarpon: .3, 'southern-stingray': .1, dugong: 0,
 };
 
@@ -156,6 +171,22 @@ const OCTOPUS_ROCKS = [{ angle: 95, reach: .66 }, { angle: 340, reach: .66 }, { 
 const CUTTLEFISH_REEFS = [0, 205, 100] as const;
 /** Anemones clownfish live in, on open stretches of shelf clear of the corals, rocks and dens (a third shares the first). */
 const ANEMONES = [{ angle: 70, reach: .7 }, { angle: 195, reach: .7 }] as const;
+/**
+ * Where the garden eels and the seahorse stand: the nearest open sand to `angle` (degrees, as the dens'), at the first of `reach` that has room:
+ * a clear stretch of the shelf (or of the reef's lagoon) between the octopuses' rocks and the dens. They face nearly out to sea, where the current
+ * comes from (`face`, rad from it), side on to the camera.
+ */
+const ROOTS: Record<'garden-eel' | 'common-seahorse', { angle: number; reach: readonly number[]; face: number }> = {
+  'garden-eel': { angle: 40, reach: [1.06, 1, .94, .7, .74, .78, .84], face: .35 },
+  'common-seahorse': { angle: 20, reach: [.78, .74, .82, .7, .86], face: .15 },
+};
+type RootedModel = keyof typeof ROOTS;
+/**
+ * What makes sand open enough for them (`spotFor`): steps (degrees) either way of their own angle, and how many; the water over them (units) above
+ * the most any of them stands; the most the bottom may rise and fall under them; how much of their reach nothing may stand in; and the room to the
+ * rocks, dens and anemones.
+ */
+const OPEN_SAND = { step: 3, steps: 9, over: .02, uneven: .15, core: .6, rocks: .05 };
 /** The anemone (reef-anemone.tsx draws it): its tentacles' reach from its middle and their tips' height off the bottom (units). */
 export const REEF_ANEMONE = { radius: .46, height: .17 };
 /**
@@ -226,6 +257,7 @@ export function reefRocks(level: number, morays: number, octopuses: number, anem
       return { x: p.x, z: p.z, floor: p.floor, kind: 'den', spotX: p.x + dx * REEF_ROCK.mouth, spotZ: p.z + dz * REEF_ROCK.mouth, dirX: dx, dirZ: dz };
     });
   });
+  const taken: { x: number; z: number }[] = [];
   const rocks = Array.from({ length: octopuses }, (_, i): ReefRock => {
     const spec = OCTOPUS_ROCKS[i % OCTOPUS_ROCKS.length], p = locate(polygons, spec.angle, spec.reach, shape);
     // Beside the rock along the coast: on the side nearer the camera, unless a coral is in the way there
@@ -235,6 +267,13 @@ export function reefRocks(level: number, morays: number, octopuses: number, anem
     const room = (side: number) => clearance(p.x + side * tx * REEF_ROCK.rest, p.z + side * tz * REEF_ROCK.rest);
     if (room(1) < .85 && room(-1) > room(1)) { tx = -tx; tz = -tz; }
     if (Math.floor(i / OCTOPUS_ROCKS.length) % 2) { tx = -tx; tz = -tz; }
+    // Nor beside one resting by the next rock along (the first and the third are near each other): then the other side, if that is any farther.
+    const near = (side: number) => Math.min(9, ...taken.map((o) => Math.hypot(p.x + side * tx * REEF_ROCK.rest - o.x, p.z + side * tz * REEF_ROCK.rest - o.z)));
+    if (near(1) < .9 && near(-1) > near(1)) { tx = -tx; tz = -tz; }
+    // And never on a later level's islet, which may come up right beside the rock.
+    const wet = (side: number) => (polygons.length > 1 ? shoreDistance(polygons.slice(1), p.x + side * tx * REEF_ROCK.rest, p.z + side * tz * REEF_ROCK.rest) : 9);
+    if (wet(1) < .3 && wet(-1) > wet(1)) { tx = -tx; tz = -tz; }
+    taken.push({ x: p.x + tx * REEF_ROCK.rest, z: p.z + tz * REEF_ROCK.rest });
     return { x: p.x, z: p.z, floor: p.floor, kind: 'rock', spotX: p.x + tx * REEF_ROCK.rest, spotZ: p.z + tz * REEF_ROCK.rest, dirX: tx, dirZ: tz };
   });
   const homes = Array.from({ length: anemones }, (_, i): ReefRock => {
@@ -255,7 +294,9 @@ type State =
   // Moray
   | 'den' | 'retreat' | 'return' | 'leave' | 'swim' | 'approach' | 'go-in' | 'inside' | 'come-out'
   // Clownfish (and 'hover', as the cuttlefish)
-  | 'dart' | 'nestle';
+  | 'dart' | 'nestle'
+  // The garden eels and the seahorse
+  | 'rooted';
 
 type Dweller = {
   kind: Kind; model: ReefModel; lane: number;
@@ -300,6 +341,8 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   seed?: number; arriving?: readonly number[]; shape?: IslandShape;
   /** The bare seabed exactly as it is drawn (seabed.ts, `exact`), for the animals that lie on it; else the formula it is drawn from. */
   bottom?: () => (x: number, z: number) => number;
+  /** How much stands on the bottom at a point (units: a coral head, a rock): the garden eels and the seahorse settle where nothing does. */
+  stands?: () => (x: number, z: number) => number;
 } = {}) {
   const seed = options.seed ?? 0, shape = options.shape ?? 'reef';
   let current = level, scale = islandScale(level);
@@ -312,8 +355,8 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
    * next of its kind to move in; one whose species is deleted from the collection goes with it, unless another needs it.
    */
   // (the places taken at the start are the first of each kind, in order: see join())
-  const placed: Record<Kind, number> = { moray: count('moray'), octopus: count('octopus'), clownfish: count('clownfish'), cuttlefish: count('cuttlefish') };
-  const held: Record<Kind, number> = { moray: 0, octopus: 0, clownfish: 0, cuttlefish: 0 };
+  const placed: Record<Kind, number> = { moray: count('moray'), octopus: count('octopus'), clownfish: count('clownfish'), cuttlefish: count('cuttlefish'), rooted: count('rooted') };
+  const held: Record<Kind, number> = { moray: 0, octopus: 0, clownfish: 0, cuttlefish: 0, rooted: 0 };
   let layout = reefRocks(level, placed.moray, placed.octopus, placed.clownfish, shape);
   /** Every rock (each moray's dens, each octopus's rock, each clownfish pair's anemone). */
   let rocks = layout.dens.flat().concat(layout.rocks, layout.anemones);
@@ -336,7 +379,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
    * is (the hulls are in marine-bodies.ts). The octopus and the moray lie on the bottom by this.
    */
   const ground = { floor };
-  const clear = (model: ReefModel, x: number, z: number, heading: number) => lowestMiddle(ground, hullOf(model), 0, x, z, heading, 0, 0) - SWIM_LEVEL;
+  const clear = (model: ReefModel, x: number, z: number, heading: number, pitch = 0, roll = 0) => lowestMiddle(ground, hullOf(model), 0, x, z, heading, pitch, roll) - SWIM_LEVEL;
   /** How far toward the viewer something this high (above the swimming level) appears shifted (see apparentShift). */
   const shiftAt = (y: number) => .4 - .5 * (y + .02);
   /**
@@ -366,7 +409,52 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if (d.kind === 'octopus') { d.rock = layout.rocks[d.slot]; d.angle = Math.atan2(d.rock.z, d.rock.x); }
     else if (d.kind === 'moray') { d.dens = layout.dens[d.slot]; d.angle = Math.atan2(d.dens[0].z, d.dens[0].x); }
     else if (d.kind === 'clownfish') { d.rock = d.first ? d.first.rock : layout.anemones[d.slot]; d.angle = Math.atan2(d.rock!.z, d.rock!.x); }
+    else if (d.kind === 'rooted') root(d);
     else settleStretch(d);
+  }
+  /** The open sand each stands on, found once for each level. */
+  const plots = new Map<string, Place>();
+  function plot(model: RootedModel): Place {
+    const key = `${current}:${model}`, found = plots.get(key);
+    if (found) return found;
+    const { angle, reach: outs } = ROOTS[model], hull = hullOf(model), size = Math.max(hull.width, hull.length), polygons = shorePolygons(current, 24, shape);
+    const { dens, rocks: stones, anemones } = reefRocks(current, 2, 3, 2, shape), stands = options.stands?.();
+    // (rocks and dens as macro-life.ts counts them, a den's moray lying out of it; its tentacles for an anemone)
+    const near = [...dens.flat().flatMap((r) => [{ x: r.x, z: r.z, room: .36 }, { x: r.spotX + r.dirX * .4, z: r.spotZ + r.dirZ * .4, room: .45 }]), ...stones.map((r) => ({ x: r.x, z: r.z, room: .3 })), ...anemones.map((r) => ({ x: r.x, z: r.z, room: REEF_ANEMONE.radius }))];
+    const open = (p: Place) => {
+      if (near.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.room + size + OPEN_SAND.rocks)) return false;
+      let low = Infinity, high = -Infinity;
+      for (let k = 0; k < 8; k++) for (const share of [0, .5, 1]) {
+        const ux = Math.cos(k * Math.PI / 4) * size * share, uz = Math.sin(k * Math.PI / 4) * size * share, f = floor(p.x + ux, p.z + uz);
+        low = Math.min(low, f); high = Math.max(high, f);
+        if (stands && stands(p.x + ux * OPEN_SAND.core, p.z + uz * OPEN_SAND.core) > .01) return false;
+      }
+      return high - low < OPEN_SAND.uneven && OCEAN.surfaceLevel - high > hull.keel + hull.crest + OPEN_SAND.over;
+    };
+    let best: Place | null = null;
+    for (let k = 0; k <= 2 * OPEN_SAND.steps && !best; k++) for (const out of outs) {
+      const p = locate(polygons, angle + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * OPEN_SAND.step, out, shape);
+      if (open(p)) { best = p; break; }
+    }
+    // (nowhere: its own angle, on the shelf)
+    best ??= locate(polygons, angle, .7, shape);
+    plots.set(key, best);
+    return best;
+  }
+  /** The garden eels' or the seahorse's place, facing the way it always does. */
+  function root(d: Dweller) {
+    const p = plot(d.model as RootedModel), { face } = ROOTS[d.model as RootedModel];
+    d.x = d.tx = p.x; d.z = d.tz = p.z; d.angle = Math.atan2(p.z, p.x);
+    d.heading = wrap(Math.atan2(p.nx, p.nz) + face);
+  }
+  /** Set it on the bottom where it stands, lying along its slope as far as it does (REEF.rooted). */
+  function stand(d: Dweller) {
+    const hull = hullOf(d.model), lean = R.lean[d.model as RootedModel], s = Math.sin(d.heading), c = Math.cos(d.heading);
+    // The bottom under its front and back, and either side.
+    const rise = (ax: number, az: number, far: number) => Math.atan2(floor(d.x + ax * far, d.z + az * far) - floor(d.x - ax * far, d.z - az * far), 2 * far);
+    d.pitch = clamp(-lean * rise(s, c, .75 * hull.length), -R.most, R.most);
+    d.bank = clamp(lean * rise(c, -s, .85 * hull.width), -R.most, R.most);
+    d.y = clear(d.model, d.x, d.z, d.heading, d.pitch, d.bank) + R.lift;
   }
   /**
    * A cuttlefish's stretch of reef edge, and its hover spots on it: its own stretch (CUTTLEFISH_REEFS), or, where that has too little room
@@ -377,18 +465,18 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     for (let k = 0; k < 24; k++) {
       // (its own, then a step either way, farther and farther round)
       const angle = own + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI / 12;
-      const spots = spotsAt(angle);
+      const spots = spotsAt(angle, d.model);
       if (spots.length >= F.spots.fewest) { d.angle = angle; d.spots = spots; return; }
     }
     // (none anywhere: its own stretch, and the middle of it to hover at)
-    const p = pointAt(own, (F.reach[0] + F.reach[1]) / 2), [low, high] = heights(p.x, p.z);
+    const p = pointAt(own, (F.reach[0] + F.reach[1]) / 2), [low, high] = heights(d.model, p.x, p.z);
     d.angle = own; d.spots = [{ x: p.x, z: p.z, low, high }];
   }
   /** Each stretch's spots, found once for each level (they depend on the island and the seabed alone; layOut asks again at every change of who is on the reef). */
   const spotsFound = new Map<string, Dweller['spots']>();
   /** The spots a cuttlefish could hover at over the stretch of reef edge about `angle`: over the edge, clear of the island as seen, its body clear of the bottom within its band. */
-  function spotsAt(angle: number) {
-    const key = `${current}:${angle}`, found = spotsFound.get(key);
+  function spotsAt(angle: number, model: ReefModel) {
+    const key = `${current}:${model}:${angle}`, found = spotsFound.get(key);
     if (found) return found;
     const spots: Dweller['spots'] = [], { across, out } = F.spots;
     spotsFound.set(key, spots);
@@ -396,7 +484,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       for (let j = 0; j < out; j++) {
         const p = pointAt(angle + (i / (across - 1) - .5) * 2 * F.spread * .9, F.reach[0] + (F.reach[1] - F.reach[0]) * (j + .5) / out);
         if (!edgeRoom(angle, p.x, p.z)) continue;
-        const [low, high] = heights(p.x, p.z);
+        const [low, high] = heights(model, p.x, p.z);
         // Not where its body must ride above its band to clear the bottom (the foot of the reef's crest, or the lagoon by the beach: its back would be out of the water).
         if (low + SWIM_LEVEL > F.height[1] + .06) continue;
         spots.push({ x: p.x, z: p.z, low, high });
@@ -408,7 +496,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   const freeSlot = (kind: Kind) => { let k = 0; while (dwellers.some((o) => o.kind === kind && !o.first && o.slot === k)) k++; return k; };
   /** How many places of each kind are taken now: up to the last one taken (a place left by an animal that has gone, below another, counts). */
   function counts() {
-    const n = { moray: 0, octopus: 0, clownfish: 0, cuttlefish: 0 };
+    const n = { moray: 0, octopus: 0, clownfish: 0, cuttlefish: 0, rooted: 0 };
     for (const d of dwellers) if (!d.first) n[d.kind] = Math.max(n[d.kind], d.slot + 1);
     return n;
   }
@@ -492,6 +580,9 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       d.heading = Math.atan2(r.dirX, r.dirZ) + (roll(d) - .5) * 2;
       d.aim = d.heading;
       set(d, 'hover', range(d, C.hover));
+    } else if (d.kind === 'rooted') {
+      stand(d);
+      set(d, 'rooted');
     } else {
       const spot = hoverSpot(d);
       d.x = spot.x; d.z = spot.z; d.y = spot.y; d.ty = spot.y;
@@ -537,11 +628,13 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   /** Ground an octopus may be on: its patch of shelf, its arms clear of the beach (as seen), of corals and rocks (it may stay close by its own). */
   function octopusGround(d: Dweller, x: number, z: number) {
     const r = reach(x, z);
-    if (r < O.reach[0] || r > O.reach[1] || Math.abs(wrap(Math.atan2(z, x) - d.angle)) > O.spread) return false;
+    if (r < O.reach[0] + (d.model === 'giant-pacific-octopus' ? O.tall : 0) || r > O.reach[1] || Math.abs(wrap(Math.atan2(z, x) - d.angle)) > O.spread) return false;
     if (apparent(x, z, floor(x, z) - SWIM_LEVEL + O.lift) < O.clear) return false;
-    for (const p of props) if (Math.hypot(p.x - x, p.z - z) < .25 + O.radius * .8) return false;
+    // (its own arms' reach: a small one fits where the day octopus does not)
+    const radius = O.radius * REEF_SIZE[d.model] / REEF_SIZE['day-octopus'];
+    for (const p of props) if (Math.hypot(p.x - x, p.z - z) < .25 + radius * .8) return false;
     for (const rock of rocks) {
-      if (Math.hypot(rock.x - x, rock.z - z) < REEF_ROCK.radius + (rock === d.rock ? .2 : O.radius * .8)) return false;
+      if (Math.hypot(rock.x - x, rock.z - z) < REEF_ROCK.radius + (rock === d.rock ? .2 : radius * .8)) return false;
     }
     return true;
   }
@@ -550,7 +643,9 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if (!octopusGround(d, x, z)) return false;
     for (const o of dwellers) {
       if (o === d || o.kind === 'cuttlefish' || o.arrival?.stage === 'offstage') continue;
-      if (Math.hypot(o.x - x, o.z - z) < 1 || (o.kind === 'octopus' && Math.hypot(o.tx - x, o.tz - z) < 1)) return false;
+      // (a unit between two day octopuses; smaller ones need less)
+      const apart = o.kind === 'octopus' ? (REEF_SIZE[d.model] + REEF_SIZE[o.model]) / (2 * REEF_SIZE['day-octopus']) : 1;
+      if (Math.hypot(o.x - x, o.z - z) < apart || (o.kind === 'octopus' && Math.hypot(o.tx - x, o.tz - z) < apart)) return false;
       if (o.kind === 'moray') for (const den of o.dens) if (Math.hypot(den.spotX + den.dirX * .4 - x, den.spotZ + den.dirZ * .4 - z) < .9) return false;
     }
     return true;
@@ -575,6 +670,8 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   }
   /** A short jet, mantle first (backward), if there is room behind it: it first turns a little to line up. */
   function planJet(d: Dweller) {
+    // (nor ever with its shell in its arms)
+    if (d.model === 'coconut-octopus') return false;
     const distance = range(d, O.jet.distance);
     for (const turn of [0, .35, -.35, .7, -.7]) {
       const heading = d.heading + turn, x = d.x - Math.sin(heading) * distance, z = d.z - Math.cos(heading) * distance;
@@ -675,9 +772,12 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       d.speed += (0 - d.speed) * ease(6, dt);
     }
     move(d, dt);
+    // (a jet lifts it off the bottom, but no higher than the water over its head: the giant Pacific octopus stands nearly as tall as the shelf is deep)
+    const low = clear(d.model, d.x, d.z, d.heading) + O.lift;
+    lift = Math.min(lift, Math.max(0, OCEAN.surfaceLevel - SWIM_LEVEL - hullOf(d.model).crest - low));
     d.lift += (lift - d.lift) * ease(lift > d.lift ? 5 : 2.2, dt);
     d.rest = rest; d.jet = jet; d.ground = ground;
-    const y = clear(d.model, d.x, d.z, d.heading) + O.lift + d.lift;
+    const y = low + d.lift;
     d.climb = clamp((y - d.y) / dt / .05, -1, 1);
     d.y = y;
     look(d, d.alarm ? O.tone.wary : jet || ground < 1 ? O.tone.jet : rest > .5 ? O.tone.rest : O.tone.walk, dt, jet ? 4 : 1.2);
@@ -693,16 +793,19 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   /** Clear of the other cuttlefish. */
   function apart(d: Dweller, x: number, z: number) {
     for (const o of dwellers) if (o !== d && o.kind === 'cuttlefish' && o.arrival?.stage !== 'offstage' && Math.hypot(o.x - x, o.z - z) < 1.1) return false;
+    // (nor over the garden eels, whose heads stand as high as it hovers)
+    for (const o of dwellers) if (o.kind === 'rooted' && o.arrival?.stage !== 'offstage' && Math.hypot(o.x - x, o.z - z) < hullOf(o.model).length + F.radius) return false;
     return true;
   }
   /** Room for a cuttlefish: over its stretch of reef edge, clear of the island as seen, and of the other cuttlefish. */
   function cuttlefishRoom(d: Dweller, x: number, z: number) { return edgeRoom(d.angle, x, z) && apart(d, x, z); }
   /** Heights it may hover at here (above the swimming level): its band, kept off the bottom. */
-  function heights(x: number, z: number) {
+  function heights(model: ReefModel, x: number, z: number) {
     // Over the bottom here, and its body clear of it whichever way it points (along the coast, or across).
     const way = Math.atan2(z, x) + Math.PI / 2;
     let low = Math.max(F.height[0], floor(x, z) + F.floor);
-    for (let k = 0; k < 4; k++) low = Math.max(low, clear('giant-cuttlefish', x, z, way + k * Math.PI / 4) + SWIM_LEVEL);
+    // (either end first, for the broadclub: its arms hang far lower than its tail)
+    for (let k = 0; k < (model === 'giant-cuttlefish' ? 4 : 8); k++) low = Math.max(low, clear(model, x, z, way + k * Math.PI / 4) + SWIM_LEVEL);
     return [low - SWIM_LEVEL, Math.max(low, F.height[1]) - SWIM_LEVEL] as const;
   }
   /** One of its hover spots, and a height there, clear of the other cuttlefish (any of them, if none is). */
@@ -828,7 +931,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if (d.speed < 0 && !cuttlefishRoom(d, d.x - Math.sin(d.heading) * .15, d.z - Math.cos(d.heading) * .15)) d.speed += (0 - d.speed) * ease(6, dt);
     move(d, dt);
     // Up and down within its band, gently; a jet lifts it a little.
-    const [low, high] = heights(d.x, d.z), goal = clamp(d.ty + (d.state === 'push' || d.state === 'coast' ? .05 : 0), low, high);
+    const [low, high] = heights(d.model, d.x, d.z), goal = clamp(d.ty + (d.state === 'push' || d.state === 'coast' ? .05 : 0), low, high);
     const y = d.y + clamp((goal - d.y) * .8, -.05, .05) * dt;
     d.climb = clamp((y - d.y) / dt / .05, -1, 1);
     // Arriving, it rises into its band from deeper water.
@@ -1030,7 +1133,14 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     d.rest = 0; d.jet = 0; d.ground = 0;
   }
 
-  /** A new discovery arriving: the octopus edges out from beside its rock, the cuttlefish glides in from the deep side of the reef edge, the moray comes out of its den. */
+  // --- The garden eels and the seahorse ---
+  /** They stay where they stand: only the bottom under them is looked at again now and then (it is drawn anew as the island grows). */
+  function stepRooted(d: Dweller) {
+    d.speed = 0; d.turn = 0; d.climb = 0; d.rest = 0; d.jet = 0; d.ground = 1;
+    if (d.since >= R.settle) { stand(d); set(d, 'rooted'); }
+  }
+
+  /** A new discovery arriving: the octopus edges out from beside its rock, the cuttlefish glides in from the deep side of the reef edge, the moray comes out of its den; the garden eels and the seahorse come into view where they stand. */
   function enter(d: Dweller) {
     settleIn(d);
     d.arrival = { stage: 'entering', since: 0 };
@@ -1053,7 +1163,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       d.tx = r.x + side * r.dirX * .1; d.tz = r.z + side * r.dirZ * .1;
       d.heading = Math.atan2(d.tx - d.x, d.tz - d.z);
       set(d, 'enter');
-    } else {
+    } else if (d.kind === 'moray') {
       inDen(d, 1);
       set(d, 'inside', .6);
     }
@@ -1065,7 +1175,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     A.since += dt;
     if (A.stage !== 'entering') return;
     d.fade = Math.min(1, d.fade + dt / (d.kind === 'moray' ? .5 : 2.6));
-    const done = d.kind === 'octopus' ? d.state !== 'emerge' : d.kind === 'cuttlefish' || d.kind === 'clownfish' ? d.state !== 'enter' : d.state === 'den';
+    const done = d.kind === 'octopus' ? d.state !== 'emerge' : d.kind === 'cuttlefish' || d.kind === 'clownfish' ? d.state !== 'enter' : d.kind === 'rooted' || d.state === 'den';
     if ((done && d.fade >= 1) || A.since > ARRIVAL_LIMIT) { A.stage = 'arrived'; A.since = 0; d.fade = 1; }
   }
 
@@ -1079,7 +1189,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     pose.pitch = p.pitch + (d.pitch - p.pitch) * t;
     const cruise = d.kind === 'octopus' ? O.crawl : d.kind === 'cuttlefish' ? F.cruise : d.kind === 'clownfish' ? C.dart / 2 : M.swim;
     pose.turn = d.turn; pose.speed = Math.abs(d.speed); pose.climb = d.climb; pose.air = 0;
-    pose.pace = Math.abs(d.speed) / cruise;
+    pose.pace = d.kind === 'rooted' ? R.pace[d.model as RootedModel] : Math.abs(d.speed) / cruise;
     pose.effort = .65 + .35 * Math.min(pose.pace, 1.5);
     pose.rest = d.rest; pose.jet = d.jet; pose.ground = d.ground;
     pose.tone![0] = d.tone[0]; pose.tone![1] = d.tone[1]; pose.tone![2] = d.tone[2];
@@ -1145,6 +1255,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
         if (d.kind === 'octopus') stepOctopus(d, visitors, dt);
         else if (d.kind === 'cuttlefish') stepCuttlefish(d, visitors, dt);
         else if (d.kind === 'clownfish') stepClownfish(d, visitors, dt);
+        else if (d.kind === 'rooted') stepRooted(d);
         else stepMoray(d, visitors, dt);
         progressArrival(d, dt);
         if (d.leaving !== null) {
@@ -1208,6 +1319,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
         d.x *= ratio; d.z *= ratio; d.tx *= ratio; d.tz *= ratio;
         if (d.kind === 'moray' && (d.state === 'den' || d.state === 'retreat' || d.state === 'return' || d.state === 'inside')) inDen(d, d.hide[0]);
         if (d.kind === 'octopus' && d.state === 'rest') { d.x = d.rock!.spotX; d.z = d.rock!.spotZ; }
+        if (d.kind === 'rooted') { root(d); d.since = R.settle; }
         remember(d);
       }
     },

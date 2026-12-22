@@ -22,7 +22,7 @@ import {
   TextField,
 } from '@/components/ui';
 import { SpeciesCard } from '@/components/species-card';
-import { Size } from '@/constants/theme';
+import { Colors, Size } from '@/constants/theme';
 import { CATALOG_BY_ID } from '@/lib/catalog';
 import { RARITY_COLOR } from '@/lib/rarity';
 
@@ -76,13 +76,13 @@ describe('Button', () => {
     expect(box(off).opacity).toBe(0.4);
   });
 
-  test('every variant has a label colour that is not its fill, and no outline', async () => {
+  test('every variant has a label colour that is not its fill; a second action is ruled round, the main one and plain words are not', async () => {
     for (const variant of ['primary', 'log', 'secondary', 'plain', 'destructive', 'destructivePlain']) {
       await render(<Button title="Go" variant={variant} onPress={() => {}} />);
       const style = box(pressables()[0]);
       const label = StyleSheet.flatten(root.root.findAll((n) => n.type === 'Text')[0].props.style);
       expect(label.color).not.toBe(style.backgroundColor);
-      expect(style.borderWidth ?? 0).toBe(0);
+      expect(style.borderWidth ?? 0).toBe(variant === 'secondary' || variant === 'destructive' ? 1 : 0);
       await act(async () => root.unmount());
       root = null;
     }
@@ -129,9 +129,7 @@ describe('Segmented', () => {
     await act(async () => root.update(<Segmented kind="choice" value="s" onChange={onChange} options={options} />));
     const radios = root.root.findAll((n) => n.props.accessibilityRole === 'radio' && typeof n.props.onPress === 'function');
     expect(radios.some((r) => r.props['aria-checked'] === true)).toBe(true);
-    // 34 to see, 44 to hit.
-    const slop = radios[0].props.hitSlop;
-    expect(Size.segmented - 6 + slop.top + slop.bottom).toBeGreaterThanOrEqual(44);
+    for (const node of [tabs[0], radios[0]]) expect(box(node).minHeight).toBeGreaterThanOrEqual(Size.hit);
   });
 });
 
@@ -164,10 +162,14 @@ describe('List and ListRow', () => {
     expect(toggle).toHaveBeenCalled();
   });
 
-  test('a row of a windowed group draws its own corners', async () => {
-    await render(<ListRow title="3 Pools" position="first" onPress={() => {}} />);
-    expect(box(byLabel('3 Pools')).borderTopLeftRadius).toBeGreaterThan(0);
-    expect(box(byLabel('3 Pools')).borderBottomLeftRadius).toBe(0);
+  test('a row on the page (in a List, or of a windowed one) starts its words at the page\'s margin; in a slip it keeps the slip\'s', async () => {
+    const inset = (label) => box(byLabel(label)).paddingHorizontal + (box(byLabel(label)).marginHorizontal ?? 0);
+    await render(<List><ListRow title="Backed up" onPress={() => {}} /></List>);
+    expect(inset('Backed up')).toBe(0);
+    await act(async () => root.update(<ListRow title="3 Pools" position="first" onPress={() => {}} />));
+    expect(inset('3 Pools')).toBe(0);
+    await act(async () => root.update(<ListRow title="Search result" onPress={() => {}} />));
+    expect(inset('Search result')).toBe(16);
   });
 });
 
@@ -251,7 +253,7 @@ describe('Screen furniture', () => {
         <Notice onDismiss={close}>The map is in the iOS and Android apps.</Notice>
         <EmptyState icon="fieldGuide" title="No animals yet" message="Animals you log appear here." action={{ title: 'Log a dive', onPress: act1 }} />
         <ProgressBar fraction={0.5} accessibilityLabel="4 of 8 species" max={8} now={4} />
-        <Tag label="New" tone="sun" />
+        <Tag label="New" tone="fresh" />
       </>,
     );
     await act(async () => byLabel('Close this note').props.onPress());
@@ -266,14 +268,14 @@ describe('Screen furniture', () => {
 
 describe('SpeciesCard', () => {
   const shark = CATALOG_BY_ID.get('brownbanded-bamboo-shark');
-  test('says the name, rarity and whether it is seen; shows rarity as a dot only, and no coloured edge', async () => {
+  test('says the name, rarity and whether it is seen; shows rarity as the colour of the plate\'s foot, never as a word', async () => {
     await render(<SpeciesCard species={shark} width={110} count={2} isNew onPress={() => {}} />);
     const card = byLabel(`${shark.commonName}, ${shark.rarity}, seen 2 times, new`);
     expect(card).toBeDefined();
-    expect(box(card).borderTopWidth ?? 0).toBe(0);
-    const dot = root.root.findAll((n) => n.props.testID === 'rarity-dot' && typeof n.type === 'string')[0];
-    expect(StyleSheet.flatten(dot.props.style).backgroundColor).toBe(RARITY_COLOR[shark.rarity]);
-    expect(texts()).toContain('New');
+    const edge = root.root.findAll((n) => n.props.testID === 'rarity-edge' && typeof n.type === 'string')[0];
+    expect(StyleSheet.flatten(edge.props.style).backgroundColor).toBe(RARITY_COLOR[shark.rarity]);
+    // What is new says so after its name.
+    expect(texts()).toContain(' new');
     expect(texts().some((t) => /×|Rare|Common|Epic/.test(t))).toBe(false);
   });
 
@@ -284,20 +286,22 @@ describe('SpeciesCard', () => {
     expect(name.props.numberOfLines).toBe(2);
     expect(name.props.ellipsizeMode).toBe('tail');
     expect(style.minHeight).toBe(2 * style.lineHeight);
-    expect(style.fontSize).toBe(14);
+    expect(style.fontSize).toBe(15);
   });
 
-  test('an animal still to find sits on a white surface with a hairline (never a grey fill); a seen one is tinted and has no edge', async () => {
+  test('a seen animal is on a plate of lighter stock laid on the page; one still to find is drawn straight on the page', async () => {
     await render(<SpeciesCard species={shark} width={110} count={0} onPress={() => {}} />);
-    const tile = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.props.style && StyleSheet.flatten(n.props.style).height === 110 && StyleSheet.flatten(n.props.style).width === 110)[0];
-    const unseen = StyleSheet.flatten(tile(root).props.style);
-    expect(unseen.backgroundColor).toBe('#FFFFFF');
-    expect(unseen.borderWidth).toBeGreaterThan(0);
+    const plate = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'plate')[0];
+    const unseen = StyleSheet.flatten(plate(root).props.style);
+    expect(unseen.backgroundColor).toBeUndefined();
+    expect(unseen.boxShadow).toBeUndefined();
     await act(async () => root.unmount());
     await render(<SpeciesCard species={shark} width={110} count={1} onPress={() => {}} />);
-    const seen = StyleSheet.flatten(tile(root).props.style);
-    expect(seen.backgroundColor).not.toBe('#FFFFFF');
-    expect(seen.borderWidth ?? 0).toBe(0);
+    const seen = StyleSheet.flatten(plate(root).props.style);
+    expect(seen.backgroundColor).toBe(Colors.light.backgroundElement);
+    expect(seen.boxShadow).toBeTruthy();
+    // The same room either way, so a row of both lines up.
+    expect([seen.width, seen.height]).toEqual([unseen.width, unseen.height]);
   });
 
   test('a narrow card can let a long name take a third line', async () => {

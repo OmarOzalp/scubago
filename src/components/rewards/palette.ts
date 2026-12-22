@@ -33,28 +33,22 @@ export interface MedalPalette {
   shadow: string;
 }
 
-/**
- * The colours of a badge's medal: its tier's metal, else a colour for its kind (coral for a first,
- * lagoon for a place, twilight for a collection), else its habitat's colour.
- */
+/** A medal without a tier: a colour for its kind that is quiet beside the page's one red. */
+const KINDS = {
+  light: { first: '#A87B34', place: '#3F6B7A', collection: '#5F7350', other: '#7A5A3A' },
+  dark: { first: '#D9A441', place: '#7FB0C0', collection: '#9DB48A', other: '#C29A6A' },
+} as const;
+
+/** The colours of a badge's medal: its habitat's colour, else its tier's metal, else a colour for its kind (brass for a first, sea blue for a place, green for a collection). */
 export function medalPalette(badge: Pick<BadgeResult, 'tier' | 'kind'>, theme: Theme, scheme: 'light' | 'dark', areaColor?: string): MedalPalette {
-  const rim =
-    areaColor ??
-    (badge.tier
-      ? TIERS[scheme][badge.tier]
-      : badge.kind === 'first'
-        ? theme.coral
-        : badge.kind === 'place'
-          ? theme.lagoon
-          : badge.kind === 'collection'
-            ? (scheme === 'light' ? theme.twilight : '#6B7BD6')
-            : theme.lagoon);
+  const kind = badge.kind === 'first' || badge.kind === 'place' || badge.kind === 'collection' ? badge.kind : 'other';
+  const rim = areaColor ?? (badge.tier ? TIERS[scheme][badge.tier] : KINDS[scheme][kind]);
   const paper = theme.backgroundElement;
   return {
     rim,
     bevel: mix(rim, '#FFFFFF', scheme === 'light' ? 0.45 : 0.3),
     face: mix(paper, rim, scheme === 'light' ? 0.16 : 0.22),
-    ribbon: mix(rim, scheme === 'light' ? '#1D2B45' : '#0F1B2E', 0.28),
+    ribbon: mix(rim, scheme === 'light' ? '#2A221A' : '#1B1713', 0.28),
     ink: theme.text,
     shadow: scheme === 'light' ? 'rgba(80, 52, 12, 0.22)' : 'rgba(0, 0, 0, 0.45)',
   };

@@ -21,14 +21,19 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({ id: mockSpeciesId }),
   useFocusEffect: (callback) => require('react').useEffect(callback, [callback]),
-  Stack: { Screen: () => null },
+  // (Share is one of the header's buttons)
+  Stack: { Screen: ({ options }) => (options?.headerRight ? options.headerRight() : null) },
 }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('@/global.css', () => ({}));
+const mockGoToSection = jest.fn();
+jest.mock('react-native-reanimated', () => ({ __esModule: true, useReducedMotion: () => true, default: { View: require('react-native').View } }));
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/lib/confirm', () => ({ confirmAction: jest.fn(async () => true) }));
 let mockSightings = [];
 jest.mock('@/lib/store', () => ({
+  useMyDives: () => [],
   useAppStore: (select) => select({ sightings: mockSightings, user: null, deleteSpeciesLog: jest.fn() }),
   useAllSites: () => require('@/data/sites').SITES,
   useSiteById: () => (id) => require('@/data/sites').SITES_BY_ID.get(id),
@@ -151,14 +156,15 @@ describe('the rarity line', () => {
     expect(text).not.toContain(OWN_ESTIMATE);
   });
 
-  test('sits under the names and the rarity chip, before the description', async () => {
+  test('is the last of the page’s facts, after the names and the description', async () => {
     mockEntry = HAND_WRITTEN_ENTRY;
     await renderWithRarity();
     const text = textOf();
     const species = CATALOG_BY_ID.get('reef-manta');
     expect(text.indexOf(species.scientificName)).toBeGreaterThan(-1);
     expect(text.indexOf(EVIDENCE)).toBeGreaterThan(text.indexOf(species.scientificName));
-    expect(text.indexOf(EVIDENCE)).toBeLessThan(text.indexOf(species.blurb));
+    expect(text.indexOf(EVIDENCE)).toBeGreaterThan(text.indexOf(species.blurb));
+    expect(text.indexOf(EVIDENCE)).toBeGreaterThan(text.indexOf('How rare?'));
   });
 
   test('another species with no data still says its tier is an estimate', async () => {

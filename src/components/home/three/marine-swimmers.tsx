@@ -306,7 +306,7 @@ export function MarineSwimmers({ residents, models, active, level = 1, school = 
   const none = residents.length === 0;
   useEffect(() => { if (reportAs === 'home') perfReport.alone('home-animals', none); }, [reportAs, none]);
   const inView = useRef(true);
-  // The swimming steps at the rate the picture is drawn: 30 a second while the canvas is paced at 30 and nothing moves the view, 60 under a
+  // The swimming steps 30 times a second while nothing moves the view (what is drawn between two steps is worked out from both), 60 under a
   // finger, while the view eases and on a canvas drawn at every refresh. The quality governor's JavaScript ladder (quality-governor.ts) may
   // ask for fewer: 20 a second on an island off focus (the one filling most of the screen is in focus), then 30 under a finger too. A change
   // of rate never moves what is drawn (island-focus.ts).

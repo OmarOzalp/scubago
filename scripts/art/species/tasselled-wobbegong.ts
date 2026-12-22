@@ -1,243 +1,87 @@
 /**
- * Tasselled wobbegong (Eucrossorhinus dasypogon): the flattest of the carpet sharks, an ambush predator that
- * lies on the reef like a rug. A very broad, flat, rounded head, hung round the front and sides with a beard of
- * long, thin, branching skin filaments; a huge terminal mouth; small eyes close together on top of the head with a
- * spiracle behind each; broad, rounded pectoral and pelvic fins held out flat; two low dorsal fins set far
- * back and a short tail. A beige coat all over (body, tail and fins), with a mosaic of darker beige and brown
- * squares, rectangles and irregular polygons laid on it like a shattered mirror, many of them brown outlines round a
- * beige centre, and a few soft darker-beige saddles across the back; the filaments the same; pale underneath.
+ * Tasselled wobbegong (Eucrossorhinus dasypogon): a living rug. A head as broad as a shovel and flat to the floor, fringed right round its front and
+ * sides with a beard of branching skin tassels; little eyes on top; wide, round pectorals and pelvics spread like leaves; then a body that
+ * narrows quickly to a slim tail with two upright dorsals. All of it covered in a fine net of dark lines on sandy cream, with darker
+ * blotches where the lines thicken.
+ * Drawn from photographs seen from above, ahead and the side.
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { clamp, curve, hex, mix, noise, smoothstep, type RGB } from './kit';
-import { crisp, eyeball, markedFins, outline } from './reef-sharks';
-import { finSurface, finTile, frond, roundFin, slit, tailTile, tile } from './carpet-sharks';
-import { sharkContext, type SharkDesign } from './shark';
+import { clamp, hex, mix, smoothstep, type RGB } from './kit';
+import { lay, lumps, scattered } from './draw';
+import type { FishContext } from './fish';
+import { drawnShark, eyeRings, girth, type Flat } from './shark-kit';
 
-// The coat: a beige ground (the beige of the old pale tiles), darker beige and brown for the mosaic laid on it.
-const CREAM = hex('#dcc99a'), BEIGE = hex('#c9b480'), BEIGE_DEEP = hex('#b39b68'), DBEIGE = hex('#a28858'), BROWN = hex('#6d5232'), DBROWN = hex('#4b3720'), SADDLE = hex('#a08658');
-const BELLY = hex('#e0d3b0'), FIN_UNDER = hex('#d8caa4');
-const GILL = hex('#4a3822'), MOUTH = hex('#2e2014'), LIP = hex('#6e5434');
-const EYE = hex('#0a0806'), IRIS = hex('#8a7a34'), LID = hex('#5a4528'), SPIRACLE = hex('#2e2214');
+const CREAM = hex('#dccba8'), SAND = hex('#b99f74'), NET = hex('#5f482d'), DARK = hex('#443120'), BELLY = hex('#efe4cb'), TASSEL = hex('#ddcfae');
 
-const rig = SWIM_RIGS['tasselled-wobbegong'] as SharkRig;
+const back = [[0, 0], [.003, .012], [.012, .022], [.035, .034], [.08, .047], [.13, .055], [.19, .061], [.26, .064], [.34, .063], [.42, .058], [.5, .051], [.58, .044], [.66, .037], [.74, .031], [.8, .027], [.87, .024]] as const;
+const belly = [[0, 0], [.003, -.007], [.012, -.013], [.035, -.018], [.08, -.022], [.15, -.024], [.3, -.026], [.45, -.025], [.6, -.02], [.72, -.014], [.8, -.009], [.87, -.004]] as const;
+const thick = [[0, 0], [.002, .052], [.008, .083], [.02, .108], [.045, .13], [.08, .143], [.12, .147], [.165, .142], [.21, .128], [.26, .113], [.32, .102], [.4, .092], [.47, .078], [.54, .06], [.61, .044], [.69, .031], [.77, .021], [.82, .015], [.87, .01]] as const;
+const waist = [[0, .4], [.1, .28], [.5, .32], [.87, .5]] as const;
+const round = girth({ back, belly, thick, waist });
 
-/** Where the patterned back ends along the flank, over the edge of the flat body. */
-const boundary = (s: number) => 1.6 + .05 * noise(s * 9, 3);
-
-/** How far into one of the broad, soft darker-beige saddles a point is (0..1): irregular blotches across the back, fading out toward the flank. */
-function saddleAt(s: number, x: number, seed = 0) {
-  const blotch = noise(s * 7.5 + x * 4, 12 + seed) + .5 * noise(s * 19 - x * 13, 15 + seed);
-  return smoothstep(.1, .8, blotch) * smoothstep(.08, .3, 1 - Math.abs(x) / .135);
-}
-/** The beige ground, a little lighter and deeper from place to place, with the soft saddles. The mosaic over it is geometry (`tile`), because a vertex colour cannot hold a sharp edge. */
-function coatAt(s: number, x: number, seed: number): RGB {
-  const ground = mix(BEIGE, BEIGE_DEEP, clamp(.3 + .5 * noise(s * 13 + x * 9, 9 + seed), 0, 1));
-  return mix(ground, SADDLE, .7 * saddleAt(s, x, seed));
-}
-/** The coat averaged over a few samples round the point, so a vertex between two edges keeps a hint of both rather than aliasing. */
-function coat(s: number, x: number, seed = 0, spread = .006): RGB {
-  const samples: RGB[] = [coatAt(s, x, seed), coatAt(s + spread, x, seed), coatAt(s - spread, x, seed), coatAt(s, x + spread, seed), coatAt(s, x - spread, seed)];
-  return [0, 1, 2].map((k) => samples.reduce((sum, c) => sum + c[k], 0) / samples.length) as RGB;
-}
-
-const skinColor = (s: number, theta: number, p: { x: number }): RGB => {
-  const back = coat(s, p.x);
-  // Under the flank edge: a pale, plain belly.
-  return mix(back, mix(BELLY, back, .1), smoothstep(boundary(s) - .04, boundary(s) + .06, theta));
+/** Its cover, `k` a cell's size: cream patches, a net of thin lines, faint on the pale skin and dark in ragged blotches. */
+const net = (a: number, b: number, k = .0185) => {
+  const x = a / k + .35 * lumps(a * 60, b * 60, 3), y = b / k + .35 * lumps(a * 60 + 7, b * 60, 3), { near, next, own } = scattered(x, y, 8, .9);
+  const blotch = smoothstep(.06, .4, .75 * lumps(a * 27, b * 27, 31) + .4 * lumps(a * 11, b * 11, 12) + .25 * (own - .5)), tone = mix(CREAM, SAND, clamp(.35 + .45 * lumps(a * 20, b * 20, 5) + .5 * (own - .5) + .5 * blotch));
+  return lay(tone, mix(NET, DARK, blotch), (.12 + .5 * blotch - (next - near)) * k, .0032, .45 + .45 * blotch);
 };
+/** The saddles across the tail. */
+const saddled = (c: RGB, x: number) => mix(c, DARK, .5 * smoothstep(.45, .62, x) * smoothstep(.1, .7, Math.cos(2 * Math.PI * (x - .53) / .115)));
 
-export const TASSELLED_WOBBEGONG: SharkDesign = {
-  rig, nose: .4, bodyEnd: .86,
-  // A very broad, rounded head and trunk, flattened like a rug, then a narrowing tail stock.
-  width: [[0, 0], [.004, .044], [.012, .07], [.03, .1], [.06, .126], [.1, .14], [.16, .15], [.24, .15], [.32, .142], [.4, .13], [.48, .112], [.55, .092], [.62, .072], [.7, .052], [.78, .037], [.86, .022]],
-  top: [[0, 0], [.004, .009], [.012, .015], [.03, .021], [.06, .026], [.1, .031], [.16, .037], [.22, .042], [.3, .043], [.4, .04], [.5, .035], [.58, .031], [.66, .027], [.74, .023], [.8, .019], [.86, .013]],
-  bottom: [[0, 0], [.004, .006], [.012, .01], [.03, .014], [.06, .017], [.1, .02], [.16, .024], [.22, .028], [.3, .03], [.4, .03], [.5, .026], [.58, .024], [.66, .02], [.74, .017], [.8, .014], [.86, .011]],
-  center: [[0, -.006], [.04, -.003], [.1, 0], [.3, 0], [.6, .003], [.86, .007]],
-  squareTop: [[0, 2.4], [.1, 2.6], [.25, 2.7], [.6, 2.4], [.86, 2]],
-  squareBottom: [[0, 3], [.1, 3.2], [.3, 3.4], [.6, 3], [.86, 2.2]],
-  rings: 46, columnsAbove: 9, columnsBelow: 2,
-  boundary, boundaryGap: .03,
-  paint: (s, theta, p) => skinColor(s, theta, p),
-};
+/** A branching tassel, flat like a cut-out leaf: from `at` toward `way`, forking twice. */
+function tassel(fish: FishContext, at: Vector3, way: Vector3, long: number, seed: number) {
+  const { mesh } = fish, skin = { Head: 1 }, up = new Vector3(0, 1, 0), corner = (p: Vector3, light: number) => mesh.vertex(p, mix(mix(NET, CREAM, .6), TASSEL, light), skin);
+  const across = (dir: Vector3, wide: number) => dir.clone().cross(up).normalize().multiplyScalar(wide);
+  mesh.begin();
+  const grow = (from: Vector3, base: readonly [number, number], dir: Vector3, length: number, wide: number, level: number, k: number) => {
+    const to = from.clone().addScaledVector(dir, length);
+    if (level === 2) { mesh.tri(base[0], base[1], corner(to, 1)); return; }
+    const w = across(dir, wide), end = [corner(to.clone().add(w), .4 + .3 * level), corner(to.clone().sub(w), .4 + .3 * level)] as const;
+    mesh.quad(base[0], base[1], end[1], end[0]);
+    for (const turn of [-1, 1]) grow(to, end, dir.clone().applyAxisAngle(up, turn * (.5 + .22 * Math.sin(k * 5 + turn))).add(new Vector3(0, -.14 * Math.sin(k * 3), 0)).normalize(), length * (.66 + .14 * Math.sin(k * 7 + turn * 2)), wide * .72, level + 1, k + 1.3 * turn);
+  };
+  const w = across(way, long * .2);
+  grow(at, [corner(at.clone().add(w), 0), corner(at.clone().sub(w), 0)], way, long, long * .15, 0, seed);
+  mesh.end({ closed: false, outward: () => up });
+}
+
+const leaf = (front: Flat['front'], trail: Flat['trail'], thickness: number): Flat => ({ front, trail, thickness, height: (out) => -.004 - .05 * Math.max(0, out - .1) });
 
 export function buildTasselledWobbegong() {
-  const ctx = sharkContext(TASSELLED_WOBBEGONG);
-  const { mesh, bones } = ctx;
-  const fins = markedFins(ctx);
-  ctx.body();
-
-  /** A fin's own colour: the beige ground, the mosaic laid on top; the underside plain. */
-  const finCoat = (p: Vector3, face: number, rim: number): RGB => (face > 0
-    ? mix(coat(.4 - p.z, p.x * .6 + p.y * .8, 4, .01), CREAM, .12 * rim)
-    : mix(FIN_UNDER, BEIGE_DEEP, .3));
-
-  // Two low, rounded dorsal fins set far back, and a small anal fin.
-  const dorsal = fins.midline({
-    ...outline(.058, roundFin(.535, .02, .088, 1.8, .008)),
-    height: .058, thickness: .016, bone: 'Dorsal', stations: 6,
-    color: (p, t) => finCoat(p, 1, t),
-  });
-  fins.midline({
-    ...outline(.05, roundFin(.655, .014, .072, 1.8, .008), .008),
-    height: .05, thickness: .014, stations: 5,
-    color: (p, t) => finCoat(p, 1, t),
-  });
-  fins.midline({
-    ...outline(.034, roundFin(.7, .01, .05, 1.8), .008),
-    height: .034, thickness: .011, stations: 4, ventral: true,
-    color: (p, t) => finCoat(p, -1, t),
-  });
-  // Broad, rounded pectorals with a wide base, an elliptical outline swept back, lying close along the body like the edges of a rug.
-  const pectoralPlan = {
-    rootS: .15, theta: 2.1, span: .2, droop: .06, sweep: .05, thickness: .018,
-    ...outline(.2, (t) => {
-      const mid = .1 + .08 * t, half = .12 * Math.sqrt(Math.max(0, 1 - t ** 2));
-      return [mid - half, mid + half];
-    }, 0),
-    bone: (left: boolean) => (left ? 'PectoralL' : 'PectoralR'),
-  };
-  const pectorals = fins.paired({
-    ...pectoralPlan, stations: 9,
-    color: (p, v, _u, _left, face) => finCoat(p, face, v),
-  });
-  // Large, rounded pelvic fins, the same.
-  const pelvicPlan = {
-    rootS: .4, theta: 2.25, span: .13, droop: .18, sweep: .1, thickness: .014,
-    ...outline(.13, (t) => {
-      const mid = .09 + .06 * t, half = .09 * Math.sqrt(Math.max(0, 1 - t ** 2));
-      return [mid - half, mid + half];
-    }, 0),
-  };
-  fins.paired({
-    ...pelvicPlan, stations: 6,
-    color: (p, v, _u, _left, face) => finCoat(p, face, v),
-  });
-  const axis = ctx.center(rig.joints[4]);
-  // A short tail: a small lower lobe and an upper lobe about as long as the tail stock is deep.
-  const tailLe = [[axis - .04, .935], [axis - .03, .9], [axis - .012, .85], [axis + .004, .83], [axis + .025, .845], [axis + .06, .9], [axis + .08, .955], [axis + .088, .99]] as const;
-  const tailTe = [[axis - .04, .935], [axis - .03, .95], [axis - .012, .965], [axis + .01, .975], [axis + .04, .99], [axis + .07, .998], [axis + .088, 1]] as const;
-  const tailThickness = (y: number) => .004 + .016 * Math.max(0, 1 - Math.abs(y - axis - .01) / .075) ** 1.2;
-  const tail = fins.caudal({
-    low: axis - .04, high: axis + .088, edges: [axis + .06],
-    le: tailLe, te: tailTe, thickness: tailThickness,
-    upperPivot: .035, lowerPivot: .025, stations: 14,
-    color: (p, y) => mix(coat(.4 - p.z, p.y * 2.4, 5, .01), SADDLE, (p.y < axis - .01 ? .35 : 0) + .25 * crisp(axis + .06, y, .004)),
-  });
-
-  // The beard: long, thin, branching filaments hanging from the rim of the head, from the snout back to the
-  // pectorals, in two ragged rows, the lengths and directions all different, a shaggy lace rather than a frill.
-  const bw = (s: number) => (ctx.width(s + .004) - ctx.width(s - .004)) / .008;
-  const up = new Vector3(0, 1, 0);
-  // The colour follows the head's own pattern at the root, the tips paler.
-  const tint = (s: number, x: number) => mix(coat(s, x), BROWN, .3);
-  const pale = (c: RGB) => mix(c, CREAM, .7);
-  let k = 0;
-  for (const side of [1, -1]) {
-    for (const row of [0, 1]) {
-      for (let s = .008 + row * .006; s <= .165; s += .0125 * (.85 + .3 * noise(k * 1.9, 4))) {
-        k++;
-        const w = bw(s);
-        const yaw = .6 * noise(k * 1.3, 11);
-        // Out from the rim (forward at the snout, sideways along the flank, back toward the pectoral), hanging down to the bottom.
-        const lean = new Vector3(side * 1, -.1 - .15 * row, clamp(w, -.6, 2.2) * .8 + (s < .05 ? .6 : 0) - (s > .17 ? .4 : 0)).applyAxisAngle(up, yaw);
-        const length = (.036 + .022 * noise(k, 2) + .012 * (1 - smoothstep(0, .12, s))) * (row ? .8 : 1) * (1 - .35 * smoothstep(.1, .165, s));
-        const c = tint(s, ctx.width(s) * (.7 + .3 * noise(k, 3)));
-        frond(ctx, s, side * (1.46 + .17 * row + .06 * noise(k * 3.1, 7)), lean, length, .011, c, pale(c),
-          { branches: row ? 2 : 3, spread: .45 + .3 * noise(k * 2.1, 3), sag: .12, droop: 1 });
+  return drawnShark({
+    rig: SWIM_RIGS['tasselled-wobbegong'] as SharkRig, nose: .4, texels: [512, 140], back, belly, thick, waist, above: [[0, 2.2], [.2, 2.1], [.87, 2]], below: [[0, 2.6], [.87, 2.2]],
+    paint: (x, y, _up, p) => {
+      const { share, around } = round(x, p);
+      return lay(saddled(net(x, around), x), BELLY, share - 1.35, .12);
+    },
+    dorsal: { front: [[.485, .035], [.505, .064], [.527, .09], [.548, .109], [.566, .118], [.578, .1195]], trail: [[.6, .025], [.625, .049], [.611, .067], [.605, .088], [.6, .107], [.592, .117], [.578, .1195]], thickness: .016 },
+    dorsal2: { front: [[.628, .024], [.648, .051], [.668, .075], [.688, .093], [.706, .1005]], trail: [[.72, .018], [.745, .037], [.7325, .054], [.728, .074], [.7225, .091], [.706, .1005]], thickness: .012 },
+    anal: { front: [[.72, -.004], [.742, -.02], [.765, -.031], [.78, -.0335]], trail: [[.79, -.002], [.812, -.009], [.802, -.022], [.793, -.031], [.78, -.0335]] },
+    tail: {
+      front: [[.898, -.022], [.872, -.02], [.848, -.013], [.828, -.003], [.81, .008], [.826, .03], [.86, .043], [.905, .054], [.95, .061], [.98, .063], [1, .06]],
+      trail: [[.898, -.022], [.912, -.018], [.924, -.012], [.935, -.004], [.945, .004], [.954, .011], [.963, .017], [.967, .025], [.982, .03], [.994, .042], [1, .06]],
+      upperPivot: .03, lowerPivot: .015, thickness: .016,
+    },
+    pectoral: leaf([[.2, .05], [.203, .125], [.222, .168], [.253, .21], [.292, .243], [.328, .256]], [[.35, .04], [.365, .1], [.39, .135], [.402, .172], [.394, .213], [.366, .245], [.328, .256]], .016),
+    pelvic: leaf([[.42, .03], [.428, .085], [.448, .115], [.475, .135], [.502, .14]], [[.53, .025], [.548, .055], [.558, .085], [.548, .115], [.528, .134], [.502, .14]], .012),
+    fin: (part, u, v, x, y, under) => {
+      if (under) return mix(BELLY, SAND, .2);
+      if (part === 'pectoral' || part === 'pelvic') return net(x, y + .02);
+      return saddled(net(part === 'tail' ? x : u * .1 + (part === 'dorsal' ? 0 : 1), part === 'tail' ? y : v * .09, .019), part === 'tail' ? x : .5 + .12 * v);
+    },
+    extra: (fish) => {
+      fish.eyeball({ s: .098, theta: .62, radius: .0066, rings: eyeRings('#5b4629', '#b7a468', .55), dome: .7, pupil: (x, y) => Math.hypot(x, y * 2) });
+      fish.ribbon([[.112, .66], [.121, .7], [.13, .7]], (t) => .0055 * Math.sin(Math.PI * (.12 + .8 * t)), DARK, .003);
+      for (let i = 0; i < 5; i++) fish.ribbon([[.2 + .011 * i, 1.0], [.198 + .011 * i, 1.2], [.2 + .011 * i, 1.38]], () => .0014, DARK, .003);
+      // The mouth, right across the front.
+      fish.ribbon([[.0015, 1.62], [.012, 1.72], [.03, 1.76], [.055, 1.74]], () => .003, DARK, .003);
+      // The beard, from the chin round to behind the mouth's corners.
+      for (let i = 0; i < 15; i++) for (const side of [1, -1]) {
+        const t = i / 14, s = .001 + .17 * t ** 1.55, theta = side * (1.62 + .12 * Math.sin(i * 2.4)), at = fish.surface(s, theta, -.004), n = fish.normal(s, theta);
+        const way = new Vector3(n.x, -.22 - .12 * Math.sin(i * 1.7), n.z + .25 * (1 - t)).normalize();
+        tassel(fish, at, way, .025 + .0085 * Math.sin(i * 2.1 + side) + .004 * Math.sin(Math.PI * t), i * 1.9 + side);
       }
-    }
-  }
-  // Across the front of the snout: the longest and densest, hanging forward.
-  for (let i = 0; i < 11; i++) {
-    const theta = -1.35 + 2.7 * i / 10;
-    const c = tint(.01, .05 * theta);
-    frond(ctx, .005 + .004 * (i % 2), theta, new Vector3(Math.sin(theta) * 1.2, -.12, Math.cos(theta) + .6), .048 + .014 * noise(i, 6), .011, c, pale(c), { branches: 3, spread: .5, sag: .12 });
-  }
-  // The two long, branched nasal barbels under the snout, and a few tassels under the chin.
-  for (const side of [1, -1]) {
-    frond(ctx, .03, side * (Math.PI - .5), new Vector3(side * .15, -.15, 1), .06, .011, tint(.03, .05), pale(tint(.03, .05)), { branches: 3, spread: .5, sag: .3 });
-    for (let j = 0; j < 3; j++) {
-      const c = tint(.04 + .02 * j, .05);
-      frond(ctx, .04 + .012 * j, side * (Math.PI - 1.0 - .22 * j), new Vector3(side * .7, -.15, .8), .042, .009, c, pale(c), { branches: 2, spread: .6, sag: .3 });
-    }
-  }
-
-  // The mosaic of the coat: flat squares, rectangles and irregular polygons of every size and angle laid on the beige ground like
-  // a shattered mirror: about a third brown outlines round a beige centre, the rest solid brown or darker beige, some
-  // touching, thicker in the soft saddles. Over the back, the tail stock, the fins and the tail.
-  const rnd = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7 + 17.3) * 43758.5453; return v - Math.floor(v); };
-  /** What patch number `i` is: its outer and inner colours (no inner for a solid patch), size, corner count and stretch. */
-  const patch = (i: number, saddle: number) => {
-    const kind = rnd(i, 1), sides = [4, 4, 4, 5, 5, 6, 6][Math.floor(rnd(i, 2) * 7)];
-    const size = (.007 + .013 * rnd(i, 5) ** 1.5) * (1 + .15 * saddle);
-    const ring = kind < .45;
-    const outer = ring ? mix(BROWN, DBROWN, rnd(i, 6) * .8) : kind < .6 ? mix(BROWN, DBROWN, rnd(i, 6) * .5) : mix(DBEIGE, BEIGE_DEEP, rnd(i, 6) * .7);
-    return { sides, size: ring ? size * 1.45 : size * (kind < .6 ? .75 : 1.1), outer, inner: ring ? mix(BEIGE, CREAM, rnd(i, 7) * .7) : null, stretch: .6 + 1.3 * rnd(i, 4), jitter: sides === 4 ? .2 : .4 };
-  };
-  let n = 0;
-  for (let s = .03; s < .8;) {
-    const f = clamp(ctx.width(s) / .13, .4, 1), arc = (ctx.width(s) + ctx.top(s)) * 1.05, count = Math.max(2, Math.round(arc / (.025 * f)));
-    for (let i = 0; i < count; i++) {
-      n++;
-      if (rnd(n, 9) < .25 || (rnd(n, 1) > .6 && rnd(n, 12) < .5)) continue;
-      const t = (i + .5 + .6 * (rnd(n, 10) - .5)) / count, theta = (-1 + 2 * t) * 1.5;
-      const ps = s + .01 * (rnd(n, 11) - .5) + (i % 2 ? .014 * f : 0);
-      if ((Math.abs(ps - .088) < .02 && Math.abs(Math.abs(theta) - .5) < .22) || (Math.abs(ps - .122) < .022 && Math.abs(Math.abs(theta) - .58) < .25)) continue;
-      const x = ctx.raw(ps, theta).x, pt = patch(n, saddleAt(ps, x));
-      tile(ctx, ps, theta, pt.size * f, pt.outer, pt.sides, pt.stretch, .0009, pt.jitter, n);
-      if (pt.inner) tile(ctx, ps, theta, pt.size * f * .8, pt.inner, pt.sides, pt.stretch, .0017, pt.jitter, n);
-    }
-    s += .02 * Math.max(.55, f);
-  }
-  for (const [plan, left] of [[pectoralPlan, true], [pectoralPlan, false], [pelvicPlan, true], [pelvicPlan, false]] as const) {
-    const fin = finSurface(ctx, plan, left);
-    for (let a = .1; a < .97; a += .1) {
-      for (let u = .12; u < .9; u += .12) {
-        n++;
-        if (rnd(n, 9) < .2) continue;
-        const pt = patch(n, saddleAt(.4 - fin.at(a, u).z, fin.at(a, u).x * .6) * .6), r = pt.size * .85;
-        finTile(ctx, fin, a + .03 * (rnd(n, 2) - .5), u + .05 * (rnd(n, 5) - .5), r, pt.outer, pt.sides, pt.jitter, n);
-        if (pt.inner) finTile(ctx, fin, a + .03 * (rnd(n, 2) - .5), u + .05 * (rnd(n, 5) - .5), r * .8, pt.inner, pt.sides, pt.jitter, n, .0022);
-      }
-    }
-  }
-  const leOf = curve(tailLe), teOf = curve(tailTe), pivots = { axis, upper: .035, lower: .025 };
-  for (let y = axis - .03; y < axis + .08; y += .015) {
-    for (const face of [1, -1]) {
-      for (const u of [.2, .45, .7]) {
-        n++;
-        if (rnd(n, 9) < .25) continue;
-        const pt = patch(n, 0), r = pt.size * .5;
-        tailTile(ctx, leOf, teOf, tailThickness, y + .008 * (rnd(n, 2) - .5), u + .1 * (rnd(n, 5) - .5), face, r, pt.outer, pivots, pt.sides, n);
-        if (pt.inner) tailTile(ctx, leOf, teOf, tailThickness, y + .008 * (rnd(n, 2) - .5), u + .1 * (rnd(n, 5) - .5), face, r * .8, pt.inner, pivots, pt.sides, n, .0022);
-      }
-    }
-  }
-
-  // Small eyes close together on top of the head, a spiracle behind each, then the gill slits under the flank.
-  for (const side of [1, -1]) {
-    eyeball(ctx, .088, side * .5, .0085, { pupil: EYE, iris: IRIS, lid: LID }, { squash: .8, height: .5 });
-    slit(ctx, .122, side * .58, .016, .0036, SPIRACLE);
-  }
-  ctx.gills({ from: .17, to: .21, count: 5, top: 1.5, bottom: 2.05, halfWidth: .0012, slant: .005, color: GILL });
-  // The enormous mouth: a broad curve right across the front, lips a little darker.
-  ctx.ribbon(Array.from({ length: 13 }, (_, i) => {
-    const t = i / 12, theta = Math.PI + (t - .5) * 2.5;
-    return [.034 + .03 * (2 * t - 1) ** 2, theta] as const;
-  }), (t) => .0028 * (.4 + .6 * Math.sin(Math.PI * t)), MOUTH);
-  ctx.ribbon(Array.from({ length: 13 }, (_, i) => {
-    const t = i / 12, theta = Math.PI + (t - .5) * 2.4;
-    return [.042 + .03 * (2 * t - 1) ** 2, theta] as const;
-  }), (t) => .0016 * (.4 + .6 * Math.sin(Math.PI * t)), LIP);
-
-  ctx.spineBones();
-  bones.push(
-    { name: 'TailUpper', parent: 'Tail', position: tail.upper },
-    { name: 'TailLower', parent: 'Tail', position: tail.lower },
-    { name: 'Dorsal', parent: rig.dorsalParent, position: dorsal.base },
-    { name: 'PectoralL', parent: 'Root', position: pectorals[0] },
-    { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
-  );
-  return { mesh, bones };
+    },
+  });
 }

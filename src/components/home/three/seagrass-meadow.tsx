@@ -1,16 +1,17 @@
 import { useContext, useEffect, useMemo } from 'react';
 import { DoubleSide, Mesh, MeshLambertMaterial, Vector4 } from 'three';
-import { SEAGRASS, seagrassTufts } from '@/lib/seagrass';
-import { builtOnce, useHeldGeometry } from './geometry-cache';
-import { meshKey } from './mesh-keys';
+import type { LandReader } from '@/lib/land-pack';
+import { SEAGRASS, type SeagrassTuft } from '@/lib/seagrass';
+import { useBuilt, useLands } from './land/land-assets';
+import { quiet } from './land/land-meshes';
 import { OceanContext } from './ocean-context';
 import { KelpMoversContext } from './kelp-movers';
 import { createPlantFocus, partPlantsGLSL, plantUniformsGLSL } from './plant-focus';
 import { buildSeagrassGeometry } from './seagrass-geometry';
 import { createOceanUniforms, OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
 import { useSceneQuality } from './scene-quality';
+import { STAGE } from './stager';
 import { underwaterTintGLSL, underwaterVertexGLSL } from './underwater-material';
-import { holdStill } from './static-matrix';
 
 /**
  * The blades sway with the surge, a wave travelling through the meadow, more toward their tips; under
@@ -43,9 +44,11 @@ varying float vOceanDepth;\nvarying float vOceanHaze;\n${OCEAN_SHADER_CHUNKS.wav
   return material;
 }
 
-/** The seagrass's geometry at a level and quality tier: the one the geometry cache keeps (`meshKey.seagrass`) and the bake ships (scripts/bake-meshes.ts). */
-export function seagrassGeometry(level: number, lite: boolean) {
-  const tufts = seagrassTufts(level, lite ? SEAGRASS.tufts.lite : SEAGRASS.tufts.full);
+/** The meadows at a level, from where the file has each tuft (scripts/art/land/corals.ts `seagrass`: x, floor, z, height, phase, turn each); in lite quality every third, with fewer blades. */
+export function* seagrassJob(meadows: LandReader, level: number, lite: boolean) {
+  const { stride, values: v } = meadows.list(`${level}`), tufts: SeagrassTuft[] = [];
+  for (let o = 0; o < v.length; o += stride * (lite ? 3 : 1)) tufts.push({ x: v[o], floor: v[o + 1], z: v[o + 2], height: v[o + 3], phase: v[o + 4], turn: v[o + 5] });
+  yield;
   const built = buildSeagrassGeometry(tufts, lite ? SEAGRASS.blades.lite : SEAGRASS.blades.full);
   built.boundingSphere!.radius += .2;
   return built;
@@ -57,20 +60,16 @@ export function seagrassGeometry(level: number, lite: boolean) {
  * fewer blades in lite quality.
  */
 export function SeagrassMeadow({ level }: { level: number }) {
-  const ocean = useContext(OceanContext), focus = useContext(KelpMoversContext)?.focus;
-  const lite = useSceneQuality() === 'lite';
+  const ocean = useContext(OceanContext), focus = useContext(KelpMoversContext)?.focus, lands = useLands('seagrass');
+  const lite = useSceneQuality() === 'lite', at = Math.min(6, Math.max(1, Math.round(level)));
+  const geometry = useBuilt(`seagrass:${at}:${lite}`, STAGE.props, lands && (() => seagrassJob(lands[0], at, lite)));
   const mesh = useMemo(() => {
-    // (made once for each level and quality, and shared: geometry-cache.ts)
-    const geometry = builtOnce(meshKey.seagrass(level, lite), () => seagrassGeometry(level, lite));
-    const mesh = new Mesh(geometry, createSeagrassMaterial(ocean ?? createOceanUniforms('mangrove'), lite, focus));
-    mesh.name = 'seagrass-meadow';
+    if (!geometry) return null;
+    const mesh = quiet(new Mesh(geometry, createSeagrassMaterial(ocean ?? createOceanUniforms('mangrove'), lite, focus)), 'seagrass-meadow');
     mesh.renderOrder = 1;
-    mesh.raycast = () => {};
-    holdStill(mesh);
     return mesh;
-  }, [level, lite, ocean, focus]);
-  // (the geometry is shared, geometry-cache.ts: only the material is this mesh's own to dispose)
-  useHeldGeometry(mesh.geometry);
-  useEffect(() => () => (mesh.material as MeshLambertMaterial).dispose(), [mesh]);
-  return <primitive object={mesh} />;
+  }, [geometry, lite, ocean, focus]);
+  // (the geometry is shared: only the material is this mesh's own to dispose)
+  useEffect(() => () => (mesh?.material as MeshLambertMaterial | undefined)?.dispose(), [mesh]);
+  return mesh && <primitive object={mesh} />;
 }

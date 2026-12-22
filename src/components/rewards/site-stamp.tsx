@@ -52,7 +52,7 @@ export function SiteStamp({ stamp, animate = false, delay = 0, onPress }: { stam
   );
 }
 
-// The stamp keeps its typewriter look (Courier, stamp ink): it is a drawn thing, not interface text.
+// The stamp keeps its typewriter look (spaced capitals, stamp ink): it is a drawn thing, not interface text.
 const typed = { ...TypeScale.stamp };
 
 const styles = StyleSheet.create({

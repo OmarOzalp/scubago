@@ -71,7 +71,7 @@ export const ORCA_BREACH: BreachConfig = {
  * clear of the water, and falls back on its side.
  */
 export const GREAT_WHITE_BREACH: BreachConfig = {
-  ...DOLPHIN_BREACH, window: 6, build: 2.4, apex: 1.2, length: .6, air: 1.3, runOut: 1.2, reentry: 3, settle: 1.8,
+  ...DOLPHIN_BREACH, window: 6, build: 1.8, apex: 1.2, length: .6, air: 1.3, runOut: 1.2, reentry: 3, settle: 1.8,
   islandMargin: .3, water: 1.6, animalGap: .6, podGap: .35, crowd: 1.1, splash: { exit: 1, reentry: 1 },
   trigger: 'depth', land: 'side', twist: .8,
 };

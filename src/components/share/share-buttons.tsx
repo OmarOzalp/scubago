@@ -75,6 +75,7 @@ export function ShareDiscoveryButton({
   ownerId,
   observedNote,
   api,
+  variant = 'button',
 }: {
   species: Species;
   /** The diver's sightings (the screen's). */
@@ -84,6 +85,8 @@ export function ShareDiscoveryButton({
   /** A line about the species from real data, set under the card's facts. */
   observedNote?: string;
   api?: ShareApi;
+  /** 'header': an icon for the page's bar, in place of the button. */
+  variant?: 'button' | 'header';
 }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -96,19 +99,18 @@ export function ShareDiscoveryButton({
   const choice = usePrivateChoice(kept, shared === null);
   const data = (choice.include ? withPrivate : shared) ?? shared ?? withPrivate;
   // The demo log (src/lib/demo-log.ts) is nobody's: nothing of it is offered as a card to share.
+  const show = () => {
+    choice.reset();
+    setOpen(true);
+  };
   if (!data || ownerId === DEMO_DIVER_ID) return null;
   return (
     <>
-      <Button
-        title="Share this discovery"
-        variant="secondary"
-        icon="share"
-        accessibilityHint="Shows a picture of this discovery to share"
-        onPress={() => {
-          choice.reset();
-          setOpen(true);
-        }}
-      />
+      {variant === 'header' ? (
+        <IconButton icon="share" size={44} accessibilityLabel="Share this discovery" accessibilityHint="Shows a picture of this discovery to share" onPress={show} />
+      ) : (
+        <Button title="Share this discovery" variant="secondary" icon="share" accessibilityHint="Shows a picture of this discovery to share" onPress={show} />
+      )}
       <SharePreview
         visible={open}
         onClose={close}

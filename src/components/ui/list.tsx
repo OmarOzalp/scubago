@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Switch, Text, View, type AccessibilityState, typ
 
 import { Icon, type IconName } from '@/components/icon';
 import { isHovered, pressColorTransition } from '@/components/ui/press';
-import { continuous, useSurface } from '@/components/ui/surface';
 import { Radius, Size, Space, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -16,14 +15,14 @@ export type ListProps = {
 };
 
 /**
- * One grouped card of rows, hairlines between them. Put ListRows in it; anything else is laid in as it is.
- * (A long, windowed list can't be wrapped in one card: give each ListRow its `position` instead.)
+ * Rows ruled straight onto the page, a line above the first, between each and under the last: a ledger, not a card. Put ListRows in
+ * it; anything else is laid in as it is. (A long, windowed list gives each ListRow its `position` instead.)
  */
 export function List({ children, style }: ListProps) {
-  const surface = useSurface();
+  const theme = useTheme();
   const rows = Children.toArray(children).filter(isValidElement) as ReactElement<ListRowProps>[];
   return (
-    <View style={[surface, styles.list, style]}>
+    <View style={[styles.list, { borderColor: theme.rule }, style]}>
       {rows.map((row, index) => (isRow(row) ? cloneElement(row, { separator: index > 0, inGroup: true }) : row))}
     </View>
   );
@@ -103,20 +102,21 @@ export function ListRow({
   const lead = tile ? <View style={styles.lead}>{tile}</View> : null;
   const end = isSwitch ? (
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Switch value={switchValue} onValueChange={onPress} trackColor={{ true: theme.lagoon, false: theme.backgroundSelected }} />
+      {/* (react-native-web's switch has a knob colour of its own for "on") */}
+      <Switch value={switchValue} onValueChange={onPress} trackColor={{ true: theme.textSecondary, false: theme.rule }} thumbColor={theme.backgroundElement} {...({ activeThumbColor: theme.backgroundElement } as object)} />
     </View>
   ) : trailing === 'none' ? null : trailing === undefined || trailing === 'chevron' ? (
     onPress ? <Icon name="chevronRight" size={16} color={theme.textTertiary} weight="bold" /> : null
   ) : (
     trailing
   );
-  // The hairline starts where the text does: after the gutter, and after the leading tile when there is one.
-  const inset = Space.s4 + (lead ? Size.thumb + Space.s3 : 0);
-  const grouped = !inGroup && position ? groupStyle(position) : null;
+  // On the page (in a List, or a windowed list's row) the words start at the page's own margin, and only a press shows the row's
+  // ends, a little past them. In a slip of its own (a search panel, a sheet) a row keeps the slip's margin.
+  const onPage = inGroup || position !== undefined;
   const showSeparator = separator || position === 'middle' || position === 'last';
   const body = (
     <>
-      {showSeparator ? <View style={[styles.hairline, { left: inset, backgroundColor: theme.rule }]} /> : null}
+      {showSeparator ? <View style={[styles.hairline, onPage && styles.hairlineOnPage, { backgroundColor: theme.rule }]} /> : null}
       {lead}
       <View style={styles.text}>
         <Text numberOfLines={titleLines} maxFontSizeMultiplier={1.6} style={[styles.title, { color: theme.text }]}>
@@ -140,13 +140,13 @@ export function ListRow({
         </Text>
       ) : null}
       {end}
-      {selected ? <View pointerEvents="none" style={[styles.selected, grouped, { borderColor: theme.tint }]} /> : null}
+      {selected ? <View pointerEvents="none" style={[styles.selected, { borderColor: theme.field }]} /> : null}
     </>
   );
   const label = accessibilityLabel ?? (subtitle ? `${title}. ${subtitle}` : title);
   if (!onPress) {
     return (
-      <View testID={testID} accessible accessibilityLabel={label} style={[styles.row, grouped && [rowFill(theme), grouped]]}>
+      <View testID={testID} accessible accessibilityLabel={label} style={[styles.row, onPage && styles.rowOnPage]}>
         {body}
       </View>
     );
@@ -163,42 +163,31 @@ export function ListRow({
       accessibilityState={isSwitch ? { checked: switchValue, ...accessibilityState } : { ...(selected ? { selected: true } : null), ...(expanded !== undefined ? { expanded } : null), ...accessibilityState }}
       style={(state) => [
         styles.row,
-        grouped && [rowFill(theme), grouped],
+        onPage && styles.rowOnPage,
         pressColorTransition,
         // Under the mouse (web) a row tints a breath; pressed, it takes the pressed colour.
-        { backgroundColor: state.pressed ? theme.backgroundSelected : isHovered(state) ? theme.hover : grouped ? theme.backgroundElement : 'transparent' },
+        { backgroundColor: state.pressed ? theme.backgroundSelected : isHovered(state) ? theme.hover : 'transparent' },
       ]}>
       {body}
     </Pressable>
   );
 }
 
-// A row of a windowed group: the surface's colour (no shadow, since it would fall between rows).
-function rowFill(theme: ReturnType<typeof useTheme>): ViewStyle {
-  return { backgroundColor: theme.backgroundElement };
-}
-
-function groupStyle(position: RowPosition): ViewStyle {
-  const top = position === 'only' || position === 'first' ? Radius.lg : 0;
-  const bottom = position === 'only' || position === 'last' ? Radius.lg : 0;
-  return { borderTopLeftRadius: top, borderTopRightRadius: top, borderBottomLeftRadius: bottom, borderBottomRightRadius: bottom, ...continuous };
-}
-
-/** The 40 tile at the start of a row: a soft lagoon square with the icon in tint. */
-export function IconTile({ icon, tone = 'lagoon', size = Size.iconTile }: { icon: IconName; tone?: 'lagoon' | 'coral' | 'sun' | 'neutral'; size?: number }) {
+/** The sign at the start of a row, in a 40 slot: the icon alone, drawn on the paper. */
+export function IconTile({ icon, tone = 'action', size = Size.iconTile }: { icon: IconName; tone?: 'action' | 'log' | 'fresh' | 'neutral'; size?: number }) {
   const theme = useTheme();
-  const fill = tone === 'coral' ? theme.coralSoft : tone === 'sun' ? theme.sunSoft : tone === 'neutral' ? theme.backgroundSelected : theme.lagoonSoft;
-  const ink = tone === 'coral' ? theme.stamp : tone === 'neutral' ? theme.textSecondary : tone === 'sun' ? theme.text : theme.tint;
+  const ink = tone === 'log' || tone === 'fresh' ? theme.stamp : tone === 'neutral' ? theme.textTertiary : theme.textSecondary;
   return (
-    <View aria-hidden style={[styles.tile, { width: size, height: size, backgroundColor: fill }]}>
-      <Icon name={icon} size={Math.round(size * 0.55)} color={ink} />
+    <View aria-hidden style={[styles.tile, { width: size, height: size }]}>
+      <Icon name={icon} size={Math.round(size * 0.6)} color={ink} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: {
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
   },
   row: {
     flexDirection: 'row',
@@ -208,11 +197,20 @@ const styles = StyleSheet.create({
     paddingVertical: Space.s3,
     paddingHorizontal: Space.s4,
   },
+  rowOnPage: {
+    marginHorizontal: -Space.s2,
+    paddingHorizontal: Space.s2,
+  },
   hairline: {
     position: 'absolute',
     top: 0,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
+    left: Space.s4,
+    right: Space.s4,
+    height: 1,
+  },
+  hairlineOnPage: {
+    left: Space.s2,
+    right: Space.s2,
   },
   text: {
     flex: 1,
@@ -242,7 +240,6 @@ const styles = StyleSheet.create({
   },
   tile: {
     borderRadius: Radius.sm,
-    ...continuous,
     alignItems: 'center',
     justifyContent: 'center',
   },

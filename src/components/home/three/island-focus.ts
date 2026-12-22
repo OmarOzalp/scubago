@@ -78,7 +78,7 @@ export function focusBoardFor(scene: object | undefined) {
 
 /**
  * Whether a canvas is drawing at every refresh for a finger or an eased move: the explorer's camera says so every frame, and the swimming steps
- * at that rate while it does (quality-governor.ts `swimCadence`), at the paced 30 otherwise. One for each canvas, keyed by its scene.
+ * at that rate while it does (quality-governor.ts `swimCadence`), 30 times a second otherwise. One for each canvas, keyed by its scene.
  */
 export type DrawPace = { quick: boolean };
 const paces = new WeakMap<object, DrawPace>();

@@ -54,9 +54,7 @@ export function IslandCard({
   const head = (
     <>
       <View style={[styles.art, { backgroundColor: habitat.water }]}>
-        <View style={styles.zoom}>
-          <IslandArt habitat={habitat.id} level={1} />
-        </View>
+        <IslandArt habitat={habitat.id} style={styles.closer} />
         {island.unlocked ? null : (
           <View style={[StyleSheet.absoluteFill, styles.mist, { backgroundColor: theme.backgroundElement }]}>
             <View style={[styles.lock, { backgroundColor: theme.backgroundElement }]}>
@@ -72,7 +70,7 @@ export function IslandCard({
           {open ? <Icon name="chevronRight" size={16} color={theme.textTertiary} weight="bold" /> : null}
         </View>
         {island.unlocked ? (
-          <Tag label={island.unlockedOn ? `Raised ${stampDate(island.unlockedOn)}` : 'Your home island'} tone="lagoon" />
+          <Tag label={island.unlockedOn ? `Raised ${stampDate(island.unlockedOn)}` : 'Your home island'} tone="action" />
         ) : (
           <Tag label="Locked" dashed />
         )}
@@ -148,9 +146,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     overflow: 'hidden',
   },
-  zoom: {
-    flex: 1,
-    transform: [{ scale: 1.5 }],
+  // The picture leaves the sea all round for a big print; a small one comes in on the land.
+  closer: {
+    transform: [{ scale: 1.3 }],
   },
   mist: {
     opacity: 0.74,

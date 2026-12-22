@@ -260,7 +260,8 @@ describe('the book', () => {
     expect(inPage('Share this page').length).toBeGreaterThan(0);
     await act(async () => inPage('Edit page')[0].props.onPress());
     expect(router.push).toHaveBeenCalledWith({ pathname: '/dive/edit', params: { id: 'd3' } });
-    expect(texts()).toEqual(expect.arrayContaining(['What you saw', 'Reef Manta Ray', 'Whale Shark', 'Buddy signature']));
+    expect(texts()).toEqual(expect.arrayContaining(['Seen on this dive', 'Buddy', 'Ask for a signature']));
+    for (const name of ['Reef Manta Ray', 'Whale Shark']) expect(texts().some((t) => t.startsWith(name))).toBe(true);
     // Delete waits in the page's “…” menu, not on the page itself.
     expect(texts()).not.toContain('Delete page');
     expect(inPage('More actions for this page').length).toBeGreaterThan(0);

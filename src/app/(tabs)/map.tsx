@@ -311,7 +311,7 @@ export default function ExploreScreen() {
           />
         ) : placeFilter ? (
           <FilterChip
-            leading={<IconTile icon="map" tone="coral" />}
+            leading={<IconTile icon="map" tone="log" />}
             title={placeFilter.name}
             subtitle={`${filtered} ${filtered === 1 ? 'dive site' : 'dive sites'} · ${placeFilter.detail}`}
             accessibilityLabel={`Showing the dive sites in ${placeFilter.name}: ${filtered} sites. Clear`}

@@ -132,7 +132,7 @@ test('recent observations: credit, date, "within N km", photo with its credit, a
   expect(text).toContain('© Observer 11, CC BY 4.0 (iNaturalist)');
   expect(text).toMatch(/Observed .*20\d\d · within 2 km/);
   expect(text).toContain('Photo: (c) Observer 11, some rights reserved (CC BY)');
-  const photos = root.root.findAll((n) => n.type === 'ExpoImage');
+  const photos = root.root.findAll((n) => n.type === 'ExpoImage' && n.props.source?.uri);
   expect(photos).toHaveLength(1);
   expect(photos[0].props.source.uri).toContain('/photos/11/');
 
@@ -150,7 +150,7 @@ test('recent observations: credit, date, "within N km", photo with its credit, a
 test('a photo that is not served securely is not drawn, and takes no credit line with it', async () => {
   const bad = observation(21, 'reef-manta', { distanceKm: 1, photo: { url: 'http://example.test/p.jpg', licence: 'cc-by', attribution: '(c) Someone (CC BY)' } });
   await render({ summary: summary({ recent: [bad] }), status: 'ready' });
-  expect(root.root.findAll((n) => n.type === 'ExpoImage')).toHaveLength(0);
+  expect(root.root.findAll((n) => n.type === 'ExpoImage' && n.props.source?.uri)).toHaveLength(0);
   expect(textOf()).not.toContain('Photo:');
 });
 

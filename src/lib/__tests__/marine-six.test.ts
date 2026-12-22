@@ -149,8 +149,8 @@ test('sea lions, eagle rays and jellyfish come in groups, the barracuda and sail
   expect(sizes[2]).toBeGreaterThanOrEqual(2);
   expect(sizes[3]).toBeGreaterThanOrEqual(3);
   expect(sizes[4]).toBeGreaterThanOrEqual(4);
-  // Chevron barracuda school with the great barracuda's model.
-  expect(groupSizes([{ id: 'chevron-barracuda', model: 'great-barracuda' }], 6, .5)[0]).toBeGreaterThanOrEqual(3);
+  // Chevron barracuda school.
+  expect(groupSizes([{ id: 'chevron-barracuda', model: 'chevron-barracuda' }], 6, .5)[0]).toBeGreaterThanOrEqual(3);
   const depth = (model: keyof typeof MOVEMENT) => MOVEMENT[model].depth;
   expect(depth('golden-jellyfish')).toBeGreaterThan(depth('sailfish'));
   expect(depth('sailfish')).toBeGreaterThan(depth('spotted-eagle-ray'));

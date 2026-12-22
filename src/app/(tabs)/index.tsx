@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { router } from 'expo-router';
+import Svg, { Path } from 'react-native-svg';
 import { DemoOffer } from '@/components/demo/demo-offer';
 import { HomeEditor } from '@/components/home/home-editor';
 import { rememberCardEntry } from '@/components/home/explorer-origin';
@@ -13,11 +14,11 @@ import { SanctuaryScene } from '@/components/home/sanctuary-scene';
 import { WATER } from '@/components/home/three/sanctuary-environment';
 import { Icon } from '@/components/icon';
 import { Disclosure } from '@/components/journal/disclosure';
+import { Print } from '@/components/journal/print';
 import { ShareArchipelagoButton } from '@/components/share/share-buttons';
 import { CARD_GAP, cardWidthFor, SpeciesCard } from '@/components/species-card';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Chip, ChipRow } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
 import { List, ListRow } from '@/components/ui/list';
@@ -56,7 +57,7 @@ function cardOnScreen(node: unknown, level: number) {
 const HOME_TIP_KEY = 'scubago.homeTipSeen.v1';
 const HOME_TIP_MS = 10000;
 /** What it says: both ways in, an animal's page and the island full screen (a tap on the water opens it). */
-const HOME_TIP = 'Tap an animal to meet it, or the water to dive in.';
+const HOME_TIP = 'Tap to dive in.';
 /**
  * What a tap on an animal on Home's card does. 'page': its species page, one tap away, as it always has been (and the explorer, the heaviest
  * scene in the app, is never opened by a tap on an animal; a tap on the water still opens it). 'card': its meet card over the card, without
@@ -161,6 +162,9 @@ export default function HomeScreen() {
   const more = home.next ? `${home.remaining} more ${home.remaining === 1 ? 'animal' : 'animals'} for ${home.next.reward.toLowerCase()}` : 'Your archipelago is flourishing';
   // The newest animals first (the collection itself, rarest first, is the field guide's).
   const newest = useMemo(() => [...home.residents].sort((a, b) => b.firstSeenOn.localeCompare(a.firstSeenOn)).slice(0, NEWEST), [home.residents]);
+  // "new here: reef manta + 2 more": everyone first seen on the diver's latest day of firsts, for a while after it.
+  const latest = newest[0]?.firstSeenOn, came = newest.filter((r) => r.firstSeenOn === latest);
+  const lately = latest && !none ? `new here: ${came[0].species.commonName.toLowerCase()}${came.length > 1 ? ` + ${came.length - 1} more` : ''}` : '';
   // Home's island is named by the diver (a pencil beside the title renames it); any other island is named for its habitat.
   // (the island the card shows: on a switch to one still to build, the title changes as its picture does, not before: SanctuaryScene's onShown)
   const [drawn, setDrawn] = useState<string>(habitat);
@@ -182,6 +186,7 @@ export default function HomeScreen() {
       <ScreenTitle
         title={title}
         numberOfLines={2}
+        subtitle={!loading && count > 0 ? `${count} species from ${pages === 1 ? 'one dive' : `${nextNumber - 1} dives`}` : undefined}
         accessory={titled === HOME_ISLAND && <Pressable accessibilityRole="button" accessibilityLabel="Rename your island" onPress={() => !loading && setEditing(true)}
           style={({ pressed }) => [styles.pencil, { opacity: loading ? 0.4 : pressed ? 0.6 : 1 }]}>
           <Icon name="edit" size={20} color={theme.textTertiary} />
@@ -196,8 +201,10 @@ export default function HomeScreen() {
       <View style={[styles.layout, desktop && columns.beside && styles.beside]}>
 
       {/* The island, as big as the page is wide: tap it (or an animal on it) to explore. */}
-      <View style={[styles.hero, { backgroundColor: WATER[habitat] }, desktop && [styles.heroCard, { width: columns.hero }, !columns.beside && styles.centred]]}>
-        <View ref={card}>
+      <View style={[styles.hero, desktop && [{ width: columns.hero }, !columns.beside && styles.centred]]}>
+        {/* The living island, as a print tipped onto the page: a little crooked, held by its corners, and moving. */}
+        <Print>
+        <View ref={card} style={{ backgroundColor: WATER[habitat] }}>
           <SanctuaryScene habitat={habitat} level={moments.level} residents={here} loading={loading} paused={editing || loading} onInspect={inspect} onOpen={swimming ? explore : undefined} warm={shores} onShown={setDrawn} light={light}
             onMeet={cardMode ? meetOnHome : undefined}
             moments={{ featured: moments.featured, waiting: moments.waiting, now: moments.now, onArrived: moments.onArrived, tag: moments.tag, banner: moments.banner, note: moments.note, busy: moments.busy }} />
@@ -210,20 +217,24 @@ export default function HomeScreen() {
               of its own; no 3D button here, so none is offered for a school's tuna, which has none) */}
           {meeting && <MeetCard entry={meeting} compact style={styles.meet} onClose={() => setMet(null)}
             onPage={() => router.push(`/species/${meeting.species.id}`)} onFollow={() => followInWater(meeting.species.id)} />}
-        </View>
-        <View style={styles.heroFooter}>
           {/* How to look around, said once over the island's water, where the animals are (it takes no room of its own). */}
           {tip.show && <View style={styles.tip} pointerEvents="none"><Text style={styles.tipText}>{HOME_TIP}</Text></View>}
-          {loading ? <Text style={styles.sceneHint}> </Text> : sceneNote ? <Text style={styles.sceneHint}>{sceneNote}</Text> : null}
+        </View>
+        </Print>
+        <View style={styles.heroFooter}>
+          {/* Pencilled under the print: who came last, or why nobody can be seen. */}
+          {loading ? <Text style={[styles.sceneHint, { color: theme.textSecondary }]}> </Text>
+            : sceneNote ? <Text style={[styles.sceneHint, { color: theme.textSecondary }]}>{sceneNote}</Text>
+            : lately ? <PencilNote text={lately} label={`${lately}. Opens the newest`} onPress={() => router.push(`/species/${newest[0].species.id}`)} /> : null}
           {first && <Button title="Log your first dive" variant="log" icon="plus" onPress={() => router.push('/log/new')} style={styles.firstDive} />}
           {first && <DemoOffer />}
           {/* The archipelago so far: an island's pill shows it in the card; with only Home's, there is nothing to choose. */}
           {!loading && count > 0 && (islands.length > 1
-            ? <IslandPills pills={pills} chosen={island} onChoose={setChosen} including={including} water={WATER[habitat]} />
+            ? <IslandPills pills={pills} chosen={island} onChoose={setChosen} including={including} />
             : <View style={styles.areas} accessible accessibilityLabel={`${pills[0].name}, ${pills[0].count} species${including}`}>
               <View style={[styles.areaDot, { backgroundColor: pills[0].color }]} />
-              <Text style={styles.areaName}>{pills[0].name}</Text>
-              <Text style={styles.areaCount}>{pills[0].count}</Text>
+              <Text style={[TypeScale.footnoteStrong, { color: theme.text }]}>{pills[0].name}</Text>
+              <Text style={[TypeScale.footnote, { color: theme.textSecondary }]}>{pills[0].count}</Text>
             </View>)}
         </View>
       </View>
@@ -235,9 +246,10 @@ export default function HomeScreen() {
         ) : (
           <>
             {/* The progress line is the way to the islands: which have risen, who lives there. */}
-            <Card onPress={() => router.push('/rewards/islands')} accessibilityRole="link" accessibilityLabel={`${more}. Your islands`} accessibilityHint="Opens your islands" style={styles.progressCard}>
+            <Pressable onPress={() => router.push('/rewards/islands')} accessibilityRole="link" accessibilityLabel={`${more}. Your islands`} accessibilityHint="Opens your islands"
+              style={({ pressed }) => [styles.progressCard, { opacity: pressed ? 0.6 : 1 }]}>
               <View style={styles.progressText}>
-                <Text style={[TypeScale.subheadStrong, styles.flex, { color: theme.text }]}>{more}</Text>
+                <Text style={[TypeScale.subhead, styles.flex, { color: theme.textSecondary }]}>{more}</Text>
                 <Icon name="chevronRight" size={16} color={theme.textTertiary} weight="bold" />
               </View>
               <ProgressBar
@@ -246,7 +258,7 @@ export default function HomeScreen() {
                 max={home.next?.at ?? count}
                 now={count}
               />
-            </Card>
+            </Pressable>
             {/* When nothing here can be seen swimming, what does swim, for anyone who wonders. */}
             {count > 0 && none && small === 0 && <Disclosure label="What swims here?" hint="Shows which animals the island draws">
               <ThemedText type="subhead" themeColor="textSecondary">Sharks, rays, reef fish and some turtles, dolphins and octopuses swim here. The rest live in your field guide.</ThemedText>
@@ -315,6 +327,19 @@ function useScreenReader() {
   return on;
 }
 
+/** A line pencilled under the print, with an arrow up to it. */
+function PencilNote({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.pencilNote, { opacity: pressed ? 0.6 : 1 }]}>
+    <View aria-hidden pointerEvents="none" style={styles.pencilArrow}>
+      <Svg width={44} height={54} viewBox="0 0 44 54" fill="none">
+        <Path d="M41 46C26 45 14 34 13 6M7.5 13L13 4.5L19 12.5" stroke={theme.textTertiary} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </View>
+    <Text numberOfLines={2} style={[TypeScale.scientific, styles.flexShrink, { color: theme.textSecondary }]}>{text}</Text>
+  </Pressable>;
+}
+
 /** One island of the archipelago, as a pill: its habitat's colour, its name, and how many of the diver's species swim there. */
 type Pill = { id: IslandId; name: string; color: string; count: number };
 
@@ -323,7 +348,7 @@ type Pill = { id: IslandId; name: string; color: string; count: number };
  * be five, and wrapping them took the card's height), and brings the chosen island's pill to the
  * middle, as a new discovery arrives at its island without the diver touching a pill.
  */
-function IslandPills({ pills, chosen, onChoose, including, water }: { pills: Pill[]; chosen: IslandId; onChoose: (id: IslandId) => void; including: string; water: string }) {
+function IslandPills({ pills, chosen, onChoose, including }: { pills: Pill[]; chosen: IslandId; onChoose: (id: IslandId) => void; including: string }) {
   const scroll = useRef<ScrollViewInstance>(null);
   const spots = useRef(new Map<IslandId, { x: number; width: number }>());
   const [width, setWidth] = useState(0);
@@ -331,11 +356,10 @@ function IslandPills({ pills, chosen, onChoose, including, water }: { pills: Pil
     const spot = spots.current.get(chosen);
     if (spot && width > 0) scroll.current?.scrollTo({ x: Math.max(0, spot.x + spot.width / 2 - width / 2), animated: true });
   }, [chosen, width]);
-  return <ChipRow ref={scroll} centered fade={water} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.pills}>
+  return <ChipRow ref={scroll} centered onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.pills}>
     {pills.map((pill) => {
       const selected = pill.id === chosen;
-      // Over the scene's water, which is the same in both schemes: the chips are drawn light in both.
-      return <Chip key={pill.id} scheme="light" label={pill.name} dot={pill.color} count={pill.count > 0 ? pill.count : undefined} selected={selected}
+      return <Chip key={pill.id} label={pill.name} dot={pill.color} count={pill.count > 0 ? pill.count : undefined} selected={selected}
         accessibilityLabel={`${pill.name}${pill.count ? `, ${pill.count} species` : ''}${pill.id === HOME_ISLAND ? including : ''}. ${selected ? 'Showing this island' : 'Show this island'}`}
         onLayout={(e) => { spots.current.set(pill.id, { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width }); }}
         onPress={() => onChoose(pill.id)} />;
@@ -349,7 +373,6 @@ const styles = StyleSheet.create({
   layout: { gap: Space.s4 },
   beside: { flexDirection: 'row', alignItems: 'flex-start', gap: Space.s8 },
   side: { gap: Space.s4, flexShrink: 1 },
-  heroCard: { marginHorizontal: 0, borderRadius: Radius.xl },
   centred: { alignSelf: 'center' },
   residentsGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: CARD_GAP, rowGap: Space.s4, paddingTop: Space.s2 },
   exploreHit: { position: 'absolute', top: Space.s3, right: Space.s3, minHeight: Size.hit, justifyContent: 'center' },
@@ -357,29 +380,30 @@ const styles = StyleSheet.create({
   exploreHover: { backgroundColor: OnWater.veil },
   // (a phone's: the chip is the whole hit, 44 across)
   exploreChipHit: { position: 'absolute', top: Space.s3, right: Space.s3 },
-  exploreChip: { width: Size.hit, height: Size.hit, borderRadius: Radius.pill, backgroundColor: OnWater.panel, alignItems: 'center', justifyContent: 'center' },
+  exploreChip: { width: Size.hit, height: Size.hit, borderRadius: Radius.md, backgroundColor: OnWater.panel, alignItems: 'center', justifyContent: 'center' },
   exploreText: { ...TypeScale.subheadStrong, color: OnWater.ink },
   // A meet card (HOME_TAP 'card') over the foot of the island.
   meet: { position: 'absolute', left: Space.s3, right: Space.s3, bottom: Space.s3 },
   flex: { flex: 1 },
   // The pencil belongs to the title: 44 to hit, drawn small and quiet beside it.
   pencil: { width: Size.hit, height: Size.hit, alignItems: 'center', justifyContent: 'center', marginVertical: -4 },
-  // As wide as the page: no frame round the island.
-  hero: { marginHorizontal: -Space.s4, overflow: 'hidden' },
-  heroFooter: { paddingHorizontal: Space.s4, paddingBottom: Space.s5, gap: Space.s1, alignItems: 'center' },
-  sceneHint: { ...TypeScale.subhead, color: OnWater.ink, textAlign: 'center', marginTop: 2 },
-  // Over the island's water just above its name, like the explorer's hint; it takes no room, so nothing moves when it goes.
-  tip: { position: 'absolute', top: -44, left: 0, right: 0, alignItems: 'center' },
+  // Room for the print's lean at its corners.
+  hero: { paddingTop: Space.s2, gap: Space.s4 },
+  heroFooter: { gap: Space.s1, alignItems: 'center' },
+  sceneHint: { ...TypeScale.scientific, textAlign: 'center' },
+  pencilNote: { minHeight: Size.hit, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: 84, marginTop: -Space.s2 },
+  pencilArrow: { position: 'absolute', left: -50, top: -30 },
+  flexShrink: { flexShrink: 1 },
+  // Over the island's water at the foot of the print; it takes no room, so nothing moves when it goes.
+  tip: { position: 'absolute', bottom: Space.s4, left: Space.s2, right: Space.s2, alignItems: 'center' },
   tipText: { ...TypeScale.subheadStrong, color: OnWater.ink, textAlign: 'center', backgroundColor: OnWater.veil, paddingHorizontal: Space.s3, paddingVertical: 6, borderRadius: Radius.pill, overflow: 'hidden' },
   firstDive: { alignSelf: 'stretch', marginTop: Space.s3 },
   // Only Home's island so far: its name and count as plain text, since there is nothing to choose.
   areas: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: Space.s2, minHeight: Size.chip },
   pills: { alignSelf: 'stretch', marginTop: Space.s2 },
-  areaDot: { width: 8, height: 8, borderRadius: Radius.pill },
-  areaName: { ...TypeScale.footnoteStrong, color: OnWater.ink },
-  areaCount: { ...TypeScale.footnote, color: OnWater.ink },
+  areaDot: { width: 10, height: 10, borderRadius: Radius.sm },
   progress: { gap: Space.s2 },
-  progressCard: { gap: Space.s3, minHeight: Size.hit },
+  progressCard: { gap: Space.s2, minHeight: Size.hit, justifyContent: 'center' },
   progressText: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // The cards reach the screen's edges as they scroll; 8 above them leaves room for a "New" tag over a tile's corner.
   residentsScroll: { marginHorizontal: -Space.s4, flexGrow: 0 },

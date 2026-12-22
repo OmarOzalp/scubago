@@ -4,12 +4,13 @@ import { Icon, type IconName } from '@/components/icon';
 import { SpeciesArt } from '@/components/species-art';
 import type { AreaId } from '@/lib/archipelago';
 import { AREAS } from '@/lib/archipelago';
+import { OUTLINE_BOX, plateBounds } from '@/lib/plate-bounds';
 import type { Emblem } from '@/lib/rewards';
 import type { Category } from '@/lib/types';
 
 type Plate = { id: string; category: Category };
 
-/** Emblems that are animals are drawn with the species' own engraved plate. */
+/** Emblems that are animals are drawn with the species' own plate. */
 const PLATES: Partial<Record<Emblem, Plate>> = {
   shark: { id: 'grey-reef-shark', category: 'shark' },
   ray: { id: 'reef-manta', category: 'ray' },
@@ -45,6 +46,18 @@ const AREA_PLATES: Record<AreaId, Plate> = {
   shipwreck: { id: 'lionfish', category: 'fish' },
 };
 
+/** Whether an emblem is an animal (drawn with its plate, in its own colours) rather than an icon in the page's ink. */
+export const isAnimalEmblem = (emblem: Emblem, area?: AreaId | null) => !!area || !!PLATES[emblem];
+
+/** An animal's plate sized and moved so that the animal itself, not its plate, fills the round face of a medal: its corners come to `REACH` of the emblem's box. */
+const REACH = 1.46;
+function fitted(id: string, size: number) {
+  const at = plateBounds(id);
+  if (!at) return { width: size * 1.32 };
+  const width = (size * REACH * OUTLINE_BOX.width) / (Math.hypot(at.width, at.height) * 0.94), unit = width / OUTLINE_BOX.width;
+  return { width, style: { transform: [{ translateX: (OUTLINE_BOX.width / 2 - at.x - at.width / 2) * unit }, { translateY: (OUTLINE_BOX.height / 2 - at.y - at.height / 2) * unit }] } };
+}
+
 /** The colour of an area: its collection's medal and its dot (the badge's `areaId` and the collection's say which). */
 export function areaColor(area: AreaId): string {
   return AREAS.find((a) => a.id === area)!.color;
@@ -79,7 +92,7 @@ export function EmblemArt({
   return (
     <View aria-hidden style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
       {plate ? (
-        <SpeciesArt species={plate} width={size * 1.32} found={found} paper={paper} />
+        <SpeciesArt species={plate} {...fitted(plate.id, size)} found={found} paper={paper} />
       ) : (
         <Icon
           name={ICONS[emblem as keyof typeof ICONS]}

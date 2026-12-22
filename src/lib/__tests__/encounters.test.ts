@@ -242,30 +242,41 @@ test('a barracuda accelerates through its own dash and an ordinary ray does not 
 });
 
 test('every small reef creature responds and returns to idle in both graphics modes', () => {
-  // Run Three.js outside Jest. Hold the idle clock fixed so only the response can move the mesh.
+  // Run Three.js outside Jest, on the models the app ships. Hold the idle clock fixed so only the response can move the creature.
   execFileSync(process.execPath, ['--import', 'tsx', '--eval', `
-    const { buildMacro } = require('./src/components/home/three/macro-creatures.ts');
+    const { readFileSync } = require('node:fs');
+    const { GLTFLoader } = require('three/examples/jsm/loaders/GLTFLoader.js');
+    const { unpackMarine } = require('./src/lib/marine-pack.ts');
+    const { buildBody } = require('./src/components/home/three/macro-bodies.ts');
+    const { buildHome } = require('./src/components/home/three/macro-homes.ts');
+    const { standardizeVertexColors } = require('./src/components/home/three/marine-colors.ts');
     const { prepareUnderwater } = require('./src/components/home/three/underwater-material.ts');
     const { MACRO_SPECIES } = require('./src/lib/macro-life.ts');
-    for (const lite of [false, true]) for (const kind of Object.values(MACRO_SPECIES)) {
-      const model = buildMacro(kind, lite);
-      const look = prepareUnderwater(model.body, undefined, lite, { bias: 0, seabed: .08 });
-      function pose(response) {
-        model.animate(13, response);
-        model.body.updateMatrixWorld(true);
-        const data = [];
-        model.body.traverse(part => {
-          if (!part.isMesh) return;
-          data.push(...part.matrixWorld.elements);
-          for (const p of part.geometry.attributes.position.array) data.push(p);
-        });
-        if (!data.every(Number.isFinite)) throw Error(kind + ' has an invalid pose');
-        return data;
+    (async () => {
+      for (const [species, kind] of Object.entries(MACRO_SPECIES)) {
+        const { scene } = await new GLTFLoader().parseAsync(unpackMarine(readFileSync('assets/baked/macro/' + species + '.bin')), '');
+        standardizeVertexColors(scene);
+        for (const lite of [false, true]) {
+          const model = buildBody(kind, scene), { home, stir } = buildHome(kind, lite);
+          const look = prepareUnderwater(model.body, undefined, lite, { bias: 0, seabed: .08 }, scene);
+          function pose(response) {
+            stir?.(13);
+            model.animate(13, response);
+            const data = [];
+            for (const root of [model.body, home]) { root.updateMatrixWorld(true); root.traverse((part) => data.push(...part.matrixWorld.elements)); }
+            if (!data.every(Number.isFinite)) throw Error(kind + ' has an invalid pose');
+            return data;
+          }
+          const idle = pose(0), peak = pose(1), after = pose(0);
+          if (!peak.some((v, i) => v !== idle[i])) throw Error(kind + ' did not react');
+          if (after.some((v, i) => v !== idle[i])) throw Error(kind + ' did not settle');
+          // And it moves by itself, gently.
+          model.animate(14.2); model.body.updateMatrixWorld(true);
+          const later = []; model.body.traverse((part) => later.push(...part.matrixWorld.elements));
+          if (!later.some((v, i) => v !== idle[i])) throw Error(kind + ' holds still');
+          look.dispose();
+        }
       }
-      const idle = pose(0), peak = pose(1), after = pose(0);
-      if (!peak.some((v, i) => v !== idle[i])) throw Error(kind + ' did not react');
-      if (after.some((v, i) => v !== idle[i])) throw Error(kind + ' did not settle');
-      look.dispose();
-    }
-  `], { env: { ...process.env, TSX_TSCONFIG_PATH: 'scripts/tsconfig.meshes.json' }, stdio: 'pipe' });
+    })().catch((error) => { console.error(error); process.exit(1); });
+  `], { stdio: 'pipe' });
 });

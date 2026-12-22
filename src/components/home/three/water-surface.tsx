@@ -24,7 +24,7 @@ import { useSceneQuality, type SceneQuality } from './scene-quality';
 export function useOcean(habitat: Habitat, level: number, card: string, quality: SceneQuality = 'full', reach: WaterExtent = OCEAN.waterExtent, islands?: readonly OceanIsland[]) {
   // One uniforms object for the scene's lifetime, so swimmers keep their materials across changes.
   const [uniforms] = useState(() => createOceanUniforms(habitat, card));
-  useEffect(() => () => uniforms.uOceanRipples.value.dispose(), [uniforms]);
+  useEffect(() => () => { uniforms.uOceanRipples.value.dispose(); uniforms.uOceanGround.value.dispose(); }, [uniforms]);
   const placed = JSON.stringify(islands ?? [{ x: 0, z: 0, habitat }]);
   const field = useMemo(() => buildDepthField(level, JSON.parse(placed) as OceanIsland[]), [level, placed]);
   const lite = quality === 'lite';

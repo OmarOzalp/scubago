@@ -1,152 +1,90 @@
 /**
- * Giant frogfish (Antennarius commerson): a round, baggy, warty angler. A huge upturned mouth, small eyes high on the head,
- * a short rod on the brow ending in a tuft (the lure), a rounded dorsal fin behind it, a small rounded tail, and
- * hand-like pectoral and pelvic fins it stands and walks on. Orange-yellow, blotched with brown and speckled with
- * dark spots; paler below.
+ * Giant frogfish (Antennarius commerson): a round, baggy, warty lump of an angler that passes for a sponge. A deep body with the back humped into lobes, a
+ * wide mouth turned up at the very front, small eyes high on the head with dark spokes, a thin rod on the brow ending in a scrap of bait, a thick
+ * stump of a second spine behind it, a long soft dorsal, a rounded tail held high, and jointed, hand-like pectorals it stands on, their ends split into
+ * fingers. Coral orange, crusted with pale patches and dark spots. Traced from a photograph of its side.
  */
 import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { clamp, hex, mix, noise, smoothstep, type RGB } from './kit';
-import { sharkContext, type SharkDesign } from './shark';
-import { leafFin, tube } from './bottom-kit';
+import { blendSkins, clamp, hex, mix, smoothstep, type RGB } from './kit';
+import { lay, lumps, mottle, rays, scattered, stroke, traced } from './draw';
+import { fishContext } from './fish';
 
-const ORANGE = hex('#e08a2a'), YELLOW = hex('#f0bc4a'), BROWN = hex('#85411a'), DARK = hex('#2e1a10'), BELLY = hex('#f2cf86');
-const MOUTH = hex('#3a1c10'), LIP = hex('#c0762a');
-const FIN = hex('#e69a38'), FIN_DARK = hex('#8a461c'), FIN_EDGE = hex('#f4d890'), PECTORAL = hex('#eaa444');
-const LURE = hex('#f4e4d0'), LURE_TIP = hex('#e8b0a0'), IRIS = hex('#e8c050'), PUPIL = hex('#05070a');
+const CORAL = hex('#f0703c'), DEEP = hex('#c23f22'), PEACH = hex('#ffb07a'), CRUST = hex('#f6dcc0'), SPOT = hex('#5a1d12'), MOUTH = hex('#3b120c'), GOLD = hex('#f1c35c'), PUPIL = hex('#0a0605');
 
-const rig = SWIM_RIGS['giant-frogfish'] as SharkRig;
-const SQUARE = 2.1;
+const at = traced({ snout: [.23, .382], end: .868, level: [.7, .325] });
+const mouth = stroke(at([.224, .374], [.236, .392], [.255, .398], [.272, .404], [.288, .418]), (t) => .0062 * (1 - .5 * t));
 
-// Body sections: [s, back y, belly y, half width]. A deep, round, baggy body behind a huge head, a short tail stock.
-const SECTIONS: readonly (readonly [number, number, number, number])[] = [
-  [0, .05, -.06, .03],
-  [.02, .13, -.11, .08],
-  [.05, .19, -.15, .115],
-  [.1, .235, -.17, .14],
-  [.18, .25, -.18, .15],
-  [.27, .24, -.175, .145],
-  [.36, .2, -.15, .125],
-  [.45, .15, -.11, .09],
-  [.52, .105, -.08, .06],
-  [.58, .08, -.065, .04],
-  [.62, .07, -.06, .03],
-];
-const column = (pick: (row: readonly number[]) => number) => SECTIONS.map((row) => [row[0], pick(row)] as const);
-
-const skin = (s: number, theta: number, p: Vector3): RGB => {
-  // Orange-yellow, blotched with brown and speckled with dark, paler on the belly.
-  const blot = (f: number, seed: number) => noise(p.z * f + seed, seed) * noise((p.x * 3 + p.y * 2.4) * f + seed * 2, seed + 5);
-  let c = mix(ORANGE, YELLOW, .75 * smoothstep(.15, .4, blot(15, 3)));
-  c = mix(c, BROWN, .8 * smoothstep(.2, .34, blot(13, 7)));
-  c = mix(c, DARK, .8 * smoothstep(.42, .55, blot(34, 11)));
-  return mix(c, BELLY, smoothstep(2.0, 2.7, theta));
-};
-
-export const GIANT_FROGFISH: SharkDesign = {
-  rig, nose: .4, bodyEnd: .62, frontDome: .015,
-  width: column((r) => r[3]),
-  top: column((r) => (r[1] - r[2]) / 2),
-  bottom: column((r) => (r[1] - r[2]) / 2),
-  center: column((r) => (r[1] + r[2]) / 2),
-  squareTop: [[0, 2], [.2, SQUARE], [.62, SQUARE]],
-  squareBottom: [[0, 2], [.2, SQUARE], [.62, SQUARE]],
-  rings: 48, columnsAbove: 8, columnsBelow: 7,
-  boundary: () => 2.2, boundaryGap: .3,
-  paint: skin,
-};
+/** The skin at a place in the side view: coral, mottled, crusted with pale patches, spotted. */
+function hide(x: number, y: number, seed = 0): RGB {
+  let c = mix(CORAL, DEEP, .75 * smoothstep(-.05, .5, mottle(x * 9, y * 9, 3 + seed)));
+  c = mix(c, PEACH, .6 * smoothstep(.1, .5, mottle(x * 13, y * 13, 11 + seed)));
+  const crust = mottle(x * 8 + 3, y * 8, 21 + seed) + .5 * lumps(x * 46, y * 46, 5);
+  c = mix(c, CRUST, .72 * smoothstep(.34, .56, crust));
+  const { near, own } = scattered(x / .062, y / .062, 7 + seed, .8);
+  c = lay(c, SPOT, (own > .52 ? .11 + .2 * (own - .5) : 0) - near, .05, .72);
+  return mix(c, DEEP, .18 * smoothstep(.1, .5, lumps(x * 60, y * 60, 9)));
+}
+const fringe = (c: RGB, t: number, v: number, count: number) => mix(mix(c, DEEP, .4 * rays(t, count) * smoothstep(.2, .6, v)), PEACH, .5 * smoothstep(.86, 1, v));
 
 export function buildGiantFrogfish() {
-  const ctx = sharkContext(GIANT_FROGFISH);
-  const { mesh, bones } = ctx;
-  ctx.body();
-
-  /** The angle round the body at axial position s of the flank point at height y. */
-  const angle = (s: number, y: number) => {
-    const c = ctx.center(s), up = y >= c;
-    const f = clamp(Math.abs(y - c) / (up ? ctx.top(s) : ctx.bottom(s)), 0, 1);
-    return Math.acos((up ? 1 : -1) * f ** (SQUARE / 2));
-  };
-
-  // A huge mouth, turned up: the gape rises steeply to the snout, a dark line edged in a ruddy lip.
-  for (const side of [1, -1]) {
-    const gape = [[.006, 1.45], [.04, 1.7], [.1, 1.95], [.17, 2.1], [.24, 2.18]] as const;
-    ctx.ribbon(gape.map(([s, t]) => [s, side * t] as const), (t) => .011 * (.5 + .5 * Math.sin(Math.PI * t)), MOUTH, .0013);
-    ctx.ribbon(gape.map(([s, t]) => [s, side * (t - .17)] as const), (t) => .005 * (.6 + .4 * Math.sin(Math.PI * t)), LIP, .0011);
-  }
-  const cy = ctx.center(.02);
-  tube(ctx, [new Vector3(.08, cy - .035, ctx.z(.045)), new Vector3(.035, cy - .015, ctx.z(-.012)), new Vector3(-.035, cy - .015, ctx.z(-.012)), new Vector3(-.08, cy - .035, ctx.z(.045))],
-    (t) => .008 + .026 * Math.sin(Math.PI * t) ** .6, () => LIP, { sides: 7, stations: 10 });
-
-  // The lure: a short rod on the brow ending in a pale tuft.
-  const top = new Vector3(0, ctx.yTop(.07) - .01, ctx.z(.07));
-  tube(ctx, [top, top.clone().add(new Vector3(0, .07, -.01)), top.clone().add(new Vector3(0, .12, .03)), top.clone().add(new Vector3(0, .13, .05))],
-    (t) => .005 * (1 - .4 * t) + .001, (t) => mix(FIN_DARK, LURE, t), { sides: 5, stations: 7 });
-  const tip = top.clone().add(new Vector3(0, .13, .05));
-  tube(ctx, [tip.clone().add(new Vector3(0, -.01, -.02)), tip.clone().add(new Vector3(0, .005, .0)), tip.clone().add(new Vector3(0, .02, .025))],
-    (t) => .006 + .014 * Math.sin(Math.PI * t) ** .7, (t) => mix(LURE, LURE_TIP, t), { sides: 6, stations: 6 });
-
-  // A rounded dorsal fin behind the head, and a smaller anal fin.
-  const finColor = (v: number, u: number, seed: number) => mix(mix(FIN, FIN_DARK, .8 * smoothstep(.35, .5, noise(v * 8 + u * 10, seed))), FIN_EDGE, .5 * smoothstep(.8, 1, v));
-  const dorsal = ctx.midlineFin({
-    le: [[-.012, .2], [0, .205], [.05, .215], [.1, .26], [.14, .34], [.15, .4]],
-    te: [[-.012, .6], [0, .595], [.05, .585], [.1, .55], [.14, .48], [.15, .42]],
-    height: .15, thickness: .01, stations: 10, chordPoints: 6, bone: 'Dorsal',
-    color: (_p, v, u) => finColor(v, u, 4),
+  const wart = (s: number, theta: number) => { const { near, own } = scattered(s / .052, theta / .34, 5, .8); return (.05 + .06 * own) * smoothstep(.42, .05, near) + .035 * lumps(s * 11, theta * 1.6, 2); };
+  const fish = fishContext({
+    rig: SWIM_RIGS['giant-frogfish'] as SharkRig, nose: .42, rings: 38, round: 26, texels: [400, 128], bumps: (s, theta) => wart(s, theta) * smoothstep(.02, .1, s) * smoothstep(.82, .7, s),
+    back: at([.23, .38], [.233, .35], [.242, .315], [.255, .28], [.275, .25], [.3, .215], [.34, .18], [.4, .16], [.47, .162], [.54, .18], [.61, .205], [.67, .238], [.72, .255], [.765, .262]),
+    belly: at([.23, .38], [.236, .4], [.25, .428], [.27, .462], [.295, .492], [.335, .522], [.38, .545], [.43, .552], [.48, .54], [.53, .505], [.575, .46], [.62, .42], [.68, .375], [.73, .345], [.765, .33]),
+    thick: [[0, .03], [.012, .062], [.04, .095], [.1, .135], [.2, .165], [.32, .165], [.45, .135], [.56, .095], [.66, .06], [.76, .035], [.84, .018]],
+    waist: [[0, .5], [.3, .45], [.84, .5]], above: [[0, 2.3], [.3, 2], [.84, 1.8]], below: [[0, 2.4], [.4, 2.3], [.84, 2]],
+    paint: (x, y) => {
+      let c = hide(x, y);
+      const lips = mouth(x, y);
+      c = lay(c, PEACH, lips + .009, .005, .7);
+      return lay(c, MOUTH, lips, .002);
+    },
   });
-  ctx.midlineFin({
-    le: [[-.012, .38], [0, .385], [.04, .4], [.07, .44], [.08, .48]],
-    te: [[-.012, .6], [0, .595], [.04, .585], [.07, .54], [.08, .5]],
-    height: .08, thickness: .008, stations: 7, chordPoints: 6, ventral: true,
-    color: (_p, v, u) => finColor(v, u, 8),
-  });
+  const { mesh } = fish;
+  fish.body();
+  const head = fish.skin(.1);
+  // The hump of the third spine, wrapped in skin, and the long soft dorsal behind it.
+  fish.blade({ front: at([.31, .25], [.303, .2], [.31, .15], [.335, .108], [.372, .09]), trail: at([.45, .2], [.43, .155], [.416, .13], [.407, .105], [.372, .09]), thickness: .1, bone: 'Dorsal', stations: 8, paint: (_u, _v, x, y) => hide(x, y, 1) });
+  fish.ridge({ from: at.one([.445, 0])[0], to: at.one([.7, 0])[0], bone: 'Dorsal', sink: .03, cols: 22, rows: 4, bow: .012, paint: (t, v, x, y) => fringe(hide(x, y, 2), t, v, 13), edge: at([.45, .142], [.475, .122], [.51, .104], [.545, .106], [.575, .122], [.6, .152], [.635, .152], [.675, .14], [.71, .137], [.708, .17], [.7, .215]) });
+  fish.ridge({ under: true, from: at.one([.6, 0])[0], to: at.one([.745, 0])[0], sink: .03, cols: 14, paint: (t, v, x, y) => fringe(hide(x, y, 3), t, v, 8), edge: at([.61, .435], [.65, .447], [.7, .447], [.75, .425], [.79, .395], [.81, .365], [.795, .35]) });
+  const tail = fish.tail({ at: at.one([.752, 0])[0], half: .05, cols: 18, edge: at([.775, .345], [.81, .325], [.85, .29], [.868, .245], [.863, .195], [.84, .16], [.8, .149], [.768, .152], [.758, .185]), paint: (t, v, x, y) => fringe(hide(x, y, 4), t, v, 9) });
 
-  // The "hands": thick-armed pectorals held forward and out, ending in a rounded, spotted fan, and small pelvics below.
+  // The rod on its brow with its bait, and the thick stump of the next spine.
+  const brow = new Vector3(0, at.one([.262, .275])[1], fish.z(at.one([.262, .275])[0]));
+  const up = (dy: number, dz: number) => brow.clone().add(new Vector3(0, dy, dz));
+  fish.stalk({ points: [up(-.01, 0), up(.05, .012), up(.1, .035), up(.135, .07)], radius: (t) => .0042 * (1 - .5 * t), paint: () => DEEP, skin: head, sides: 5, stations: 6, texels: [4, 4] });
+  fish.stalk({ points: [up(.128, .062), up(.142, .078), up(.146, .1)], radius: (t) => .003 + .013 * Math.sin(Math.PI * Math.min(1, t + .12)), paint: (t) => mix(CRUST, PEACH, t), skin: head, sides: 6, stations: 5, texels: [4, 12] });
+  fish.stalk({ points: at([.268, .285], [.262, .245], [.254, .205], [.252, .18]).map(([x, y]) => new Vector3(0, y, fish.z(x))), radius: (t) => .028 * (1 - .35 * t) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - .8) / .2) ** 2)) + .001, paint: (t, a) => hide(t * .16, a * .08, 5), skin: head, sides: 9, stations: 8, texels: [30, 50] });
+
+  // The arms: a thick upper arm out of the flank, bent down, ending in a hand of fingers; the small feet under the throat.
   const pectorals: Vector3[] = [];
+  let arm: ReturnType<typeof fish.stalk> | undefined, hand: ReturnType<typeof fish.sheet> | undefined;
+  const [ax, ay] = at.one([.51, .435]);
   for (const side of [1, -1]) {
-    const s = .22, theta = side * angle(s, -.06);
-    const root = ctx.surface(s, theta, 0);
-    leafFin(ctx, {
-      root: root.clone().addScaledVector(ctx.normal(s, theta), -.012),
-      axis: new Vector3(side * .55, -.3, -.75).normalize(), up: new Vector3(side * .2, 1, 0).normalize(),
-      length: .24, half: (t) => .09 * Math.sqrt(Math.max(0, 1 - ((t - .6) / (t > .6 ? .4 : .62)) ** 2)) + .012,
-      thickness: .014, stations: 9, chordPoints: 8, bone: side > 0 ? 'PectoralL' : 'PectoralR', side,
-      color: (t, u) => mix(mix(PECTORAL, FIN_DARK, .8 * smoothstep(.4, .52, noise(t * 12 + u * 14, 2))), FIN_EDGE, .6 * smoothstep(.85, 1, t)),
+    const root = fish.surface(ax, side * fish.angle(ax, ay), -.03), bone = side > 0 ? 'PectoralL' : 'PectoralR', own = fish.skin(ax);
+    const elbow = root.clone().add(new Vector3(side * .07, -.05, -.02)), wrist = root.clone().add(new Vector3(side * .085, -.13, .03));
+    arm = fish.stalk({ points: [root, elbow, wrist], radius: (t) => (.058 - .014 * t) * (t > .85 ? Math.sqrt(Math.max(.02, 1 - ((t - .85) / .15) ** 2)) : 1), paint: (t, a) => hide(t * .2 + .3, a * .15, 6), skin: (_p, t) => blendSkins(own, { [bone]: 1 }, smoothstep(.1, .6, t)), sides: 10, stations: 6, texels: arm ?? [50, 60] });
+    const reach = (t: number, r: number) => { const a = (t - .5) * 2.1; return wrist.clone().add(new Vector3(side * .3 * r, .03 - Math.cos(a) * r, Math.sin(a) * r * 1.05 + .004)); };
+    hand = fish.sheet({
+      base: (t) => reach(t, .02), edge: (t) => reach(t, .125 + .02 * Math.abs(Math.sin(t * Math.PI * 7))), cols: 21, rows: 3, facing: new Vector3(side, .3, 0), cell: hand,
+      paint: (t, v) => fringe(hide(t * .2, v * .12 + .4, 7), t, v, 7), skin: () => ({ [bone]: 1 }),
     });
     pectorals.push(root);
-    const normal = ctx.normal(.14, side * 2.7);
-    leafFin(ctx, {
-      root: ctx.surface(.14, side * 2.7, 0).addScaledVector(normal, -.01),
-      axis: new Vector3(side * .3, -.5, -.8).normalize(), up: new Vector3(side * .1, .95, -.3).normalize(),
-      length: .12, half: (t) => .026 * Math.min(1, (t + .2) / .4) * (1 - .4 * t),
-      thickness: .01, stations: 5, chordPoints: 5, side, color: () => FIN,
-    });
   }
+  fish.pair({ root: at.one([.36, .535]), base: [[-.03, .01], [.035, .01]], edge: [[-.05, -.06], [-.03, -.095], [.01, -.105], [.045, -.09], [.055, -.05]], out: .5, roll: -.5, cols: 12, rows: 3, paint: (t, v) => fringe(hide(t * .1, v * .1 + .7, 8), t, v, 5) });
 
-  // A small rounded tail.
-  const axis = ctx.center(rig.joints[4]);
-  const tail = ctx.caudalFin({
-    low: axis - .1, high: axis + .1,
-    le: [[axis - .1, .76], [axis - .085, .71], [axis - .06, .67], [axis - .03, .635], [axis, .615], [axis + .03, .635], [axis + .06, .67], [axis + .085, .71], [axis + .1, .76]],
-    te: [[axis - .1, .76], [axis - .085, .8], [axis - .06, .83], [axis - .03, .85], [axis, .855], [axis + .03, .85], [axis + .06, .83], [axis + .085, .8], [axis + .1, .76]],
-    thickness: (y) => .005 + .01 * Math.max(0, 1 - Math.abs(y - axis) / .11) ** 1.2,
-    upperPivot: .04, lowerPivot: .04, stations: 14,
-    color: (_p, v, u) => finColor(u, v, 12),
-  });
-
-  // Small eyes high on the head, a gold iris round a dark pupil.
-  const eyeS = .15, eyeTheta = .75;
-  ctx.eyes({ s: eyeS, theta: eyeTheta, radius: .028, color: LIP, sink: .3, glint: false });
-  ctx.eyes({ s: eyeS, theta: eyeTheta, radius: .02, color: IRIS, sink: .15, glint: false });
-  ctx.eyes({ s: eyeS - .001, theta: eyeTheta, radius: .011, color: PUPIL, sink: -.3 });
-
-  ctx.spineBones();
-  bones.push(
-    { name: 'TailUpper', parent: 'Tail', position: tail.upper },
-    { name: 'TailLower', parent: 'Tail', position: tail.lower },
-    { name: 'Dorsal', parent: rig.dorsalParent, position: dorsal.base },
-    { name: 'PectoralL', parent: 'Root', position: pectorals[0] },
-    { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
-  );
-  return { mesh, bones };
+  // Small golden eyes crossed by dark spokes, high on the head.
+  const [ex, ey] = at.one([.302, .298]);
+  fish.eye({ at: [ex, ey], radius: .026, dome: .6, sink: -.6, rings: [[1, PEACH], [.84, GOLD], [.3, PUPIL]], pupil: (x, y) => Math.hypot(x, y) - .1 * Math.max(0, Math.cos(8 * Math.atan2(y, x)) - .5) });
+  // Tags of skin along the jaw and the brow.
+  for (const side of [1, -1]) for (let i = 0; i < 9; i++) {
+    const x = .04 + .034 * i, theta = side * (2.35 + .25 * Math.sin(i * 2.4)), base = fish.surface(x, theta, -.004), n = fish.normal(x, theta), weights = fish.skin(x), long = .014 + .012 * clamp(Math.abs(Math.sin(i * 5.1)));
+    mesh.begin();
+    const tip = mesh.vertex(base.clone().addScaledVector(n, long).add(new Vector3(0, -.008, -.004)), CRUST, weights), foot = [-1, 1].map((k) => mesh.vertex(base.clone().add(new Vector3(0, 0, k * .009)), CORAL, weights));
+    mesh.tri(tip, foot[0], foot[1]);
+    mesh.end({ closed: false, outward: () => n });
+  }
+  return fish.rigBones({ tail, pectorals, dorsal: new Vector3(0, at.one([.42, .165])[1], fish.z(at.one([.42, .165])[0])) });
 }

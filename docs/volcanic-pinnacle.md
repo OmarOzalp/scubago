@@ -12,42 +12,14 @@ area's island or at Home's.
 
 ## The island
 
-`src/components/home/three/volcanic-coast.tsx` builds the island as one flat-shaded,
-vertex-coloured mesh in the island's own (scaled) frame, from the building blocks it shares with
-the Kelp Forest's coast (`coast-geometry.ts`: noise, face painting, a Delaunay triangulation,
-rough cliffs and boulders):
+How it is made: [land.md](land.md) (`scripts/art/land/volcanic.ts`). What is there:
 
-- **The shape.** The smallest island of the archipelago and the tallest: nearly round, with lava lobes
-  reaching the sea on the east (under the causeway) and the south-west, and a shallow bight on the
-  north (`OUTLINES.volcanic` in island-outline.ts).
-- **The cone** (`CONE`, `coneAt`). It fills most of the island (the same outline the animals steer
-  around), steep and slightly concave like a cinder cone, a little longer east to west, ribbed by gullies, with a crater at the summit. The ground is a jittered lattice of points
-  joined by a Delaunay triangulation, with rings of points about the summit so the crater's rim is
-  a crisp edge.
-- **Colour.** Dark basalt low down; rust-red cinder and patches of ash higher up; a pale band of
-  ash about the rim and, inside the crater, ash stained with sulphur. Three fresh lava flows run
-  down from the rim (`FLOWS`), glossy black and a little raised. Low on the sunny south side, green
-  scrub in soft patches.
-- **The shore.** Black basalt walls from under the waterline (`FOOT`) to the shore (`TOP`) and black
-  boulders along the waterline; in two coves (`COVES`) the walls come down (`cliffs`' `cap`) and a
-  beach of black sand, smooth and a little lighter than the rock, slopes gently down to the water's
-  edge (`BEACH`).
-- **Plants.** Galápagos tree cactus (*Opuntia*) on the south slopes: a short trunk under a crown of
-  flat oval pads; and groves of palo santo, pale, leafless and silvery, on the lower slopes (the
-  dry season's ghost forest), which light the dark island from above.
-- **Basalt columns.** A causeway of hexagonal columns stepping down into the sea on the east point,
-  their tops weathered paler, and a stack of columns off the north shore. From level 5 the islets
-  (`islets()` in island-outline.ts) rise as low lava rocks capped with columns.
-- **The pinnacle.** A lone, eroded spire of reddish tuff standing off the west point, two smaller
-  rocks at its foot.
-- **The vent.** A dull glow of hot rock in the crater floor (unlit, so it shows), and steam
-  (`STEAM`): puffs rise from it one after another, swelling and thinning as the wind carries them
-  off east, on the island's water clock, so they still when the scene does. The puffs are one
-  instanced mesh, each with an opacity of its own (`createSteamMaterial`). That is one draw call for
-  all 8 (4 in lite quality); it used to be one each.
-- **Still in the wind.** The cone, its shores and its plants never move. The cone rises far above any
-  band a wind could sway. It is drawn with the coasts' one material all the same, still (`STILL`,
-  `coast-material.ts`), so that the island needs no program of its own (docs/ambient-life.md).
+- A young cone of black basalt and rust-red cinder standing steeply out of the water, like Bartolomé or Fernandina: the smallest island of the archipelago and
+  the tallest (`OUTLINES.volcanic` in island-outline.ts, `CONE`).
+- A crater with a lake of lava that spills down a gully to the sea, glowing at night; older flows lie black and ropy beside it.
+- The south side greening over with tree cactus and palo santo; columns of basalt stepping down into the water on the east; two coves of black sand.
+- Steam rising from the vent (`volcano-air.tsx`): one instanced mesh, on the island's water clock, so it stills when the scene does.
+- The level 5 and 6 islets as low lava rocks.
 
 ## The water
 

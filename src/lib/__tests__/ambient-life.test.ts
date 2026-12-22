@@ -17,17 +17,17 @@ import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environm
 // SanctuaryEnvironment's pieces that load three.js (which Jest can't), as island-arrival.test.js has them; the fish as a host element that says how many.
 jest.mock('@react-three/fiber', () => ({ useFrame: () => {}, useThree: (select: (s: object) => unknown) => select({ invalidate: () => {}, size: { width: 390, height: 844 } }) }));
 jest.mock('@/components/home/three/water-surface', () => ({ useOcean: () => ({ uniforms: {}, field: { bank: null }, meshes: [] }), WaterSurface: () => null }));
+jest.mock('@/components/home/three/land/island-land', () => ({ IslandLand: () => null, Afloat: () => null, Gift: () => null }));
+jest.mock('@/components/home/three/land/reef-corals', () => ({ ReefCorals: () => null, ReefShowpieces: () => null, SunkenWreck: () => null }));
+jest.mock('@/components/home/three/volcano-air', () => ({ VolcanoAir: () => null }));
+jest.mock('@/components/home/three/seabirds', () => ({ Seabirds: () => null }));
+jest.mock('@/components/home/three/night-lights', () => ({ NightLights: () => null }));
 jest.mock('@/components/home/three/ocean-mesh', () => ({ islandOceanUniforms: () => ({}) }));
 jest.mock('@/components/home/three/island-shape', () => ({ islandScale: () => 1 }));
 jest.mock('@/components/home/three/kelp-movers', () => ({ createKelpMovers: () => ({ value: [] }), KelpMoversContext: jest.requireActual<typeof import('react')>('react').createContext(null) }));
 jest.mock('@/components/home/three/islet-material', () => ({ submerge: () => () => undefined }));
-jest.mock('@/components/home/three/reef-coast', () => ({ ReefCoast: () => null, ReefCorals: () => null }));
-jest.mock('@/components/home/three/kelp-coast', () => ({ KelpCoast: () => null }));
 jest.mock('@/components/home/three/kelp-forest', () => ({ KelpForest: () => null }));
-jest.mock('@/components/home/three/volcanic-coast', () => ({ VolcanicCoast: () => null }));
-jest.mock('@/components/home/three/mangrove-coast', () => ({ MangroveCoast: () => null }));
 jest.mock('@/components/home/three/seagrass-meadow', () => ({ SeagrassMeadow: () => null }));
-jest.mock('@/components/home/three/wreck-coast', () => ({ WreckCoast: () => null }));
 jest.mock('@/components/home/three/archipelago-sea', () => ({ ArchipelagoSea: () => null }));
 jest.mock('@/components/home/three/ambient-fish', () => ({ AmbientFish: (props: { habitat: string; count: number }) => jest.requireActual<typeof import('react')>('react').createElement('fish', { 'data-habitat': props.habitat, 'data-count': props.count }) }));
 

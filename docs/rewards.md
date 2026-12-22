@@ -189,13 +189,8 @@ the log has loaded.
   or lagoon from the site's id, with the name, the day of the first visit and the number of days visited.
   A stamp opens the site's page. Only visited sites are stamped; "of 41" is the engine's `knownSites`.
 - **Islands** reuse `IslandArt` for a 2D picture (under a mist with a lock while locked); the area's
-  `blurb` is on its collection page, not on the card. Each island has its own drawing (`src/components/home/island-art.tsx`): the Coral
-  Reef a forested cay with a jetty in a turquoise lagoon inside a ring of reef and surf; the Kelp Forest
-  a grey headland of cliffs and cypresses with sea stacks, among floating kelp on dark green water; the
-  Volcanic Pinnacle a black cone steaming from its crater over cobalt water; the Mangroves & Seagrass a
-  low green canopy on arching prop roots among seagrass meadows; the Shipwreck a white-sand crescent
-  with a red-banded lighthouse and a broken steamer in its bight. They grow with `level` (more coral,
-  trees, kelp and rocks, a wider shelf, then two islets) in at most about 250 shapes.
+  `blurb` is on its collection page, not on the card. The pictures are of the living islands themselves, animals and all
+  (`assets/images/islands`, made by `node scripts/make-island-pictures.mjs` from a build of the web app: run it again after an island changes).
 
 ### Celebrating a new badge
 

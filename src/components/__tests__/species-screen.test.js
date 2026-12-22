@@ -18,12 +18,16 @@ jest.mock('expo-router', () => ({
 // A plain <img> that keeps its props, so a test can say the photo failed to load.
 jest.mock('expo-image', () => ({ Image: (props) => require('react').createElement('img', props) }));
 jest.mock('@/global.css', () => ({}));
+const mockGoToSection = jest.fn();
+jest.mock('react-native-reanimated', () => ({ __esModule: true, useReducedMotion: () => true, default: { View: require('react-native').View } }));
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/lib/confirm', () => ({ confirmAction: jest.fn(async () => true) }));
 // The diver's sightings, someone else's, and the store's delete action.
 const mockDelete = jest.fn(async () => 2);
 let mockSightings = [];
 jest.mock('@/lib/store', () => ({
+  useMyDives: () => [],
   useAppStore: (select) => select({ sightings: mockSightings, user: null, deleteSpeciesLog: mockDelete }),
   useAllSites: () => require('@/data/sites').SITES,
   useSiteById: () => (id) => require('@/data/sites').SITES_BY_ID.get(id),
@@ -78,7 +82,7 @@ test('nothing is deleted when the diver says no, and an animal they have not log
 const textOf = () => root.root.findAll((n) => typeof n.type === 'string' && n.children.some((c) => typeof c === 'string')).map((n) => n.children.filter((c) => typeof c === 'string').join('')).join(' | ');
 const photo = () => root.root.findAll((n) => n.type === 'img');
 
-test('an animal not seen yet has "I saw one! Log it" straight after its description, above the photo and the rest', async () => {
+test('an animal not seen yet has "I saw one! Log it" right after its description and facts, above the photo and the rest', async () => {
   mockSightings = [];
   await act(async () => { root = create(<SpeciesDetailScreen />); });
   const text = textOf();
@@ -86,8 +90,8 @@ test('an animal not seen yet has "I saw one! Log it" straight after its descript
   const log = text.indexOf('I saw one! Log it');
   expect(blurb).toBeGreaterThan(-1);
   expect(log).toBeGreaterThan(blurb);
-  // Nothing but the blurb comes between: the photo's credit, the 3D button and the sites all follow it.
-  expect(text.slice(blurb, log).split(' | ')).toHaveLength(2);
+  // Only the strip of facts comes between: the photo's credit, the 3D button and the sites all follow it.
+  expect(text.slice(blurb, log)).toMatch(/Seen \| Not yet \| Family \| Rays \| How rare\? \| Uncommon/);
   for (const later of ['iNaturalist ›', 'See reef manta ray in 3D']) expect(text.indexOf(later)).toBeGreaterThan(log);
   // With no sighting of it anywhere there is nothing to say under "Where it’s been seen", so the heading is not there.
   expect(text).not.toContain('Where it’s been seen');
@@ -102,14 +106,15 @@ test('an animal the diver has seen is not asked for again: their own record come
   await act(async () => { root = create(<SpeciesDetailScreen />); });
   const text = textOf();
   expect(text).not.toContain('I saw one! Log it');
-  // The record, then "Log another sighting", then the share button, then the photo's credit and the 3D link.
-  const order = ['A 3–4 m wing-span acrobat', 'Seen once, first on', 'Log another sighting', 'Share this discovery', 'iNaturalist ›', 'See reef manta ray in 3D'].map((s) => text.indexOf(s));
+  // How often, then each sighting, then "Log another sighting", then the photo's credit and the 3D link. (Share is in the header.)
+  expect(text).toMatch(/Seen \| 1 \| +time \|/);
+  const order = ['A 3–4 m wing-span acrobat', 'Your sightings', 'Log another sighting', 'iNaturalist ›', 'See reef manta ray in 3D'].map((s) => text.indexOf(s));
   expect(order.every((i) => i > -1)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
 
-  // It is the filled (coral) button of the page, and logs this animal.
+  // A quiet, outlined button: the page's red is for an animal still to log. It logs this animal.
   const [button] = root.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.onPress === 'function' && n.props.title === 'Log another sighting');
-  expect(button.props.variant).toBe('log');
+  expect(button.props.variant).toBe('secondary');
   await act(async () => button.props.onPress());
   expect(router.push).toHaveBeenCalledWith({ pathname: '/log/new', params: { speciesId: 'reef-manta' } });
 });
@@ -173,22 +178,20 @@ test('a photo that cannot be loaded gives way to a note, not an empty card', asy
   expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Photo of a Reef Manta Ray: couldn’t be loaded').length).toBeGreaterThan(0);
 });
 
-test('“In your log” is one line: how often, when first, and where', async () => {
+test('the diver’s own record: how often in the facts, and a row for each sighting by its place, with its date, that opens it', async () => {
   mockSightings = [sighting('a', 'local', '2026-03-01')];
   await act(async () => { root = create(<SpeciesDetailScreen />); });
-  const one = textOf().split(' | ').find((t) => t.startsWith('Seen once'));
-  expect(one).toMatch(/^Seen once, first on Mar 1, 2026 at /);
-  // The line is the way to the one sighting's page.
-  const link = root.root.findAll((n) => /^In your log\. Seen once/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0];
-  await act(async () => link.props.onPress());
+  expect(textOf()).toMatch(/Seen \| 1 \| +time \|/);
+  const [row] = root.root.findAll((n) => /^Reef Manta Ray, .*Mar 1, 2026/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function');
+  await act(async () => row.props.onPress());
   expect(router.push).toHaveBeenCalledWith('/sighting/a');
   await act(async () => root.unmount());
 
   mockSightings = [sighting('a', 'local', '2026-03-01'), sighting('b', 'local', '2026-05-02')];
   await act(async () => { root = create(<SpeciesDetailScreen />); });
-  expect(textOf().split(' | ').find((t) => t.startsWith('Seen 2 times'))).toMatch(/^Seen 2 times, first on Mar 1, 2026 at /);
-  // No row of figures (Sightings, First seen, Sites) any more.
-  expect(textOf()).not.toContain('First seen');
+  expect(textOf()).toMatch(/Seen \| 2 \| +times \|/);
+  expect(textOf()).toEqual(expect.stringContaining('Mar 1, 2026'));
+  expect(textOf()).toEqual(expect.stringContaining('May 2, 2026'));
 });
 
 test('tapping the drawing opens the animal in 3D, and the labelled button is still there', async () => {

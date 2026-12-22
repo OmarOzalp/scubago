@@ -103,12 +103,12 @@ test('a new island’s ocean stays empty until the first discovery: no visitors,
 });
 
 const logged = (id, category) => ({ species: { id, commonName: id, scientificName: id, category, rarity: 'common', blurb: '' }, count: 1, firstSeenOn: '2026-01-01', firstSeenSiteId: 'x', lastSeenOn: '2026-01-01' });
-test('a logged tuna is shown by the school alone, never also as a generic fish, and other fish still swim', async () => {
-  useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
+test('a logged tuna is shown by the school alone, never also as an animal of its own, and other fish still swim', async () => {
+  useMarineModels.mockReturnValue({ models: { 'ribbon-eel': {} }, failed: false, retry: jest.fn() });
   const residents = [logged('dogtooth-tuna', 'fish'), logged('ribbon-eel', 'fish')];
   await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} />); });
-  expect(useMarineModels).toHaveBeenLastCalledWith(['reef-fish'], true);
-  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['reef-fish']);
+  expect(useMarineModels).toHaveBeenLastCalledWith(['ribbon-eel'], true);
+  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['ribbon-eel']);
   expect(root.root.findAllByType('school')).toHaveLength(1);
   // One school, one species: the logged tuna.
   root.root.findByType('school').props.onPress();
@@ -117,16 +117,16 @@ test('a logged tuna is shown by the school alone, never also as a generic fish, 
   expect(router.push).toHaveBeenLastCalledWith('/species/ribbon-eel');
 });
 test('no tuna swim unless one is logged, and deleting the last one takes the school away', async () => {
-  useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
-  const clownfish = logged('ribbon-eel', 'fish');
-  await act(async () => { root = create(<SanctuaryScene {...props} residents={[clownfish]} />); });
+  useMarineModels.mockReturnValue({ models: { 'ribbon-eel': {} }, failed: false, retry: jest.fn() });
+  const eel = logged('ribbon-eel', 'fish');
+  await act(async () => { root = create(<SanctuaryScene {...props} residents={[eel]} />); });
   expect(root.root.findAllByType('school')).toHaveLength(0);
   expect(root.root.findByProps({ accessibilityRole: 'image' }).props.accessibilityLabel).not.toContain('tuna');
-  await act(async () => root.update(<SanctuaryScene {...props} residents={[clownfish, logged('yellowfin-tuna', 'fish')]} />));
+  await act(async () => root.update(<SanctuaryScene {...props} residents={[eel, logged('yellowfin-tuna', 'fish')]} />));
   expect(root.root.findAllByType('school')).toHaveLength(1);
-  await act(async () => root.update(<SanctuaryScene {...props} residents={[clownfish]} />));
+  await act(async () => root.update(<SanctuaryScene {...props} residents={[eel]} />));
   expect(root.root.findAllByType('school')).toHaveLength(0);
-  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['reef-fish']);
+  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['ribbon-eel']);
 });
 test('a collection of only tuna is the school: no visitors, no swimmers', async () => {
   useMarineModels.mockReturnValue({ models: {}, failed: false, retry: jest.fn() });
@@ -153,14 +153,14 @@ test('a logged dolphin swims as a pod whose every member opens its one page; a g
   }
 });
 test('reef animals swim as one animal each, opening their own page, with rocks only for those that need them', async () => {
-  useMarineModels.mockReturnValue({ models: { 'day-octopus': {}, 'giant-cuttlefish': {}, 'giant-moray': {} }, failed: false, retry: jest.fn() });
+  useMarineModels.mockReturnValue({ models: { 'day-octopus': {}, 'broadclub-cuttlefish': {}, 'giant-moray': {}, 'green-moray': {} }, failed: false, retry: jest.fn() });
   const octopus = logged('day-octopus', 'cephalopod'), cuttlefish = logged('broadclub-cuttlefish', 'cephalopod');
   const morays = [logged('giant-moray', 'fish'), logged('green-moray', 'fish')];
   await act(async () => { root = create(<SanctuaryScene {...props} residents={[octopus, cuttlefish, ...morays]} />); });
   // (the loader fetches each model once)
-  expect(useMarineModels).toHaveBeenLastCalledWith(['day-octopus', 'giant-cuttlefish', 'giant-moray', 'giant-moray'], true);
+  expect(useMarineModels).toHaveBeenLastCalledWith(['day-octopus', 'broadclub-cuttlefish', 'giant-moray', 'green-moray'], true);
   const swimmers = root.root.findAllByType('swimmer');
-  expect(swimmers.map((swimmer) => swimmer.props.model)).toEqual(['day-octopus', 'giant-cuttlefish', 'giant-moray', 'giant-moray']);
+  expect(swimmers.map((swimmer) => swimmer.props.model)).toEqual(['day-octopus', 'broadclub-cuttlefish', 'giant-moray', 'green-moray']);
   ['day-octopus', 'broadclub-cuttlefish', 'giant-moray', 'green-moray'].forEach((id, i) => {
     swimmers[i].props.onPress();
     expect(router.push).toHaveBeenLastCalledWith(`/species/${id}`);
@@ -171,7 +171,7 @@ test('reef animals swim as one animal each, opening their own page, with rocks o
   // Deleting the morays and the octopus takes their rocks away.
   await act(async () => root.update(<SanctuaryScene {...props} residents={[cuttlefish]} />));
   expect(root.root.findAllByType('rocks')).toHaveLength(0);
-  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['giant-cuttlefish']);
+  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['broadclub-cuttlefish']);
 });
 test('a logged clownfish swims as a pair in its anemone, both opening its page; the open-water newcomers swim in their groups', async () => {
   useMarineModels.mockReturnValue({ models: { clownfish: {}, 'spotted-eagle-ray': {}, 'great-barracuda': {} }, failed: false, retry: jest.fn() });
@@ -225,7 +225,7 @@ test('the reef’s small life lives only in the explorer: logged macro species, 
 });
 
 test('on the Home card, a tap anywhere no animal takes opens the island full screen; a drag (or the page scrolling) does not', async () => {
-  useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
+  useMarineModels.mockReturnValue({ models: { 'ribbon-eel': {} }, failed: false, retry: jest.fn() });
   const onOpen = jest.fn(), residents = [logged('ribbon-eel', 'fish')];
   await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} onOpen={onOpen} />); });
   // An invisible catcher far below everything, so any animal's tap target is hit first.
@@ -295,7 +295,7 @@ const picture = () => root.root.findAll((node) => node.props.source?.uri === PIC
 test('Home opens on its kept picture until the live scene has drawn itself with its animals, then cross-fades to it', async () => {
   jest.useFakeTimers();
   try {
-    mockKept = { level: 1, habitat: 'island', models: ['reef-fish'], picture: { uri: PICTURE, level: 1, habitat: 'island' } };
+    mockKept = { level: 1, habitat: 'island', models: ['ribbon-eel', 'garden-eel'], picture: { uri: PICTURE, level: 1, habitat: 'island' } };
     const residents = [logged('ribbon-eel', 'fish'), logged('garden-eel', 'fish')];
     // Still reading the collection (level unknown: the picture's is taken), models not in yet.
     useMarineModels.mockReturnValue({ models: null, failed: false, retry: jest.fn() });
@@ -303,7 +303,7 @@ test('Home opens on its kept picture until the live scene has drawn itself with 
     expect(picture()).toHaveLength(1);
     expect(picture()[0].props.pointerEvents).toBe('none');
     // The collection read and the models in: an animal joining now is simply there (it is behind the picture).
-    useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
+    useMarineModels.mockReturnValue({ models: { 'ribbon-eel': {}, 'garden-eel': {} }, failed: false, retry: jest.fn() });
     await act(async () => root.update(<SanctuaryScene {...props} level={1} residents={residents} />));
     expect(picture()).toHaveLength(1);
     const watch = root.root.find((node) => typeof node.type === 'function' && node.type.name === 'FrameWatch');
@@ -397,9 +397,9 @@ test('the explorer waits for the screen to be measured to know which view it ope
 test('what Home’s own island shows is kept for the next launch (its level and its animals’ models), not another island’s', async () => {
   const { rememberHomeScene } = require('../home-start');
   rememberHomeScene.mockClear();
-  useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
+  useMarineModels.mockReturnValue({ models: { 'ribbon-eel': {} }, failed: false, retry: jest.fn() });
   await act(async () => { root = create(<SanctuaryScene {...props} residents={[logged('ribbon-eel', 'fish')]} />); });
-  expect(rememberHomeScene).toHaveBeenLastCalledWith(1, 'island', ['reef-fish']);
+  expect(rememberHomeScene).toHaveBeenLastCalledWith(1, 'island', ['ribbon-eel']);
   rememberHomeScene.mockClear();
   await act(async () => root.update(<SanctuaryScene {...props} habitat="kelp" residents={[logged('ribbon-eel', 'fish')]} />));
   expect(rememberHomeScene).not.toHaveBeenCalled();
@@ -608,7 +608,7 @@ test('an island keeps a featured species on show (an animal met, or called in fr
 });
 
 test('in the explorer, given a way to meet an animal, a tap no animal took is caught there too (the tap assist), opening nothing of its own', async () => {
-  useMarineModels.mockReturnValue({ models: { 'reef-fish': {} }, failed: false, retry: jest.fn() });
+  useMarineModels.mockReturnValue({ models: { 'ribbon-eel': {} }, failed: false, retry: jest.fn() });
   const onOpen = jest.fn(), onMeet = jest.fn(), residents = [logged('ribbon-eel', 'fish')];
   const explorer = { camera: null, tapScale: 1, zoom: () => 40, focus: jest.fn() };
   await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} onOpen={onOpen} onMeet={onMeet} explorer={explorer} />); });

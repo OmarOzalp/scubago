@@ -22,10 +22,9 @@ const EXEMPT = [
   /\/three\//,
   /^components\/share\/(card-|archipelago-card|discovery-card|dive-log-card)/,
   /^components\/species-art\.tsx$/,
-  /^components\/home\/(island-art|creature-art|sanctuary-scene|island-perf-badge)\.tsx$/,
+  /^components\/home\/(sanctuary-scene|island-perf-badge)\.tsx$/,
   /^components\/rewards\/(emblem|badge-medal|palette|stamp-look)\.tsx?$/,
-  /^components\/journal\/(stamp|wash)\.tsx$/,
-  /^components\/animated-icon/,
+  /^components\/journal\/(stamp|record-stamp|wash)\.tsx$/,
   // The type primitive itself: it maps the scale to text styles.
   /^components\/themed-text\.tsx$/,
 ];

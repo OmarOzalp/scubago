@@ -8,15 +8,20 @@ import { SITES } from '@/data/sites';
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({ id: 'reef-manta' }),
-  Stack: { Screen: () => null },
+  // (Share is one of the header's buttons)
+  Stack: { Screen: ({ options }) => (options?.headerRight ? options.headerRight() : null) },
   useFocusEffect: (callback) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('@/global.css', () => ({}));
+const mockGoToSection = jest.fn();
+jest.mock('react-native-reanimated', () => ({ __esModule: true, useReducedMotion: () => true, default: { View: require('react-native').View } }));
+jest.mock('@/lib/sections', () => ({ ...jest.requireActual('@/lib/sections'), useGoToSection: () => mockGoToSection }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/lib/confirm', () => ({ confirmAction: jest.fn(async () => true) }));
 let mockSightings = [];
 jest.mock('@/lib/store', () => ({
+  useMyDives: () => [],
   useAppStore: (select) => select({ sightings: mockSightings, user: null, deleteSpeciesLog: jest.fn() }),
   useAllSites: () => require('@/data/sites').SITES,
   useSiteById: () => (id) => require('@/data/sites').SITES_BY_ID.get(id),
@@ -41,7 +46,9 @@ describe('the species page’s Share button', () => {
     expect(shareButton().length).toBeGreaterThan(0);
     await act(async () => shareButton()[0].props.onPress());
     expect(root.root.findAllByType(Modal)).toHaveLength(1);
-    const text = root.root.findAll((n) => typeof n.children?.[0] === 'string').map((n) => n.children.join(''));
+    // (the number is a piece of text of its own within the line)
+    const said = (n) => (typeof n === 'string' ? n : n.children.map(said).join(''));
+    const text = root.root.findAll((n) => typeof n.children?.[0] === 'string').map(said);
     expect(text).toEqual(expect.arrayContaining(['Share your discovery', 'No. 1 in my collection']));
   });
 

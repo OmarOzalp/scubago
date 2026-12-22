@@ -31,6 +31,8 @@ async function render(element) { await act(async () => { root = create(element);
 const pressable = (label) => root.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
 /** The button with this hint (the paper buttons have no label of their own: their title is their name). */
 const byHint = (hint) => root.root.findAll((n) => n.props.accessibilityHint === hint && typeof n.props.onPress === 'function')[0];
+/** The pictures of the live scene on the card (the paper and the mark are bundled with the app, and have no address). */
+const shots = () => root.root.findAllByType(Image).filter((n) => n.props.source?.uri);
 const texts = () => root.root.findAll((n) => typeof n.children?.[0] === 'string').map((n) => n.children.join(''));
 
 describe('Share this discovery', () => {
@@ -64,7 +66,7 @@ describe('Share this discovery', () => {
     expect(root.root.findAllByType(Modal)).toHaveLength(0);
     await act(async () => byHint('Shows a picture of this discovery to share').props.onPress());
     expect(root.root.findAllByType(Modal)).toHaveLength(1);
-    expect(texts()).toEqual(expect.arrayContaining(['Share your discovery', 'Reef Manta Ray', 'No. 1 in my collection']));
+    expect(texts()).toEqual(expect.arrayContaining(['Share your discovery', 'Reef Manta Ray']));
     expect(texts().join(' ')).not.toContain('secret');
     await act(async () => pressable('Close the preview').props.onPress());
     expect(root.root.findAllByType(Modal)).toHaveLength(0);
@@ -83,7 +85,7 @@ describe('Share this page', () => {
     expect(texts()).toContain('Share this page');
     await act(async () => byHint('Shows a picture of this logbook page to share').props.onPress());
     const shown = texts();
-    expect(shown).toEqual(expect.arrayContaining(['Share this dive', 'Shark & Yolanda Reef', '87', 'Reef Manta Ray', 'NOT VERIFIED']));
+    expect(shown).toEqual(expect.arrayContaining(['Share this dive', 'Shark & Yolanda Reef', '87', 'Reef Manta Ray', 'Not verified']));
     expect(shown).not.toContain('Whale Shark');
     expect(shown).toContain('1 private sighting is left off this card.');
   });
@@ -197,19 +199,19 @@ describe('Share your archipelago', () => {
     const share = () => pressable('Share this card');
     expect(share().props.disabled).toBe(true);
     expect(texts()).toContain('Getting it ready…');
-    await act(async () => root.root.findAllByType(Image)[0].props.onLoad());
+    await act(async () => shots()[0].props.onLoad());
     expect(share().props.disabled).toBe(false);
   });
 
   test('waits for the same snapshot to load again when the preview is opened again', async () => {
     await render(<ShareArchipelagoButton {...props} sightings={[sighting('a', 'reef-manta')]} snapshot="file:///cache/island.png" api={api()} />);
     await act(async () => pressable('Share your archipelago').props.onPress());
-    await act(async () => root.root.findAllByType(Image)[0].props.onLoad());
+    await act(async () => shots()[0].props.onLoad());
     await act(async () => pressable('Close the preview').props.onPress());
     await act(async () => pressable('Share your archipelago').props.onPress());
     // A new preview, a new image: not loaded yet, so not ready.
     expect(pressable('Share this card').props.disabled).toBe(true);
-    await act(async () => root.root.findAllByType(Image)[0].props.onLoad());
+    await act(async () => shots()[0].props.onLoad());
     expect(pressable('Share this card').props.disabled).toBe(false);
   });
 
@@ -220,7 +222,7 @@ describe('Share your archipelago', () => {
       const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
       return { promise, resolve, reject };
     };
-    const hero = () => root.root.findAllByType(Image)[0];
+    const hero = () => shots()[0];
     let revoke;
     beforeEach(() => { revoke = jest.fn(); Object.assign(URL, { revokeObjectURL: revoke }); mockDelete.mockClear(); });
 
@@ -235,7 +237,7 @@ describe('Share your archipelago', () => {
       expect(capture).toHaveBeenCalledTimes(1);
       expect(texts()).toContain('Framing your islands…');
       expect(pressable('Share this card').props.disabled).toBe(true);
-      expect(root.root.findAllByType(Image)).toHaveLength(0);
+      expect(shots()).toHaveLength(0);
       await act(async () => pending.resolve('blob:http://localhost/island'));
       expect(texts()).not.toContain('Framing your islands…');
       expect(hero().props.source).toEqual({ uri: 'blob:http://localhost/island' });
@@ -248,21 +250,22 @@ describe('Share your archipelago', () => {
     test('draws no island art while framing, so it doesn’t flash under the picture', async () => {
       const pending = deferred();
       await render(<ShareArchipelagoButton {...props} sightings={sightings} captureSnapshot={() => pending.promise} api={api()} />);
-      const without = JSON.stringify(root.toJSON());
+      expect(JSON.stringify(root.toJSON())).not.toContain('Framing');
+      const { IslandArt } = require('@/components/home/island-art');
+      const prints = () => root.root.findAllByType(IslandArt.type).length;
+      // The card's illustration (the islands' prints) is missing while framing and back when there is no picture.
       await act(async () => pressable('Share your archipelago').props.onPress());
-      const framing = JSON.stringify(root.toJSON());
+      expect(texts()).toContain('Framing your islands…');
+      expect(prints()).toBe(0);
       await act(async () => pending.resolve(null));
-      const fallback = JSON.stringify(root.toJSON());
-      expect(without).not.toContain('Framing');
-      // The card's illustration (a lot of SVG) is missing while framing and back when there is no picture.
-      expect(framing.length).toBeLessThan(fallback.length - 1000);
+      expect(prints()).toBeGreaterThan(0);
     });
 
     test('falls back to the illustration when there is no picture, and Share is ready', async () => {
       await render(<ShareArchipelagoButton {...props} sightings={sightings} captureSnapshot={async () => null} api={api()} />);
       await act(async () => pressable('Share your archipelago').props.onPress());
       expect(texts()).not.toContain('Framing your islands…');
-      expect(root.root.findAllByType(Image)).toHaveLength(0);
+      expect(shots()).toHaveLength(0);
       expect(pressable('Share this card').props.disabled).toBe(false);
     });
 
@@ -272,7 +275,7 @@ describe('Share your archipelago', () => {
     ])('falls back too when the capture %s', async (_name, capture) => {
       await render(<ShareArchipelagoButton {...props} sightings={sightings} captureSnapshot={capture} api={api()} />);
       await act(async () => pressable('Share your archipelago').props.onPress());
-      expect(root.root.findAllByType(Image)).toHaveLength(0);
+      expect(shots()).toHaveLength(0);
       expect(pressable('Share this card').props.disabled).toBe(false);
     });
 
@@ -304,7 +307,7 @@ describe('Share your archipelago', () => {
       // Opening again takes a new picture; the late one doesn't come back.
       await act(async () => pressable('Share your archipelago').props.onPress());
       expect(capture).toHaveBeenCalledTimes(2);
-      expect(root.root.findAllByType(Image)).toHaveLength(0);
+      expect(shots()).toHaveLength(0);
     });
 
     test('lets go of the picture when the button goes away', async () => {
@@ -351,17 +354,17 @@ describe('Share your archipelago', () => {
         expect(texts()).not.toContain('Framing your islands…');
         expect(pressable('Share this card').props.disabled).toBe(false);
         await act(async () => pending.resolve('blob:http://localhost/island'));
-        expect(root.root.findAllByType(Image)).toHaveLength(0);
+        expect(shots()).toHaveLength(0);
         await act(async () => toggle().props.onValueChange(true));
         expect(hero().props.source.uri).toBe('blob:http://localhost/island');
         await act(async () => toggle().props.onValueChange(false));
-        expect(root.root.findAllByType(Image)).toHaveLength(0);
+        expect(shots()).toHaveLength(0);
       });
 
       test('a snapshot passed in is left off too', async () => {
         await render(<ShareArchipelagoButton {...props} sightings={privateShark} snapshot="file:///cache/island.png" api={api()} />);
         await act(async () => pressable('Share your archipelago').props.onPress());
-        expect(root.root.findAllByType(Image)).toHaveLength(0);
+        expect(shots()).toHaveLength(0);
         expect(pressable('Share this card').props.disabled).toBe(false);
       });
 

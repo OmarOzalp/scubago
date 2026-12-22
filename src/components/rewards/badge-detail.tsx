@@ -44,7 +44,7 @@ export function BadgeDetailView({
   return (
     <View style={styles.view}>
       {/* The hero: the medal (on a sun wash once earned), its name, what earns it, and the day it was earned. */}
-      <Card padded={false} style={[styles.stage, badge.earned && { backgroundColor: theme.sunSoft }]}>
+      <Card padded={false} style={[styles.stage, badge.earned && { backgroundColor: theme.freshSoft }]}>
         <View accessible accessibilityLabel={badgeLabel(badge)} style={styles.medal}>
           <BadgeMedal badge={badge} size={150} ribbon={badge.earned} />
         </View>

@@ -10,23 +10,14 @@ Forest species swimming as a relative's model) swim here; everything else swims 
 
 ## The island
 
-`src/components/home/three/kelp-coast.tsx` builds the whole coast as one flat-shaded,
-vertex-coloured mesh in the island's own (scaled) frame:
+How it is made: [land.md](land.md) (`scripts/art/land/kelp.ts`). What is there:
 
-- **The shape.** The largest island of the archipelago: a long, rugged headland running east–west,
-  an arm hooking out south-west and a deep bay biting into its south side between two rocky points
-  (`OUTLINES.kelp` in island-outline.ts).
-- **Cliffs.** The island's outline (the same one the animals steer around) extruded into rough
-  rock walls from under the water (`FOOT`) to the clifftop (`TOP`), jittered and darkened toward
-  the waterline where the rock is wet.
-- **The headland's top.** The outline filled with evenly spread facets: a jittered lattice of
-  points joined by a Delaunay triangulation (`delaunay()`; earcut with interior points made
-  slivers), lifted over a low hill (`HILL`). Sun-dried golden grass, soft-edged patches of coastal
-  scrub thicker in the hollows, and bare rock at the cliff edge and in outcrops, each blended into
-  the grass rather than stopping at a line.
-- **Monterey cypresses.** Five short, leaning trunks under broad, flat-topped, wind-sheared crowns.
-- **Rocks.** Boulders along the foot of the cliffs, three sea stacks standing off the shore, and
-  the level 5 and 6 islets as rocky ones.
+- A rugged granite headland on a cold coast, like Point Lobos: the largest island of the archipelago, running east to west, with an arm hooking out south-west
+  and a deep bay in its south side (`OUTLINES.kelp` in island-outline.ts).
+- Broken cliffs and wave-washed boulders where the sandy islands have a beach, golden summer grass over a low hill with drifts of poppies, and cypresses
+  leaning from the sea wind along its edge.
+- A trail to a little timber lookout above the bay, its windows lit at night.
+- The level 5 and 6 islets as rocky ones.
 
 ## The kelp
 
@@ -43,7 +34,7 @@ edge of the surf out to deep water, with channels of open water between the beds
   turning about it and angled up toward the light; at the surface, the stipe lies along the water
   as a runner, under a ragged plume of floating fronds widening downstream, with long, narrow
   blades streaming from it, lighter at their tips, every other one on a round yellowish float.
-  About 15,700 triangles at full quality, 5,500 in lite (`npm run verify:underwater` checks the
+  About 20,300 triangles at full quality, 6,100 in lite (`npm run verify:underwater` checks the
   budget, that every vertex is finite, and that the canopy floats at the surface).
 - **Colour.** Olive-brown stipes, olive-gold blades, a golden-tan canopy. The vertex colours are
   dark because the scene's lighting brightens flat, sun-facing blades about two and a half times;

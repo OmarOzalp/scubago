@@ -151,12 +151,23 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'tasselled-wobbegong': { threat: .15, gap: .26 },
   'angelshark': { threat: .15, gap: .26 },
   lionfish: { threat: .1, gap: .16 },
-  batfish: { threat: 0, gap: .18 },
   // Reef animals keep to the reef (reef-life.ts): the school never meets them.
   'day-octopus': { threat: 0, gap: 0 },
   'giant-cuttlefish': { threat: 0, gap: 0 },
   'giant-moray': { threat: 0, gap: 0 },
+  'giant-pacific-octopus': { threat: 0, gap: 0 }, 'blue-ringed-octopus': { threat: 0, gap: 0 }, 'mimic-octopus': { threat: 0, gap: 0 }, 'coconut-octopus': { threat: 0, gap: 0 }, 'broadclub-cuttlefish': { threat: 0, gap: 0 }, 'flamboyant-cuttlefish': { threat: 0, gap: 0 },
+  'bigfin-reef-squid': { threat: .05, gap: .12 }, 'bobtail-squid': { threat: 0, gap: .06 }, 'chambered-nautilus': { threat: 0, gap: .12 },
   clownfish: { threat: 0, gap: 0 },
+  'garden-eel': { threat: 0, gap: 0 },
+  'common-seahorse': { threat: 0, gap: 0 },
+  // (tuna themselves: a lone one is no stranger to the school)
+  'yellowfin-tuna': { threat: 0, gap: .12 },
+  'dogtooth-tuna': { threat: .1, gap: .16 },
+  'ribbon-eel': { threat: 0, gap: .08 },
+  // The barracuda and the groupers hunt fish; the small bottom sharks, the guitarfish, the batfish and the krait are no danger. The morays keep to their dens.
+  'chevron-barracuda': { threat: .3, gap: .28 }, 'giant-grouper': { threat: .35, gap: .36 }, 'potato-cod': { threat: .25, gap: .3 },
+  'epaulette-shark': { threat: 0, gap: .12 }, 'brownbanded-bamboo-shark': { threat: .05, gap: .14 }, 'bowmouth-guitarfish': { threat: 0, gap: .26 }, 'circular-batfish': { threat: 0, gap: .18 }, 'banded-sea-krait': { threat: 0, gap: .1 },
+  'green-moray': { threat: 0, gap: 0 }, 'wolf-eel': { threat: 0, gap: 0 },
 };
 
 /** The great white's hunting behavior (used by src/lib/marine-motion.ts). */
@@ -870,9 +881,12 @@ export function createTunaSchool(initialField: ShoreField, options: {
       }
       // Shallows: the school's field lets its inner fish come up to the water too shallow for them (SCHOOL_SLACK), where its wall rises at
       // their depth; each fish turns off it from KEEP_OFF_WALL away, harder the nearer, so none swims pressed against the wall.
+      const goX = dx, goZ = dz;
+      let walled = false;
       if (keepOut) {
         const wall = KEEP_OFF_WALL - keepOut(x[i], z[i]);
         if (wall > 0) {
+          walled = true;
           keepOut.sample(x[i], z[i], away);
           const inward = -(dx * away.nx + dz * away.nz), firm = smoothstep(0, .3, wall);
           if (inward > 0) { dx += inward * away.nx * firm; dz += inward * away.nz * firm; }
@@ -886,6 +900,10 @@ export function createTunaSchool(initialField: ShoreField, options: {
         const outward = -(dx * edge.nx + dz * edge.nz), over = edge.edge - .92;
         if (outward > 0) { dx += outward * edge.nx * smoothstep(0, .05, over); dz += outward * edge.nz * smoothstep(0, .05, over); }
         dx += edge.nx * over * 16; dz += edge.nz * over * 16;
+        // Between the two, where the shelf comes near the edge of the view, they only press it sideways: where the way through narrows, their push
+        // back along it would hold the school's outer fish there, lap after lap, while the rest swam on.
+        const go = walled ? goX * goX + goZ * goZ : 0, back = go > 1e-6 ? ((dx - goX) * goX + (dz - goZ) * goZ) / go : 0;
+        if (back < 0) { dx -= back * goX; dz -= back * goZ; }
       }
       if (y[i] < floor) dy += (floor - y[i]) * 3;
       else if (y[i] > ceiling) dy -= (y[i] - ceiling) * 3;

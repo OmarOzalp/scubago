@@ -97,7 +97,7 @@ describe('the banner', () => {
   test('shows on every screen while the demo is on, with the way out and sign-in', async () => {
     mockState.demo = true;
     await render(<DemoFrame><Text>a screen</Text></DemoFrame>);
-    expect(texts()).toEqual(['You’re exploring a demo log', 'Sign in', 'Start your own log', 'a screen']);
+    expect(texts()).toEqual(['Demo log', 'Sign in', 'Start your own log', 'a screen']);
     await press(byTitle('Start your own log'));
     expect(mockState.leaveDemo).toHaveBeenCalledTimes(1);
     expect(mockGoToSection).toHaveBeenCalledWith('/');
@@ -112,7 +112,7 @@ describe('the banner', () => {
     expect(texts()).toEqual(['top 20']);
     mockState = { ...mockState, demo: true };
     await act(async () => root.update(<DemoFrame><Probe /></DemoFrame>));
-    expect(texts()).toEqual(['You’re exploring a demo log', 'Sign in', 'Start your own log', 'top 0']);
+    expect(texts()).toEqual(['Demo log', 'Sign in', 'Start your own log', 'top 0']);
   });
 });
 

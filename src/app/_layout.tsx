@@ -1,25 +1,23 @@
 // First: the moment the app's own JavaScript starts, for the performance report (src/app/perf.tsx).
 import '@/lib/perf-start';
-import { CourierPrime_700Bold } from '@expo-google-fonts/courier-prime/700Bold';
-import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
-import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
-import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
-import { Figtree_800ExtraBold } from '@expo-google-fonts/figtree/800ExtraBold';
-import { Fraunces_500Medium } from '@expo-google-fonts/fraunces/500Medium';
-import { Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces/500Medium_Italic';
-import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
+import { Alegreya_500Medium } from '@expo-google-fonts/alegreya/500Medium';
+import { Alegreya_500Medium_Italic } from '@expo-google-fonts/alegreya/500Medium_Italic';
+import { AlegreyaSans_500Medium } from '@expo-google-fonts/alegreya-sans/500Medium';
+import { AlegreyaSans_700Bold } from '@expo-google-fonts/alegreya-sans/700Bold';
+import { AlegreyaSans_800ExtraBold } from '@expo-google-fonts/alegreya-sans/800ExtraBold';
+import { IMFellEnglish_400Regular } from '@expo-google-fonts/im-fell-english/400Regular';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { LogBox, Platform } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { DemoFrame } from '@/components/demo/demo-banner';
 import { AppError, ScreenError } from '@/components/error-screen';
 import { HeaderBack } from '@/components/dive/header-back';
 import { startHome } from '@/components/home/home-start';
 import { SiteMeta } from '@/components/site-meta/site-meta';
+import { SplashOverlay } from '@/components/splash-overlay';
 import { StorageProblem } from '@/components/storage-problem';
 import { WebFrame } from '@/components/ui/web-frame';
 import { Colors, TypeScale } from '@/constants/theme';
@@ -54,14 +52,12 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 
 /** Each weight registers as its own family (see Type in constants/theme). */
 const FONTS = {
-  Fraunces_500Medium,
-  Fraunces_500Medium_Italic,
-  Fraunces_600SemiBold,
-  Figtree_500Medium,
-  Figtree_600SemiBold,
-  Figtree_700Bold,
-  Figtree_800ExtraBold,
-  CourierPrime_700Bold,
+  IMFellEnglish_400Regular,
+  Alegreya_500Medium,
+  Alegreya_500Medium_Italic,
+  AlegreyaSans_500Medium,
+  AlegreyaSans_700Bold,
+  AlegreyaSans_800ExtraBold,
 };
 
 export default function RootLayout() {
@@ -111,7 +107,7 @@ export default function RootLayout() {
     <ThemeProvider value={navTheme}>
       {/* Each page's title and link-preview tags on the web, kept right as the diver moves (src/lib/site-meta.ts). */}
       {Platform.OS === 'web' ? <SiteMeta /> : null}
-      <AnimatedSplashOverlay />
+      <SplashOverlay />
       {/* The demo log's banner over every screen while it is on (src/components/demo/). */}
       <DemoFrame>
       <Stack
@@ -120,7 +116,7 @@ export default function RootLayout() {
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,
-          // A bar title (a modal's) is a headline in Figtree; a pushed page prints its own display title under the bar instead.
+          // A bar title (a modal's) is a headline; a pushed page prints its own display title under the bar instead.
           headerTitleStyle: { fontFamily: TypeScale.headline.fontFamily, fontSize: TypeScale.headline.fontSize, color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
           // On a phone the system's own back button is 44 pt. The web's is 30 pt, so there it is drawn at 44 (HeaderBack).

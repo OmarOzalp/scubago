@@ -1,13 +1,13 @@
 import type { Material, Mesh, Object3D } from 'three';
-import { COAST_KEY, coastSwayOf } from './coast-material';
+import { landInjectOf } from './land/land-material';
 import { OCEAN_SHADER_CHUNKS, type OceanUniforms } from './ocean-mesh';
 
 /**
  * While an islet rises from the water (unlock.tsx), whatever is still below the surface looks it:
  * under the moving waterline it takes on the water's color, and deeper down it fades from sight, so
  * the waterline crosses it as it comes up. The same water the animals swim in (underwater-material.ts);
- * lite quality measures from the calm surface. A coast's material sways in the wind (coast-material.ts): its copy here
- * sways with it, the same uniforms and the same code, so nothing snaps as the islet's own material comes back. Returns a
+ * lite quality measures from the calm surface. The land's materials have a look of their own (land/land-material.ts): their
+ * copies here have it too, the same uniforms and the same code, so nothing snaps as the islet's own material comes back. Returns a
  * function that puts the islet's own materials back, after which it looks exactly as it always has.
  */
 export function submerge(object: Object3D, ocean: OceanUniforms, lite: boolean): () => void {
@@ -18,15 +18,20 @@ export function submerge(object: Object3D, ocean: OceanUniforms, lite: boolean):
     if (!material) {
       material = source.clone();
       material.transparent = true;
-      // (the coast's wind, chained in first: a copy does not carry its source's onBeforeCompile)
-      const sway = coastSwayOf(source);
+      // (the land's own look, chained in first: a copy does not carry its source's onBeforeCompile)
+      const look = landInjectOf(source);
       material.onBeforeCompile = (shader) => {
-        sway?.(shader);
+        look?.(shader);
         // Shared uniforms: the islet follows the same waves and palette as the water around it.
         Object.assign(shader.uniforms, ocean);
-        shader.vertexShader = `${OCEAN_SHADER_CHUNKS.waves}\nuniform float uOceanSurface;\nvarying float vSubmerged;\n${shader.vertexShader}`
+        // (the waves' code declares the clock itself)
+        shader.vertexShader = `${OCEAN_SHADER_CHUNKS.waves}\nuniform float uOceanSurface;\nvarying float vSubmerged;\n${shader.vertexShader.replace('uniform float uOceanTime;\n', '')}`
           .replace('#include <project_vertex>', `#include <project_vertex>
+            #ifdef USE_INSTANCING
+            vec4 isletWorld = modelMatrix * (instanceMatrix * vec4(transformed, 1.0));
+            #else
             vec4 isletWorld = modelMatrix * vec4(transformed, 1.0);
+            #endif
             vSubmerged = uOceanSurface ${lite ? '' : '+ oceanWave(isletWorld.xz).y '}- isletWorld.y;`);
         shader.fragmentShader = `${OCEAN_SHADER_CHUNKS.color}\nvarying float vSubmerged;\n${shader.fragmentShader}`
           .replace('#include <opaque_fragment>', `
@@ -36,7 +41,7 @@ export function submerge(object: Object3D, ocean: OceanUniforms, lite: boolean):
             diffuseColor.a *= 1.0 - smoothstep(.12, .5, vSubmerged);
             #include <opaque_fragment>`);
       };
-      const key = `${sway ? `${COAST_KEY}:` : ''}${lite ? 'islet-rising-lite' : 'islet-rising'}`;
+      const key = `${look ? `${source.userData.landKey}:` : ''}${lite ? 'islet-rising-lite' : 'islet-rising'}`;
       material.customProgramCacheKey = () => key;
       clones.set(source, material);
     }

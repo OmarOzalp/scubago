@@ -1,17 +1,19 @@
 import { expect, test } from '@jest/globals';
 import { isMacroSpecies, MACRO, MACRO_SPECIES, macroHomes, macroPresence, macroResidents, reefProps, shoreGap, type MacroSpecies } from '../macro-life';
 import { SPECIES } from '@/data/species';
+import { speciesMarineModel } from '../swimming';
 import type { DexEntry, Species } from '../types';
 
 const ALL = Object.keys(MACRO_SPECIES) as MacroSpecies[];
 
-test('every macro species in the catalog has a creature, and only those, bar the newest three still to be modelled', () => {
-  // The banded coral shrimp, varicose wart slug and hairy squat lobster are in the catalogue and the guide, with their
-  // plates, but have no explorer creature yet (like the squid and the nautilus on the swimming side).
-  const stillToModel = new Set(['banded-coral-shrimp', 'varicose-wart-slug', 'hairy-squat-lobster']);
-  const macro = SPECIES.filter((s) => s.category === 'macro' && !stillToModel.has(s.id)).map((s) => s.id).sort();
+test('every macro species in the catalog has a creature, and only those', () => {
+  const macro = SPECIES.filter((s) => s.category === 'macro').map((s) => s.id).sort();
   expect([...ALL].sort()).toEqual(macro);
   expect(new Set(Object.values(MACRO_SPECIES)).size).toBe(ALL.length);
+});
+
+test('every species in the catalogue has a model of its own, and so a closer look: a swimmer or one of the small creatures', () => {
+  expect(SPECIES.filter((s) => !speciesMarineModel(s.id) && !isMacroSpecies(s.id)).map((s) => s.id)).toEqual([]);
 });
 
 test('each home is in the water on the shelf, clear of the reef props, the islets and one another, at every level', () => {
