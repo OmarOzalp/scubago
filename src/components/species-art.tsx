@@ -1,8 +1,12 @@
+import { Image } from 'expo-image';
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
+import { luminance } from '@/components/ui/color';
+import { Engraving } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
+import { PLATE_FILES, PLATE_OUTLINES } from '@/lib/plate-files';
 import { cachedPlate, hasPlate, PLATE_BOX, type PlateDrawing, requestPlate } from '@/lib/plates';
 import { ART_BOX, artFor, composeArt, type ArtShape } from '@/lib/species-art';
 import type { Species } from '@/lib/types';
@@ -11,7 +15,7 @@ interface Props {
   species: Pick<Species, 'id' | 'category'>;
   /** Width in points; the drawing is 200×128, so the height follows. */
   width: number;
-  /** false: a dashed pencil outline (a species still to find). */
+  /** false: only its outline, in pencil (a species still to find). */
   found?: boolean;
   /** The paper behind the drawing (fills a pencil outline). */
   paper?: string;
@@ -19,12 +23,14 @@ interface Props {
 }
 
 /**
- * A field-guide drawing of a species: its own engraved, hand-tinted plate, or for a species added
- * by a diver (which has none) its group's drawing. Decorative: its name is always written next to it.
+ * A field-guide drawing of a species: its own plate, a tinted print of the very animal that swims round the island
+ * (scripts/art/build-plates.mjs), or for a species added by a diver (which has none) its group's drawing. Decorative: its
+ * name is always written next to it.
  */
 export const SpeciesArt = memo(function SpeciesArt({ species, width, found = true, paper, style }: Props) {
   const theme = useTheme();
   const backing = paper ?? theme.backgroundElement;
+  if (PLATE_FILES[species.id] !== undefined) return found ? <Print id={species.id} width={width} style={style} /> : <Pencil id={species.id} width={width} paper={backing} style={style} />;
   return hasPlate(species.id) ? (
     <PlateArt id={species.id} width={width} found={found} paper={backing} style={style} />
   ) : (
@@ -32,11 +38,38 @@ export const SpeciesArt = memo(function SpeciesArt({ species, width, found = tru
   );
 });
 
+/** The box the outlines are written in (scripts/art/plates/plate-view.ts): the plate's, five times the size. */
+const OUTLINE_BOX = { width: 1000, height: 640 };
+
 interface ArtProps {
   width: number;
   found: boolean;
   paper: string;
   style?: StyleProp<ViewStyle>;
+}
+
+/** The printed plate. */
+function Print({ id, width, style }: { id: string; width: number; style?: StyleProp<ViewStyle> }) {
+  const height = (width * PLATE_BOX.height) / PLATE_BOX.width;
+  return (
+    <View aria-hidden style={[{ width, height, pointerEvents: 'none' }, style]}>
+      <Image source={PLATE_FILES[id]} style={{ width, height }} contentFit="contain" recyclingKey={id} />
+    </View>
+  );
+}
+
+/** Its outline in pencil: gone over twice, the second time a hair off the first, as a hand does. */
+function Pencil({ id, width, paper, style }: { id: string; width: number; paper: string; style?: StyleProp<ViewStyle> }) {
+  const height = (width * PLATE_BOX.height) / PLATE_BOX.width, line = Math.min(1.5, 0.8 + width / 500) * (OUTLINE_BOX.width / width);
+  const lead = luminance(paper) < 0.3 ? Engraving.pencilOnDark : Engraving.pencil;
+  return (
+    <View aria-hidden style={[{ width, height, pointerEvents: 'none' }, style]}>
+      <Svg width={width} height={height} viewBox={`0 0 ${OUTLINE_BOX.width} ${OUTLINE_BOX.height}`}>
+        <Path d={PLATE_OUTLINES[id]} fill={lead} fillOpacity={0.07} stroke={lead} strokeOpacity={0.85} strokeWidth={line} strokeLinejoin="round" />
+        <Path d={PLATE_OUTLINES[id]} fill="none" stroke={lead} strokeOpacity={0.35} strokeWidth={line * 0.8} strokeLinejoin="round" transform="rotate(0.7 500 320) translate(3 -2)" />
+      </Svg>
+    </View>
+  );
 }
 
 /** An engraved plate, drawn when the queue reaches it (at once if it has been drawn before). */

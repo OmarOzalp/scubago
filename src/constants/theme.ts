@@ -340,6 +340,9 @@ export const OnWater = {
 /** What is printed on a plate's own pale sheet, the same by day and by lamplight (journal/plate.tsx): its ink, and the edge the copper pressed into it. */
 export const Engraving = {
   ink: '#5A4430',
+  /** The outline of an animal still to find, on paper and by lamplight. */
+  pencil: '#7D7563',
+  pencilOnDark: '#9C9381',
   edge: 'rgba(107, 74, 47, 0.24)',
   pressed: 'inset 1.5px 1.5px 2px rgba(42, 34, 26, 0.07)',
 } as const;
