@@ -43,12 +43,16 @@ function sponge(sculpt: Sculpt, at: Vector3, axes: readonly [number, number, num
     return .9 + .3 * lumps(x * 1.6 + seed, y * 1.6, z * 1.6) - .12 * soft;
   } });
 }
-/** Broken branching coral lying on the sand: short pale sticks. */
+/** Broken branching coral lying half sunk in the sand: short pale fingers, crooked, thinner to one end, most with the stub of a branch. */
 function rubble(sculpt: Sculpt, seed: number, count: number, near: number, far: number) {
   for (let i = 0; i < count; i++) {
-    const a = (i + hash(seed, i) * .6) / count * Math.PI * 2, r = near + (far - near) * hash(seed, i + 9), yaw = hash(seed, i + 17) * Math.PI;
-    const length = .035 + .03 * hash(seed, i + 23), base = mix(RUBBLE, SAND, hash(seed, i + 31) * .6);
-    sculpt.at(place(Math.cos(a) * r, .006, Math.sin(a) * r, yaw), () => tube(sculpt, (t) => v3(0, 0, (t - .5) * length), () => [.007, .006], { segments: 1, sides: 5, paint: (_u, _v, p) => vary(base, p, .06) }));
+    const a = (i + hash(seed, i) * .8) / count * Math.PI * 2, r = near + (far - near) * hash(seed, i + 9), yaw = hash(seed, i + 17) * Math.PI * 2;
+    const length = .022 + .026 * hash(seed, i + 23) ** 2, thick = .0055 + .003 * hash(seed, i + 37), crook = (hash(seed, i + 43) - .5) * length * .7, base = mix(RUBBLE, SAND, hash(seed, i + 31) * .7);
+    const finger = (t: number) => v3(crook * 4 * t * (1 - t), 0, (t - .5) * length), paint = (_u: number, _v: number, p: Vector3) => vary(base, p, .09);
+    sculpt.at(place(Math.cos(a) * r, .002, Math.sin(a) * r, yaw), () => {
+      tube(sculpt, finger, (t) => [thick * (1.1 - .45 * t), thick * (.95 - .4 * t)], { segments: 3, sides: 5, paint });
+      if (hash(seed, i + 51) > .3) { const from = finger(.45), side = crook > 0 ? -1 : 1; tube(sculpt, (t) => v3(from.x + side * t * length * .34, .001, from.z + t * length * .3), (t) => [thick * (.8 - .35 * t), thick * (.7 - .3 * t)], { segments: 1, sides: 4, paint }); }
+    });
   }
 }
 
@@ -89,7 +93,7 @@ function wartSlug(): MacroPerch {
 /** A sandy patch scattered with coral rubble. */
 function dancer(): MacroPerch {
   const home = group(), patch = new Sculpt();
-  rubble(patch, 41, 7, .17, .24);
+  rubble(patch, 41, 12, .16, .27);
   mesh(patch, home);
   return { home };
 }
@@ -199,7 +203,7 @@ function squatLobster(lite: boolean): MacroPerch {
   const at = (j: number, k: number) => { const a = k / sides * Math.PI * 2, [r, y] = profile[j], rib = 1 + (k % 2 ? .09 : -.05) * (j < 5 ? 1 : .4); return v3(Math.cos(a) * r * rib, y, Math.sin(a) * r * rib); };
   for (let j = 0; j < profile.length - 1; j++) for (let k = 0; k < sides; k++) { const a = at(j, k), b = at(j + 1, k), c = at(j + 1, k + 1), d = at(j, k + 1), shade = j > 4 ? color('#4A2A22') : vary(k % 2 ? clay : pale, a, .06, 3); barrel.quad(a, b, c, d, shade); }
   fan(barrel, v3(0, .08, 0), Array.from({ length: sides + 1 }, (_, k) => at(6, k)), color('#2A1814'));
-  rubble(barrel, 63, 5, .1, .13);
+  rubble(barrel, 63, 8, .1, .14);
   mesh(barrel, home);
   return { home };
 }
@@ -219,7 +223,7 @@ function treeWorms(): MacroPerch {
 /** A bed of coral rubble. */
 function clam(): MacroPerch {
   const home = group(), patch = new Sculpt();
-  rubble(patch, 71, 8, .2, .27);
+  rubble(patch, 71, 13, .19, .29);
   for (let i = 0; i < 3; i++) blob(patch, v3(Math.cos(i * 2.1) * .24, .008, Math.sin(i * 2.1) * .22), [.025, .015, .02], { detail: 0, lumps: .2, seed: i, paint: (_u, _v, p) => vary(color('#A89E8C'), p, .1) });
   mesh(patch, home);
   return { home };

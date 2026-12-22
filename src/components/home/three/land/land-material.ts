@@ -53,10 +53,14 @@ export function createGroundMaterial(ocean: Water, palette: LandPalette, shade: 
     uOceanTime: ocean.uOceanTime, uOceanGround: ocean.uOceanGround, uOceanSurface: ocean.uOceanSurface,
     uLandShade: { value: shade.texture }, uLandArea: { value: new Vector4(...shade.area) }, uLandColors: { value: colours(palette) },
   };
-  return injected(new MeshLambertMaterial({ vertexColors: true, transparent: true }), 'land-ground-v1', (shader) => {
+  return injected(new MeshLambertMaterial({ vertexColors: true, transparent: true }), 'land-ground-v2', (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = `varying vec3 vLand;\nvarying vec3 vLandWorld;\n${shader.vertexShader}`
-      .replace('#include <project_vertex>', '#include <project_vertex>\n  vLand = position;\n  vLandWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
+      .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+  vLand = position;
+  vLandWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  // The beach runs on under the shallows, clear by then: that part is drawn behind whatever is in the water there, which it would otherwise cut into.
+  gl_Position.z -= projectionMatrix[2][2] * 3.0 * (1.0 - smoothstep(0.0, .4, vColor.a)) * gl_Position.w;`);
     shader.fragmentShader = `varying vec3 vLand;\nvarying vec3 vLandWorld;\nuniform sampler2D uOceanGround; uniform sampler2D uLandShade; uniform vec4 uLandArea; uniform vec3 uLandColors[7]; uniform float uOceanTime; uniform float uOceanSurface;\n${CLOUD_GLSL}\n${shader.fragmentShader}`
       // What the ground is here: the corners' shares, each kind's edge broken up by the tile, so grass creeps into sand in tufts and rock breaks through in points.
       .replace('#include <color_fragment>', /* glsl */ `

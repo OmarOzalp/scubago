@@ -30,22 +30,28 @@ function lumps(seed: number) {
   return mesh;
 }
 const k = (r: number) => (r > .4 ? 2 : 1);
-/** A table coral: three thin plates on a stalk, each a little lower and to one side of the last, a felt of short branchlets on top, lobed and pale at the rim. */
+/**
+ * A table coral: three thin plates on a stalk, each a little lower and to one side of the last, lobed at the rim. Every plate is a close felt of
+ * branchlets standing on it, leaning outward, their tips pale and those round the growing rim palest of all.
+ */
 function table(seed: number) {
   const rand = random(seed), mesh = new Mesh(), start = rand() * 6.283;
   tube(mesh, [[0, -.05, 0], [.02, .3, 0], [0, .7, 0]], (t) => .2 - .06 * t, 7, (t) => tint(.35 + .2 * t));
   for (let tier = 0; tier < 3; tier++) {
-    const R = .6 + .06 * tier + .05 * rand(), y = .9 - tier * .24, away = start + tier * 2.25, off = [.18, .34, .4][tier], ox = Math.cos(away) * off, oz = Math.sin(away) * off, tip = (rand() - .5) * .16;
-    const around = 32, rings = 6, rows: number[][] = [], from = mesh.count, first = mesh.indices.length;
-    for (let i = 0; i <= rings; i++) rows.push(Array.from({ length: around }, (_, j) => {
-      // (each ring's corners half way between the last one's, so the felt of branchlets has no spokes)
-      const a = (j + i / 2) / around * Math.PI * 2, out = i / rings, lobe = .26 * (noise(Math.cos(a) * 1.7 + seed + tier * 5, Math.sin(a) * 1.7) - .5) + .1 * (noise(Math.cos(a) * 5 + seed, Math.sin(a) * 5 + tier) - .5);
-      const r = R * out * (1 + lobe * out), x = Math.cos(a) * r, z = Math.sin(a) * r, nub = random(seed * 997 + tier * 311 + i * 41 + j)(), growth = .5 + .5 * Math.sin(out * 15 + lobe * 9);
-      return mesh.vertex([ox + x, y + .07 * out ** 2 + x * tip + .05 * nub * (i < rings ? 1 : .3), oz + z], [0, 1, 0], tint(lerp(.42, .92, nub * .65 + growth * .35) * lerp(.72, 1, out) * (1 - .12 * tier), smooth(.7, 1, out) * .8));
-    }));
-    for (let i = 0; i < rings; i++) for (let j = 0; j < around; j++) mesh.quad(rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % around], rows[i][(j + 1) % around]);
-    for (let t = first; t < mesh.indices.length; t += 3) [mesh.indices[t + 1], mesh.indices[t + 2]] = [mesh.indices[t + 2], mesh.indices[t + 1]];
-    mesh.smoothNormals(from, first);
+    const R = .56 + .06 * tier + .05 * rand(), y = .86 - tier * .24, away = start + tier * 2.25, off = [.18, .34, .4][tier], ox = Math.cos(away) * off, oz = Math.sin(away) * off, tip = (rand() - .5) * .16;
+    const rim = (a: number) => R * (1 + .3 * (noise(Math.cos(a) * 1.7 + seed + tier * 5, Math.sin(a) * 1.7) - .5) + .16 * (noise(Math.cos(a) * 5 + seed, Math.sin(a) * 5 + tier) - .5));
+    const at = (a: number, out: number): V3 => { const r = rim(a) * out, x = Math.cos(a) * r, z = Math.sin(a) * r; return [ox + x, y + .06 * out ** 2 + x * tip, oz + z]; };
+    const around = 26, middle = mesh.vertex(at(0, 0), [0, 1, 0], tint(.3)), rings = [.5, 1].map((out) => Array.from({ length: around }, (_, j) => mesh.vertex(at(j / around * 6.2832, out), [0, 1, 0], tint(out < 1 ? .32 : .5, out < 1 ? 0 : .25))));
+    for (let j = 0; j < around; j++) { const n = (j + 1) % around; mesh.triangle(middle, rings[0][n], rings[0][j]); mesh.quad(rings[0][j], rings[0][n], rings[1][n], rings[1][j]); }
+    const nubs = 104;
+    for (let i = 0; i < nubs; i++) {
+      // (sunflower order, so they neither line up nor leave gaps)
+      const out = Math.sqrt((i + .6) / nubs) * 1.02, a = i * 2.39996 + (rand() - .5) * .25, p = at(a, out), edge = smooth(.72, 1, out), away2 = a + (rand() - .5) * .7, lean = .25 + .75 * out, h = rand.between(.05, .08), w = rand.between(.046, .06);
+      const top: V3 = [p[0] + Math.cos(away2) * lean * h * .9, p[1] + h * (1 - .35 * edge), p[2] + Math.sin(away2) * lean * h * .9], shade = rand.between(.86, 1.08) * (1 - .1 * tier);
+      const foot = [0, 1, 2, 3].map((c) => { const b = away2 + (c + .5) * Math.PI / 2; return mesh.vertex([p[0] + Math.cos(b) * w, p[1] - .005, p[2] + Math.sin(b) * w], unit([Math.cos(b), .7, Math.sin(b)]), tint(lerp(.44, .62, edge) * shade)); });
+      const peak = mesh.vertex(top, [0, 1, 0], [1.02 * shade, .98 * shade, .94 * shade, lerp(.18, .72, edge)]);
+      for (let c = 0; c < 4; c++) mesh.triangle(peak, foot[(c + 1) % 4], foot[c]);
+    }
   }
   return mesh;
 }

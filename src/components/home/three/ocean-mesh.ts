@@ -644,8 +644,9 @@ void main() {
   float sky = light.y * uOceanSparkle.y * shore * (.55 + .45 * smoothstep(.05, .8, depthAt.x));
   color = mix(color, skyColor(), sky); alpha = mix(alpha, 1.0, sky);
   vec2 surf = surfAt(vWaterPoint, ripples);
-  // The thinnest line of foam where the water ends, the bank's tiny cays included.
-  float rim = lace(.3 + .6 * ripples.web, .8) * smoothstep(-.004, .004, wet) * (1.0 - smoothstep(0.0, uOceanFoamParams.y, wet));
+  // The thinnest line of foam where the water ends at the bank's tiny cays, which no waves break on. (Not at a beach: over its level sand, a wave
+  // lifting the sheet of water would show the depth map's squares in it.)
+  float rim = lace(.3 + .6 * ripples.web, .8) * smoothstep(-.004, .004, wet) * smoothstep(.6, .9, vSurf.x) * (1.0 - smoothstep(0.0, uOceanFoamParams.y, wet));
   float foam = max(surf.x, uOceanFoamParams.x * .55 * rim) * smoothstep(-.03, .01, wet);
   float face = .32 * surf.y * shore;
   color = mix(color, body * .7, face); alpha = mix(alpha, 1.0, face);

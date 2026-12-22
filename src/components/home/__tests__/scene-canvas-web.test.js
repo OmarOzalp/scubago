@@ -20,10 +20,23 @@ beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers();
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; jest.useRealTimers(); });
 const canvas = () => root.root.findByType('canvas');
 
-test('an ambient scene in a browser draws 30 times a second: on demand, a frame asked for every 1/30 s while it animates', async () => {
-  await act(async () => { root = create(<SceneCanvas frameloop="always" />); });
+test('an ambient scene in a browser draws 60 times a second, on demand: a frame asked for at every refresh of a 60 Hz screen while it animates', async () => {
+  // (the test set-up's own requestAnimationFrame calls back at once, as no screen does)
+  const refresh = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => setTimeout(() => callback(jest.now()), 1000 / 60));
+  try {
+    await act(async () => { root = create(<SceneCanvas frameloop="always" />); });
+    expect(canvas().props.frameloop).toBe('demand');
+    expect(canvas().props.fps).toBeUndefined();
+    mockInvalidate.mockClear();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(mockInvalidate.mock.calls.length).toBeGreaterThanOrEqual(58);
+    expect(mockInvalidate.mock.calls.length).toBeLessThanOrEqual(63);
+  } finally { refresh.mockRestore(); }
+});
+
+test('one asked for 30 draws 30 times a second: a frame asked for every 1/30 s', async () => {
+  await act(async () => { root = create(<SceneCanvas frameloop="always" fps={30} />); });
   expect(canvas().props.frameloop).toBe('demand');
-  expect(canvas().props.fps).toBeUndefined();
   expect(mockInvalidate).toHaveBeenCalledTimes(1);
   mockInvalidate.mockClear();
   mockFrame();
@@ -33,14 +46,10 @@ test('an ambient scene in a browser draws 30 times a second: on demand, a frame 
   expect(mockInvalidate).toHaveBeenCalledTimes(1);
 });
 
-test('a scene that is paused or hidden (frameloop demand) schedules nothing, and one asked for 60 stays on always', async () => {
+test('a scene that is paused or hidden (frameloop demand) schedules nothing', async () => {
   await act(async () => { root = create(<SceneCanvas frameloop="demand" />); });
   expect(canvas().props.frameloop).toBe('demand');
   mockInvalidate.mockClear();
-  await act(async () => jest.advanceTimersByTime(1000));
-  expect(mockInvalidate).not.toHaveBeenCalled();
-  await act(async () => root.update(<SceneCanvas frameloop="always" fps={60} />));
-  expect(canvas().props.frameloop).toBe('always');
   await act(async () => jest.advanceTimersByTime(1000));
   expect(mockInvalidate).not.toHaveBeenCalled();
 });

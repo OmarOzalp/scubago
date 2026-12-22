@@ -159,7 +159,7 @@ for (const lite of [false, true]) {
   assert(needed >= 8, `${quality}: the real scene needs several programs (${needed})`);
   // Every island's land: one program each for the ground, the plants and what is built, and no Lambert left without a program of its own making.
   const keys = cold.info.programs.map((p) => normal(p.cacheKey));
-  for (const key of ['land-ground-v1', 'land-plant-v1', 'land-built-v1']) assert.equal(keys.filter((k) => k.endsWith(`,${key}`)).length, 1, `${quality}: one ${key} program`);
+  for (const key of ['land-ground-v2', 'land-plant-v1', 'land-built-v1']) assert.equal(keys.filter((k) => k.endsWith(`,${key}`)).length, 1, `${quality}: one ${key} program`);
   assert.equal(keys.filter((k) => k.startsWith('lambert,') && k.endsWith(',onBeforeCompile')).length, 0, `${quality}: no plain Lambert program`);
   assert.equal(keys.filter((k) => k.endsWith(',volcano-steam')).length, 1, `${quality}: one steam program`);
   // The anemones' sway is theirs alone: an animal's (or a coral head's, a rock's, the wreck's) program has not a line of it.

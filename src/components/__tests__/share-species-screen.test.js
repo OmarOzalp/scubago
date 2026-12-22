@@ -46,7 +46,9 @@ describe('the species page’s Share button', () => {
     expect(shareButton().length).toBeGreaterThan(0);
     await act(async () => shareButton()[0].props.onPress());
     expect(root.root.findAllByType(Modal)).toHaveLength(1);
-    const text = root.root.findAll((n) => typeof n.children?.[0] === 'string').map((n) => n.children.join(''));
+    // (the number is a piece of text of its own within the line)
+    const said = (n) => (typeof n === 'string' ? n : n.children.map(said).join(''));
+    const text = root.root.findAll((n) => typeof n.children?.[0] === 'string').map(said);
     expect(text).toEqual(expect.arrayContaining(['Share your discovery', 'No. 1 in my collection']));
   });
 
