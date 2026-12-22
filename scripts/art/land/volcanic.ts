@@ -16,7 +16,11 @@ const flowAngle = (r: number) => .72 + .16 * Math.sin(r * 5.2) - .1 * r;
 const OLD = [{ angle: 2.75, width: .13 }, { angle: -1.2, width: .1 }, { angle: -.25, width: .09 }];
 const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const polar = (x: number, z: number) => ({ r: Math.hypot(x - CONE.x, z - CONE.z), a: Math.atan2(z - CONE.z, x - CONE.x) });
-const cove = (a: number) => Math.max(...COVES.map((c) => smooth(c.width, c.width * .45, turn(a, c.angle))));
+/** How much of a cove (black sand) a place is: a rounded bite out of the rock, wide at the water and narrowing inland, its edges wandering. */
+function cove(x: number, z: number) {
+  const { a } = polar(x, z), d = inside(x, z), wander = .34 * (fbm(x * 2.7 + 11, z * 2.7, 0, 3) - .5) + .1 * (noise(x * 9, z * 9 + 5) - .5);
+  return Math.max(...COVES.map((c) => { const wide = c.width * 1.12 * Math.sqrt(clamp(1 - (Math.max(0, d) / .5) ** 2, .02)); return smooth(wide + .07, wide - .11, turn(a, c.angle) + wander); }));
+}
 const river = (a: number, r: number) => smooth(.085, .03, turn(a, flowAngle(r)) * r) * smooth(CONE.rim * .8, CONE.rim, r);
 const oldFlow = (a: number, r: number) => Math.max(...OLD.map((f) => smooth(f.width * (1 + r * .7), f.width * .4, turn(a, f.angle + .1 * Math.sin(r * 6)))));
 function coneAt(x: number, z: number) {
@@ -26,7 +30,7 @@ function coneAt(x: number, z: number) {
   return (CONE.height + lip * t) * t ** 1.5 * (1 - .26 * (1 - gully) * smooth(1, .8, t) * smooth(0, .25, t)) + .03 * oldFlow(a, r) * smooth(1, .9, t) - .05 * river(a, r);
 }
 export function height(x: number, z: number) {
-  const { a } = polar(x, z), d = inside(x, z), c = cove(a) * (1 - smooth(.15, .6, d)), e = d + .08 * (ridges(x * 2.6, z * 2.6, 0, 3) - .6);
+  const d = inside(x, z), c = cove(x, z) * (1 - smooth(.15, .6, d)), e = d + .08 * (ridges(x * 2.6, z * 2.6, 0, 3) - .6);
   const rock = SEA - .05 + Math.min(0, e) * 1.6 + .17 * smooth(-.02, .09, e) + coneAt(x, z) * smooth(0, .4, d) + .035 * (ridges(x * 4 + 7, z * 4) - .5) * smooth(0, .2, d);
   const sand = SEA + .03 + (d < 0 ? d * .5 : .1 * smooth(0, .4, d) + d * .12);
   return lerp(rock, sand, c);
@@ -34,12 +38,12 @@ export function height(x: number, z: number) {
 
 export function volcanic() {
   const rand = random(808), ground = terrain(BOX, .046, height, (x, _y, z, slope): Rgba => {
-    const { a, r } = polar(x, z), d = inside(x, z), c = cove(a) * (1 - smooth(.12, .5, d)), old = oldFlow(a, r), south = smooth(-.2, .9, Math.sin(a) + .5 * Math.cos(a - .9));
+    const { a, r } = polar(x, z), d = inside(x, z), c = cove(x, z) * (1 - smooth(.2, .5, d)), old = oldFlow(a, r), south = smooth(-.2, .9, Math.sin(a) + .5 * Math.cos(a - .9));
     const green = south * smooth(.12, .3, d) * smooth(.62, .3, coneAt(x, z)) * smooth(.38, .58, fbm(x * 2.4 + 3, z * 2.4)) * (1 - old) * (1 - smooth(.5, .7, slope)) * (1 - river(a, r));
     const cinder = smooth(.22, .62, coneAt(x, z) + .42 * (fbm(x * 3, z * 3) - .5)) * (1 - old) * (1 - smooth(.02, .3, river(a, r)));
     return [green * (1 - c), (1 - c) * (1 - green * .9) * (1 - cinder * .85), cinder * (1 - c), clamp(smooth(-.17, -.07, d))];
   });
-  for (const p of scatter(BOX, 3000, 6, () => .15, (x, z) => { const d = inside(x, z); return d > -.1 && d < .06 && cove(polar(x, z).a) < .4; })) stone(ground, height, rand, p.x, p.z, rand.between(.06, .16), .85, .3, SEA - .02);
+  for (const p of scatter(BOX, 3000, 6, () => .15, (x, z) => { const d = inside(x, z); return d > -.1 && d < .06 && cove(x, z) < .4; })) stone(ground, height, rand, p.x, p.z, rand.between(.06, .16), .85, .3, SEA - .02);
   for (const p of scatter(BOX, 400, 7, () => .3, (x, z) => { const { r } = polar(x, z); return r > .5 && inside(x, z) > .15; }).slice(0, 26)) stone(ground, height, rand, p.x, p.z, rand.between(.04, .1), .8, .4);
   // Basalt columns stepping down off the east point, and the pinnacle standing off the west.
   const built = new Mesh(), BASALT = hex('#4B4448');
@@ -55,7 +59,7 @@ export function volcanic() {
   }
   stone(ground, height, rand, -2.06, .42, .36, 1.75, .12, SEA - .08); stone(ground, height, rand, -1.92, .62, .2, 1.1, .15, SEA - .06); stone(ground, height, rand, -2.16, .25, .15, .9, .15, SEA - .05);
 
-  const { plants, put } = planter(height, rand), low = (x: number, z: number) => { const { a, r } = polar(x, z); return inside(x, z) > .14 && coneAt(x, z) < .5 && river(a, r) < .02 && oldFlow(a, r) < .3 && cove(a) < .5; };
+  const { plants, put } = planter(height, rand), low = (x: number, z: number) => { const { a, r } = polar(x, z); return inside(x, z) > .14 && coneAt(x, z) < .5 && river(a, r) < .02 && oldFlow(a, r) < .3 && cove(x, z) < .5; };
   const green = (x: number, z: number) => { const { a } = polar(x, z); return smooth(-.2, .9, Math.sin(a) + .5 * Math.cos(a - .9)) * smooth(.36, .56, fbm(x * 2.4 + 3, z * 2.4)); };
   const cacti = scatter(BOX, 3000, 17, () => .2, (x, z) => low(x, z) && green(x, z) > .25).slice(0, 24);
   cacti.forEach((p) => put('cactusA', p.x, p.z, rand.between(.13, .22), ['#7FA83F', '#93B548', '#6B983C']));
