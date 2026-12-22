@@ -270,6 +270,9 @@ export function reefRocks(level: number, morays: number, octopuses: number, anem
     // Nor beside one resting by the next rock along (the first and the third are near each other): then the other side, if that is any farther.
     const near = (side: number) => Math.min(9, ...taken.map((o) => Math.hypot(p.x + side * tx * REEF_ROCK.rest - o.x, p.z + side * tz * REEF_ROCK.rest - o.z)));
     if (near(1) < .9 && near(-1) > near(1)) { tx = -tx; tz = -tz; }
+    // And never on a later level's islet, which may come up right beside the rock.
+    const wet = (side: number) => (polygons.length > 1 ? shoreDistance(polygons.slice(1), p.x + side * tx * REEF_ROCK.rest, p.z + side * tz * REEF_ROCK.rest) : 9);
+    if (wet(1) < .3 && wet(-1) > wet(1)) { tx = -tx; tz = -tz; }
     taken.push({ x: p.x + tx * REEF_ROCK.rest, z: p.z + tz * REEF_ROCK.rest });
     return { x: p.x, z: p.z, floor: p.floor, kind: 'rock', spotX: p.x + tx * REEF_ROCK.rest, spotZ: p.z + tz * REEF_ROCK.rest, dirX: tx, dirZ: tz };
   });

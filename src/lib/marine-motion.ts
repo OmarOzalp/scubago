@@ -2417,6 +2417,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function leapHeading(a: Animal, c: BreachConfig, into: Leap) {
     // (not out of a hard turn: it would go on round past the line it was judged along before it straightened, and by the reef that is into the wall)
     if (c.trigger === 'depth' && Math.abs(a.turn) > LEAP_STRAIGHT) return null;
+    // (nor while it climbs or sinks fast, over a wall or off one: tipped to that path at once, its body would snap to it)
+    if (c.trigger === 'depth' && Math.abs(a.y - a.previous.y) > LEAP_LEVEL * STEP) return null;
     for (const o of everyone) {
       if (o === a || o.group === a.group || o.base.halfLength < .7 || presence(o) < .1) continue;
       if (footprintGap(a.base, a.heading, o.base, o.heading, o.x - a.x, o.z - a.z) < c.crowd) return null;
@@ -2543,8 +2545,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const allowed = (id: MoveId) => !moveOnly || moveOnly.includes(id);
   /** How far over the bottom a leap's run-up keeps at its lowest (units, on top of what its body needs there). */
   const LEAP_FLOOR = .05, PLUNGE_STEEP = 1.5;
-  /** The hardest turn (rad/s) a rush from depth starts out of. */
-  const LEAP_STRAIGHT = .3;
+  /** The hardest turn (rad/s), and the quickest rise or fall (units/s), a rush from depth starts out of. */
+  const LEAP_STRAIGHT = .3, LEAP_LEVEL = .15;
   /** How far off its line a plunge may drift (units) as its heading is freed (leapLock): its bottom is judged that far to either side too. */
   const PLUNGE_DRIFT = .25;
   // In shallow water lift the body before rotating the long tail down.
