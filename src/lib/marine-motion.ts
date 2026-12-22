@@ -99,6 +99,11 @@ export type Movement = {
   bank: number; bankMax: number; bankEase: number; lazyRoll: number;
   /** Resting roll (rad): the ocean sunfish drifts tilted onto its side (its keel toward the open sea, whichever way round it goes: `tiltOf`). */
   tilt: number;
+  /**
+   * It swims rolled onto its side, one side and then the other: a great hammerhead spends most of its time 50 to 75 degrees over, its tall
+   * dorsal fin lifting it like a wing (Payne et al. 2016). How far (rad), and seconds to a side; upright for a moment as it changes over.
+   */
+  sideways?: { roll: number; every: number };
   /** Footprint seen from above, most of the fins included: half its length and half its width (units). */
   halfLength: number; halfWidth: number;
   /** Gap it tries to keep between its footprint and other animals' (units), and how readily it steers for it (0–1). */
@@ -234,7 +239,7 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
   'great-hammerhead': {
     cruise: .4, swing: .14, swingPeriod: 22, surge: .1, turnRate: .58, turnEase: .85, bank: .65, bankMax: .28, bankEase: 1.8, lazyRoll: 0, tilt: 0,
     halfLength: 1.15, halfWidth: .4, personalSpace: .3, avoidance: .85, islandClearance: 1, roam: [.25, 1.05], roamPeriod: 40, patrol: .4,
-    depth: -.16, bob: .04, bobPeriod: 18, weave: .3, weavePeriod: 12,
+    depth: -.16, bob: .04, bobPeriod: 18, weave: .3, weavePeriod: 12, sideways: { roll: 1.02, every: 40 },
   },
   // Playful and athletic: medium-fast with short bursts, the most agile turns, gentle banks, swimming
   // highest and rising and falling the most, and coming up to breathe now and then.
@@ -1267,6 +1272,8 @@ const PART = { near: .6, up: .2, down: .35 };
 /** The most a leap's run-up turns to line up (rad), and how much nimbler it turns while doing so. */
 const LEAP_TURN = .85, LINE_UP = 2;
 
+/** A sideways swimmer (Movement.sideways) takes this long to roll up from a side, or over onto one (s). */
+const SIDE_OVER = 4;
 /** Whether a species swims on a fish's or shark's rig (marine-rigs.ts): what banking's floor is for. */
 const isFinned = (model: MarineModel) => (SWIM_RIGS as Partial<Record<string, { kind: string }>>)[model as SwimRigModel]?.kind === 'shark';
 /** How far a footprint (half-length a along heading h, half-width b across it) reaches toward the unit direction u. */
@@ -2985,6 +2992,13 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   function tiltOf(a: Animal) {
     return a.m.tilt * a.direction;
   }
+  /** How far over onto its side a sideways swimmer is now (Movement.sideways): the same way for `every` seconds, then over to the other. */
+  function sidewaysOf(a: Animal) {
+    const s = a.m.sideways;
+    if (!s) return 0;
+    const at = time / s.every + a.lane * .37, into = (at - Math.floor(at)) * s.every, side = Math.floor(at) % 2 ? -1 : 1;
+    return side * s.roll * smoothstep(0, SIDE_OVER, into) * (1 - smoothstep(s.every - SIDE_OVER, s.every, into));
+  }
   /** How far a leap's twist rolls it now (breachRoll), to its side. */
   function twisted(L: Leap) {
     if (L.stage === 'settle') return 0;
@@ -3010,7 +3024,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       const full = Math.min(BANK.floorTurn, BANK.slowTurn * m.turnRate), least = BANK.floor * smoothstep(full * .25, full * .8, Math.abs(ahead));
       if (Math.abs(lean) < least) lean = -Math.sign(ahead) * least;
     }
-    const rests = tiltOf(a) * (1 + .12 * Math.sin(time * TAU / 31 + a.lane));
+    const rests = tiltOf(a) * (1 + .12 * Math.sin(time * TAU / 31 + a.lane)) + sidewaysOf(a) * level;
     const bank = clamp(lean + lazy, -m.bankMax, m.bankMax) * (1 - float) * level + display + rests + Math.PI * float;
     if (float > 0 || display !== 0) {
       // Turning over onto its back, or rolling onto its side for a display, as before.

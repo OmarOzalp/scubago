@@ -9,7 +9,8 @@ import { blendSkins, clamp, curve, fin, path, smoothstep, type RGB, type RGBA, t
 import { patch } from './patch';
 import { sharkContext, type Points, type Profile, type SharkContext, type SharkDesign } from './shark';
 import type { Cell } from './sheet';
-import type { SharkRig } from '../../../src/lib/marine-rigs';
+import { MEDIAN_BONES, type SharkRig } from '../../../src/lib/marine-rigs';
+import type { BoneSpec } from './export';
 
 export type FishShape = {
   rig: SharkRig;
@@ -61,6 +62,8 @@ export type FishContext = ReturnType<typeof fishContext>;
 export function fishContext(shape: FishShape) {
   const ctx: SharkContext = sharkContext(fishDesign(shape)), { mesh } = ctx, { rig } = shape;
   const back = ctx.yTop, belly = ctx.yBottom;
+  /** The bones of the fins it swims with (`ridge`, ripple). */
+  const ripples: BoneSpec[] = [];
 
   /**
    * A sheet from `base` to `edge` (both 0 to 1 along it), its rays running straight between them unless `bend` moves them; one picture for
@@ -95,15 +98,23 @@ export function fishContext(shape: FishShape) {
    * A fin along the back or the belly: from `from` to `to` along the body, out to its free edge (points from the front ray's tip to the last
    * ray's), its base buried `sink`. Its outer part sways with `bone` (the dorsal's: 'Dorsal'), if given.
    */
-  function ridge(options: { from: number; to: number; edge: Points; under?: boolean; paint: FinPaint; bone?: string; cols?: number; rows?: number; sink?: number; bow?: number; base?: Points }) {
+  function ridge(options: { from: number; to: number; edge: Points; under?: boolean; paint: FinPaint; bone?: string; /** One it swims with (SharkRig.median): in three parts, front to back. */ ripple?: boolean; cols?: number; rows?: number; sink?: number; bow?: number; base?: Points }) {
     const outline = options.under ? belly : back, sink = (options.sink ?? .012) * (options.under ? -1 : 1), edge = flat(options.edge);
     const base = options.base ? flat(options.base) : (t: number) => { const s = options.from + (options.to - options.from) * t; return new Vector3(0, outline(s) - sink, ctx.z(s)); };
+    const names = MEDIAN_BONES.slice(options.under ? 3 : 0, options.under ? 6 : 3);
+    if (options.ripple) names.forEach((name, i) => {
+      const position = base((i + .5) / 3), weights = Object.entries(ctx.skin(Math.min(ctx.sOf(position.z), .97)));
+      ripples.push({ name, parent: weights.sort((a, b) => b[1] - a[1])[0][0], position });
+    });
+    /** Between the two parts it lies nearest along the fin. */
+    const parts = (t: number): Skin => { const at = clamp(t * 3 - .5, 0, 2), i = Math.min(1, Math.floor(at)); return blendSkins({ [names[i]]: 1 }, { [names[i + 1]]: 1 }, at - i); };
     return sheet({
       base, edge, cols: options.cols ?? 18, rows: options.rows ?? 4, facing: new Vector3(1, 0, 0),
       paint: (t, v, p) => options.paint(t, v, ctx.sOf(p.z), p.y),
       bend: options.bow ? (p, t, v) => { p.x += options.bow! * v * v * Math.sin(t * 5 + 1); } : undefined,
-      skin: (p, v) => {
+      skin: (p, v, t) => {
         const weights = ctx.skin(Math.min(ctx.sOf(p.z), .97));
+        if (options.ripple) return blendSkins(weights, parts(t), .95 * smoothstep(.04, .4, v));
         return options.bone ? blendSkins(weights, { [options.bone]: 1 }, .85 * smoothstep(.15, .8, v)) : weights;
       },
     });
@@ -232,6 +243,12 @@ export function fishContext(shape: FishShape) {
   const eye = (options: { at: readonly [number, number]; radius: number; rings: readonly (readonly [number, RGB])[]; sink?: number; dome?: number; pupil?: (x: number, y: number) => number }) =>
     ctx.eyeball({ ...options, s: options.at[0], theta: angle(...options.at) });
 
+  /** The bones of the fins it swims with; one it has not got still has its bones, resting at the middle of its back or belly. */
+  function medianBones() {
+    if (rig.median) for (const name of MEDIAN_BONES) ctx.bones.push(ripples.find((bone) => bone.name === name)
+      ?? { name, parent: rig.dorsalParent, position: new Vector3(0, (name.startsWith('Anal') ? belly : back)(rig.dorsalAt), ctx.z(rig.dorsalAt)) });
+  }
+
   /** The bones: the spine's, the tail's lobes, the dorsal's and the pectorals' at their roots. */
   function rigBones(parts: { tail: { upper: Vector3; lower: Vector3 }; pectorals: Vector3[]; dorsal?: Vector3 }) {
     ctx.spineBones();
@@ -240,7 +257,8 @@ export function fishContext(shape: FishShape) {
       { name: 'Dorsal', parent: rig.dorsalParent, position: parts.dorsal ?? new Vector3(0, back(rig.dorsalAt), ctx.z(rig.dorsalAt)) },
       { name: 'PectoralL', parent: 'Root', position: parts.pectorals[0] }, { name: 'PectoralR', parent: 'Root', position: parts.pectorals[1] },
     );
+    medianBones();
     return { mesh, bones: ctx.bones };
   }
-  return { ...ctx, back, belly, sheet, ridge, tail, pair, blade, wings, forked, stalk, eye, angle, rigBones };
+  return { ...ctx, back, belly, sheet, ridge, tail, pair, blade, wings, forked, stalk, eye, angle, medianBones, rigBones };
 }

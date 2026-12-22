@@ -9,7 +9,7 @@ export type Stingray = {
   /** The mounds the eyes stand in. */
   eye: { x: number; z: number; mound: number; high: number; radius: number; iris: RGB; rim: RGB };
   top: (x: number, z: number) => RGB; hole: RGB; lip: RGB; belly: RGB; margin: RGB; line: RGB; rim?: number;
-  tail: Ray['tail']; joints: readonly number[]; pelvic: NonNullable<Ray['pelvics']>; dorsals?: Ray['dorsals']; extra?: Ray['extra']; wing?: Points; lie?: Points;
+  tail: Ray['tail']; joints: readonly number[]; pelvic: NonNullable<Ray['pelvics']>; dorsals?: Ray['dorsals']; extra?: Ray['extra']; wing?: Points; lie?: Points; /** Its disc is stiff and it swims with its tail (an electric ray). */ stiff?: boolean;
 };
 
 export function buildStingray(s: Stingray) {
@@ -24,7 +24,7 @@ export function buildStingray(s: Stingray) {
     across: [[0, 0], [.1, .025], [.2, .05], [.3, .076], [.4, .104], [.5, .15], [.6, .215], [.7, .29], [.8, .365], [.87, .419], [.93, .463], [1, .5]],
     top: (x, z) => lay(lay(s.top(x, z), s.lip, hole(x, z) + .007, .004, .7), s.hole, hole(x, z), .0025), bottom: (x, z) => under(x, z, edge(x, z)),
     eyes: { x: eye.x + eye.mound * .42, z: eye.z + eye.mound * .12, radius: eye.radius, out: [1, .75, .3], iris: eye.iris, rim: eye.rim, bar: true },
-    tail: s.tail, joints: { wing: [.075, .15, .23, .31, .39], tail: s.joints }, pelvics: s.pelvic, dorsals: s.dorsals, extra: s.extra, head: { from: at(.3), lobes: [.04, 0, at(.05)] }, texels: [250, 230], rows: 17,
+    tail: s.tail, joints: { wing: [.075, .15, .23, .31, .39], tail: s.joints }, rim: s.stiff ? undefined : { hinge: .11, from: at(.06), to: at(.94) }, pelvics: s.pelvic, dorsals: s.dorsals, extra: s.extra, head: { from: at(.3), lobes: [.04, 0, at(.05)] }, texels: [250, 230], rows: 17,
   });
 }
 /** Half an oval a hair wider than the disc, so its sides end round rather than in points, `power` 2 for a round one and more for a squarer. */

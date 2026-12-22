@@ -22,7 +22,7 @@ export const buildMarbledElectricRay = () => buildStingray({
   eye: { x: .07, z: .252, mound: .024, high: .012, radius: .0095, iris: hex('#8a7446'), rim: hex('#4d3a24') },
   top: skin, hole: hex('#2a1f14'), lip: hex('#cdb88f'), belly: hex('#f7f1e3'), margin: hex('#a88f6b'), line: hex('#a59678'), rim: .07,
   tail: { from: -.4, length: .34, radius: .062, taper: .42, flat: .72, paint: (t, under) => mix(tail(t, under), hex('#f0e7d3'), .8 * smoothstep(.72, .92, under)) },
-  joints: [-.5, -.6, -.7], pelvic: { at: -.33, out: .12, back: .15, breadth: .13, paint: skin }, wing: [[0, .02], [.2, .06], [.36, .05], [.46, .03], [.5, .004]], lie: [[0, 0], [.3, 0], [.5, -.006]],
+  stiff: true, joints: [-.5, -.6, -.7], pelvic: { at: -.33, out: .12, back: .15, breadth: .13, paint: skin }, wing: [[0, .02], [.2, .06], [.36, .05], [.46, .03], [.5, .004]], lie: [[0, 0], [.3, 0], [.5, -.006]],
   dorsals: [{ at: -.5, long: .07, high: .125, lean: .05, paint: tail }, { at: -.605, long: .055, high: .1, lean: .042, paint: tail }],
   extra: (mesh) => {
     // The tail's own fin: as high as it is long, cut square behind.

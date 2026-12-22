@@ -62,7 +62,7 @@ export function buildWeedySeadragon() {
   hang(one, { at: place(.61, .362), out: .01, long: .1, wide: .05, lean: Math.PI - .7, swing: .35 });
   for (const [x, y] of [[.76, .448], [.775, .468], [.822, .512], [.835, .525], [.868, .552]] as const) hang(strap, { at: place(x, y), out: .004, long: .07, wide: .016, lean: 1.3, swing: .3 });
   const clear = (count: number) => (t: number): RGBA => [...mix(GOLD, WHITE, .4), .22 + .45 * rays(t, count)] as RGBA;
-  fish.ridge({ from: place(.672, 0)[0], to: place(.74, 0)[0], bone: 'Dorsal', cols: 10, rows: 2, edge: at([.705, .262], [.725, .275], [.745, .31], [.762, .355], [.772, .4]), paint: clear(14) });
+  fish.ridge({ from: place(.672, 0)[0], to: place(.74, 0)[0], ripple: true, cols: 10, rows: 2, edge: at([.705, .262], [.725, .275], [.745, .31], [.762, .355], [.772, .4]), paint: clear(14) });
   const pectorals = fish.pair({ root: place(.335, .262), base: [[0, -.018], [0, .018]], edge: [[.03, -.03], [.052, -.016], [.056, .006], [.046, .026], [.024, .032]], out: .8, cols: 8, rows: 2, paint: clear(9), bone: (left) => (left ? 'PectoralL' : 'PectoralR') });
   fish.eye({ at: place(.258, .263), radius: .0125, dome: .7, rings: [[1, WINE], [.84, GOLD], [.5, PUPIL]] });
   fish.spineBones();
@@ -72,5 +72,6 @@ export function buildWeedySeadragon() {
     { name: 'Dorsal', parent: rig.dorsalParent, position: new Vector3(0, root[1], fish.z(root[0])) },
     { name: 'PectoralL', parent: 'Root', position: pectorals[0] }, { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
   );
+  fish.medianBones();
   return { mesh: fish.mesh, bones: fish.bones };
 }

@@ -64,8 +64,8 @@ export function buildPorcupinefish() {
   flushEdges(fish, { back: [.86, 1], belly: [.86, 1] });
   layDown(fish);
   const fin = (count: number) => (t: number, v: number, x: number, y: number): RGB => lay(mix(mix(CREAM, YELLOW, smoothstep(.1, .6, v)), BROWN, .35 * rays(t, count) * smoothstep(.1, .4, v)), BLACK, spots(x, y, .0275, .22), .0018);
-  fish.ridge({ from: at.one([.553, .345])[0], to: at.one([.625, .393])[0], bone: 'Dorsal', cols: 14, edge: at([.553, .338], [.572, .3], [.602, .272], [.64, .272], [.668, .298], [.672, .338], [.652, .375], [.628, .394]), paint: fin(13), bow: .006 });
-  fish.ridge({ under: true, from: at.one([.572, .516])[0], to: at.one([.645, .53])[0], cols: 14, edge: at([.572, .52], [.582, .56], [.605, .594], [.64, .612], [.674, .6], [.69, .57], [.676, .543], [.65, .532]), paint: fin(12), bow: .006 });
+  fish.ridge({ from: at.one([.553, .345])[0], to: at.one([.625, .393])[0], ripple: true, cols: 14, edge: at([.553, .338], [.572, .3], [.602, .272], [.64, .272], [.668, .298], [.672, .338], [.652, .375], [.628, .394]), paint: fin(13), bow: .006 });
+  fish.ridge({ under: true, ripple: true, from: at.one([.572, .516])[0], to: at.one([.645, .53])[0], cols: 14, edge: at([.572, .52], [.582, .56], [.605, .594], [.64, .612], [.674, .6], [.69, .57], [.676, .543], [.65, .532]), paint: fin(12), bow: .006 });
   const tail = fish.tail({
     at: at.one([.752, .508])[0], half: .052, cols: 22, edge: at([.79, .595], [.818, .626], [.85, .635], [.88, .613], [.897, .572], [.903, .525], [.898, .478], [.88, .449], [.85, .438], [.818, .444], [.786, .46]),
     paint: (t, v, x, y) => lay(mix(mix(CREAM, YELLOW, smoothstep(.2, .7, v)), BROWN, .35 * rays(t, 10) * smoothstep(.1, .4, v)), BLACK, spots(x, y, .03, .23), .0018),

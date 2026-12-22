@@ -10,6 +10,7 @@
  * one body length long (snout to tail tip); the manta's wingspan is one unit.
  * This module is dependency-free so Node scripts can import it directly.
  */
+import { addGesture, GESTURE_EASE, GESTURES, noGesture, SHIVER_RATE, type Gesture } from './gestures';
 
 export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' | 'scalloped-hammerhead' | 'reef-manta' | 'mola-mola' | 'green-turtle' | 'bottlenose-dolphin'
   | 'day-octopus' | 'giant-cuttlefish' | 'giant-moray' | 'great-barracuda' | 'sailfish' | 'clownfish'
@@ -96,6 +97,12 @@ export const JELLY_BONES: readonly string[] = ['Root', 'Bell', 'Rim',
   ...Array.from({ length: JELLY_ARMS }, (_, i) => [`Arm${i + 1}A`, `Arm${i + 1}B`]).flat()];
 /** The moray: `Root` at the neck, `Head` and its lower `Jaw` ahead of it, and eight body bones behind it to the tail. */
 export const MORAY_BONES = ['Root', 'Head', 'Jaw', 'Body1', 'Body2', 'Body3', 'Body4', 'Body5', 'Body6', 'Body7', 'Body8'] as const;
+/** The extra bones of a fish that swims with its dorsal and anal fins (SharkRig.median): each fin in three, front to back, rolling about its base. */
+export const MEDIAN_BONES = ['DorsalA', 'DorsalB', 'DorsalC', 'AnalA', 'AnalB', 'AnalC'] as const;
+/** The stingrays: a disc whose edge is hinged in RIM parts down each side, front to back, and the mantas' tail. */
+export const RIM = 6;
+export const STINGRAY_BONES: readonly string[] = ['Root', 'Head',
+  ...Array.from({ length: RIM }, (_, i) => `RimL${i + 1}`), ...Array.from({ length: RIM }, (_, i) => `RimR${i + 1}`), 'Tail1', 'Tail2', 'Tail3'];
 export type SharkBone = typeof SHARK_BONES[number];
 export type MantaBone = typeof MANTA_BONES[number];
 /** Every bone rotation is an intrinsic Z·X·Y Euler: flap/roll, then pitch/twist, then yaw. */
@@ -120,16 +127,29 @@ export type SharkRig = {
   envelope: number;
   /** Share of the swimming sway the head follows (1 unless set); turns still lead with the head. */
   headSteady?: number;
-  /** Extra flex of each caudal lobe (rad) trailing the tail stroke, and the lobes' angles from horizontal. */
-  lobes: { upper: number; lower: number; upperAngle: number; lowerAngle: number; lag: number };
+  /** Extra flex of each caudal lobe (rad) trailing the tail stroke, and the lobes' angles from horizontal; `rate` beats to a stroke (1; a seahorse's upper one is its dorsal fin, fluttering). */
+  lobes: { upper: number; lower: number; upperAngle: number; lowerAngle: number; lag: number; rate?: number };
   /** Secondary sway of the first dorsal fin (rad). */
   dorsal: number;
   /**
    * Pectoral fins: cyclic flap and pitch (rad), plus responses to turning (per rad/s) and climbing.
    * `row` (rad) sweeps them back and forth like oars, one after the other (a clownfish), harder as a
-   * hovering fish's tail rests.
+   * hovering fish's tail rests. `together`, the two beat as one (a wrasse or a parrotfish flying along on them).
    */
-  pectoral: { flap: number; pitch: number; turn: number; climb: number; row?: number };
+  pectoral: { flap: number; pitch: number; turn: number; climb: number; row?: number; together?: boolean };
+  /**
+   * A fish that swims with its dorsal and anal fins, its body held stiff (a triggerfish, a puffer, a boxfish, a seadragon): on MEDIAN_BONES,
+   * each fin sweeps from side to side by `sweep` (rad), each of its three parts `lag` (rad) behind the one before it, so a wave runs back
+   * along it (a small lag flaps the fin as one paddle), the anal fin `anal` (rad) behind the dorsal, `rate` beats to a stroke (1).
+   */
+  median?: { sweep: number; lag: number; anal: number; rate?: number };
+  /**
+   * A fish that swims with its fins and trails its body: the share of the tail's stroke it keeps (1 unless set) until it is in a hurry (above
+   * 1.6 times its cruise), when the tail joins in.
+   */
+  idle?: number;
+  /** A puffer blown up (Gesture.puff): how much wider and higher its body grows (shares of itself), its fins and tail keeping their size. */
+  puff?: { wide: number; high: number };
   /** Body roll with each tail beat (rad). */
   roll: number;
   /** Share of the path curvature expressed as a bend in the body when turning. */
@@ -183,6 +203,24 @@ export type MantaRig = {
    */
   bout?: readonly [number, number];
   glide?: readonly [number, number];
+  /** An electric ray swims with its tail, its disc held stiff: the tail's sideways sweep (rad per segment), a wave running down it, and the disc's sway against it (rad). */
+  scull?: { tail: readonly [number, number, number]; sway: number };
+};
+
+export type StingrayRig = {
+  kind: 'stingray';
+  /** Waves a second at cruising effort. */
+  frequency: number;
+  /** How many waves the edge of the disc carries at once, front to back. */
+  waves: number;
+  /** How far the edge rolls up and down (rad) at each of its parts, front to back. */
+  amplitude: readonly [number, number, number, number, number, number];
+  /** Stronger waves on the outside of a turn (fraction per rad/s), and while climbing. */
+  turnAsymmetry: number; climbGain: number;
+  /** The body rides up and down (units of its span) and pitches (rad) twice a wave, barely. */
+  bob: number; pitch: number;
+  /** Trailing tail wave (rad per segment). */
+  tail: readonly [number, number, number];
 };
 
 export type SunfishRig = {
@@ -368,7 +406,7 @@ export type JellyRig = {
   bob: number;
 };
 
-export type SwimRigSpec = SharkRig | MantaRig | SunfishRig | TurtleRig | CetaceanRig | OctopusRig | CuttlefishRig | MorayRig | PinnipedRig | JellyRig;
+export type SwimRigSpec = SharkRig | MantaRig | StingrayRig | SunfishRig | TurtleRig | CetaceanRig | OctopusRig | CuttlefishRig | MorayRig | PinnipedRig | JellyRig;
 
 /**
  * Species animation configuration. Swimming speed and turning live in
@@ -378,21 +416,21 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // Heavy, controlled carangiform swimmer: stiff front, driving rear third, long flexible upper lobe.
   'tiger-shark': {
     kind: 'shark', joints: [.27, .43, .565, .675, .765], dorsalParent: 'Spine1', dorsalAt: .37,
-    frequency: .44, wavelength: .98, tailAmplitude: .105, rootAmplitude: .0035, headAmplitude: .007, envelope: 2.2,
+    frequency: 0.28, wavelength: .98, tailAmplitude: .105, rootAmplitude: .0035, headAmplitude: .007, envelope: 2.2,
     lobes: { upper: .2, lower: .08, upperAngle: .62, lowerAngle: .95, lag: 1.1 },
     dorsal: .05, pectoral: { flap: .035, pitch: .03, turn: .45, climb: .22 }, roll: .018, bend: .8,
   },
   // Enormous and slow: long sweeps concentrated in the rear, almost no head movement, a gentle roll.
   'whale-shark': {
     kind: 'shark', joints: [.3, .47, .6, .7, .78], dorsalParent: 'Spine2', dorsalAt: .52,
-    frequency: .22, wavelength: 1.12, tailAmplitude: .12, rootAmplitude: .002, headAmplitude: .003, envelope: 2.35,
+    frequency: 0.16, wavelength: 1.12, tailAmplitude: .12, rootAmplitude: .002, headAmplitude: .003, envelope: 2.35,
     lobes: { upper: .13, lower: .07, upperAngle: .72, lowerAngle: .88, lag: 1.25 },
     dorsal: .035, pectoral: { flap: .015, pitch: .012, turn: .25, climb: .12 }, roll: .03, bend: .55,
   },
   // Powerful, near-thunniform: rigid torpedo body, motion packed into the keeled peduncle and stiff crescent tail.
   'great-white-shark': {
     kind: 'shark', joints: [.28, .45, .59, .7, .8], dorsalParent: 'Spine1', dorsalAt: .37,
-    frequency: .6, wavelength: 1.32, tailAmplitude: .088, rootAmplitude: .0025, headAmplitude: .004, envelope: 3.3,
+    frequency: 0.42, wavelength: 1.32, tailAmplitude: .088, rootAmplitude: .0025, headAmplitude: .004, envelope: 3.3,
     lobes: { upper: .07, lower: .05, upperAngle: .85, lowerAngle: .85, lag: .8 },
     dorsal: .025, pectoral: { flap: .02, pitch: .025, turn: .6, climb: .3 }, roll: .022, bend: .7,
   },
@@ -400,14 +438,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // tail beat quick and short, the head held almost still.
   'shortfin-mako': {
     kind: 'shark', joints: [.3, .47, .6, .7, .79], dorsalParent: 'Spine1', dorsalAt: .38,
-    frequency: .78, wavelength: 1.4, tailAmplitude: .085, rootAmplitude: .002, headAmplitude: .0025, envelope: 3.8,
+    frequency: 0.52, wavelength: 1.4, tailAmplitude: .085, rootAmplitude: .002, headAmplitude: .0025, envelope: 3.8,
     lobes: { upper: .06, lower: .05, upperAngle: .85, lowerAngle: .85, lag: .7 },
     dorsal: .02, pectoral: { flap: .015, pitch: .025, turn: .55, climb: .3 }, roll: .02, bend: .6,
   },
   // The grey reef shark's stroke in a bigger, heavier body: steady sweeps of the tail, the head swinging a little less.
   'silvertip-shark': {
     kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .36,
-    frequency: .55, wavelength: 1.12, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .004, envelope: 2.6,
+    frequency: 0.4, wavelength: 1.12, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .004, envelope: 2.6,
     lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .03, pitch: .03, turn: .55, climb: .28 }, roll: .02, bend: .78,
   },
@@ -415,7 +453,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // the tall first dorsal flopping slightly, the long pectorals held out steady.
   'basking-shark': {
     kind: 'shark', joints: [.28, .45, .59, .7, .8], dorsalParent: 'Spine1', dorsalAt: .38,
-    frequency: .36, wavelength: 1.3, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .006, envelope: 3,
+    frequency: 0.2, wavelength: 1.3, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .006, envelope: 3,
     lobes: { upper: .07, lower: .05, upperAngle: .85, lowerAngle: .85, lag: .8 },
     dorsal: .035, pectoral: { flap: .015, pitch: .025, turn: .5, climb: .3 }, roll: .015, bend: .65,
   },
@@ -423,7 +461,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // out wide like wings and steering in turns.
   'oceanic-whitetip': {
     kind: 'shark', joints: [.28, .45, .59, .7, .8], dorsalParent: 'Spine1', dorsalAt: .37,
-    frequency: .46, wavelength: 1.3, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .004, envelope: 3.1,
+    frequency: 0.34, wavelength: 1.3, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .004, envelope: 3.1,
     lobes: { upper: .07, lower: .05, upperAngle: .85, lowerAngle: .85, lag: .8 },
     dorsal: .025, pectoral: { flap: .03, pitch: .03, turn: .7, climb: .35 }, roll: .028, bend: .75,
   },
@@ -431,7 +469,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // body to the long upper lobe, the head swinging a little with it, the long pectorals held out still.
   'blue-shark': {
     kind: 'shark', joints: [.27, .44, .57, .665, .75], dorsalParent: 'Spine1', dorsalAt: .42,
-    frequency: .5, wavelength: 1.05, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .006, envelope: 2.3,
+    frequency: 0.31, wavelength: 1.05, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .006, envelope: 2.3,
     lobes: { upper: .1, lower: .05, upperAngle: .7, lowerAngle: .9, lag: .9 },
     dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .7, climb: .35 }, roll: .02, bend: .85,
   },
@@ -439,7 +477,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // toward the long upper lobe, while the wide head (the cephalofoil) stays almost still.
   'scalloped-hammerhead': {
     kind: 'shark', joints: [.26, .42, .56, .665, .74], dorsalParent: 'Spine1', dorsalAt: .35,
-    frequency: .52, wavelength: .92, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .0015, envelope: 1.75, headSteady: .4,
+    frequency: 0.38, wavelength: .92, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .0015, envelope: 1.75, headSteady: .4,
     lobes: { upper: .14, lower: .06, upperAngle: .6, lowerAngle: 1, lag: 1 },
     dorsal: .045, pectoral: { flap: .03, pitch: .03, turn: .55, climb: .25 }, roll: .012, bend: .95, scan: .12,
   },
@@ -447,13 +485,13 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // hammer swinging side to side as it scans the bottom, the immense dorsal flexing a little.
   'great-hammerhead': {
     kind: 'shark', joints: [.26, .42, .56, .665, .74], dorsalParent: 'Spine1', dorsalAt: .35,
-    frequency: .45, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .0015, envelope: 1.8, headSteady: .4,
+    frequency: 0.33, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .0015, envelope: 1.8, headSteady: .4,
     lobes: { upper: .14, lower: .06, upperAngle: .6, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .03, pitch: .03, turn: .6, climb: .25 }, roll: .012, bend: .95, scan: .15,
   },
   // Underwater flight: a flexible sheet with a wave running outward and backward across each wing.
   'reef-manta': {
-    kind: 'manta', frequency: .3,
+    kind: 'manta', frequency: 0.23,
     flap: [.08, .125, .15, .16, .17], waveLag: .34,
     twist: [0, .03, .06, .1, .14], glideDihedral: [.015, .02, .025, .03, .035],
     turnAsymmetry: .5, climbGain: .6, bob: .012, pitch: .02, cephalic: .12, tail: [.05, .09, .14],
@@ -462,7 +500,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   },
   // The same flight as the reef manta's, slower and statelier for the larger ray.
   'oceanic-manta': {
-    kind: 'manta', frequency: .25,
+    kind: 'manta', frequency: 0.19,
     flap: [.08, .125, .15, .16, .17], waveLag: .36,
     twist: [0, .03, .06, .1, .14], glideDihedral: [.015, .02, .025, .03, .035],
     turnAsymmetry: .5, climbGain: .55, bob: .01, pitch: .018, cephalic: .1, tail: [.05, .09, .14],
@@ -471,7 +509,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // Smaller and quicker than the manta: deep, steady wingbeats from the shoulders out to the pointed
   // tips (it flies rather than glides), the long whip of a tail trailing its own slow wave.
   'spotted-eagle-ray': {
-    kind: 'manta', frequency: .5,
+    kind: 'manta', frequency: 0.44,
     flap: [.1, .16, .2, .22, .24], waveLag: .3,
     twist: [0, .04, .08, .12, .16], glideDihedral: [.02, .025, .03, .035, .04],
     turnAsymmetry: .5, climbGain: .5, bob: .014, pitch: .025, cephalic: 0, tail: [.04, .06, .09],
@@ -488,7 +526,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // Sweeps its rear body and hind flippers from side to side, the flippers beating alternately, its
   // short fore flippers pressed to its flanks; short bouts of strokes and long, curious glides.
   'harbor-seal': {
-    kind: 'pinniped', stroke: 'hind', joints: [.15, .32, .5, .67, .82], frequency: .9,
+    kind: 'pinniped', stroke: 'hind', joints: [.15, .32, .5, .67, .82], frequency: 0.7,
     flap: .45, sweep: 0, feather: 0, wrist: 0, glideSweep: .35, glideDroop: .2,
     bout: [2, 4], glide: [1.2, 2.8], pitch: .02, bob: .003, wave: .2, bend: .85,
     head: .05, lead: .35, look: .3, lookRate: .12, rudder: .3, splay: .22,
@@ -496,7 +534,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // Undulates its long body up and down and paddles with its big webbed hind feet in quick bouts; at
   // rest it floats on its back, paws on its chest, sculling with its tail.
   'sea-otter': {
-    kind: 'pinniped', stroke: 'otter', joints: [.14, .3, .46, .6, .74], frequency: 1.15,
+    kind: 'pinniped', stroke: 'otter', joints: [.14, .3, .46, .6, .74], frequency: 0.9,
     flap: .5, sweep: 0, feather: 0, wrist: 0, glideSweep: .3, glideDroop: .25,
     bout: [2, 5], glide: [.8, 1.8], pitch: .04, bob: .004, wave: .28, bend: .85,
     head: .06, lead: .3, look: .35, lookRate: .14, rudder: .3, splay: .12,
@@ -505,9 +543,9 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // darts with quick beats of its broad tail.
   garibaldi: {
     kind: 'shark', joints: [.3, .45, .58, .69, .78], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: 1.6, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .014, envelope: 1.7,
+    frequency: 1.05, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .014, envelope: 1.7,
     lobes: { upper: .1, lower: .1, upperAngle: 1, lowerAngle: 1, lag: 1 },
-    dorsal: .04, pectoral: { flap: .1, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+    dorsal: .04, pectoral: { flap: 0.2, pitch: 0.12, turn: .6, climb: .3, row: 0.65, together: true }, roll: .03, bend: .85, idle: 0.25, hover: .35,
   },
   // Barely swims at all: its body held stiff, it drifts on tiny, fluttering transparent fins, the
   // leafy lobes swaying with the water.
@@ -515,7 +553,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'shark', joints: [.22, .4, .56, .7, .84], dorsalParent: 'Spine2', dorsalAt: .5,
     frequency: 1.4, wavelength: 1.4, tailAmplitude: .03, rootAmplitude: .004, headAmplitude: .006, envelope: 1.2,
     lobes: { upper: .02, lower: .02, upperAngle: .6, lowerAngle: .6, lag: 1 },
-    dorsal: .25, pectoral: { flap: .3, pitch: .1, turn: .3, climb: .2, row: .4 }, roll: .02, bend: .5, hover: .6,
+    dorsal: .25, pectoral: { flap: .3, pitch: .1, turn: .3, climb: .2, row: .4 }, roll: .02, bend: .5, median: { sweep: .5, lag: 1.4, anal: 0, rate: 3 }, idle: .35, hover: .6,
   },
   // The leafy seadragon's hover, a touch livelier in the slimmer body: the see-through fins buzzing, the long body
   // almost still but for a slow sway of the curled tail.
@@ -523,7 +561,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'shark', joints: [.22, .4, .56, .7, .84], dorsalParent: 'Spine2', dorsalAt: .5,
     frequency: 1.5, wavelength: 1.4, tailAmplitude: .035, rootAmplitude: .004, headAmplitude: .006, envelope: 1.2,
     lobes: { upper: .02, lower: .02, upperAngle: .6, lowerAngle: .6, lag: 1 },
-    dorsal: .25, pectoral: { flap: .3, pitch: .1, turn: .3, climb: .2, row: .4 }, roll: .02, bend: .55, hover: .6,
+    dorsal: .25, pectoral: { flap: .3, pitch: .1, turn: .3, climb: .2, row: .4 }, roll: .02, bend: .55, median: { sweep: .5, lag: 1.4, anal: 0, rate: 3 }, idle: .35, hover: .6,
   },
   // The dolphin's stroke, stronger and slower in the much bigger body: powerful beats of the broad
   // flukes, the tall dorsal fin steady, the paddle flippers trimming it through turns.
@@ -535,7 +573,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // A big, blunt-headed oceanic dolphin: steady, strong beats of the small flukes from the deep, keeled tail stock, the round head
   // level, the long sickle flippers trimming the turns.
   'short-finned-pilot-whale': {
-    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: .55, wavelength: 1.3,
+    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: 0.36, wavelength: 1.3,
     tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .002, envelope: 3,
     fluke: .28, flukeLag: 1.15, flukeFlex: .18, pectoral: { flap: .04, turn: .5, climb: .3 }, heave: .004, rock: .012, bend: .7,
   },
@@ -553,7 +591,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // Aquatic flight: short bouts of nearly synchronized front flipper strokes, then long glides with
   // the flippers swept back along the shell. The small rear flippers steer.
   'green-turtle': {
-    kind: 'turtle', frequency: .42, flap: .6, sweep: .42, feather: .55, elbow: .32, offset: .12,
+    kind: 'turtle', frequency: 0.31, flap: .6, sweep: .42, feather: .55, elbow: .32, offset: .12,
     glideSweep: .62, glideDroop: .1, bout: [2, 3], glide: [2.5, 5.5],
     pitch: .04, bob: .006, head: .07, rudder: .55, paddle: .14, look: .22, lookRate: .16, trim: .08,
   },
@@ -561,69 +599,69 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // wing-like; an ocean traveller rather than a reef grazer, it strokes on almost without pause (long
   // bouts, short glides), its head held still.
   'leatherback-turtle': {
-    kind: 'turtle', frequency: .34, flap: .7, sweep: .45, feather: .6, elbow: .3, offset: .12,
+    kind: 'turtle', frequency: 0.27, flap: .7, sweep: .45, feather: .6, elbow: .3, offset: .12,
     glideSweep: .66, glideDroop: .12, bout: [4, 7], glide: [1.5, 3.5],
     pitch: .035, bob: .006, head: .03, rudder: .5, paddle: .12, look: .15, lookRate: .12, trim: .07,
   },
   // The green turtle's stroke a little quicker and tighter on the hawksbill's slim flippers: a reef
   // forager that darts about, with short glides and a lively head and rear flippers.
   'hawksbill-turtle': {
-    kind: 'turtle', frequency: .47, flap: .58, sweep: .42, feather: .55, elbow: .32, offset: .1,
+    kind: 'turtle', frequency: 0.35, flap: .58, sweep: .42, feather: .55, elbow: .32, offset: .1,
     glideSweep: .6, glideDroop: .1, bout: [2, 3], glide: [2, 4.5],
     pitch: .04, bob: .006, head: .08, rudder: .6, paddle: .15, look: .26, lookRate: .2, trim: .1,
   },
   // Heavier than the green turtle: slower, deeper strokes of short, thick flippers, longer glides, and
   // a big head that barely bobs.
   'loggerhead-turtle': {
-    kind: 'turtle', frequency: .37, flap: .62, sweep: .4, feather: .5, elbow: .3, offset: .12,
+    kind: 'turtle', frequency: 0.28, flap: .62, sweep: .4, feather: .5, elbow: .3, offset: .12,
     glideSweep: .64, glideDroop: .11, bout: [2, 3], glide: [3, 6],
     pitch: .034, bob: .005, head: .045, rudder: .5, paddle: .12, look: .18, lookRate: .13, trim: .06,
   },
   // The smallest sea turtle: the loggerhead's flight in a lighter body, its fore-flippers beating a little quicker and
   // gliding a little shorter.
   'olive-ridley-turtle': {
-    kind: 'turtle', frequency: .42, flap: .62, sweep: .42, feather: .5, elbow: .3, offset: .12,
+    kind: 'turtle', frequency: 0.33, flap: .62, sweep: .42, feather: .5, elbow: .3, offset: .12,
     glideSweep: .64, glideDroop: .1, bout: [2, 4], glide: [2.5, 5],
     pitch: .034, bob: .005, head: .05, rudder: .5, paddle: .12, look: .2, lookRate: .14, trim: .06,
   },
   // Up-and-down propulsion: the tail stock heaves the horizontal flukes, which angle into every beat,
   // while the head and front body stay steady. Quicker beats than any shark.
   'bottlenose-dolphin': {
-    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: 1.3, wavelength: 1.25,
+    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: 0.7, wavelength: 1.25,
     tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .004, envelope: 2.9,
     fluke: .24, flukeLag: 1.2, flukeFlex: .16, pectoral: { flap: .04, turn: .5, climb: .3 }, heave: .004, rock: .032, bend: .85,
   },
   // The bottlenose's stroke, quicker in the slimmer body: fast, strong beats of the flukes, the long beak held level,
   // the slim flippers trimming its sharp turns.
   'common-dolphin': {
-    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: .9, wavelength: 1.25,
+    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: 0.8, wavelength: 1.25,
     tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .003, envelope: 2.9,
     fluke: .25, flukeLag: 1.2, flukeFlex: .16, pectoral: { flap: .035, turn: .55, climb: .3 }, heave: .004, rock: .03, bend: .9,
   },
   // A small dolphin's quick stroke: brisk beats of the flukes from the slim tail stock, the long beak held level.
   'spinner-dolphin': {
-    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: .95, wavelength: 1.25,
+    kind: 'cetacean', joints: [.3, .5, .64, .76, .865], frequency: 0.75, wavelength: 1.25,
     tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .003, envelope: 2.9,
     fluke: .25, flukeLag: 1.2, flukeFlex: .16, pectoral: { flap: .035, turn: .55, climb: .3 }, heave: .004, rock: .03, bend: .9,
   },
   // The dolphin's stroke, slowed to a whale's: long, unhurried beats of the broad flukes, the huge
   // body barely heaving; the long flippers trim and bank it through turns like wings.
   'humpback-whale': {
-    kind: 'cetacean', joints: [.32, .5, .64, .76, .87], frequency: .3, wavelength: 1.4,
+    kind: 'cetacean', joints: [.32, .5, .64, .76, .87], frequency: 0.24, wavelength: 1.4,
     tailAmplitude: .062, rootAmplitude: .002, headAmplitude: .002, envelope: 3.1,
     fluke: .3, flukeLag: 1.2, flukeFlex: .2, pectoral: { flap: .05, turn: .45, climb: .25 }, heave: .003, rock: .008, bend: .35, glide: { strokes: 4, rest: 3, floor: .12 },
   },
   // The smallest rorqual, sleek and quick: brisker strokes than the humpback's, driven from the slim, deep tail stock, the
   // pointed head held level and the short flippers all but still.
   'common-minke-whale': {
-    kind: 'cetacean', joints: [.32, .5, .64, .76, .87], frequency: .42, wavelength: 1.35,
+    kind: 'cetacean', joints: [.32, .5, .64, .76, .87], frequency: 0.36, wavelength: 1.35,
     tailAmplitude: .064, rootAmplitude: .002, headAmplitude: .0015, envelope: 3.1,
     fluke: .3, flukeLag: 1.1, flukeFlex: .18, pectoral: { flap: .025, turn: .4, climb: .25 }, heave: .003, rock: .006, bend: .55,
   },
   // The great square head is held steady while the rear third of the body drives slow, deep strokes of
   // the triangular flukes; the stubby flippers barely move.
   'sperm-whale': {
-    kind: 'cetacean', joints: [.38, .55, .67, .78, .875], frequency: .26, wavelength: 1.5,
+    kind: 'cetacean', joints: [.38, .55, .67, .78, .875], frequency: 0.21, wavelength: 1.5,
     tailAmplitude: .06, rootAmplitude: .0015, headAmplitude: .0015, envelope: 3.4,
     fluke: .24, flukeLag: 1.2, flukeFlex: .13, pectoral: { flap: .03, turn: .3, climb: .2 }, heave: .002, rock: .008, bend: .3, glide: { strokes: 5, rest: 3, floor: .12 },
   },
@@ -697,7 +735,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // it hangs almost motionless (the tail barely flickers, the pectorals scull); bursts beat hard.
   'great-barracuda': {
     kind: 'shark', joints: [.29, .45, .59, .71, .815], dorsalParent: 'Spine2', dorsalAt: .425,
-    frequency: .82, wavelength: 1.05, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .004, envelope: 2.6,
+    frequency: 0.45, wavelength: 1.05, tailAmplitude: .085, rootAmplitude: .003, headAmplitude: .004, envelope: 2.6,
     lobes: { upper: .07, lower: .07, upperAngle: .8, lowerAngle: .8, lag: .9 },
     dorsal: .03, pectoral: { flap: .12, pitch: .06, turn: .5, climb: .25 }, roll: .012, bend: .8, hover: .12,
   },
@@ -706,7 +744,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // folds flat into its groove for a burst.
   sailfish: {
     kind: 'shark', joints: [.33, .48, .61, .72, .83], dorsalParent: 'Spine1', dorsalAt: .4,
-    frequency: .95, wavelength: 1.3, tailAmplitude: .07, rootAmplitude: .0025, headAmplitude: .003, envelope: 3.2,
+    frequency: 0.6, wavelength: 1.3, tailAmplitude: .07, rootAmplitude: .0025, headAmplitude: .003, envelope: 3.2,
     lobes: { upper: .05, lower: .05, upperAngle: .9, lowerAngle: .9, lag: .8 },
     dorsal: .04, pectoral: { flap: .03, pitch: .03, turn: .55, climb: .25 }, roll: .01, bend: .7, hover: .35,
     sail: { folded: .07, cruise: .72 },
@@ -723,7 +761,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // carrying the tall dorsal fin level, the broad pectorals trimming it through turns.
   'galapagos-shark': {
     kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .36,
-    frequency: .55, wavelength: 1.1, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .005, envelope: 2.6,
+    frequency: 0.37, wavelength: 1.1, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .005, envelope: 2.6,
     lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .035, pectoral: { flap: .03, pitch: .03, turn: .55, climb: .28 }, roll: .02, bend: .8,
   },
@@ -731,7 +769,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // lobe sweeps in a wide arc behind, bending along its length as it trails each stroke.
   'thresher-shark': {
     kind: 'shark', joints: [.17, .28, .38, .46, .52], dorsalParent: 'Spine1', dorsalAt: .3,
-    frequency: .5, wavelength: 1.4, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 1.55,
+    frequency: 0.33, wavelength: 1.4, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 1.55,
     lobes: { upper: .14, lower: .05, upperAngle: .32, lowerAngle: .85, lag: 1.3 },
     dorsal: .03, pectoral: { flap: .02, pitch: .025, turn: .45, climb: .25 }, roll: .016, bend: .85,
   },
@@ -739,7 +777,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // tail, the deep silver body hardly bending; the sickle pectorals held out to steer.
   'giant-trevally': {
     kind: 'shark', joints: [.3, .45, .59, .7, .79], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.1, wavelength: 1.15, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .006, envelope: 2.8,
+    frequency: 0.95, wavelength: 1.15, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .006, envelope: 2.8,
     lobes: { upper: .11, lower: .11, upperAngle: .95, lowerAngle: .95, lag: .85 },
     dorsal: .03, pectoral: { flap: .05, pitch: .04, turn: .35, climb: .25 }, roll: .015, bend: .75,
   },
@@ -747,29 +785,29 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // body tilting and turning on the spot, the tail adding a beat for a burst.
   'king-angelfish': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.5, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
+    frequency: 0.95, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .08, pectoral: { flap: .1, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+    dorsal: .08, pectoral: { flap: 0.2, pitch: 0.12, turn: .6, climb: .3, row: 0.6, together: true }, roll: .03, bend: .85, idle: 0.25, hover: .35,
   },
   // Swims like a crocodile: legs folded back against its flanks, the long, flattened tail sweeping it
   // along in slow waves that grow toward the whip of its tip, the head held steady and high.
   'marine-iguana': {
     kind: 'shark', joints: [.2, .33, .45, .58, .72], dorsalParent: 'Spine1', dorsalAt: .25,
-    frequency: .8, wavelength: .95, tailAmplitude: .1, rootAmplitude: .006, headAmplitude: .008, envelope: 1.5, headSteady: .5,
+    frequency: 0.5, wavelength: .95, tailAmplitude: .1, rootAmplitude: .006, headAmplitude: .008, envelope: 1.5, headSteady: .5,
     lobes: { upper: .22, lower: .22, upperAngle: 0, lowerAngle: 0, lag: 1.2 },
     dorsal: 0, pectoral: { flap: .05, pitch: .04, turn: .3, climb: .2 }, roll: .02, bend: .9,
   },
   // A sea cow's unhurried stroke: slow, gentle beats of the broad fluked tail, the heavy body hardly
   // heaving, the paddle flippers steering and touching down on the seagrass as it grazes.
   dugong: {
-    kind: 'cetacean', joints: [.24, .42, .58, .72, .84], frequency: .42, wavelength: 1.3,
+    kind: 'cetacean', joints: [.24, .42, .58, .72, .84], frequency: 0.3, wavelength: 1.3,
     tailAmplitude: .075, rootAmplitude: .002, headAmplitude: .004, envelope: 2.6,
     fluke: .16, flukeLag: 1.1, flukeFlex: .08, pectoral: { flap: .07, turn: .5, climb: .3 }, heave: .004, bend: .75,
   },
   // The manatee's slow, lazy stroke: unhurried up-and-down beats of the great round paddle, the heavy body hardly heaving,
   // the long flippers steering, sculling and touching down on the bottom.
   'west-indian-manatee': {
-    kind: 'cetacean', joints: [.24, .42, .58, .7, .8], frequency: .34, wavelength: 1.3,
+    kind: 'cetacean', joints: [.24, .42, .58, .7, .8], frequency: 0.27, wavelength: 1.3,
     tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .004, envelope: 2.4,
     fluke: .12, flukeLag: 1.05, flukeFlex: .05, pectoral: { flap: .08, turn: .55, climb: .3 }, heave: .004, bend: .7,
   },
@@ -777,7 +815,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // front (swung only in turns), the broad pectorals trimming it close over the bottom.
   sawfish: {
     kind: 'shark', joints: [.36, .5, .62, .72, .8], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .42, wavelength: 1, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .003, envelope: 2.2, headSteady: .4,
+    frequency: 0.26, wavelength: 1, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .003, envelope: 2.2, headSteady: .4,
     lobes: { upper: .12, lower: .08, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .045, pitch: .03, turn: .5, climb: .3 }, roll: .012, bend: .8,
   },
@@ -785,7 +823,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // riding level, cruising slowly over the flats and among the roots.
   'lemon-shark': {
     kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .44,
-    frequency: .5, wavelength: 1.05, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
+    frequency: 0.31, wavelength: 1.05, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
     lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .035, pectoral: { flap: .03, pitch: .03, turn: .55, climb: .28 }, roll: .02, bend: .8,
   },
@@ -793,7 +831,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // dorsal level, the pectorals trimming it through turns.
   'grey-reef-shark': {
     kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .36,
-    frequency: .6, wavelength: 1.1, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .005, envelope: 2.5,
+    frequency: 0.44, wavelength: 1.1, tailAmplitude: .095, rootAmplitude: .003, headAmplitude: .005, envelope: 2.5,
     lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .035, pectoral: { flap: .03, pitch: .03, turn: .55, climb: .28 }, roll: .02, bend: .8,
   },
@@ -801,7 +839,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // black-tipped dorsal swaying a little with each one.
   'blacktip-reef-shark': {
     kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .37,
-    frequency: .8, wavelength: 1, tailAmplitude: .1, rootAmplitude: .004, headAmplitude: .006, envelope: 2.3,
+    frequency: 0.5, wavelength: 1, tailAmplitude: .1, rootAmplitude: .004, headAmplitude: .006, envelope: 2.3,
     lobes: { upper: .12, lower: .07, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .04, pectoral: { flap: .03, pitch: .03, turn: .6, climb: .3 }, roll: .024, bend: .85,
   },
@@ -809,7 +847,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // by day it lies in a cave and hardly beats at all (hover), the pectorals holding it in place.
   'whitetip-reef-shark': {
     kind: 'shark', joints: [.28, .43, .57, .68, .79], dorsalParent: 'Spine2', dorsalAt: .44,
-    frequency: .7, wavelength: .92, tailAmplitude: .105, rootAmplitude: .004, headAmplitude: .006, envelope: 2, headSteady: .6,
+    frequency: 0.36, wavelength: .92, tailAmplitude: .105, rootAmplitude: .004, headAmplitude: .006, envelope: 2, headSteady: .6,
     lobes: { upper: .1, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .035, pectoral: { flap: .03, pitch: .03, turn: .5, climb: .28 }, roll: .02, bend: .9, hover: .12,
   },
@@ -817,7 +855,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // and sinuous, the stout body swaying along its length behind a steady head, the pectorals held low.
   'nurse-shark': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .48,
-    frequency: .4, wavelength: .8, tailAmplitude: .11, rootAmplitude: .01, headAmplitude: .005, envelope: 1.4, headSteady: .5,
+    frequency: 0.22, wavelength: .8, tailAmplitude: .11, rootAmplitude: .01, headAmplitude: .005, envelope: 1.4, headSteady: .5,
     lobes: { upper: .1, lower: .02, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .5, climb: .25 }, roll: .015, bend: .8, hover: .06,
     lie: { sink: .08, fins: .5, pump: .02 },
@@ -826,7 +864,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // the great tail swing in one slow, wide wave (the tail is half its length), the head steady in front.
   'zebra-shark': {
     kind: 'shark', joints: [.24, .35, .47, .61, .82], dorsalParent: 'Spine1', dorsalAt: .335,
-    frequency: .36, wavelength: .95, tailAmplitude: .12, rootAmplitude: .008, headAmplitude: .005, envelope: 1.5, headSteady: .5,
+    frequency: 0.21, wavelength: .95, tailAmplitude: .12, rootAmplitude: .008, headAmplitude: .005, envelope: 1.5, headSteady: .5,
     lobes: { upper: .09, lower: .04, upperAngle: .6, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .03, pitch: .03, turn: .5, climb: .25 }, roll: .018, bend: .85, hover: .05,
     lie: { sink: .062, fins: .3, pump: .015 },
@@ -835,7 +873,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // the flat body and short tail rippling in a tight wave while the broad head stays still.
   'tasselled-wobbegong': {
     kind: 'shark', joints: [.27, .43, .58, .7, .82], dorsalParent: 'Spine2', dorsalAt: .52,
-    frequency: .34, wavelength: .85, tailAmplitude: .12, rootAmplitude: .012, headAmplitude: .006, envelope: 1.25, headSteady: .4,
+    frequency: 0.2, wavelength: .85, tailAmplitude: .12, rootAmplitude: .012, headAmplitude: .006, envelope: 1.25, headSteady: .4,
     lobes: { upper: .1, lower: .05, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .035, pitch: .03, turn: .5, climb: .25 }, roll: .02, bend: .9, hover: .05,
     lie: { sink: .033, fins: .2, pump: .02 },
@@ -844,23 +882,21 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // pectorals sculling to hold it level, the two big dorsals riding steady.
   'sand-tiger-shark': {
     kind: 'shark', joints: [.3, .47, .6, .7, .8], dorsalParent: 'Spine2', dorsalAt: .48,
-    frequency: .38, wavelength: 1.15, tailAmplitude: .085, rootAmplitude: .0025, headAmplitude: .004, envelope: 2.6,
+    frequency: 0.2, wavelength: 1.15, tailAmplitude: .085, rootAmplitude: .0025, headAmplitude: .004, envelope: 2.6,
     lobes: { upper: .1, lower: .05, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .035, pitch: .03, turn: .5, climb: .25 }, roll: .016, bend: .75, hover: .08,
   },
   // Undulates rather than flaps: low ripples running back along the disc's margins, the long whip of
   // a tail trailing; it glides low over the sand.
   'southern-stingray': {
-    kind: 'manta', frequency: .7,
-    flap: [.02, .04, .065, .09, .115], waveLag: .75,
-    twist: [.05, .1, .15, .2, .25], glideDihedral: [0, .005, .01, .015, .02],
-    turnAsymmetry: .4, climbGain: .4, bob: .005, pitch: .015, cephalic: 0, tail: [.05, .09, .14],
+    kind: 'stingray', frequency: 0.52, waves: 1.25, amplitude: [.17, .26, .32, .35, .34, .28],
+    turnAsymmetry: .5, climbGain: .35, bob: .004, pitch: .012, tail: [.05, .09, .14],
   },
   // The silver king: a big, stiff-bodied herring cousin cruising with slow beats of its deeply forked
   // tail, often hanging almost still in the shade of the roots.
   tarpon: {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .48,
-    frequency: .8, wavelength: 1.1, tailAmplitude: .09, rootAmplitude: .003, headAmplitude: .005, envelope: 2.5,
+    frequency: 0.48, wavelength: 1.1, tailAmplitude: .09, rootAmplitude: .003, headAmplitude: .005, envelope: 2.5,
     lobes: { upper: .08, lower: .08, upperAngle: .9, lowerAngle: .9, lag: .9 },
     dorsal: .06, pectoral: { flap: .05, pitch: .04, turn: .45, climb: .25 }, roll: .015, bend: .75, hover: .3,
   },
@@ -868,37 +904,37 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // adds slow beats of the rounded tail; by a bommie it hangs almost still on its oars.
   'napoleon-wrasse': {
     kind: 'shark', joints: [.3, .46, .6, .72, .82], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .6, wavelength: 1, tailAmplitude: .07, rootAmplitude: .004, headAmplitude: .008, envelope: 2.1,
+    frequency: 0.5, wavelength: 1, tailAmplitude: .07, rootAmplitude: .004, headAmplitude: .008, envelope: 2.1,
     lobes: { upper: .06, lower: .06, upperAngle: 1.1, lowerAngle: 1.1, lag: 1 },
-    dorsal: .04, pectoral: { flap: .08, pitch: .05, turn: .5, climb: .3, row: .4 }, roll: .02, bend: .8, hover: .4,
+    dorsal: .04, pectoral: { flap: 0.45, pitch: 0.3, turn: .5, climb: .3, row: 0.25, together: true }, roll: .02, bend: .8, idle: 0.15, hover: .4,
   },
   // A grazing herd's slow cruise: the heavy, deep body sculls along on the pectorals, the tail adding
   // easy beats, the great hump of the head held steady.
   'bumphead-parrotfish': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .7, wavelength: 1, tailAmplitude: .07, rootAmplitude: .004, headAmplitude: .006, envelope: 2.2,
+    frequency: 0.65, wavelength: 1, tailAmplitude: .07, rootAmplitude: .004, headAmplitude: .006, envelope: 2.2,
     lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
-    dorsal: .04, pectoral: { flap: .08, pitch: .05, turn: .5, climb: .3, row: .45 }, roll: .02, bend: .8, hover: .4,
+    dorsal: .04, pectoral: { flap: 0.45, pitch: 0.3, turn: .5, climb: .3, row: 0.25, together: true }, roll: .02, bend: .8, idle: 0.15, hover: .4,
   },
   // Massive and unhurried: it hangs by its wreck on slow sweeps of the rounded pectorals, the thick
   // body hardly bending, and moves off with a few slow, heavy beats of the broad tail.
   'goliath-grouper': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .45, wavelength: 1.1, tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
+    frequency: 0.25, wavelength: 1.1, tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
     lobes: { upper: .05, lower: .05, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .03, pectoral: { flap: .05, pitch: .03, turn: .4, climb: .2, row: .15 }, roll: .01, bend: .7, hover: .25,
   },
   // The goliath's slow sweeps in a less blocky body: a lazy tail, the pectorals sculling as it hangs in the kelp.
   'giant-sea-bass': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .42, wavelength: 1.1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
+    frequency: 0.26, wavelength: 1.1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
     lobes: { upper: .05, lower: .05, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .03, pectoral: { flap: .06, pitch: .03, turn: .4, climb: .2, row: .18 }, roll: .01, bend: .7, hover: .3,
   },
   // The bat ray: an eagle ray that flies over the sand and through the kelp on easy, rolling wingbeats, then glides,
   // the raised head steady between the wings.
   'bat-ray': {
-    kind: 'manta', frequency: .42,
+    kind: 'manta', frequency: 0.38,
     flap: [.1, .16, .2, .22, .24], waveLag: .32,
     twist: [0, .04, .08, .12, .15], glideDihedral: [.02, .025, .03, .035, .04],
     turnAsymmetry: .5, climbGain: .5, bob: .014, pitch: .025, cephalic: 0, tail: [.04, .06, .09],
@@ -908,7 +944,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // trim it, the body supple and the head steady.
   'silky-shark': {
     kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .4,
-    frequency: .62, wavelength: 1.15, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .005, envelope: 2.8,
+    frequency: 0.42, wavelength: 1.15, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .005, envelope: 2.8,
     lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .025, pitch: .03, turn: .55, climb: .28 }, roll: .02, bend: .85,
   },
@@ -916,7 +952,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // the great flat wings held out still and the broad head steady.
   angelshark: {
     kind: 'shark', joints: [.3, .46, .6, .72, .84], dorsalParent: 'Spine2', dorsalAt: .6,
-    frequency: .4, wavelength: .9, tailAmplitude: .11, rootAmplitude: .006, headAmplitude: .004, envelope: 1.6, headSteady: .5,
+    frequency: 0.22, wavelength: .9, tailAmplitude: .11, rootAmplitude: .006, headAmplitude: .004, envelope: 1.6, headSteady: .5,
     lobes: { upper: .08, lower: .1, upperAngle: .8, lowerAngle: .8, lag: 1 },
     dorsal: .02, pectoral: { flap: .03, pitch: .03, turn: .45, climb: .25 }, roll: .02, bend: .8, hover: .05,
     lie: { sink: .03, fins: .15, pump: .015 },
@@ -925,87 +961,85 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // tilting and turning on the spot, the tail adding a beat for a burst.
   'queen-angelfish': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.5, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
+    frequency: 0.95, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .08, pectoral: { flap: .1, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+    dorsal: .08, pectoral: { flap: 0.2, pitch: 0.12, turn: .6, climb: .3, row: 0.6, together: true }, roll: .03, bend: .85, idle: 0.25, hover: .35,
   },
   // The emperor angelfish rows along the reef on its pectorals like the other angels, the striped disc tilting and
   // turning on the spot, the tail adding a beat for a burst.
   'emperor-angelfish': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.4, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
+    frequency: 0.95, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .06, pectoral: { flap: .1, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+    dorsal: .06, pectoral: { flap: 0.2, pitch: 0.12, turn: .6, climb: .3, row: 0.6, together: true }, roll: .03, bend: .85, idle: 0.25, hover: .35,
   },
   // The Moorish idol sculls along on its pectorals with easy beats of the tail, the tall disc steady and the long
   // white streamer trailing and swaying behind.
   'moorish-idol': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .4,
-    frequency: 1.3, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
+    frequency: 1.15, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .1, pectoral: { flap: .1, pitch: .07, turn: .6, climb: .3, row: .45 }, roll: .03, bend: .85, hover: .3,
+    dorsal: .1, pectoral: { flap: 0.22, pitch: 0.14, turn: .6, climb: .3, row: 0.5, together: true }, roll: .03, bend: .85, idle: 0.35, hover: .3,
   },
   // The French angelfish rows along the reef on its pectorals like the other angels, often in pairs, the black disc
   // tilting and turning on the spot.
   'french-angelfish': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.5, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
+    frequency: 0.9, wavelength: .95, tailAmplitude: .085, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .08, pectoral: { flap: .1, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+    dorsal: .08, pectoral: { flap: 0.2, pitch: 0.12, turn: .6, climb: .3, row: 0.6, together: true }, roll: .03, bend: .85, idle: 0.25, hover: .35,
   },
   // The blue tang rows briskly on its pectorals like the other surgeonfish, the tail held steady and swept only for a
   // dash; a busy, darting little fish.
   'blue-tang': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 2, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
+    frequency: 1.9, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .012, envelope: 1.7,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .05, pectoral: { flap: .12, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .03, bend: .85, hover: .3,
+    dorsal: .05, pectoral: { flap: 0.5, pitch: 0.3, turn: .6, climb: .3, row: 0.25, together: true }, roll: .03, bend: .85, idle: 0.2, hover: .3,
   },
   // The ribbontail ray swims by rippling the edges of its disc, waves running back from the snout, the tail trailing;
   // quicker and smaller than the sand-flat stingrays, it often settles under a ledge.
   'bluespotted-ribbontail-ray': {
-    kind: 'manta', frequency: .85,
-    flap: [.02, .04, .065, .09, .115], waveLag: .8,
-    twist: [.05, .1, .15, .2, .25], glideDihedral: [0, .005, .01, .015, .02],
-    turnAsymmetry: .4, climbGain: .4, bob: .005, pitch: .015, cephalic: 0, tail: [.05, .09, .14],
+    kind: 'stingray', frequency: 0.8, waves: 1.4, amplitude: [.17, .26, .32, .35, .34, .28],
+    turnAsymmetry: .5, climbGain: .35, bob: .004, pitch: .012, tail: [.05, .09, .14],
   },
   // The boxfish cannot bend its armoured body: it sculls along on its little dorsal, anal and pectoral fins, all
   // buzzing, the tail stock waggling only to steer or for a short dash.
   'yellow-boxfish': {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .6,
-    frequency: 2.6, wavelength: .9, tailAmplitude: .06, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
+    frequency: 1.9, wavelength: .9, tailAmplitude: .06, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .14, pectoral: { flap: .2, pitch: .1, turn: .7, climb: .3, row: .8 }, roll: .02, bend: .4, hover: .45,
+    dorsal: .14, pectoral: { flap: .2, pitch: .1, turn: .7, climb: .3, row: .6 }, roll: .02, bend: .4, median: { sweep: .5, lag: .4, anal: 0 }, idle: .1, hover: .45,
   },
   // Triggerfish swim balistiform: the second dorsal and the anal fin ripple together while the body stays stiff,
   // the tail folded until a burst.
   'clown-triggerfish': {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
-    frequency: 2.2, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
+    frequency: 1.5, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .7 }, roll: .02, bend: .45, hover: .4,
+    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .55, lag: 1.15, anal: .2 }, idle: .08, hover: .4,
   },
   // The porcupinefish sculls slowly on its pectorals, dorsal and anal fins, the stiff body barely bending, the tail
   // used to steer and for the odd burst.
   'porcupinefish': {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .58,
-    frequency: 2.2, wavelength: .9, tailAmplitude: .06, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
+    frequency: 1.4, wavelength: .9, tailAmplitude: .06, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .14, pectoral: { flap: .22, pitch: .1, turn: .7, climb: .3, row: .85 }, roll: .02, bend: .4, hover: .5,
+    dorsal: .14, pectoral: { flap: .22, pitch: .1, turn: .7, climb: .3, row: .6 }, roll: .02, bend: .4, median: { sweep: .6, lag: .35, anal: 0 }, idle: .1, hover: .5,
   },
   // Parrotfish row along on their pectorals (labriform), the body barely bending, and kick with the tail only to
   // dash off or to cross a gap between coral heads.
   'stoplight-parrotfish': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.2, wavelength: 1, tailAmplitude: .06, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
+    frequency: 1.1, wavelength: 1, tailAmplitude: .06, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
-    dorsal: .05, pectoral: { flap: .16, pitch: .08, turn: .6, climb: .3, row: .8 }, roll: .02, bend: .6, hover: .4,
+    dorsal: .05, pectoral: { flap: .42, pitch: 0.32, turn: .6, climb: .3, row: 0.25, together: true }, roll: .02, bend: .6, idle: 0.15, hover: .4,
   },
   // Sweetlips hang almost still under table corals by day, holding station on slow pectoral strokes, and swim off
   // with easy sweeps of the tail.
   'oriental-sweetlips': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.4, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .006, envelope: 2.2,
+    frequency: 0.85, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .006, envelope: 2.2,
     lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .14, pitch: .08, turn: .6, climb: .3, row: .55 }, roll: .02, bend: .7, hover: .5,
   },
@@ -1013,77 +1047,77 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // and short bursts.
   'star-puffer': {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .58,
-    frequency: 2, wavelength: .9, tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
+    frequency: 0.9, wavelength: .9, tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .004, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .14, pectoral: { flap: .2, pitch: .1, turn: .7, climb: .3, row: .8 }, roll: .02, bend: .45, hover: .5,
+    dorsal: .14, pectoral: { flap: .2, pitch: .1, turn: .7, climb: .3, row: .6 }, roll: .02, bend: .45, median: { sweep: .6, lag: .35, anal: 0 }, idle: .1, hover: .5,
   },
   // Balistiform like the clown triggerfish: the second dorsal and anal fins ripple together, the body stiff.
   'queen-triggerfish': {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
-    frequency: 2, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
+    frequency: 1.2, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .7 }, roll: .02, bend: .45, hover: .4,
+    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .5, lag: .8, anal: .15 }, idle: .08, hover: .4,
   },
   // Butterflyfish row with their pectorals and flick the disc with short sculls of the tail, turning neatly on the spot.
   'masked-butterflyfish': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .4,
-    frequency: 1.4, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
+    frequency: 1.3, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .08, pectoral: { flap: .12, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+    dorsal: .08, pectoral: { flap: 0.18, pitch: 0.12, turn: .6, climb: .3, row: 0.5, together: true }, roll: .03, bend: .85, idle: 0.6, hover: .35,
   },
   // Anthias hover over the reef face picking plankton from the current: quick beats of the tail, sharp darts and turns.
   'sea-goldie': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 2.2, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
+    frequency: 1.9, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
     lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .7, hover: .5,
   },
   // Cleaner wrasses hover at their stations, a quick flutter of the pectorals and darting sculls of the tail.
   'bluestreak-cleaner-wrasse': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 2.4, wavelength: 1, tailAmplitude: .1, rootAmplitude: .005, headAmplitude: .009, envelope: 2,
+    frequency: 2, wavelength: 1, tailAmplitude: .1, rootAmplitude: .005, headAmplitude: .009, envelope: 2,
     lobes: { upper: .07, lower: .07, upperAngle: 1, lowerAngle: 1, lag: 1 },
-    dorsal: .04, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .9, hover: .5,
+    dorsal: .04, pectoral: { flap: 0.5, pitch: 0.3, turn: .6, climb: .3, row: 0.25, together: true }, roll: .02, bend: .9, idle: 0.2, hover: .5,
   },
   // Raccoon butterflyfish row with their pectorals and flick the disc with short sculls of the tail, turning neatly on the spot.
   'raccoon-butterflyfish': {
     kind: 'shark', joints: [.3, .45, .58, .7, .8], dorsalParent: 'Spine2', dorsalAt: .4,
-    frequency: 1.4, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
+    frequency: 1.3, wavelength: .95, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .01, envelope: 1.8,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .08, pectoral: { flap: .12, pitch: .07, turn: .6, climb: .3, row: .5 }, roll: .03, bend: .85, hover: .35,
+    dorsal: .08, pectoral: { flap: 0.18, pitch: 0.12, turn: .6, climb: .3, row: 0.5, together: true }, roll: .03, bend: .85, idle: 0.6, hover: .35,
   },
   // Balistiform like the queen triggerfish: the second dorsal and anal fins ripple together, the body stiff.
   'picasso-triggerfish': {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
-    frequency: 2, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
+    frequency: 1.6, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .7 }, roll: .02, bend: .45, hover: .4,
+    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .55, lag: 1.25, anal: .2 }, idle: .08, hover: .4,
   },
   // Balistiform like the queen triggerfish: the second dorsal and anal fins ripple together, the body stiff.
   'titan-triggerfish': {
     kind: 'shark', joints: [.55, .62, .68, .74, .8], dorsalParent: 'Spine2', dorsalAt: .56,
-    frequency: 1.8, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
+    frequency: 0.85, wavelength: .9, tailAmplitude: .07, rootAmplitude: .003, headAmplitude: .005, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .7 }, roll: .02, bend: .45, hover: .4,
+    dorsal: .16, pectoral: { flap: .18, pitch: .1, turn: .6, climb: .3, row: .28 }, roll: .02, bend: .45, median: { sweep: .5, lag: .8, anal: .15 }, idle: .08, hover: .4,
   },
   // A trumpetfish drifts rod-straight with barely a stir of the little tail, the body stiff, now and then lunging.
   'trumpetfish': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .62,
     frequency: 1.4, wavelength: .8, tailAmplitude: .06, rootAmplitude: .003, headAmplitude: .004, envelope: 1.6,
     lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
-    dorsal: .05, pectoral: { flap: .15, pitch: .06, turn: .5, climb: .3, row: .5 }, roll: .01, bend: .45, hover: .3,
+    dorsal: .05, pectoral: { flap: .15, pitch: .06, turn: .5, climb: .3, row: .3 }, roll: .01, bend: .45, median: { sweep: .4, lag: 1.2, anal: 0, rate: 2 }, idle: .3, hover: .3,
   },
   // Hawkfish perch on coral and dart from perch to perch: a quick stroke of the tail, the pectorals propping the body.
   'longnose-hawkfish': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 2, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
+    frequency: 1.2, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
     lobes: { upper: .06, lower: .06, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .8, hover: .5,
   },
   // Sweepers hang in loose clouds, easing along on slow beats of the little forked tail.
   'pygmy-sweeper': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: 1.6, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
+    frequency: 1.3, wavelength: 1, tailAmplitude: .08, rootAmplitude: .004, headAmplitude: .007, envelope: 2,
     lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .2, pitch: .08, turn: .6, climb: .3, row: .6 }, roll: .02, bend: .7, hover: .5,
   },
@@ -1132,29 +1166,27 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   },
   // A big, round stingray: low ripples running back along the margins of its thick disc, the long tail trailing; it glides low over the bottom.
   'marbled-ray': {
-    kind: 'manta', frequency: .6,
-    flap: [.02, .04, .065, .09, .115], waveLag: .75,
-    twist: [.05, .1, .15, .2, .25], glideDihedral: [0, .005, .01, .015, .02],
-    turnAsymmetry: .4, climbGain: .4, bob: .005, pitch: .015, cephalic: 0, tail: [.04, .07, .1],
+    kind: 'stingray', frequency: 0.42, waves: 1.25, amplitude: [.17, .26, .32, .35, .34, .28],
+    turnAsymmetry: .5, climbGain: .35, bob: .004, pitch: .012, tail: [.04, .07, .1],
   },
   // A ray built like a shark: slow, sinuous sweeps of the big tail, the broad pectorals trimming it close over the sand.
   'giant-guitarfish': {
     kind: 'shark', joints: [.36, .5, .62, .72, .8], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .5, wavelength: 1, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 2.2,
+    frequency: 0.32, wavelength: 1, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 2.2,
     lobes: { upper: .1, lower: .1, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .045, pitch: .03, turn: .5, climb: .3 }, roll: .012, bend: .8,
   },
   // A soft, round electric ray: the disc barely ripples; it paddles with the thick tail, the disc's margins easing it along.
   'marbled-electric-ray': {
-    kind: 'manta', frequency: .6,
-    flap: [.015, .03, .045, .06, .075], waveLag: .75,
-    twist: [.04, .08, .12, .16, .2], glideDihedral: [0, .005, .01, .015, .02],
-    turnAsymmetry: .4, climbGain: .35, bob: .004, pitch: .012, cephalic: 0, tail: [.08, .14, .2],
+    kind: 'manta', frequency: 0.55,
+    flap: [0, 0, .004, .008, .014], waveLag: .75,
+    twist: [0, 0, .01, .02, .03], glideDihedral: [0, .005, .01, .015, .02],
+    turnAsymmetry: .4, climbGain: .35, bob: .004, pitch: .012, cephalic: 0, tail: [.02, .03, .04], scull: { tail: [.3, .42, .5], sway: .05 },
   },
   // A lingcod swims low and unhurried: easy sweeps of the strong tail, the pectorals propping it up between bouts.
   'lingcod': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: .9, wavelength: 1.1, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .008, envelope: 2.2,
+    frequency: 0.4, wavelength: 1.1, tailAmplitude: .09, rootAmplitude: .005, headAmplitude: .008, envelope: 2.2,
     lobes: { upper: .08, lower: .08, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .05, pectoral: { flap: .12, pitch: .06, turn: .5, climb: .3, row: .4 }, roll: .02, bend: .8, hover: .3,
   },
@@ -1184,14 +1216,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // the body, the pectorals trimming; it tilts a little with each beat.
   'giant-moray': {
     kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
-    frequency: .85, wavelength: .62, amplitude: .085, headAmplitude: .012, envelope: 1.1, bend: .9,
+    frequency: 0.4, wavelength: .62, amplitude: .085, headAmplitude: .012, envelope: 1.1, bend: .9,
     drape: .9, sway: .012, look: .3, gape: .36, breathRate: .28, curve: .035,
   },
   // The bull shark: a heavy, stocky requiem shark that swims with slow, powerful beats, its broad body
   // hardly bending, the big triangular first dorsal riding level and the broad pectorals trimming it.
   'bull-shark': {
     kind: 'shark', joints: [.28, .44, .58, .69, .79], dorsalParent: 'Spine1', dorsalAt: .37,
-    frequency: .42, wavelength: 1.1, tailAmplitude: .095, rootAmplitude: .0025, headAmplitude: .004, envelope: 2.7,
+    frequency: 0.3, wavelength: 1.1, tailAmplitude: .095, rootAmplitude: .0025, headAmplitude: .004, envelope: 2.7,
     lobes: { upper: .12, lower: .06, upperAngle: .7, lowerAngle: .9, lag: 1 },
     dorsal: .03, pectoral: { flap: .03, pitch: .03, turn: .5, climb: .25 }, roll: .016, bend: .72,
   },
@@ -1208,7 +1240,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // The cownose ray: quick, whippy wingbeats of its pointed wings, flown in a school; faster than the
   // bull ray's, the notched head held level and the thin tail trailing.
   'cownose-ray': {
-    kind: 'manta', frequency: .68,
+    kind: 'manta', frequency: 0.6,
     flap: [.1, .17, .22, .26, .28], waveLag: .3,
     twist: [0, .05, .1, .15, .2], glideDihedral: [.015, .02, .028, .035, .04],
     turnAsymmetry: .55, climbGain: .55, bob: .012, pitch: .03, cephalic: 0, tail: [.04, .07, .1],
@@ -1219,14 +1251,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // crescent of the tail, the long pectorals held out like wings.
   'yellowfin-tuna': {
     kind: 'shark', joints: [.32, .5, .66, .77, .86], dorsalParent: 'Spine2', dorsalAt: .56,
-    frequency: 1.05, wavelength: 1.35, tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .003, envelope: 3.4,
+    frequency: 0.85, wavelength: 1.35, tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .003, envelope: 3.4,
     lobes: { upper: .06, lower: .06, upperAngle: .95, lowerAngle: .95, lag: .8 },
     dorsal: .03, pectoral: { flap: .035, pitch: .03, turn: .4, climb: .25 }, roll: .01, bend: .6,
   },
   // The yellowfin's stroke in a longer, looser body: a reef's hunter, it idles along the wall on slower beats.
   'dogtooth-tuna': {
     kind: 'shark', joints: [.33, .52, .68, .79, .885], dorsalParent: 'Spine2', dorsalAt: .56,
-    frequency: .9, wavelength: 1.25, tailAmplitude: .075, rootAmplitude: .0025, headAmplitude: .0035, envelope: 3.1,
+    frequency: 0.68, wavelength: 1.25, tailAmplitude: .075, rootAmplitude: .0025, headAmplitude: .0035, envelope: 3.1,
     lobes: { upper: .06, lower: .06, upperAngle: .95, lowerAngle: .95, lag: .85 },
     dorsal: .03, pectoral: { flap: .04, pitch: .035, turn: .4, climb: .25 }, roll: .01, bend: .7,
   },
@@ -1234,7 +1266,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // the jaws held wide, closing a little with each breath.
   'ribbon-eel': {
     kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
-    frequency: .7, wavelength: .52, amplitude: .085, headAmplitude: .012, envelope: .75, bend: .9,
+    frequency: 0.42, wavelength: .52, amplitude: .085, headAmplitude: .012, envelope: .75, bend: .9,
     drape: .9, sway: .012, look: .3, gape: .16, breathRate: .24, curve: .03,
   },
   // A colony of garden eels, each on one of the rig's eight arms (two parts, hinged at the sand and half way up): they lean and bow in
@@ -1247,14 +1279,14 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   'common-seahorse': {
     kind: 'shark', joints: [.3, .45, .6, .75, .88], dorsalParent: 'Spine1', dorsalAt: .5,
     frequency: .55, wavelength: 2.4, tailAmplitude: .012, rootAmplitude: .002, headAmplitude: .03, envelope: 1.1,
-    lobes: { upper: .4, lower: .1, upperAngle: 0, lowerAngle: 0, lag: 1 },
+    lobes: { upper: .4, lower: .1, upperAngle: 0, lowerAngle: 0, lag: 1, rate: 7 },
     dorsal: .05, pectoral: { flap: .15, pitch: .05, turn: .25, climb: .15, row: .35 }, roll: .035, bend: .3, hover: .8,
   },
   // A shark that walks: over the bottom it rows its paired fins one after the other like legs, slowly, the slim body winding behind them in
   // a lizard's wriggle; it lies propped on them to rest.
   'epaulette-shark': {
     kind: 'shark', joints: [.21, .36, .5, .65, .82], dorsalParent: 'Spine2', dorsalAt: .4,
-    frequency: .55, wavelength: .78, tailAmplitude: .1, rootAmplitude: .014, headAmplitude: .014, envelope: 1.15, headSteady: .6,
+    frequency: 0.4, wavelength: .78, tailAmplitude: .1, rootAmplitude: .014, headAmplitude: .014, envelope: 1.15, headSteady: .6,
     lobes: { upper: .06, lower: .05, upperAngle: .2, lowerAngle: .3, lag: 1 },
     dorsal: .04, pectoral: { flap: .05, pitch: .04, turn: .4, climb: .2, row: .42 }, roll: .03, bend: .95, hover: .1,
     lie: { sink: .062, fins: .08, pump: .02 },
@@ -1262,7 +1294,7 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // Its plainer cousin rests under a ledge for most of the day, and swims with the whole slender body, in slow waves.
   'brownbanded-bamboo-shark': {
     kind: 'shark', joints: [.24, .39, .53, .67, .83], dorsalParent: 'Spine2', dorsalAt: .44,
-    frequency: .46, wavelength: .85, tailAmplitude: .11, rootAmplitude: .01, headAmplitude: .008, envelope: 1.3, headSteady: .55,
+    frequency: 0.32, wavelength: .85, tailAmplitude: .11, rootAmplitude: .01, headAmplitude: .008, envelope: 1.3, headSteady: .55,
     lobes: { upper: .06, lower: .05, upperAngle: .2, lowerAngle: .3, lag: 1 },
     dorsal: .035, pectoral: { flap: .03, pitch: .03, turn: .45, climb: .25, row: .12 }, roll: .02, bend: .9, hover: .08,
     lie: { sink: .065, fins: .3, pump: .02 },
@@ -1270,68 +1302,73 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   // A ray built like a shark, heavier than the giant guitarfish: slow, strong sweeps of the tail, the wide pectorals held out like wings.
   'bowmouth-guitarfish': {
     kind: 'shark', joints: [.36, .5, .62, .72, .82], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .46, wavelength: 1.05, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 2.3,
+    frequency: 0.28, wavelength: 1.05, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 2.3,
     lobes: { upper: .1, lower: .08, upperAngle: .8, lowerAngle: .8, lag: 1 },
     dorsal: .025, pectoral: { flap: .06, pitch: .03, turn: .5, climb: .3 }, roll: .012, bend: .75,
   },
   // The biggest of the reef's groupers moves like the goliath, slower still: long rests on its pectorals, then a few heavy beats of the round tail.
   'giant-grouper': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .4, wavelength: 1.1, tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
+    frequency: 0.22, wavelength: 1.1, tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
     lobes: { upper: .05, lower: .05, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .03, pectoral: { flap: .06, pitch: .03, turn: .4, climb: .2, row: .18 }, roll: .01, bend: .7, hover: .25,
   },
   // Curious and easy-going: it comes up to a diver on slow sweeps of its dark pectorals, the tail pushing now and then.
   'potato-cod': {
     kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .5,
-    frequency: .5, wavelength: 1.1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .005, envelope: 2.3,
+    frequency: 0.3, wavelength: 1.1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .005, envelope: 2.3,
     lobes: { upper: .05, lower: .05, upperAngle: 1, lowerAngle: 1, lag: 1 },
     dorsal: .03, pectoral: { flap: .07, pitch: .04, turn: .45, climb: .25, row: .22 }, roll: .012, bend: .75, hover: .28,
   },
   // One of a turning school: steadier than the great barracuda, always under way on small, even beats of the forked tail.
   'chevron-barracuda': {
     kind: 'shark', joints: [.29, .45, .59, .71, .815], dorsalParent: 'Spine2', dorsalAt: .425,
-    frequency: .95, wavelength: 1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .004, envelope: 2.5,
+    frequency: 0.55, wavelength: 1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .004, envelope: 2.5,
     lobes: { upper: .07, lower: .07, upperAngle: .8, lowerAngle: .8, lag: .9 },
     dorsal: .03, pectoral: { flap: .1, pitch: .06, turn: .5, climb: .25 }, roll: .012, bend: .8, hover: .35,
   },
   // The round batfish glides, its short fins and round tail beating a little faster than it seems to need.
   'circular-batfish': {
     kind: 'shark', joints: [.3, .45, .58, .7, .78], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: .85, wavelength: 1.1, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .008, envelope: 1.9,
+    frequency: 0.6, wavelength: 1.1, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .008, envelope: 1.9,
     lobes: { upper: .09, lower: .09, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
     dorsal: .05, pectoral: { flap: .08, pitch: .05, turn: .5, climb: .3, row: .25 }, roll: .035, bend: .85, hover: .5,
   },
   // The giant moray's way of life in a smoother, deeper-finned body: slow, wide loops, and heavy breaths at the mouth of its hole.
   'green-moray': {
     kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
-    frequency: .75, wavelength: .66, amplitude: .085, headAmplitude: .012, envelope: 1.1, bend: .9,
+    frequency: 0.38, wavelength: .66, amplitude: .085, headAmplitude: .012, envelope: 1.1, bend: .9,
     drape: .9, sway: .012, look: .28, gape: .32, breathRate: .24, curve: .035,
   },
   // A wolf eel looks out of its crevice with its great head on one side, breathing slowly; out of it, it swims in long, loose waves.
   'wolf-eel': {
     kind: 'moray', joints: [.15, .26, .38, .5, .61, .72, .82, .91],
-    frequency: .6, wavelength: .6, amplitude: .09, headAmplitude: .008, envelope: 1, bend: .9,
+    frequency: 0.37, wavelength: .6, amplitude: .09, headAmplitude: .008, envelope: 1, bend: .9,
     drape: .9, sway: .01, look: .34, gape: .16, breathRate: .2, curve: .03,
   },
   // A snake in the water: even waves from the neck to the flat paddle of its tail, all in one plane, never still.
   'banded-sea-krait': {
     kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
-    frequency: .62, wavelength: .6, amplitude: .1, headAmplitude: .014, envelope: .55, bend: .9,
+    frequency: 0.44, wavelength: .6, amplitude: .1, headAmplitude: .014, envelope: .55, bend: .9,
     drape: .9, sway: .012, look: .35, gape: .02, breathRate: .1, curve: .03,
   },
 };
 
 const BONES: Record<SwimRigSpec['kind'], readonly string[]> = {
   shark: SHARK_BONES, manta: MANTA_BONES, sunfish: SUNFISH_BONES, turtle: TURTLE_BONES, cetacean: DOLPHIN_BONES,
-  octopus: OCTOPUS_BONES, cuttlefish: CUTTLEFISH_BONES, moray: MORAY_BONES, pinniped: PINNIPED_BONES, jelly: JELLY_BONES,
+  octopus: OCTOPUS_BONES, cuttlefish: CUTTLEFISH_BONES, moray: MORAY_BONES, pinniped: PINNIPED_BONES, jelly: JELLY_BONES, stingray: STINGRAY_BONES,
 };
+const MEDIAN_SWIMMER: readonly string[] = [...SHARK_BONES, ...MEDIAN_BONES];
 export function rigBones(model: SwimRigModel): readonly string[] {
-  return BONES[SWIM_RIGS[model].kind];
+  const spec = SWIM_RIGS[model];
+  return spec.kind === 'shark' && spec.median ? MEDIAN_SWIMMER : BONES[spec.kind];
 }
+/** What keeps its size on a puffer blown up: the tail and the fins, each shrunk by as much as the body under it grows. */
+const PUFF_KEEPS = ['TailBase', 'PectoralL', 'PectoralR', ...MEDIAN_BONES];
 /** Bones a rig also scales (the mantles that breathe and squeeze), besides rotating them. */
 export function scaledBones(model: SwimRigModel): readonly string[] {
   const spec = SWIM_RIGS[model];
+  if (spec.kind === 'shark' && spec.puff) return ['Root', ...PUFF_KEEPS];
   if (spec.kind === 'shark' && spec.sail) return ['Dorsal'];
   if (spec.kind === 'jelly') return ['Bell', 'Rim'];
   return spec.kind === 'octopus' || spec.kind === 'cuttlefish' ? ['Mantle'] : [];
@@ -1374,6 +1411,8 @@ export type SwimDrive = {
   lobtail?: number;
   /** A shark's tail-whip, 0 to 1: the tail and its upper lobe swung up and forward over its back (a thresher), the stroke stilled. */
   whip?: number;
+  /** What its body does over its stroke in a special move (gestures.ts), each part eased (nothing unless set). */
+  gesture?: Readonly<Gesture>;
 };
 export const CRUISE: SwimDrive = { effort: 1, turn: 0, curvature: 0, climb: 0 };
 
@@ -1487,6 +1526,8 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
     curve: new Float32Array(along.length), bend: new Float32Array(along.length), tip: 0, tail: 0, tailRate: 0,
     // The special moves' inputs, eased.
     arch: 0, pec: 0, lobtail: 0, whip: 0,
+    // Its gesture, eased, whether any of it shows, and the phase of its shivers.
+    gesture: noGesture(), gesturing: false, shake: 0,
   };
   if (spec.kind === 'turtle' || spec.kind === 'pinniped' || (spec.kind === 'manta' && spec.bout)) state.strokes = spec.bout![0];
   // The head's curvature over the last RING samples (`ringAt` the newest, `ringClock` seconds old), its curvature at the last step,
@@ -1512,6 +1553,7 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
   const pose = () => {
     if (spec.kind === 'shark') poseShark(spec, state, set, offset, setScale);
     else if (spec.kind === 'manta') poseManta(spec, state, set, offset);
+    else if (spec.kind === 'stingray') poseStingray(spec, state, set, offset);
     else if (spec.kind === 'sunfish') poseSunfish(spec, state, set, offset);
     else if (spec.kind === 'cetacean') poseCetacean(spec, state, set, offset);
     else if (spec.kind === 'octopus') poseOctopus(spec, state, set, offset, setScale);
@@ -1520,6 +1562,22 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
     else if (spec.kind === 'pinniped') posePinniped(spec, state, set, offset);
     else if (spec.kind === 'jelly') poseJelly(spec, state, set, offset, setScale);
     else poseTurtle(spec, state, set, offset);
+    if (state.gesturing) gesture();
+  };
+  /** The gesture over the stroke: the stroke stilled as far as it says, then its turns on top; a puffer's body grown, its fins and tail not. */
+  const add = (bone: string, x: number, y: number, z: number) => {
+    const i = slot[bone];
+    rotation[i] += x; rotation[i + 1] += y; rotation[i + 2] += z;
+  };
+  const gesture = () => {
+    const g = state.gesture, keep = 1 - g.still;
+    if (g.still) { for (let i = 0; i < rotation.length; i++) rotation[i] *= keep; offset.x *= keep; offset.y *= keep; }
+    addGesture(spec.kind, g, state.shake, add, OCTOPUS_ARMS);
+    if (spec.kind === 'shark' && spec.puff) {
+      const wide = 1 + spec.puff.wide * g.puff, high = 1 + spec.puff.high * g.puff;
+      setScale('Root', wide, high, 1);
+      for (const bone of PUFF_KEEPS) setScale(bone, 1 / wide, 1 / high, 1);
+    }
   };
   // A slow phase of its own: reef animals breathe on it, a sea lion or a turtle looks about, a jellyfish turns.
   const breathRate = 'breathRate' in spec ? spec.breathRate : spec.kind === 'pinniped' || spec.kind === 'turtle' ? spec.lookRate : spec.kind === 'jelly' ? spec.spin / TAU : 0;
@@ -1569,6 +1627,15 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       state.pec = ease(state.pec, clamp(drive.pec ?? 0, -1, 1), MOVE_EASE, dt);
       state.lobtail = ease(state.lobtail, clamp(drive.lobtail ?? 0, -1, 1), MOVE_EASE, dt);
       state.whip = ease(state.whip, clamp(drive.whip ?? 0, 0, 1), MOVE_EASE, dt);
+      if (drive.gesture || state.gesturing) {
+        state.gesturing = false;
+        for (const key of GESTURES) {
+          const to = drive.gesture?.[key] ?? 0, now = state.gesture[key] = ease(state.gesture[key], to, GESTURE_EASE, dt);
+          if (now !== 0 || to !== 0) state.gesturing = true;
+        }
+        state.shake = (state.shake + TAU * SHIVER_RATE * dt) % TAU;
+        if (!state.gesturing) scale.fill(1);
+      }
       // A sail folds quickly for a burst and rises more slowly.
       if (spec.kind === 'shark' && spec.sail) {
         const sail = clamp(drive.sail ?? spec.sail.cruise, 0, 1);
@@ -1621,6 +1688,8 @@ export function createSwimRig(model: SwimRigModel, phase = 0, tempo = 1) {
       state.rest = drive.rest ?? 0; state.jet = drive.jet ?? 0; state.ground = drive.ground ?? 1;
       state.arch = clamp(drive.arch ?? 0, 0, 1); state.pec = clamp(drive.pec ?? 0, -1, 1);
       state.lobtail = clamp(drive.lobtail ?? 0, -1, 1); state.whip = clamp(drive.whip ?? 0, 0, 1);
+      state.gesturing = !!drive.gesture;
+      if (drive.gesture) Object.assign(state.gesture, drive.gesture);
       if (spec.kind === 'shark' && spec.sail) state.sail = clamp(drive.sail ?? spec.sail.cruise, 0, 1);
       // Steady: nothing held back or lagging (the same bend all along the body), a steady kick or coast, the lobes as the pace has them.
       const thrust = clamp(drive.thrust ?? 0, -1, 2);
@@ -1707,6 +1776,7 @@ type RigState = {
   beats: number;
   curve: Float32Array; bend: Float32Array; tip: number; tail: number; tailRate: number;
   arch: number; pec: number; lobtail: number; whip: number;
+  gesture: Gesture; gesturing: boolean; shake: number;
 };
 type SetBone = (bone: string, x: number, y: number, z: number) => void;
 
@@ -1748,7 +1818,9 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   // A hovering fish all but stops its tail below half its cruising pace.
   const still = spec.hover === undefined ? 1 : 1 - (1 - spec.hover) * clamp((.65 - s.effort) / .35, 0, 1) ** 1.5;
   // (a tail-whip stills the stroke)
-  const strength = (.7 + .3 * s.effort) * still * drivePower(s, true) * (1 - .9 * s.whip);
+  const power = (.7 + .3 * s.effort) * still * drivePower(s, true) * (1 - .9 * s.whip);
+  // (one that swims with its fins keeps its body and tail stiff until it is in a hurry)
+  const median = spec.median, idle = spec.idle ?? 1, strength = power * (idle + (1 - idle) * smooth(1.6, 2.4, s.pace));
   // Turning bends the body into a C, each joint as the bend reaches it (`curve`: from the head back), the head first.
   const bendAt = .5 * spec.bend;
   const envelope = (x: number) => x >= root
@@ -1779,11 +1851,19 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
 
   // Lobes trail the stroke: positive flex swings a lobe tip toward the right (-X).
   const tailPhase = s.phase - k * (1 - root);
-  const upper = spec.lobes.upper * strength * Math.cos(tailPhase - spec.lobes.lag);
+  const upper = spec.lobes.upper * strength * Math.cos((spec.lobes.rate ?? 1) * tailPhase - spec.lobes.lag);
   const lower = spec.lobes.lower * strength * Math.cos(tailPhase - spec.lobes.lag);
   set('TailUpper', s.whip ? WHIP_LOBE * s.whip : 0, upper * Math.cos(spec.lobes.upperAngle), upper * Math.sin(spec.lobes.upperAngle));
   set('TailLower', 0, lower * Math.cos(spec.lobes.lowerAngle), -lower * Math.sin(spec.lobes.lowerAngle));
   set('Dorsal', 0, 0, spec.dorsal * strength * Math.cos(s.phase - k * (spec.dorsalAt - root) - .6));
+  if (median) {
+    // Up, a positive roll swings the dorsal's edge toward -X; the anal's points down, so the opposite sign swings it to the same side.
+    const beat = (median.rate ?? 1) * s.phase, sweep = median.sweep * (.55 + .45 * s.effort) * (.35 + .65 * drivePower(s));
+    for (let i = 0; i < 3; i++) {
+      set(MEDIAN_BONES[i], 0, 0, sweep * (.8 + .1 * i) * Math.sin(beat - i * median.lag));
+      set(MEDIAN_BONES[i + 3], 0, 0, -sweep * (.8 + .1 * i) * Math.sin(beat - median.anal - i * median.lag));
+    }
+  }
   // A sail folds down onto the back: its height shrinks toward the fold (its length stays).
   if (spec.sail) setScale('Dorsal', 1, spec.sail.folded + (1 - spec.sail.folded) * s.sail, 1);
 
@@ -1800,7 +1880,31 @@ function poseShark(spec: SharkRig, s: RigState, set: SetBone, offset: { x: numbe
   const feather = .45 * row * Math.cos(s.phase + .4);
   const flat = spec.lie ? spec.lie.fins * lying : 0;
   set('PectoralL', lift + feather, sweep, trim - Math.max(0, turn) + .4 * Math.max(0, -turn) + flat);
-  set('PectoralR', lift - feather, sweep, -(trim - Math.max(0, -turn) + .4 * Math.max(0, turn)) - flat);
+  // (`together`: both back at once, the mirror of the left's)
+  const other = spec.pectoral.together ? -1 : 1;
+  set('PectoralR', lift - other * feather, other * sweep, -(trim - Math.max(0, -turn) + .4 * Math.max(0, turn)) - flat);
+}
+
+/**
+ * A stingray holds its body still and runs waves round the edge of its disc, from its snout back to its tail, the two sides mirrored; in a
+ * turn the outer edge works harder. Easing off, the waves shrink and it glides, its edge a little raised.
+ */
+const RIM_L = STINGRAY_BONES.slice(2, 2 + RIM), RIM_R = STINGRAY_BONES.slice(2 + RIM, 2 + 2 * RIM);
+function poseStingray(spec: StingrayRig, s: RigState, set: SetBone, offset: { x: number; y: number; z: number }) {
+  const effort = clamp(s.effort, .25, 1.6), glide = Math.max(clamp((.8 - effort) / .5, 0, 1) * .6, s.coast);
+  const power = (.45 + .55 * effort) * (1 + spec.climbGain * s.climb) * (1 - .75 * glide) * drivePower(s, true);
+  const asymmetry = clamp(spec.turnAsymmetry * s.turn, -.45, .45), lag = TAU * spec.waves / RIM;
+  for (let i = 0; i < RIM; i++) {
+    const wave = spec.amplitude[i] * power * Math.sin(s.phase - i * lag), hold = .05 * glide;
+    set(RIM_L[i], 0, 0, wave * (1 - asymmetry) + hold);
+    set(RIM_R[i], 0, 0, -(wave * (1 + asymmetry) + hold));
+  }
+  offset.x = 0;
+  offset.y = spec.bob * power * Math.sin(2 * s.phase - .6);
+  offset.z = 0;
+  set('Root', spec.pitch * power * Math.sin(s.phase - 1.2) - .1 * s.climb, 0, 0);
+  set('Head', .08 * Math.max(0, s.climb), neck(.5 * HEAD_LEAD * (s.intent + s.look)), 0);
+  for (let i = 0; i < 3; i++) set(`Tail${i + 1}`, spec.tail[i] * power * Math.sin(s.phase - 1.6 - .75 * i), -.12 * s.turn * (i + 1), 0);
 }
 
 /**
@@ -1909,8 +2013,11 @@ function poseManta(spec: MantaRig, s: RigState, set: SetBone, offset: { x: numbe
     const wave = spec.bout
       ? power * s.activity * Math.sin(s.phase - 1.6 - .75 * i) + GLIDE_TAIL * effortPower * resting * Math.sin(s.drift - 1.6 - .75 * i)
       : power * Math.sin(s.phase - 1.6 - .75 * i);
-    set(MANTA_TAIL[i], spec.tail[i] * wave, -.12 * s.turn * (i + 1), 0);
+    // (an electric ray's tail sweeps from side to side: its stroke)
+    const sweep = spec.scull ? spec.scull.tail[i] * (.4 + .6 * effort) * drivePower(s, true) * Math.sin(s.phase - .9 * i) : 0;
+    set(MANTA_TAIL[i], spec.tail[i] * wave, sweep - .12 * s.turn * (i + 1), 0);
   }
+  if (spec.scull) set('Root', 0, -spec.scull.sway * effort * Math.sin(s.phase - .5), 0);
 }
 
 /**
