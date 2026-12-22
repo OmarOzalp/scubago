@@ -193,9 +193,12 @@ const MOVES: Record<MacroKind, (parts: Parts) => Move> = {
   },
 };
 
-/** A creature from its parsed model (`source`, left as it is): a copy with bones of its own, standing in its home's frame. */
-export function buildBody(kind: MacroKind, source: Object3D): MacroBody {
-  const { size, at, yaw = 0, pitch = 0, lean = 0 } = STAND[kind], body = new Group(), seat = new Group(), stand = new Group(), model = clone(source);
+/**
+ * A creature from its parsed model (`source`, left as it is): a copy with bones of its own, standing in its home's frame. Or `alone`, for its
+ * close-up (macro-close-up.tsx): at its model's own size and place, moving on the spot (it neither crawls about nor goes into its hole).
+ */
+export function buildBody(kind: MacroKind, source: Object3D, alone = false): MacroBody {
+  const { size, at, yaw = 0, pitch = 0, lean = 0 } = alone ? { size: 1, at: [0, 0, 0] as const } : STAND[kind], body = new Group(), seat = new Group(), stand = new Group(), model = clone(source);
   model.rotation.set(pitch, yaw, 0, 'YXZ');
   model.scale.setScalar(size);
   stand.position.set(...at);
@@ -203,5 +206,8 @@ export function buildBody(kind: MacroKind, source: Object3D): MacroBody {
   stand.add(model); seat.add(stand); body.add(seat);
   model.traverse((o) => { o.raycast = () => {}; });
   const move = MOVES[kind]({ seat, bone: (name) => { const found = model.getObjectByName(name); if (!found) throw new Error(`${kind}: no bone ${name}`); return found; } });
-  return { body, animate: (t, response = 0) => move(t, response) };
+  return { body, animate: (t, response = 0) => {
+    move(t, response);
+    if (alone) { seat.visible = true; seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); }
+  } };
 }

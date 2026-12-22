@@ -30,6 +30,7 @@ import { announce } from '@/lib/announce';
 import { islandOf } from '@/lib/archipelago';
 import { CATALOG, CATALOG_BY_ID } from '@/lib/catalog';
 import { confirmAction } from '@/lib/confirm';
+import { isMacroSpecies } from '@/lib/macro-life';
 import { CATEGORY_LABEL, RARITY_LABEL, RARITY_TEXT } from '@/lib/rarity';
 import { rarityObservedNote, realRarityEntry } from '@/lib/real-rarity';
 import { useGoToSection } from '@/lib/sections';
@@ -112,7 +113,7 @@ export default function SpeciesDetailScreen() {
   }
 
   const seen = mine.length > 0;
-  const has3d = !!speciesMarineModel(species.id);
+  const has3d = !!speciesMarineModel(species.id) || isMacroSpecies(species.id);
   const open3d = () => router.push({ pathname: '/inspect', params: { species: species.id } });
   // Where the tier comes from: the counts behind a real tier, or nothing when it is only ScubaGo's own estimate.
   const rarityEntry = realRarityEntry(species.id);

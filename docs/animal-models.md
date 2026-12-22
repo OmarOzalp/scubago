@@ -33,6 +33,8 @@ The thirteen macro species (`src/lib/macro-life.ts`: the slugs, the shrimps, the
 folder of their own, `assets/models/macro`. They have no swimming rig: a design names the few bones it needs, and `src/components/home/three/macro-bodies.ts`
 moves those in the island explorer and stands the creature in its home.
 
+- Each has its closer look too (`/inspect`, `three/macro-close-up.tsx`): standing on the stage's sand, moving as it does at home, and every so often answering as
+  it would a diver who came near.
 - `species/macro-kit.ts`: tubes along a line (bodies, legs, feelers, shells), little domes (warts, tubercles, eyes), fins and fringes whose edge is painted
   rather than modelled (hairs, thorns, a pipefish's lace), all painted on the one skin. `species/slug-kit.ts`: a sea slug's mantle, horns and gills.
 - `npx tsx scripts/art/build-macro.ts --only=giant-clam`, `node scripts/art/slim-marine.mjs --dir=macro --only=giant-clam`, then `npm run build:marine`,

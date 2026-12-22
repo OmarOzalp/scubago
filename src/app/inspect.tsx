@@ -10,28 +10,36 @@ import { ThemedView } from '@/components/themed-view';
 import { AnimatedMarine } from '@/components/home/three/animated-marine';
 import { CLOSE_UP } from '@/components/home/three/animal-shading';
 import { CloseUpStage } from '@/components/home/three/close-up-stage';
+import { frameMacro, MacroCloseUp, useMacroModel } from '@/components/home/three/macro-close-up';
 import { SanctuaryEnvironment } from '@/components/home/three/sanctuary-environment';
 import { useMarineModels } from '@/components/home/three/use-marine-models';
 import { OnWater, Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSceneActive } from '@/hooks/use-scene-active';
+import { CATALOG_BY_ID } from '@/lib/catalog';
+import { isMacroSpecies } from '@/lib/macro-life';
 import { inspectionModel, MARINE_ART } from '@/lib/marine-art';
 import type { Group } from 'three';
 
 const noSubscription = () => () => undefined;
 
-/** A closer look at one of the swimming rigs, turning slowly in open water. */
+/** A closer look at an animal, turning slowly in open water: one of the swimmers, or one of the reef's small creatures. */
 export default function InspectScreen() {
   const theme = useTheme();
   const params = useLocalSearchParams<{ model?: string; species?: string; preview?: string }>();
   const model = inspectionModel(params);
-  const about = model ? MARINE_ART[model] : null;
+  const small = params.species && isMacroSpecies(params.species) ? params.species : null;
+  // What is written under it: a species' own name and its one line; a model looked at by itself, what it shows.
+  const species = params.species ? CATALOG_BY_ID.get(params.species) : undefined, art = model ? MARINE_ART[model] : null;
+  const name = species?.commonName ?? art?.name, line = species?.blurb ?? art?.caption;
   const active = useSceneActive();
-  const { models, failed, retry } = useMarineModels(model ? [model] : []);
+  const swimmer = useMarineModels(model ? [model] : []), creature = useMacroModel(small);
+  const { models } = swimmer, ready = small ? !!creature.gltf : !!models, failed = small ? creature.failed : swimmer.failed, retry = small ? creature.retry : swimmer.retry;
   // The close-up framed to its animal once its model is in (scene-camera.tsx: the body in the middle of the view, never past its edges as it
   // turns), and what holds the animal, so the stage lays its shadow along it as it turns.
   const gltf = model ? models?.[model] : undefined;
-  const frame = useMemo(() => (model && gltf ? frameCloseUp(model, gltf.scene) : undefined), [model, gltf]);
+  const standing = useMemo(() => (small && creature.gltf ? frameMacro(small, creature.gltf) : undefined), [small, creature.gltf]);
+  const swimming = useMemo(() => (model && gltf ? frameCloseUp(model, gltf.scene) : undefined), [model, gltf]), frame = standing?.frame ?? swimming;
   const held = useRef<Group>(null);
   // How far the user has turned the animal (a drag, or the accessibility actions): read each frame, never state; `redraw` asks for a frame
   // when the scene is still (Reduce Motion), so a drag still turns it.
@@ -47,28 +55,27 @@ export default function InspectScreen() {
   const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
 
   if (!hydrated) return <ThemedView style={styles.root} />;
-  if (!model || !about) return <ThemedView style={styles.root}><ThemedText style={styles.empty}>No swimming model is available for this selection.</ThemedText></ThemedView>;
+  if (!name || (!model && !small)) return <ThemedView style={styles.root}><ThemedText style={styles.empty}>There is no closer look at this one yet.</ThemedText></ThemedView>;
 
   return <ThemedView style={styles.root}>
     <GestureHandlerRootView style={styles.stage}>
-      {models ? <SceneBoundary><GestureDetector gesture={turning}><View style={styles.canvas} collapsable={false} accessible accessibilityRole="image" accessibilityLabel={`A ${about.name.toLowerCase()} swimming in open water`}
+      {ready ? <SceneBoundary><GestureDetector gesture={turning}><View style={styles.canvas} collapsable={false} accessible accessibilityRole="image" accessibilityLabel={art?.caption ?? `${name}, up close`}
         accessibilityHint="You can turn it around to see it from every side" accessibilityActions={[{ name: 'turnLeft', label: 'Turn left' }, { name: 'turnRight', label: 'Turn right' }]} onAccessibilityAction={onAction}><Canvas orthographic flat {...(Platform.OS === 'web' ? { dpr: 1.25 } : {})} frameloop={active ? 'always' : 'demand'} fps={60}
         gl={{ antialias: Platform.OS === 'web' }}
         camera={{ position: [0, 3.8, 9], zoom: 46, near: .1, far: 60 }}
         onCreated={({ camera, invalidate }) => { camera.lookAt(0, .2, 0); redraw.current = invalidate; }} style={styles.canvas}>
         <SceneCamera inspect frame={frame} />
         <SanctuaryEnvironment habitat="lagoon" level={1} active={active} inspect />
-        <group ref={held}><AnimatedMarine model={model} gltf={models[model]!} lane={0} active={active} inspect turn={turn} pivot={frame?.pivot} /></group>
+        <group ref={held}>{small && creature.gltf && standing ? <MacroCloseUp species={small} gltf={creature.gltf} active={active} turn={turn} pivot={standing.frame.pivot} y={standing.y} />
+          : model && gltf ? <AnimatedMarine model={model} gltf={gltf} lane={0} active={active} inspect turn={turn} pivot={frame?.pivot} /> : null}</group>
         <CloseUpStage active={active} frame={frame} subject={held} />
       </Canvas></View></GestureDetector></SceneBoundary> : failed
         ? <SceneUnavailable onRetry={retry} />
         : <ActivityIndicator color={OnWater.ink} style={styles.center} accessibilityLabel="Loading the 3D model" />}
     </GestureHandlerRootView>
     <View style={[styles.caption, { backgroundColor: theme.background }]}>
-      <ThemedText type="title" accessibilityRole="header">{about.name}</ThemedText>
-      <ThemedText type="callout" themeColor="textSecondary">
-        {about.caption}
-      </ThemedText>
+      <ThemedText type="title" accessibilityRole="header">{name}</ThemedText>
+      <ThemedText type="callout" themeColor="textSecondary">{line}</ThemedText>
       <ThemedText type="footnote" themeColor="textSecondary">Drag to turn it around</ThemedText>
       {params.preview === '1' && <ThemedText type="footnoteStrong" themeColor="textSecondary">Preview only. Nothing in your collection changes.</ThemedText>}
     </View>
