@@ -1,210 +1,74 @@
 /**
- * Picasso triggerfish, the lagoon triggerfish (Rhinecanthus aculeatus): a stout, diamond-oval trigger with a long,
- * cone-shaped head, the eye high and far back, a small mouth at the tip of the snout, a stout trigger spine, low
- * second dorsal and anal fins opposite each other far back, a squarish tail. Cream and pale olive, the snout and head
- * greyer; blue bars round the eye and blue lines from the eye to the mouth and chest, an orange line from the mouth
- * corner back to the pectoral; an orange-brown saddle behind the head, a big black patch on the flank crossed by white
- * diagonal stripes, black stripes on the tail stock.
+ * Picasso triggerfish (Rhinecanthus aculeatus): a long-faced, flat, angular fish painted like a canvas. Sand-coloured cheeks over a white
+ * belly, parted by a bright yellow band that runs from the lips to below the pectoral, a blue line across the upper lip; a dark band
+ * with blue lines down from the eye, and three blue-and-black stripes between the eyes; a black flank with slanting white bars over
+ * the anal fin, an orange-brown wedge up to the dorsal, and black rows of spines on the pale tail stock. Traced from a photograph of
+ * its side.
  */
-import { Vector3 } from 'three';
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
-import { blendSkins, clamp, fin, hex, mix, noise, smoothstep, type RGB } from './kit';
-import { sharkContext, type SharkContext, type SharkDesign } from './shark';
+import { hex, mix, smoothstep, type RGB } from './kit';
+import { any, area, lay, rays, scales, stroke, traced } from './draw';
+import { fishContext } from './fish';
+import { flushEdges } from './reef-disc-kit';
 
-// Body: cream, pale olive above and on the snout; an orange-brown saddle, a black flank patch with white stripes.
-const CREAM = hex('#f0ead0'), OLIVE = hex('#aeb07e'), GREY = hex('#c4c6a0'), BLACK = hex('#1a1612'), WHITE = hex('#f6f4ea');
-const ORANGE = hex('#e08a2a'), BLUE = hex('#42b8ff'), TAILSTOCK = hex('#8e9460');
-// Fins.
-const FIN = hex('#d6d8c4'), FIN_LOW = hex('#d6d8c4'), SPINE = hex('#7c805c');
-const EYE = hex('#6a4a22'), PUPIL = hex('#020306'), MOUTH = hex('#5a3a18'), LIP = hex('#e8c47a');
-const FIN_HEIGHT = .8;
+const SAND = hex('#ddceb2'), BUFF = hex('#c9ac8a'), WHITE = hex('#f7fafc'), BLACK = hex('#120e18'), YELLOW = hex('#ffb60a'), BLUE = hex('#2f9dea'), SKY = hex('#8fd4f8'), ORANGE = hex('#e07a12'), RUST = hex('#6e2c0c'), OLIVE = hex('#a9a873');
+const CLEAR = hex('#d3dfe8'), RAY = hex('#9db0c2'), LIP = hex('#f2b45a');
 
-const rig = SWIM_RIGS['picasso-triggerfish'] as SharkRig;
-
-/** 1 inside a band centred at `c` with half-width `w`, soft over `e`. */
-const inBand = (x: number, c: number, w: number, e = .012) => 1 - smoothstep(w - e, w + e, Math.abs(x - c));
-const skin = (s: number, theta: number, p: Vector3): RGB => {
-  const upper = 1 - smoothstep(.5, 1.15, theta);
-  let c = mix(CREAM, mix(OLIVE, GREY, 1 - smoothstep(.12, .3, s)), upper * .85);
-  c = mix(c, TAILSTOCK, smoothstep(.55, .68, s) * (1 - smoothstep(.9, 1.6, theta)) * .8);
-  // The orange-brown saddle behind the head, slanting back.
-  c = mix(c, ORANGE, inBand(s, .345 + .03 * theta, .026, .02) * (1 - smoothstep(.75, .95, theta)));
-  // The black patch on the flank, crossed by three white stripes that slope up toward the tail.
-  c = mix(c, BLACK, inBand(s, .46, .15, .045) * inBand(theta, 1.5, .62, .22));
-  // Fine noise on the cream so it is not flat.
-  return mix(c, CREAM, .05 * noise(p.z * 80 + p.y * 60, 5));
-};
-
-export const PICASSO_TRIGGERFISH: SharkDesign = {
-  rig, nose: .4, bodyEnd: .79, frontDome: .02,
-  width: [[0, .02], [.03, .032], [.1, .05], [.2, .064], [.32, .072], [.43, .072], [.53, .066], [.64, .05], [.72, .034], [.79, .022]],
-  top: [[0, .035], [.03, .06], [.1, .1], [.2, .145], [.32, .172], [.43, .175], [.53, .162], [.64, .125], [.72, .07], [.79, .04]],
-  bottom: [[0, .045], [.03, .068], [.1, .098], [.2, .15], [.32, .222], [.43, .25], [.53, .23], [.64, .17], [.72, .074], [.79, .034]],
-  center: [[0, -.01], [.2, 0], [.79, 0]],
-  squareTop: [[0, 2], [.79, 2]],
-  squareBottom: [[0, 2], [.79, 2]],
-  rings: 64, columnsAbove: 11, columnsBelow: 9,
-  boundary: () => 2.2, boundaryGap: .3,
-  paint: skin,
-};
-
-/** Smooth curve through control points, parameterized 0..1 along the list. */
-function spline(points: readonly (readonly [number, number])[]) {
-  const n = points.length;
-  const at = (i: number) => points[Math.min(n - 1, Math.max(0, i))];
-  return (t: number): [number, number] => {
-    const x = clamp(t) * (n - 1);
-    const i = Math.min(n - 2, Math.floor(x)), f = x - i, f2 = f * f, f3 = f2 * f;
-    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const c = (k: 0 | 1) => .5 * (2 * p1[k] + (p2[k] - p0[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f2 + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * f3);
-    return [c(0), c(1)];
-  };
-}
-
-/**
- * A fin along the back or belly drawn as an outline in the side view: matching points on its free
- * (front and top) edge and its trailing edge, from the buried base to the tip, as [axial position, height].
- * Each pair becomes one section, so a streamer swept back past the body is a long, thin wedge.
- */
-function sailFin(ctx: SharkContext, options: {
-  front: readonly (readonly [number, number])[]; back: readonly (readonly [number, number])[];
-  thickness: number; stations?: number; chordPoints?: number; ventral?: boolean; bone?: string;
-  color: (p: Vector3, v: number, u: number) => RGB;
-}) {
-  const front = spline(options.front), back = spline(options.back);
-  const point = ([s, y]: readonly [number, number]) => new Vector3(0, y * FIN_HEIGHT, ctx.z(s));
-  const edge = options.ventral ? ctx.yBottom : ctx.yTop;
-  fin(ctx.mesh, {
-    stations: options.stations ?? options.front.length - 1, chordPoints: options.chordPoints, spacing: (t) => t,
-    le: (v) => point(front(v)), te: (v) => point(back(v)),
-    thickness: (v) => options.thickness * (1 - .6 * smoothstep(.5, 1, v)),
-    side: new Vector3(1, 0, 0),
-    color: options.color,
-    skin: (p) => {
-      const s = ctx.sOf(p.z);
-      const base = ctx.skin(s);
-      if (!options.bone) return base;
-      // The front and middle sway with the dorsal bone; the streamer behind the body follows the tail.
-      const lift = smoothstep(.015, .07, Math.abs(p.y - edge(s))) * (1 - smoothstep(.62, .78, s));
-      return blendSkins(base, { [options.bone]: 1 }, lift);
-    },
-  });
-}
-
-/**
- * A flat, leaf-shaped fin on a straight axis out of a point on the body: `half(t)` is its half-width
- * (along `up`) at fraction t of its length, so a rounded paddle or a pointed blade is just a curve.
- */
-function leafFin(ctx: SharkContext, options: {
-  root: Vector3; axis: Vector3; up: Vector3; length: number; half: (t: number) => number;
-  thickness: number; stations: number; chordPoints?: number; bone?: string; side: number;
-  color: (t: number, u: number) => RGB;
-}) {
-  const centre = (t: number) => options.root.clone().addScaledVector(options.axis, options.length * t);
-  fin(ctx.mesh, {
-    stations: options.stations, chordPoints: options.chordPoints, spacing: (t) => t,
-    le: (v) => centre(v).addScaledVector(options.up, options.half(v)),
-    te: (v) => centre(v).addScaledVector(options.up, -options.half(v)),
-    thickness: (v) => options.thickness * (1 - .6 * v),
-    side: new Vector3(options.side, 0, 0),
-    color: (_p, v, u) => options.color(v, u),
-    skin: (p, v) => {
-      const base = ctx.skin(ctx.sOf(p.z));
-      return options.bone ? blendSkins(base, { [options.bone]: 1 }, smoothstep(.1, .5, v)) : base;
-    },
-  });
-}
+const at = traced({ snout: [.028, .415], end: .965, tilt: -4, level: [.45, .36] });
+const belly = area(at([.02, .47], [.08, .465], [.15, .483], [.22, .488], [.3, .487], [.36, .496], [.4, .51], [.44, .5], [.44, .47], [.42, .42], [.43, .385], [.46, .4], [.5, .45], [.54, .5], [.565, .51], [.54, .62], [.3, .62], [.05, .55]));
+const band = area(at([.055, .385], [.07, .368], [.095, .39], [.13, .425], [.17, .45], [.23, .465], [.3, .47], [.36, .482], [.4, .487], [.43, .484], [.432, .5], [.41, .512], [.38, .503], [.33, .49], [.24, .49], [.17, .487], [.11, .478], [.08, .46], [.085, .43]));
+const lips = area(at([0, .42], [.03, .393], [.06, .4], [.09, .435], [.1, .455], [.085, .472], [.03, .47])), lipLine = stroke(at([.048, .385], [.075, .397], [.103, .42], [.128, .453]), (t) => .0052 * (.7 + .4 * Math.sin(Math.PI * t))), mouth = stroke(at([.027, .428], [.045, .433], [.068, .444]), .0045);
+const eyeBand = area(at([.3, .24], [.325, .235], [.352, .25], [.37, .29], [.388, .335], [.392, .38], [.39, .44], [.388, .475], [.365, .45], [.34, .4], [.318, .345], [.303, .29]));
+const blues = any(
+  stroke(at([.24, .226], [.275, .24], [.3, .262], [.302, .3], [.316, .355], [.34, .415], [.365, .45], [.388, .466]), .0044), stroke(at([.318, .27], [.332, .315], [.355, .365], [.375, .415], [.386, .458]), .0036), stroke(at([.348, .19], [.356, .23], [.367, .275], [.386, .32], [.392, .37], [.384, .4]), .0036),
+);
+const crown = area(at([.235, .235], [.27, .2], [.32, .175], [.35, .185], [.357, .22], [.34, .228], [.3, .228], [.275, .245])), crownBars = any(stroke(at([.25, .215], [.275, .226], [.3, .243]), .0055), stroke(at([.285, .197], [.3, .21], [.312, .226]), .0052), stroke(at([.315, .185], [.332, .2], [.345, .222]), .0055));
+const flankBlack = area(at([.37, .25], [.42, .225], [.5, .205], [.56, .2], [.62, .205], [.67, .215], [.69, .25], [.7, .31], [.68, .35], [.64, .36], [.67, .4], [.65, .43], [.61, .46], [.58, .488], [.55, .497], [.5, .455], [.47, .41], [.43, .375], [.392, .395], [.392, .33]));
+const wedge = area(at([.482, .238], [.505, .19], [.53, .14], [.6, .14], [.585, .175], [.57, .21], [.55, .245], [.52, .235])), wedgeCore = area(at([.503, .238], [.525, .17], [.54, .14], [.57, .14], [.562, .175], [.548, .238], [.525, .245]));
+const bars = any(
+  area(at([.476, .358], [.49, .356], [.52, .39], [.56, .425], [.605, .46], [.595, .478], [.575, .483], [.545, .455], [.505, .41], [.476, .378])), area(at([.499, .35], [.515, .358], [.55, .39], [.59, .425], [.64, .45], [.615, .462], [.58, .44], [.54, .41], [.503, .37])),
+  area(at([.568, .353], [.59, .358], [.63, .385], [.68, .398], [.725, .395], [.69, .42], [.64, .41], [.595, .388], [.568, .365])), area(at([.598, .336], [.62, .343], [.66, .358], [.71, .366], [.755, .362], [.74, .382], [.69, .385], [.64, .373], [.6, .352])),
+);
+const green = area(at([.61, .362], [.66, .38], [.71, .388], [.735, .383], [.7, .4], [.65, .396], [.615, .38]));
+const patch = area(at([.7, .302], [.73, .292], [.78, .288], [.825, .291], [.835, .318], [.8, .331], [.77, .335], [.74, .33], [.704, .335])), spines = any(...[0, 1, 2].map((row) => stroke(at([.708 + .022 * row, .303 + .0125 * row], [.76, .2985 + .0125 * row], [.828, .2985 + .0125 * row]), (t) => .0052 * (.62 + .38 * Math.sin(t * 40)))));
 
 export function buildPicassoTriggerfish() {
-  const ctx = sharkContext(PICASSO_TRIGGERFISH);
-  const { mesh, bones } = ctx;
-  ctx.body();
-
-  // The trigger: a stout spine leaning back from the top of the head.
-  sailFin(ctx, {
-    front: [[.255, .165], [.265, .2], [.275, .235], [.285, .265], [.295, .29], [.305, .31], [.315, .325], [.33, .335]],
-    back: [[.35, .176], [.346, .2], [.343, .225], [.34, .25], [.338, .275], [.336, .298], [.334, .318], [.33, .335]],
-    thickness: .01, stations: 8, chordPoints: 5,
-    color: () => SPINE,
+  const fish = fishContext({
+    rig: SWIM_RIGS['picasso-triggerfish'] as SharkRig, nose: .4, texels: [512, 200], rings: 38,
+    back: at([.028, .412], [.034, .396], [.048, .383], [.075, .362], [.11, .328], [.16, .286], [.21, .245], [.25, .213], [.29, .19], [.34, .174], [.4, .165], [.46, .159], [.52, .16], [.58, .172], [.64, .192], [.7, .222], [.75, .25], [.785, .264], [.815, .263], [.845, .275], [.868, .302]),
+    belly: at([.028, .418], [.032, .448], [.045, .468], [.07, .49], [.11, .508], [.16, .528], [.22, .543], [.29, .556], [.35, .565], [.42, .569], [.48, .562], [.53, .54], [.58, .496], [.64, .45], [.7, .405], [.75, .365], [.785, .346], [.815, .338], [.845, .328], [.868, .306]),
+    thick: [[0, .018], [.03, .032], [.08, .046], [.16, .062], [.28, .076], [.42, .076], [.55, .064], [.68, .045], [.78, .027], [.85, .013], [.89, .001]],
+    above: [[0, 2], [.3, 1.75], [1, 1.6]], below: [[0, 2], [.4, 1.8], [1, 1.6]],
+    paint: (x, y) => {
+      let c = mix(SAND, BUFF, smoothstep(.05, .2, x) * smoothstep(-.05, .1, y) * .7);
+      c = mix(c, hex('#ddccc6'), smoothstep(.6, .8, x));
+      c = mix(c, BUFF, .3 * scales(x, y, .019) * smoothstep(.1, .2, x));
+      c = lay(c, WHITE, belly(x, y), .006);
+      c = lay(c, BLACK, flankBlack(x, y), .022, .96);
+      c = lay(c, ORANGE, wedge(x, y), .012, .95); c = lay(c, RUST, wedgeCore(x, y), .012, .9);
+      c = lay(c, mix(WHITE, SKY, .8 * smoothstep(.62, .52, x)), bars(x, y), .0025); c = lay(c, OLIVE, green(x, y), .003);
+      c = lay(c, OLIVE, eyeBand(x, y), .003); c = lay(c, BLACK, eyeBand(x - .028, y - .01), .005, .9);
+      c = lay(c, BLUE, crown(x, y), .003); c = lay(c, BLACK, crownBars(x, y), .0025);
+      c = lay(c, mix(BLUE, SKY, smoothstep(.1, -.05, y)), blues(x, y), .002);
+      c = lay(c, YELLOW, band(x, y), .003); c = lay(c, LIP, lips(x, y), .006, .9); c = lay(c, SKY, lipLine(x, y), .002);
+      c = lay(c, WHITE, patch(x, y), .003); c = lay(c, BLACK, spines(x, y), .002);
+      return lay(c, hex('#4a2410'), mouth(x, y), .0025);
+    },
   });
-  /** The soft fins' colour: olive above (violet below), edged bright blue (v runs from the base to the tip). */
-  const softFin = (ground: RGB, v: number, u: number) => mix(ground, OLIVE, .5 * smoothstep(.7, 1, v) + .3 * (1 - smoothstep(0, .1, u)));
-  // The second dorsal, far back (on `Dorsal`), and the anal fin opposite it, each drawn out in front into a long pointed
-  // lobe that sweeps back. Pairs of [axial position, height] from the buried base to the tip.
-  sailFin(ctx, {
-    front: [[.52, .165], [.528, .2], [.537, .235], [.547, .265], [.558, .292], [.57, .313], [.583, .329], [.597, .34], [.61, .346], [.622, .349], [.632, .35], [.64, .35]],
-    back: [[.735, .07], [.728, .09], [.719, .11], [.708, .13], [.697, .152], [.686, .176], [.676, .2], [.666, .228], [.657, .258], [.65, .29], [.645, .322], [.64, .35]],
-    thickness: .009, stations: 12, chordPoints: 8, bone: 'Dorsal',
-    color: (_p, v, u) => softFin(FIN, v, u),
+  fish.body();
+  flushEdges(fish, { back: [.78, 1], belly: [.78, 1] });
+  fish.ridge({ from: at.one([.4, .165])[0], to: at.one([.5, .159])[0], cols: 10, rows: 2, edge: at([.405, .157], [.425, .137], [.45, .131], [.475, .143], [.5, .157]), paint: (t) => mix(BLACK, hex('#5a5560'), .6 * rays(t, 3)) });
+  const fin = (count: number) => (t: number, v: number): RGB => mix(mix(CLEAR, WHITE, smoothstep(.5, 1, v)), RAY, .5 * rays(t, count) * smoothstep(.05, .3, v));
+  fish.ridge({ from: at.one([.56, .168])[0], to: at.one([.755, .25])[0], bone: 'Dorsal', cols: 20, edge: at([.565, .164], [.6, .148], [.64, .122], [.675, .1], [.692, .112], [.705, .15], [.74, .185], [.775, .215], [.775, .238], [.755, .252]), paint: fin(25), bow: .008 });
+  fish.ridge({ under: true, from: at.one([.588, .485])[0], to: at.one([.77, .355])[0], cols: 20, edge: at([.588, .488], [.6, .52], [.62, .545], [.645, .553], [.69, .535], [.74, .5], [.785, .45], [.802, .4], [.798, .362], [.778, .355]), paint: fin(22), bow: .008 });
+  const tail = fish.tail({
+    at: at.one([.822, .301])[0], half: .037, cols: 24, edge: at([.858, .4], [.895, .428], [.932, .438], [.945, .415], [.958, .37], [.97, .32], [.97, .27], [.96, .21], [.953, .16], [.925, .165], [.89, .193], [.855, .23]),
+    paint: (t, v) => mix(mix(hex('#ddd0d4'), CLEAR, smoothstep(0, .35, v)), RAY, .5 * rays(t, 18) * smoothstep(.1, .4, v)),
   });
-  sailFin(ctx, {
-    ventral: true,
-    front: [[.56, -.22], [.568, -.252], [.577, -.282], [.587, -.306], [.598, -.325], [.61, -.34], [.622, -.35], [.634, -.356], [.645, -.359], [.654, -.36], [.661, -.36], [.666, -.36]],
-    back: [[.74, -.07], [.734, -.09], [.727, -.11], [.718, -.132], [.709, -.156], [.7, -.182], [.692, -.21], [.685, -.24], [.678, -.27], [.673, -.302], [.669, -.332], [.666, -.36]],
-    thickness: .009, stations: 12, chordPoints: 8,
-    color: (_p, v, u) => softFin(FIN_LOW, v, u),
+  const pectorals = fish.pair({
+    root: at.one([.4, .43]), base: [[0, -.028], [0, .028]], edge: [[.03, -.05], [.07, -.04], [.095, .005], [.098, .045], [.075, .065], [.035, .055]], out: .5, roll: .1, cols: 10,
+    bone: (left) => (left ? 'PectoralL' : 'PectoralR'), paint: (t, v) => mix(mix(hex('#e9d3c8'), WHITE, smoothstep(0, .6, v)), RAY, .45 * rays(t, 12)),
   });
-
-  // Small olive pectorals behind the gill slit.
-  const pectorals: Vector3[] = [];
-  for (const side of [1, -1]) {
-    const s = .27, theta = side * 1.72;
-    const root = ctx.surface(s, theta, 0);
-    const yaw = .66;
-    leafFin(ctx, {
-      root: root.clone().addScaledVector(ctx.normal(s, theta), -.01),
-      axis: new Vector3(side * Math.sin(yaw), -.05, -Math.cos(yaw)).normalize(), up: new Vector3(0, 1, 0),
-      length: .1, half: (t) => .036 * Math.sqrt(Math.max(0, 1 - ((t - .36) / (t > .36 ? .64 : .43)) ** 2)),
-      thickness: .007, stations: 7, chordPoints: 7, bone: side > 0 ? 'PectoralL' : 'PectoralR', side,
-      color: () => FIN,
-    });
-    pectorals.push(root);
-  }
-
-  // A squarish tail, cream-grey with a darker edge.
-  const axis = ctx.center(rig.joints[4]);
-  const tail = ctx.caudalFin({
-    low: axis - .11, high: axis + .11,
-    le: [[axis - .11, 1.02], [axis - .09, .96], [axis - .065, .9], [axis - .035, .84], [axis, .8], [axis + .035, .84], [axis + .065, .9], [axis + .09, .96], [axis + .11, 1.02]],
-    te: [[axis - .11, 1.02], [axis - .09, 1.0], [axis - .06, .985], [axis - .03, .975], [axis, .97], [axis + .03, .975], [axis + .06, .985], [axis + .09, 1.0], [axis + .11, 1.02]],
-    thickness: (y) => .004 + .012 * Math.max(0, 1 - Math.abs(y - axis) / .11) ** 1.2,
-    upperPivot: .04, lowerPivot: .04, stations: 18,
-    color: (_p, v, u) => mix(FIN, OLIVE, smoothstep(.7, 1, u) * .6 + smoothstep(.8, 1, Math.abs(2 * v - 1)) * .3),
-  });
-
-  // The eye high and far back: a gold-brown iris; blue bars round it; a small mouth.
-  ctx.eyes({ s: .19, theta: .75, radius: .024, color: EYE, sink: .3, glint: false });
-  ctx.eyes({ s: .188, theta: .74, radius: .011, color: PUPIL, sink: -.4 });
-  for (const side of [1, -1]) {
-    const line = Array.from({ length: 4 }, (_, i) => [.002 + .012 * i / 3, side * (1.55 + .1 * i / 3)] as const);
-    ctx.ribbon(line, (t) => .0072 * (.5 + .5 * Math.sin(Math.PI * t)), LIP, .0008);
-    ctx.ribbon(line, (t) => .0042 * (.5 + .5 * Math.sin(Math.PI * t)), MOUTH, .0016);
-    // Blue bars across the brow, in front of and behind the eye.
-    for (const [s0, w] of [[.155, .009], [.175, .007], [.215, .007]] as const) {
-      ctx.ribbon([[s0, .32], [s0 + .004, .55], [s0 + .008, .8], [s0 + .02, 1.05], [s0 + .035, 1.3]].map(([s, t]) => [s, side * t] as const), () => w, BLUE, .0016);
-    }
-    // Blue lines from the eye down to the mouth and chest, an orange line from the mouth corner back to the pectoral.
-    for (const line of [[[.19, 1.1], [.21, 1.3], [.23, 1.5], [.255, 1.7]], [[.12, 1.25], [.15, 1.5], [.18, 1.75], [.22, 1.95]]] as const) {
-      ctx.ribbon(line.map(([s, t]) => [s, side * t] as const), () => .0035, BLUE, .0015);
-    }
-    ctx.ribbon([[.015, 1.7], [.07, 1.85], [.14, 2.05], [.21, 2.22], [.27, 2.3]].map(([s, t]) => [s, side * t] as const), (t) => .0045 * (1 - .3 * t), ORANGE, .0015);
-    // Three white stripes across the black patch, sloping up toward the tail.
-    for (const k of [0, 1, 2]) {
-      ctx.ribbon([[.42, 1.35 + .3 * k], [.5, 1.3 + .3 * k], [.58, 1.22 + .3 * k], [.62, 1.18 + .3 * k]].map(([s, t]) => [s, side * t] as const), (t) => .0075 * (1 - .4 * t), WHITE, .0017);
-    }
-    // Black stripes on the tail stock, running down and back.
-    for (let k = 0; k < 3; k++) {
-      ctx.ribbon([[.64 + .006 * k, .6 + .15 * k], [.67 + .006 * k, .85 + .15 * k], [.7 + .006 * k, 1.1 + .15 * k]].map(([s, t]) => [s, side * t] as const), () => .003, BLACK, .0013);
-    }
-  }
-
-  ctx.spineBones();
-  bones.push(
-    { name: 'TailUpper', parent: 'Tail', position: tail.upper },
-    { name: 'TailLower', parent: 'Tail', position: tail.lower },
-    { name: 'Dorsal', parent: rig.dorsalParent, position: new Vector3(0, ctx.yTop(rig.dorsalAt), ctx.z(rig.dorsalAt)) },
-    { name: 'PectoralL', parent: 'Root', position: pectorals[0] },
-    { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
-  );
-  return { mesh, bones };
+  fish.eye({ at: at.one([.331, .243]), radius: .031, rings: [[1, YELLOW], [.84, hex('#8a5416')], [.55, hex('#050507')]] });
+  return fish.rigBones({ tail, pectorals });
 }
