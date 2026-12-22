@@ -8,7 +8,7 @@
  * models, whose clips an artist made, keep theirs), and the places on its painted skin are 16-bit rather than floats (one a texel past the edge is at the edge, as it is drawn). Everything else is the
  * same number for number, and every file is read back and compared before it is kept.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { constants, deflateRawSync } from 'node:zlib';
 import { packMarine, unpackMarine } from '../../src/lib/marine-pack';
@@ -18,7 +18,6 @@ const BYTES: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125
 /** The models that swim by their own clip. */
 export const CLIPPED = ['shark', 'manta', 'reef-fish'];
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- glTF's JSON, passed on as it is */
 /** The glTF the app needs of a GLB: its JSON as text and its body, laid out afresh (a corner's numbers side by side, each on a multiple of 4 bytes). */
 export function forApp(file: Uint8Array, clips: boolean): { text: Uint8Array; body: Uint8Array } {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength), length = view.getUint32(12, true), json = JSON.parse(Buffer.from(file.subarray(20, 20 + length)).toString('utf8')), bin = file.subarray(28 + length);
@@ -86,6 +85,17 @@ function main() {
     writeFileSync(join(to, `${model}.bin`), packed);
     was += glb.length; is += packed.length; n++;
   }
+  // A model that is gone takes its file with it, and the app's list is of those there are: Metro bundles an asset only where a require() names it.
+  const models = readdirSync(from).filter((f) => f.endsWith('.glb')).map((f) => basename(f, '.glb'));
+  for (const file of readdirSync(to)) if (!models.includes(basename(file, '.bin'))) rmSync(join(to, file));
+  writeFileSync(join(root, 'src/components/home/three/marine-files.ts'), `import type { MarineModel } from '@/lib/swimming';
+
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles an asset only where a require() names it */
+/** Every animal's model as the app ships it (written by scripts/art/pack-marine.ts with the files themselves: don't edit by hand). */
+export const MARINE_FILES: Record<MarineModel, number> = {
+${models.map((m) => `  '${m}': require('@/assets/baked/marine/${m}.bin'),`).join('\n')}
+};
+`);
   console.log(`${n} models: ${(was / 1e6).toFixed(2)} MB to ${(is / 1e6).toFixed(2)} MB`);
 }
 if (process.argv[1] && /pack-marine\.[tj]s$/.test(process.argv[1])) main();

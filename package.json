@@ -81,6 +81,8 @@
     "verify:swim": "tsx scripts/verify-swim.mjs",
     "verify:warm-up": "tsx scripts/verify-warm-up.mjs",
     "verify:ocean-packs": "tsx scripts/verify-ocean-packs.ts",
+    "build:marine": "tsx scripts/art/pack-marine.ts",
+    "build:plates": "node scripts/art/build-plates.mjs",
     "bake:seabed": "tsx scripts/bake-seabed.ts",
     "bake:oceans": "tsx scripts/bake-oceans.ts",
     "build:land": "tsx scripts/build-land.ts",

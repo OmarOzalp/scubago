@@ -1,121 +1,13 @@
 import { Mesh, MeshLambertMaterial, MeshStandardMaterial, SkinnedMesh, type Material, type Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { unpackMarine } from '@/lib/marine-pack';
 import type { MarineModel } from '@/lib/swimming';
 import { readAssetBytes } from './asset-bytes';
 import { animalLook } from './animal-shading';
 import { animalMaterial, paintedSkin, standardizeVertexColors } from './marine-colors';
 import type { SkinInfo } from '@/lib/marine-skin';
 import { cardLodSettled, forCard } from './card-lod';
-
-const modules: Record<MarineModel, number> = {
-  'whale-shark': require('@/assets/models/marine/whale-shark.glb'),
-  'tiger-shark': require('@/assets/models/marine/tiger-shark.glb'),
-  'great-white-shark': require('@/assets/models/marine/great-white-shark.glb'),
-  'scalloped-hammerhead': require('@/assets/models/marine/scalloped-hammerhead.glb'),
-  'bottlenose-dolphin': require('@/assets/models/marine/bottlenose-dolphin.glb'),
-  'mola-mola': require('@/assets/models/marine/mola-mola.glb'),
-  'green-turtle': require('@/assets/models/marine/green-turtle.glb'),
-  'reef-manta': require('@/assets/models/marine/reef-manta.glb'),
-  'day-octopus': require('@/assets/models/marine/day-octopus.glb'),
-  'giant-cuttlefish': require('@/assets/models/marine/giant-cuttlefish.glb'),
-  'giant-moray': require('@/assets/models/marine/giant-moray.glb'),
-  'great-barracuda': require('@/assets/models/marine/great-barracuda.glb'),
-  sailfish: require('@/assets/models/marine/sailfish.glb'),
-  'california-sea-lion': require('@/assets/models/marine/california-sea-lion.glb'),
-  'spotted-eagle-ray': require('@/assets/models/marine/spotted-eagle-ray.glb'),
-  'golden-jellyfish': require('@/assets/models/marine/golden-jellyfish.glb'),
-  clownfish: require('@/assets/models/marine/clownfish.glb'),
-  'humpback-whale': require('@/assets/models/marine/humpback-whale.glb'),
-  'sperm-whale': require('@/assets/models/marine/sperm-whale.glb'),
-  'oceanic-whitetip': require('@/assets/models/marine/oceanic-whitetip.glb'),
-  'leatherback-turtle': require('@/assets/models/marine/leatherback-turtle.glb'),
-  'oceanic-manta': require('@/assets/models/marine/oceanic-manta.glb'),
-  'harbor-seal': require('@/assets/models/marine/harbor-seal.glb'),
-  'sea-otter': require('@/assets/models/marine/sea-otter.glb'),
-  garibaldi: require('@/assets/models/marine/garibaldi.glb'),
-  'leafy-seadragon': require('@/assets/models/marine/leafy-seadragon.glb'),
-  'marine-iguana': require('@/assets/models/marine/marine-iguana.glb'),
-  'galapagos-shark': require('@/assets/models/marine/galapagos-shark.glb'),
-  'thresher-shark': require('@/assets/models/marine/thresher-shark.glb'),
-  'giant-trevally': require('@/assets/models/marine/giant-trevally.glb'),
-  'king-angelfish': require('@/assets/models/marine/king-angelfish.glb'),
-  dugong: require('@/assets/models/marine/dugong.glb'),
-  sawfish: require('@/assets/models/marine/sawfish.glb'),
-  'lemon-shark': require('@/assets/models/marine/lemon-shark.glb'),
-  'southern-stingray': require('@/assets/models/marine/southern-stingray.glb'),
-  tarpon: require('@/assets/models/marine/tarpon.glb'),
-  'grey-reef-shark': require('@/assets/models/marine/grey-reef-shark.glb'),
-  'blacktip-reef-shark': require('@/assets/models/marine/blacktip-reef-shark.glb'),
-  'whitetip-reef-shark': require('@/assets/models/marine/whitetip-reef-shark.glb'),
-  'hawksbill-turtle': require('@/assets/models/marine/hawksbill-turtle.glb'),
-  'napoleon-wrasse': require('@/assets/models/marine/napoleon-wrasse.glb'),
-  'bumphead-parrotfish': require('@/assets/models/marine/bumphead-parrotfish.glb'),
-  'sand-tiger-shark': require('@/assets/models/marine/sand-tiger-shark.glb'),
-  'loggerhead-turtle': require('@/assets/models/marine/loggerhead-turtle.glb'),
-  'goliath-grouper': require('@/assets/models/marine/goliath-grouper.glb'),
-  lionfish: require('@/assets/models/marine/lionfish.glb'),
-  batfish: require('@/assets/models/marine/batfish.glb'),
-  'bull-shark': require('@/assets/models/marine/bull-shark.glb'),
-  'bull-ray': require('@/assets/models/marine/bull-ray.glb'),
-  'cownose-ray': require('@/assets/models/marine/cownose-ray.glb'),
-  'nurse-shark': require('@/assets/models/marine/nurse-shark.glb'),
-  'zebra-shark': require('@/assets/models/marine/zebra-shark.glb'),
-  'tasselled-wobbegong': require('@/assets/models/marine/tasselled-wobbegong.glb'),
-  'blue-shark': require('@/assets/models/marine/blue-shark.glb'),
-  'common-minke-whale': require('@/assets/models/marine/common-minke-whale.glb'),
-  'short-finned-pilot-whale': require('@/assets/models/marine/short-finned-pilot-whale.glb'),
-  'west-indian-manatee': require('@/assets/models/marine/west-indian-manatee.glb'),
-  'common-dolphin': require('@/assets/models/marine/common-dolphin.glb'),
-  'basking-shark': require('@/assets/models/marine/basking-shark.glb'),
-  'spinner-dolphin': require('@/assets/models/marine/spinner-dolphin.glb'),
-  'great-hammerhead': require('@/assets/models/marine/great-hammerhead.glb'),
-  'shortfin-mako': require('@/assets/models/marine/shortfin-mako.glb'),
-  'silvertip-shark': require('@/assets/models/marine/silvertip-shark.glb'),
-  'olive-ridley-turtle': require('@/assets/models/marine/olive-ridley-turtle.glb'),
-  'weedy-seadragon': require('@/assets/models/marine/weedy-seadragon.glb'),
-  'giant-sea-bass': require('@/assets/models/marine/giant-sea-bass.glb'),
-  'bat-ray': require('@/assets/models/marine/bat-ray.glb'),
-  'silky-shark': require('@/assets/models/marine/silky-shark.glb'),
-  'angelshark': require('@/assets/models/marine/angelshark.glb'),
-  'queen-angelfish': require('@/assets/models/marine/queen-angelfish.glb'),
-  'emperor-angelfish': require('@/assets/models/marine/emperor-angelfish.glb'),
-  'moorish-idol': require('@/assets/models/marine/moorish-idol.glb'),
-  'french-angelfish': require('@/assets/models/marine/french-angelfish.glb'),
-  'blue-tang': require('@/assets/models/marine/blue-tang.glb'),
-  'bluespotted-ribbontail-ray': require('@/assets/models/marine/bluespotted-ribbontail-ray.glb'),
-  'yellow-boxfish': require('@/assets/models/marine/yellow-boxfish.glb'),
-  'clown-triggerfish': require('@/assets/models/marine/clown-triggerfish.glb'),
-  'porcupinefish': require('@/assets/models/marine/porcupinefish.glb'),
-  'stoplight-parrotfish': require('@/assets/models/marine/stoplight-parrotfish.glb'),
-  'oriental-sweetlips': require('@/assets/models/marine/oriental-sweetlips.glb'),
-  'star-puffer': require('@/assets/models/marine/star-puffer.glb'),
-  'queen-triggerfish': require('@/assets/models/marine/queen-triggerfish.glb'),
-  'masked-butterflyfish': require('@/assets/models/marine/masked-butterflyfish.glb'),
-  'sea-goldie': require('@/assets/models/marine/sea-goldie.glb'),
-  'yellowhead-jawfish': require('@/assets/models/marine/yellowhead-jawfish.glb'),
-  'mandarinfish': require('@/assets/models/marine/mandarinfish.glb'),
-  'stonefish': require('@/assets/models/marine/stonefish.glb'),
-  'leaf-scorpionfish': require('@/assets/models/marine/leaf-scorpionfish.glb'),
-  'giant-frogfish': require('@/assets/models/marine/giant-frogfish.glb'),
-  'crocodilefish': require('@/assets/models/marine/crocodilefish.glb'),
-  'flying-gurnard': require('@/assets/models/marine/flying-gurnard.glb'),
-  'munks-devil-ray': require('@/assets/models/marine/munks-devil-ray.glb'),
-  'marbled-ray': require('@/assets/models/marine/marbled-ray.glb'),
-  'giant-guitarfish': require('@/assets/models/marine/giant-guitarfish.glb'),
-  'marbled-electric-ray': require('@/assets/models/marine/marbled-electric-ray.glb'),
-  'lingcod': require('@/assets/models/marine/lingcod.glb'),
-  'pygmy-sweeper': require('@/assets/models/marine/pygmy-sweeper.glb'),
-  'longnose-hawkfish': require('@/assets/models/marine/longnose-hawkfish.glb'),
-  'trumpetfish': require('@/assets/models/marine/trumpetfish.glb'),
-  'titan-triggerfish': require('@/assets/models/marine/titan-triggerfish.glb'),
-  'picasso-triggerfish': require('@/assets/models/marine/picasso-triggerfish.glb'),
-  'raccoon-butterflyfish': require('@/assets/models/marine/raccoon-butterflyfish.glb'),
-  'bluestreak-cleaner-wrasse': require('@/assets/models/marine/bluestreak-cleaner-wrasse.glb'),
-  orca: require('@/assets/models/marine/orca.glb'),
-  shark: require('@/assets/models/marine/shark.glb'),
-  manta: require('@/assets/models/marine/manta.glb'),
-  'reef-fish': require('@/assets/models/marine/reef-fish.glb'),
-};
+import { MARINE_FILES } from './marine-files';
 
 export type MarineModels = Partial<Record<MarineModel, GLTF>>;
 
@@ -173,7 +65,7 @@ const pending = new Map<MarineModel, Promise<GLTF>>();
 const loaded: MarineModels = {};
 
 /** Whether a name is one of the marine models (a list kept from an earlier launch may name one no longer here). */
-export const isMarineModel = (name: string): name is MarineModel => Object.hasOwn(modules, name);
+export const isMarineModel = (name: string): name is MarineModel => Object.hasOwn(MARINE_FILES, name);
 
 /**
  * Those of the requested rigs already loaded (each as soon as it is: the scene doesn't wait for the slowest); null while none of them is.
@@ -203,7 +95,7 @@ function loadParsed(model: MarineModel): Promise<GLTF> {
   });
   // Only the winning attempt writes the cache. A timed-out read may finish later,
   // but cannot overwrite a successful retry or remove its in-flight entry.
-  const request = Promise.race([readAssetBytes(modules[model]).then((buffer) => parseModel(buffer, model)), timeout])
+  const request = Promise.race([readAssetBytes(MARINE_FILES[model]).then((bytes) => parseModel(unpackMarine(bytes), model)), timeout])
     .then((gltf) => { loaded[model] = gltf; return gltf; })
     .finally(() => {
       clearTimeout(timer);
