@@ -61,8 +61,9 @@ const SHOWCASE_SWIMMERS = (['whale-shark', 'great-white-shark', 'tiger-shark', '
   'harbor-seal', 'sea-otter', 'garibaldi', 'leafy-seadragon', 'orca',
   'marine-iguana', 'galapagos-shark', 'thresher-shark', 'giant-trevally', 'king-angelfish',
   'dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon', 'bull-shark', 'bull-ray', 'cownose-ray',
-  // The reef's animals keep to their own places on the reef (reef-life.ts): the moray's den, the octopus's rock, the cuttlefish's reef edge, the clownfish's anemone.
-  'giant-moray', 'day-octopus', 'giant-cuttlefish', 'clownfish'] as const)
+  // The reef's animals keep to their own places on the reef (reef-life.ts): the moray's den, the octopus's rock, the cuttlefish's reef edge, the clownfish's anemone, the garden eels' sand, the seahorse's seagrass.
+  'giant-moray', 'day-octopus', 'giant-cuttlefish', 'clownfish', 'garden-eel', 'common-seahorse',
+  'ribbon-eel'] as const)
   .map((model, lane) => ({ model, lane }));
 /** And the reef's small life, every one, in the explorer. */
 const SHOWCASE_MACRO = Object.keys(MACRO_SPECIES) as MacroSpecies[];

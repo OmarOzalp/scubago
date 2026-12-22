@@ -1152,3 +1152,28 @@ Review notes (studio renders; the app's `/inspect` close-ups):
 Previews: `docs/art-previews/munks-devil-ray.png`, `marbled-ray.png`, `giant-guitarfish.png` and `marbled-electric-ray.png`
 (the same studio framing). All four load, animate and read as their species in `/inspect` (web). They were not looked for
 on the island itself.
+
+## Batch v15: the last five
+
+The last five species drawn as the generic reef fish have models of their own, drawn as `docs/animal-models.md` says (traced from
+openly licensed photographs of the living animals; measurements and colours only). No species in the catalogue is left on the
+three family models, which stay for one added without art.
+
+| Species | Model | Rig | Motion | Triangles | GLB bytes |
+|---|---|---|---|---|---|
+| Yellowfin tuna | `yellowfin-tuna` | `shark` | stiff body, quick beats of the tail alone | 3465 | 102964 |
+| Dogtooth tuna | `dogtooth-tuna` | `shark` | easy passes along the wall, sudden bursts | 3416 | 103696 |
+| Ribbon eel | `ribbon-eel` | `moray` | loops along close over the sand, stops often, jaws agape | 2401 | 81936 |
+| Spotted garden eels | `garden-eel` | `jelly` | stay in place: each of the seven sways on its own two joints | 3652 | 111972 |
+| Common seahorse | `common-seahorse` | `shark` | stays in place: its fins flutter, its head turns a little | 3992 | 140272 |
+
+- The two tunas still swim as the school in the open sea (`SCHOOL_SPECIES`, `tuna-school.ts`): their models are for the close-up
+  and "See in 3D". The school's own small fish (`tuna-geometry.ts`) took the yellowfin's yellow sickles and finlets and its band
+  of gold, at the same number of triangles.
+- The ribbon eel is a grown male (blue; the young are black, the females yellow). Its mouth is drawn open and the rig's jaw only
+  opens it a little more with each breath.
+- The garden eels are one model: seven eels on seven of the jellyfish rig's eight arms (hinged at the sand and half way up; no bell to
+  pulse), on a patch of sand that fades out at its edge.
+- The seahorse uses the shark rig's names for other parts: its dorsal fin is on `TailUpper` (which sweeps from side to side), the
+  seagrass leaves on `Dorsal`, and the spine's bones run up its trunk from the foot of the stem to its head.
+- The garden eels and the seahorse are the reef's own animals (`reef-life.ts`, `rooted`): see `docs/marine-navigation.md`.

@@ -3,9 +3,10 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
 /**
  * A low-poly tuna for the school, built once at runtime (a few hundred triangles, vertex colors,
  * no textures): a spindle-shaped body with a pointed snout, a slender keeled tail stock, a deeply
- * forked crescent tail, sickle second dorsal and anal fins, long slim pectorals and small finlets.
- * Metallic blue above (bright enough to read as blue, not black, against the deep water), a bright
- * iridescent band along the flank, silver below.
+ * forked crescent tail, long slim pectorals, and the yellowfin's own yellow: its swept-back second
+ * dorsal and anal sickles and its finlets (its close-up is assets/models/marine/yellowfin-tuna.glb,
+ * and these are its shape and colours, simplified). Metallic blue above (bright enough to read as
+ * blue, not black, against the deep water), a band of pale gold along the flank, silver below.
  *
  * Model space matches the other species: snout at z = +0.5, tail tips at z = -0.5, +X on the
  * fish's left, Y up. The school's shader sways everything behind the middle (see school-material.ts).
@@ -14,9 +15,9 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
  * triangles: six sides and fewer rings, no finlets or eyes, which are too small to see there anyway.
  */
 
-const BACK = new Color('#2a5582'), UPPER = new Color('#3b6a96'), BAND = new Color('#b4cbda');
+const BACK = new Color('#2a5582'), UPPER = new Color('#3b6a96'), BAND = new Color('#e0cf8e');
 const LOWER = new Color('#cad6dc'), BELLY = new Color('#e9eef0'), FIN = new Color('#2a4b6e');
-const FINLET = new Color('#b8a55a'), EYE = new Color('#0b1016');
+const YELLOW = new Color('#f2c01e'), EYE = new Color('#0b1016');
 
 /** Body stations along the fish: z, half-height above and below the midline, half-width, midline height. */
 const STATIONS: readonly (readonly [number, number, number, number, number])[] = [
@@ -95,16 +96,16 @@ export function createTunaGeometry(lite = false) {
   }
   // First dorsal (low), second dorsal and anal fins (tall sickles), just ahead of the finlets.
   fan([[0, top(.2) - .01, .2], [0, top(.14) + .038, .1], [0, top(.06) - .005, .06]], FIN);
-  fan([[0, top(.02) - .01, .02], [0, top(-.06) + .095, -.1], [0, top(-.07) - .005, -.07]], FIN);
-  fan([[0, -top(.0) + .01, .0], [0, -top(-.07) - .088, -.11], [0, -top(-.08) + .005, -.08]], FIN);
+  fan([[0, top(.02) - .01, .02], [0, top(-.06) + .095, -.18], [0, top(-.07) - .005, -.07]], YELLOW);
+  fan([[0, -top(.0) + .01, .0], [0, -top(-.07) - .088, -.21], [0, -top(-.08) + .005, -.08]], YELLOW);
   // Long, slim pectorals swept back along the flanks.
   for (const s of [1, -1]) fan([[s * .084, .01, .22], [s * .128, -.014, .03], [s * .09, -.012, .17]], FIN);
   if (!lite) {
     // Finlets: small yellow flags along the tail stock, above and below.
     for (let i = 0; i < 5; i++) {
       const z = -.15 - i * .045, h = top(z);
-      fan([[0, h - .004, z + .012], [0, h + .024, z - .012], [0, h - .004, z - .018]], FINLET);
-      fan([[0, -h + .004, z + .012], [0, -h - .022, z - .012], [0, -h + .004, z - .018]], FINLET);
+      fan([[0, h - .004, z + .012], [0, h + .024, z - .012], [0, h - .004, z - .018]], YELLOW);
+      fan([[0, -h + .004, z + .012], [0, -h - .022, z - .012], [0, -h + .004, z - .018]], YELLOW);
     }
     // Small dark eyes, standing just proud of the skin.
     for (const s of [1, -1]) fan([[s * .047, .018, .415], [s * .047, .002, .4], [s * .052, .014, .392]], EYE);

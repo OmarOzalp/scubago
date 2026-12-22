@@ -157,6 +157,12 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'giant-cuttlefish': { threat: 0, gap: 0 },
   'giant-moray': { threat: 0, gap: 0 },
   clownfish: { threat: 0, gap: 0 },
+  'garden-eel': { threat: 0, gap: 0 },
+  'common-seahorse': { threat: 0, gap: 0 },
+  // (tuna themselves: a lone one is no stranger to the school)
+  'yellowfin-tuna': { threat: 0, gap: .12 },
+  'dogtooth-tuna': { threat: .1, gap: .16 },
+  'ribbon-eel': { threat: 0, gap: .08 },
 };
 
 /** The great white's hunting behavior (used by src/lib/marine-motion.ts). */

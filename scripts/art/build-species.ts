@@ -118,6 +118,11 @@ import { buildTitanTriggerfish } from './species/titan-triggerfish';
 import { buildPicassoTriggerfish } from './species/picasso-triggerfish';
 import { buildRaccoonButterflyfish } from './species/raccoon-butterflyfish';
 import { buildBluestreakCleanerWrasse } from './species/bluestreak-cleaner-wrasse';
+import { buildYellowfinTuna } from './species/yellowfin-tuna';
+import { buildDogtoothTuna } from './species/dogtooth-tuna';
+import { buildRibbonEel } from './species/ribbon-eel';
+import { buildGardenEel } from './species/garden-eel';
+import { buildCommonSeahorse } from './species/common-seahorse';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 const SKINS = resolve(dirname(process.argv[1]), '../../node_modules/.cache/marine-skins') + '/';
@@ -223,6 +228,11 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'lingcod': { build: buildLingcod, scientificName: "Ophiodon elongatus", reference: "https://www.fishbase.se/summary/Ophiodon-elongatus.html" },
   'mandarinfish': { build: buildMandarinfish, scientificName: "Synchiropus splendidus", reference: "https://www.fishbase.se/summary/Synchiropus-splendidus.html" },
   'yellowhead-jawfish': { build: buildYellowheadJawfish, scientificName: "Opistognathus aurifrons", reference: "https://www.fishbase.se/summary/Opistognathus-aurifrons.html" },
+  'yellowfin-tuna': { build: buildYellowfinTuna, scientificName: 'Thunnus albacares', reference: 'https://www.fisheries.noaa.gov/species/pacific-yellowfin-tuna' },
+  'dogtooth-tuna': { build: buildDogtoothTuna, scientificName: 'Gymnosarda unicolor', reference: 'https://www.fishbase.se/summary/Gymnosarda-unicolor.html' },
+  'ribbon-eel': { build: buildRibbonEel, scientificName: 'Rhinomuraena quaesita', reference: 'https://www.fishbase.se/summary/Rhinomuraena-quaesita.html' },
+  'garden-eel': { build: buildGardenEel, scientificName: 'Heteroconger hassi', reference: 'https://www.fishbase.se/summary/Heteroconger-hassi.html' },
+  'common-seahorse': { build: buildCommonSeahorse, scientificName: 'Hippocampus kuda', reference: 'https://www.fishbase.se/summary/Hippocampus-kuda.html' },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },

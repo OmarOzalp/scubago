@@ -874,6 +874,9 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
   'giant-cuttlefish': { ...FAMILY, cruise: .13, turnRate: .55, halfLength: .43, halfWidth: .2, habitat: 'reef-edge' },
   'giant-moray': { ...FAMILY, cruise: .2, turnRate: .75, halfLength: .83, halfWidth: .09, habitat: 'crevice' },
   clownfish: { ...FAMILY, cruise: .16, turnRate: 3, halfLength: .25, halfWidth: .1, habitat: 'anemone' },
+  // Two that never leave their place: the garden eels in their burrows, the seahorse holding on to its seagrass.
+  'garden-eel': { ...FAMILY, cruise: .02, turnRate: .2, halfLength: .4, halfWidth: .4, habitat: 'seabed' },
+  'common-seahorse': { ...FAMILY, cruise: .02, turnRate: .2, halfLength: .1, halfWidth: .05, habitat: 'seabed' },
   // Family representatives stand in for species without their own model.
   shark: FAMILY,
   manta: { ...FAMILY, cruise: .31, turnRate: .3, turnEase: .45, halfLength: .9, halfWidth: .8, islandClearance: 1.05, leaps: { 'manta-leap': MANTA_LEAP } },
@@ -898,6 +901,27 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     halfLength: .45, halfWidth: .5, personalSpace: .2, avoidance: .8, islandClearance: .9, roam: [.15, .9], roamPeriod: 38, patrol: 0,
     depth: -.02, bob: .06, bobPeriod: 13,
   },
+  // Never still: a fast, straight cruise far out in the blue, stiff-bodied, with sudden, harder runs. (On the islands the tuna swim as a school, tuna-school.ts:
+  // this is for one on its own.)
+  'yellowfin-tuna': {
+    cruise: .58, swing: .08, swingPeriod: 20, surge: .3, turnRate: .55, turnEase: .75, bank: .5, bankMax: .24, bankEase: 2.2, lazyRoll: 0, tilt: 0,
+    halfLength: .78, halfWidth: .18, personalSpace: .25, avoidance: .9, islandClearance: .95, roam: [.4, 1.1], roamPeriod: 40, patrol: .7,
+    depth: .02, bob: .04, bobPeriod: 16,
+  },
+  // It patrols the reef wall in easy passes, comes in for a look, then is off in a burst.
+  'dogtooth-tuna': {
+    cruise: .46, swing: .12, swingPeriod: 22, surge: .2, turnRate: .5, turnEase: .7, bank: .48, bankMax: .22, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .74, halfWidth: .15, personalSpace: .25, avoidance: .9, islandClearance: .85, roam: [.25, 1], roamPeriod: 38, patrol: .55,
+    depth: -.02, bob: .035, bobPeriod: 17, weave: .1, weavePeriod: 14,
+    pause: { every: 28, hold: 3, slow: .5, burst: 2.2, dash: 1.4 },
+  },
+  // A ribbon eel loops along close over the sand, stops often with its head up and its jaws agape, and goes on.
+  'ribbon-eel': {
+    cruise: .09, swing: .2, swingPeriod: 11, surge: 0, turnRate: .5, turnEase: .7, bank: .1, bankMax: .05, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .58, halfWidth: .1, personalSpace: .12, avoidance: 1, islandClearance: .55, roam: [0, .25], roamPeriod: 28, patrol: 0,
+    depth: -.2, bob: .01, bobPeriod: 9, weave: .2, weavePeriod: 9, sway: .02,
+    pause: { every: 20, hold: 9, slow: .15, burst: 1.3, dash: .5 },
+  },
 };
 
 /**
@@ -913,6 +937,7 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'grey-reef-shark': 1.25, 'blacktip-reef-shark': 1.2, 'whitetip-reef-shark': 1.1, 'sand-tiger-shark': 1.05,
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
   'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1, 'bluespotted-ribbontail-ray': .9, 'yellow-boxfish': .9, 'clown-triggerfish': 1, 'porcupinefish': .9, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': .9, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1.1, 'yellowhead-jawfish': .9, 'mandarinfish': .9, 'stonefish': 1, 'leaf-scorpionfish': 1, 'giant-frogfish': 1, 'crocodilefish': 1.3, 'flying-gurnard': 1, 'munks-devil-ray': 1.1, 'marbled-ray': 1, 'giant-guitarfish': 0.9, 'marbled-electric-ray': 0.9, 'lingcod': 1, 'pygmy-sweeper': 1, 'longnose-hawkfish': 1, 'trumpetfish': .9, 'titan-triggerfish': 1, 'picasso-triggerfish': 1, 'raccoon-butterflyfish': 1, 'bluestreak-cleaner-wrasse': 1.1,
+  'yellowfin-tuna': 1.25, 'dogtooth-tuna': 1.2, 'ribbon-eel': 1.2,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from
@@ -1526,6 +1551,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   let seabed = bake();
   /** The bare bottom as it is drawn, with the big things on it (the steamer), for the animals that lie on it: the reef's own (reef-life.ts). */
   const underReef = (x: number, z: number) => seabed.exact(x, z) + Math.max(0, seabed.solid(x, z) - seabed.ground(x, z));
+  /** How much stands on the bottom at a point (coral heads, rocks, the steamer), for the animals of the reef that settle on open sand. */
+  const standing = (x: number, z: number) => seabed.floor(x, z) - seabed.ground(x, z);
   const seed = options.seed ?? 0;
   const hunts = options.pursuits && (shape === 'reef' || shape === 'kelp') ? createPursuits<Animal>(shape, level, seed) : null;
   // The reef's animals keep to the reef (reef-life.ts); everything here is the open water's, which pays them no attention.
@@ -1533,7 +1560,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
   const members = everyMember.filter((m) => !onReef(m));
   const reefMembers = everyMember.flatMap((m) => (onReef(m) && isReefModel(m.model) ? [{ model: m.model, lane: m.lane }] : []));
   // (made when the first of them joins the island, if none is there to begin with)
-  const reefLife = (start: typeof reefMembers, at: number) => createReefLife(start, at, { seed, arriving: options.arriving, shape, bottom: () => underReef });
+  const reefLife = (start: typeof reefMembers, at: number) => createReefLife(start, at, { seed, arriving: options.arriving, shape, bottom: () => underReef, stands: () => standing });
   let reef = reefMembers.length ? reefLife(reefMembers, level) : null, reefVersion = reef?.version ?? 0;
   /**
    * Species on the island: dives are staggered among them (see ocean-depth.ts); group members count once. As species come and go

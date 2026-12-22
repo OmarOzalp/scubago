@@ -53,7 +53,7 @@ The hero and character lists are judgement calls, recorded here for review:
 | Role | Models (own species) |
 | --- | --- |
 | Hero | whale shark, tiger shark, great white, scalloped hammerhead, reef manta, oceanic manta, sailfish, humpback, sperm whale, orca, oceanic whitetip, galapagos, thresher, sawfish, lemon, sand tiger, bull shark, nurse shark, zebra shark; green, hawksbill, loggerhead and leatherback turtles; and in groups: bottlenose dolphin, California sea lion, spotted eagle ray, golden jellyfish, sea otter, giant trevally, tarpon, grey reef shark, bumphead parrotfish, cownose ray |
-| Character | mola mola, day octopus, giant cuttlefish, giant moray, great barracuda, clownfish, harbor seal, garibaldi, leafy seadragon, marine iguana, king angelfish, dugong, southern stingray, blacktip and whitetip reef sharks, napoleon wrasse, goliath grouper, lionfish, batfish, bull ray, tasselled wobbegong |
+| Character | mola mola, day octopus, giant cuttlefish, giant moray, great barracuda, clownfish, harbor seal, garibaldi, leafy seadragon, marine iguana, king angelfish, dugong, southern stingray, blacktip and whitetip reef sharks, napoleon wrasse, goliath grouper, lionfish, batfish, bull ray, tasselled wobbegong, ribbon eel, garden eels, common seahorse (and the two tunas, where there is no school) |
 | Generic | shark, manta, reef fish (every species drawn with them) |
 
 A species that swims in a group is a hero on a borrowed model too. The chevron barracuda (schools) is
@@ -87,7 +87,7 @@ GLB and converted to sRGB. A back is vivid when it pops out of the water:
 - its hue is not the water's: outside 140° to 240° (`WATER_HUES`). Every palette's shallow, mid and deep
   water in `ocean.ts` lies between 167° (the kelp's green-teal) and 215° (the open ocean's blue).
 
-The vivid models are: garibaldi, golden jellyfish, clownfish, hawksbill, leafy seadragon, lemon shark,
+The vivid models are: garibaldi, golden jellyfish, common seahorse, clownfish, hawksbill, leafy seadragon, lemon shark,
 loggerhead, day octopus and giant cuttlefish: the orange, gold and warm brown animals. The family
 models carry no vertex colours, so none of them is vivid. The threshold sits in a gap: the next
 strongest backs are the thresher (0.255, and navy, of the water's hues), the tasselled wobbegong

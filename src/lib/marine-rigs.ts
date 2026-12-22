@@ -23,7 +23,8 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
-  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'stonefish' | 'leaf-scorpionfish' | 'giant-frogfish' | 'crocodilefish' | 'flying-gurnard' | 'munks-devil-ray' | 'marbled-ray' | 'giant-guitarfish' | 'marbled-electric-ray' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse';
+  | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'stonefish' | 'leaf-scorpionfish' | 'giant-frogfish' | 'crocodilefish' | 'flying-gurnard' | 'munks-devil-ray' | 'marbled-ray' | 'giant-guitarfish' | 'marbled-electric-ray' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse'
+  | 'yellowfin-tuna' | 'dogtooth-tuna' | 'ribbon-eel' | 'garden-eel' | 'common-seahorse';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -1167,6 +1168,41 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     turnAsymmetry: .55, climbGain: .55, bob: .012, pitch: .03, cephalic: 0, tail: [.04, .07, .1],
     // Quick runs of strokes with short glides between, as a school keeps moving.
     bout: [4, 8], glide: [1.2, 2.6],
+  },
+  // A tuna's stroke: the spindle of a body all but rigid, short, quick beats packed into the thin, keeled tail stock and the tall
+  // crescent of the tail, the long pectorals held out like wings.
+  'yellowfin-tuna': {
+    kind: 'shark', joints: [.32, .5, .66, .77, .86], dorsalParent: 'Spine2', dorsalAt: .56,
+    frequency: 1.05, wavelength: 1.35, tailAmplitude: .07, rootAmplitude: .002, headAmplitude: .003, envelope: 3.4,
+    lobes: { upper: .06, lower: .06, upperAngle: .95, lowerAngle: .95, lag: .8 },
+    dorsal: .03, pectoral: { flap: .035, pitch: .03, turn: .4, climb: .25 }, roll: .01, bend: .6,
+  },
+  // The yellowfin's stroke in a longer, looser body: a reef's hunter, it idles along the wall on slower beats.
+  'dogtooth-tuna': {
+    kind: 'shark', joints: [.33, .52, .68, .79, .885], dorsalParent: 'Spine2', dorsalAt: .56,
+    frequency: .9, wavelength: 1.25, tailAmplitude: .075, rootAmplitude: .0025, headAmplitude: .0035, envelope: 3.1,
+    lobes: { upper: .06, lower: .06, upperAngle: .95, lowerAngle: .95, lag: .85 },
+    dorsal: .03, pectoral: { flap: .04, pitch: .035, turn: .4, climb: .25 }, roll: .01, bend: .7,
+  },
+  // The moray's swim in a body thin as a ribbon: more waves along it, each narrower, running back over the sand in slow, even loops;
+  // the jaws held wide, closing a little with each breath.
+  'ribbon-eel': {
+    kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
+    frequency: .7, wavelength: .52, amplitude: .085, headAmplitude: .012, envelope: .75, bend: .9,
+    drape: .9, sway: .012, look: .3, gape: .16, breathRate: .24, curve: .03,
+  },
+  // A colony of garden eels, each on one of the rig's eight arms (two parts, hinged at the sand and half way up): they lean and bow in
+  // the current, each in its own time, the upper half after the lower. No bell to pulse, nothing turning.
+  'garden-eel': {
+    kind: 'jelly', frequency: .34, squeeze: 0, stretch: 0, contract: .5, sway: .13, lag: .8, trail: .02, tilt: .05, spin: 0, bob: 0,
+  },
+  // Holding on by its tail, it sways with the water about its holdfast, stiff in its armour; only the see-through fin on its back
+  // flutters, and the small ones behind its cheeks, as it turns its head to look. (Its dorsal fin is on `TailUpper`, which sweeps from side to side.)
+  'common-seahorse': {
+    kind: 'shark', joints: [.3, .45, .6, .75, .88], dorsalParent: 'Spine1', dorsalAt: .5,
+    frequency: .55, wavelength: 2.4, tailAmplitude: .012, rootAmplitude: .002, headAmplitude: .03, envelope: 1.1,
+    lobes: { upper: .4, lower: .1, upperAngle: 0, lowerAngle: 0, lag: 1 },
+    dorsal: .05, pectoral: { flap: .15, pitch: .05, turn: .25, climb: .15, row: .35 }, roll: .035, bend: .3, hover: .8,
   },
 };
 

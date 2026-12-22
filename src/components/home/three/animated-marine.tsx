@@ -39,6 +39,7 @@ const GAIT: Record<MarineModel, number> = {
   'sand-tiger-shark': 1, 'loggerhead-turtle': 1, 'goliath-grouper': 1, lionfish: 1, batfish: 1,
   'bull-shark': 1, 'bull-ray': 1, 'cownose-ray': 1,
   'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': 1, 'blue-shark': 1, 'common-minke-whale': 1, 'short-finned-pilot-whale': 1, 'west-indian-manatee': 1, 'common-dolphin': 1, 'basking-shark': 1, 'spinner-dolphin': 1, 'great-hammerhead': 1, 'shortfin-mako': 1, 'silvertip-shark': 1, 'olive-ridley-turtle': 1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': 1, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1, 'bluespotted-ribbontail-ray': 1, 'yellow-boxfish': 1, 'clown-triggerfish': 1, 'porcupinefish': 1, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': 1, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1, 'yellowhead-jawfish': 1, 'mandarinfish': 1, 'stonefish': 1, 'leaf-scorpionfish': 1, 'giant-frogfish': 1, 'crocodilefish': 1, 'flying-gurnard': 1, 'munks-devil-ray': 1, 'marbled-ray': 1, 'giant-guitarfish': 1, 'marbled-electric-ray': 1, 'lingcod': 1, 'pygmy-sweeper': 1, 'longnose-hawkfish': 1, 'trumpetfish': 1, 'titan-triggerfish': 1, 'picasso-triggerfish': 1, 'raccoon-butterflyfish': 1, 'bluestreak-cleaner-wrasse': 1,
+  'yellowfin-tuna': 1, 'dogtooth-tuna': 1, 'ribbon-eel': 1, 'garden-eel': 1, 'common-seahorse': 1,
 };
 const rigModel = (model: MarineModel) => (Object.hasOwn(SWIM_RIGS, model) ? model as SwimRigModel : null);
 const where = new Vector3();
@@ -51,12 +52,13 @@ function reefLook(model: MarineModel): ReefLook | undefined {
  * In the close-up some animals show their own way of moving: the octopus walking, the cuttlefish
  * hovering, the moray breathing in its den, the clownfish and the garibaldi rowing in place, the
  * barracuda lurking, the sailfish with its sail raised, the jellyfish pulsing gently, the seadragon
- * drifting on its fluttering fins.
+ * drifting on its fluttering fins, the garden eels and the seahorse swaying where they stand.
  */
 const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
   'day-octopus': { effort: .8 }, 'giant-cuttlefish': { effort: .25 }, 'giant-moray': { effort: .25, rest: 1 },
   clownfish: { effort: .3 }, 'great-barracuda': { effort: .3 }, sailfish: { effort: .5, sail: 1 }, 'golden-jellyfish': { effort: .6 },
   garibaldi: { effort: .3 }, 'leafy-seadragon': { effort: .3 }, 'king-angelfish': { effort: .3 },
+  'ribbon-eel': { effort: .6 }, 'garden-eel': { effort: .25 }, 'common-seahorse': { effort: .5 },
 };
 /**
  * The reef's own animals go through their close-up states in turn over the showreel (seconds from its start, each held until the next):

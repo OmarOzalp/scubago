@@ -7,6 +7,7 @@ import type { MarineModel } from './swimming';
  * colours: none is vivid. Listed from the greyest to the most colourful.
  */
 export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
+  'yellowfin-tuna': '#6f6f75', 'dogtooth-tuna': '#434d55', 'ribbon-eel': '#a78bae', 'garden-eel': '#ccbba3',
   'sperm-whale': '#515152', 'humpback-whale': '#8e9090', 'common-minke-whale': '#4b4f52', 'short-finned-pilot-whale': '#222528', 'oceanic-manta': '#6c6f6e', 'spotted-eagle-ray': '#c0c2bf',
   'leatherback-turtle': '#adb0ad', 'marine-iguana': '#686763', orca: '#222427', 'reef-manta': '#4f5454', 'harbor-seal': '#5f6365',
   'bull-shark': '#81827c', 'whale-shark': '#c2cbc8', 'tiger-shark': '#61645b', 'oceanic-whitetip': '#94938a',
@@ -19,7 +20,7 @@ export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
   'green-turtle': '#7b6d48', 'sand-tiger-shark': '#977f62', sailfish: '#5a7a93', 'california-sea-lion': '#845e47',
   'cownose-ray': '#89704a', 'thresher-shark': '#303e71', 'blue-shark': '#47639d', 'tasselled-wobbegong': '#b29e72', 'giant-cuttlefish': '#b7976f',
   'day-octopus': '#935f4a', 'loggerhead-turtle': '#9b6443', 'olive-ridley-turtle': '#6f6e50', 'lemon-shark': '#bda761', 'leafy-seadragon': '#b9a152', 'weedy-seadragon': '#a66653',
-  'hawksbill-turtle': '#b38c47', clownfish: '#e38562', 'golden-jellyfish': '#de8f2a', garibaldi: '#f47e1c',
+  'hawksbill-turtle': '#b38c47', clownfish: '#e38562', 'common-seahorse': '#e5bb56', 'golden-jellyfish': '#de8f2a', garibaldi: '#f47e1c',
 };
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

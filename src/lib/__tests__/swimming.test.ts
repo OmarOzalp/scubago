@@ -431,8 +431,8 @@ test('exact species receive distinct art before family fallbacks', () => {
   expect(marineModelFor(entry('unknown-turtle', 'turtle').species)).toBeNull();
 });
 
-test('logged tuna swim in the school, never also as a generic reef fish; other fish keep the family model', () => {
-  const residents = [entry('ribbon-eel', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
+test('logged tuna swim in the school, never also as single fish; a fish without a model of its own keeps the family’s', () => {
+  const residents = [entry('a-fish-without-one', 'fish'), entry('yellowfin-tuna', 'fish'), entry('whale-shark', 'shark'), entry('dogtooth-tuna', 'fish'), entry('moorish-idol', 'fish')];
   expect(pickSwimmers(residents)).toEqual([
     { species: residents[0].species, model: 'reef-fish', lane: 0 },
     { species: residents[2].species, model: 'whale-shark', lane: 1 },
@@ -441,8 +441,9 @@ test('logged tuna swim in the school, never also as a generic reef fish; other f
   expect(swimsInSchool('yellowfin-tuna')).toBe(true);
   expect(swimsInSchool('dogtooth-tuna')).toBe(true);
   expect(swimsInSchool('ribbon-eel')).toBe(false);
-  // The family fallback itself is untouched.
-  expect(marineModelFor(residents[1].species)).toBe('reef-fish');
+  // Seen alone (the close-up), a tuna is its own model.
+  expect(marineModelFor(residents[1].species)).toBe('yellowfin-tuna');
+  expect(marineModelFor(residents[3].species)).toBe('dogtooth-tuna');
   expect(marineModelFor('fish')).toBe('reef-fish');
 });
 
@@ -471,12 +472,12 @@ test('the school swims only once a tuna is logged', () => {
   expect(hasSchool([entry('clownfish', 'fish'), entry('dogtooth-tuna', 'fish')])).toBe(true);
 });
 
-test('with the school left out, tuna swim as fish again', () => {
+test('with the school left out, tuna swim as single fish again', () => {
   const size = TUNA_SCHOOL.size;
   TUNA_SCHOOL.size = 0;
   try {
     expect(swimsInSchool('yellowfin-tuna')).toBe(false);
-    expect(pickSwimmers([entry('yellowfin-tuna', 'fish')]).map((s) => s.model)).toEqual(['reef-fish']);
+    expect(pickSwimmers([entry('yellowfin-tuna', 'fish')]).map((s) => s.model)).toEqual(['yellowfin-tuna']);
   } finally {
     TUNA_SCHOOL.size = size;
   }
@@ -524,8 +525,9 @@ test('the reef species swim as their own models; their close relatives borrow th
   // Borrowed, never claimed as their own 3D model.
   expect(speciesMarineModel('blue-ringed-octopus')).toBeNull();
   expect(speciesMarineModel('green-moray')).toBeNull();
-  // Other eels keep the fish family's model; squid and the nautilus have no model yet.
-  expect(marineModelFor(entry('ribbon-eel', 'fish').species)).toBe('reef-fish');
+  // The ribbon eel has its own; a fish without one (none in the catalogue now) keeps the fish family's; squid and the nautilus have no model yet.
+  expect(marineModelFor(entry('ribbon-eel', 'fish').species)).toBe('ribbon-eel');
+  expect(marineModelFor(entry('a-fish-without-one', 'fish').species)).toBe('reef-fish');
   expect(marineModelFor(entry('bigfin-reef-squid', 'cephalopod').species)).toBeNull();
   expect(islandPresence(entry('chambered-nautilus', 'cephalopod').species)).toBeNull();
   expect(islandPresence(entry('mimic-octopus', 'cephalopod').species)).toBe('animal');

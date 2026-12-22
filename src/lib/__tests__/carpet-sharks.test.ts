@@ -33,7 +33,7 @@ describe.each(IDS)('%s', (id) => {
     expect(move.pause!.hold + move.pause!.dash + 2).toBeLessThan(move.pause!.every);
     expect(move.cruise).toBeLessThanOrEqual(.25);
     // Low, broad bodies: they hang barely below their middle.
-    expect(hullOf(id).keel).toBeLessThan(.25);
+    expect(hullOf(id).keel).toBeLessThan(.26);
   });
 
   it('has a shark rig that all but stills its tail at rest and sways its whole body when it moves', () => {

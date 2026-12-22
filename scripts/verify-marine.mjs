@@ -23,7 +23,8 @@ const SPECIES = ['whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-h
   'grey-reef-shark', 'blacktip-reef-shark', 'whitetip-reef-shark', 'hawksbill-turtle', 'napoleon-wrasse', 'bumphead-parrotfish',
   'sand-tiger-shark', 'loggerhead-turtle', 'goliath-grouper', 'lionfish', 'batfish',
   'bull-shark', 'bull-ray', 'cownose-ray',
-  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong', 'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark', 'olive-ridley-turtle', 'weedy-seadragon', 'giant-sea-bass', 'bat-ray', 'silky-shark', 'angelshark', 'queen-angelfish', 'emperor-angelfish', 'moorish-idol', 'french-angelfish', 'blue-tang', 'bluespotted-ribbontail-ray', 'yellow-boxfish', 'clown-triggerfish', 'porcupinefish', 'stoplight-parrotfish', 'oriental-sweetlips', 'star-puffer', 'queen-triggerfish', 'masked-butterflyfish', 'sea-goldie', 'yellowhead-jawfish', 'mandarinfish', 'stonefish', 'leaf-scorpionfish', 'giant-frogfish', 'crocodilefish', 'flying-gurnard', 'munks-devil-ray', 'marbled-ray', 'giant-guitarfish', 'marbled-electric-ray', 'lingcod', 'pygmy-sweeper', 'longnose-hawkfish', 'trumpetfish', 'titan-triggerfish', 'picasso-triggerfish', 'raccoon-butterflyfish', 'bluestreak-cleaner-wrasse'];
+  'nurse-shark', 'zebra-shark', 'tasselled-wobbegong', 'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark', 'olive-ridley-turtle', 'weedy-seadragon', 'giant-sea-bass', 'bat-ray', 'silky-shark', 'angelshark', 'queen-angelfish', 'emperor-angelfish', 'moorish-idol', 'french-angelfish', 'blue-tang', 'bluespotted-ribbontail-ray', 'yellow-boxfish', 'clown-triggerfish', 'porcupinefish', 'stoplight-parrotfish', 'oriental-sweetlips', 'star-puffer', 'queen-triggerfish', 'masked-butterflyfish', 'sea-goldie', 'yellowhead-jawfish', 'mandarinfish', 'stonefish', 'leaf-scorpionfish', 'giant-frogfish', 'crocodilefish', 'flying-gurnard', 'munks-devil-ray', 'marbled-ray', 'giant-guitarfish', 'marbled-electric-ray', 'lingcod', 'pygmy-sweeper', 'longnose-hawkfish', 'trumpetfish', 'titan-triggerfish', 'picasso-triggerfish', 'raccoon-butterflyfish', 'bluestreak-cleaner-wrasse',
+  'yellowfin-tuna', 'dogtooth-tuna', 'ribbon-eel', 'garden-eel', 'common-seahorse'];
 /**
  * Budgets per model: 5,000 triangles and 220 KB unless a species has its own (the newest six, which are drawn in more
  * detail: add a species here with its own limits and a reason).
@@ -120,7 +121,19 @@ for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES].filter((one) => !
       skin.getVertexPosition(i, at).applyMatrix4(skin.matrixWorld);
       reach.low = Math.min(reach.low, at.y * scale); reach.high = Math.max(reach.high, at.y * scale);
       reach.side = Math.max(reach.side, Math.abs(at.x) * scale); reach.along = Math.max(reach.along, Math.abs(at.z) * scale);
+      if (process.env.HULLS === 'table') posed.push(at.x * scale, at.y * scale, at.z * scale);
     }
+  }
+  // HULLS=table: the row marine-bodies.ts wants, from the same poses (rounded up). How low its middle hangs, its fins (the outer half of its span), its nose and its tail
+  // (the ends of its length), how high its back stands, and half its span and length.
+  const posed = [];
+  function row() {
+    const low = { keel: -9, wing: -9, nose: -9, tail: -9 }, up = (v) => Math.ceil(v * 100 - .2) / 100;
+    for (let i = 0; i < posed.length; i += 3) {
+      const [x, y, z] = [posed[i], posed[i + 1], posed[i + 2]], part = Math.abs(x) > .5 * reach.side ? 'wing' : z > .5 * reach.along ? 'nose' : z < -.5 * reach.along ? 'tail' : 'keel';
+      low[part] = Math.max(low[part], -y);
+    }
+    console.log(`ROW ${name} [${[low.keel, low.wing, low.nose, low.tail, reach.high, reach.side, reach.along].map((v) => (v === -9 ? 0 : up(v))).join(', ')}]`);
   }
   // The hull's table is measured over a swimming stroke and rounded up: nothing of the body may reach past it (a family model's clip: the clip's own).
   const inside = (what) => {
@@ -157,9 +170,11 @@ for (const name of ['shark', 'manta', 'reef-fish', ...SPECIES].filter((one) => !
     const pose = (phase, drive) => { apply(phase, drive); return sample(0); };
     // The stroke at cruise, and in gentle turns and climbs (or a reef animal's own pose): inside its hull.
     reach.low = reach.high = reach.side = reach.along = 0;
+    posed.length = 0;
     for (const drive of drivesOf(name, rig.spec)) {
       for (let k = 0; k < 16; k++) { apply(k / 16 * Math.PI * 2, drive); measure(); }
     }
+    if (process.env.HULLS === 'table') row();
     inside('the swimming stroke');
     if (rig.spec.kind === 'shark' && burstOf(name)) {
       // A burst kicks the stroke harder than cruising does: the tail (the rear of the body) sweeps farther from side to side.

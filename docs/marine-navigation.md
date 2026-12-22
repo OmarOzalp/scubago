@@ -933,6 +933,8 @@ water's in the same fixed 60 Hz steps:
 | Giant cuttlefish (`giant-cuttlefish`) | `reef-edge` | Its stretch of the reef edge, where the bottom drops away, higher in the water | Hovers, glides to a new spot, rises and sinks; a rare jet |
 | Giant moray (`giant-moray`) | `crevice` | Its den in the rocks, head out; now and then its other den nearby | Lies still breathing, slides out, swims along the shelf, goes in head first |
 | Ocellaris clownfish (`clownfish`) | `anemone` | A pair over their anemone on the shelf | Hover rowing with their pectorals, dart about in short hops, now and then one ventures out and darts back; duck down into the tentacles when a big animal comes close |
+| Spotted garden eels (`garden-eel`) | `seabed` | A colony of seven on open sand | Never leave it: each leans and bows in the current on its own two joints |
+| Common seahorse (`common-seahorse`) | `seabed` | Its stem of seagrass on open sand | Never leaves it: only its fins flutter and its head turns a little |
 
 **Kept apart from the open water.** The open-water animals, their groups, the dolphins'
 leaps and the tuna school never see the reef's animals: they are not among the animals
@@ -1023,12 +1025,22 @@ first darts a little way out (0.7) and the next dart brings it back. A large ani
 sea lions, dolphins and the barracuda are alarming to the reef (`REEF_THREAT`); the clownfish
 hide from anything big enough, as they would in their anemone.
 
+### The garden eels and the seahorse
+
+Two that stay where they stand (`rooted` in `reef-life.ts`). Each has an angle of its own round the island (`ROOTS`: 40° and 20°,
+between the octopuses' rocks and the dens) and takes the nearest open sand to it, found once per level (`OPEN_SAND`): the bottom
+under it all but level, nothing standing on it (a coral head, a rock), clear of the dens, rocks and anemones, and water enough
+over the tallest of them. The colony lies along the bottom's slope (at most 0.25 rad); the seahorse stands upright. Both face
+nearly out to sea, side on to the camera. The cuttlefish keeps from hovering over them, and the octopus walks round them as it does
+round any animal of the reef.
+
 ### Arriving
 
 A new reef discovery arrives the reef's way, not from beyond the view: the octopus edges out
 from beside its rock as it fades in, arms first; the cuttlefish glides in from the deep side of
 its reef edge, rising and fading in; the moray comes out of its den head first; the clownfish
-pair dart in over their anemone from a little way off. With reduced motion or a paused scene it
+pair dart in over their anemone from a little way off; the garden eels and the seahorse fade in
+where they stand. With reduced motion or a paused scene it
 is simply there.
 
 ### Tuning

@@ -2,6 +2,7 @@ import { expect, test } from '@jest/globals';
 import { hullOf, lowestMiddle } from '../marine-bodies';
 import { islandScale, islets, SEABED_PROPS, shoreDistance, shorePolygons } from '../island-outline';
 import { createMarineMotion, MOVEMENT, type MarineMember } from '../marine-motion';
+import { MACRO, MACRO_SPECIES, macroHomes, type MacroSpecies } from '../macro-life';
 import { OCEAN, seabedProfile, shelfStretch } from '../ocean';
 import { SWIM_LEVEL } from '../ocean-depth';
 import { createSeabed } from '../seabed';
@@ -443,4 +444,67 @@ test('a cuttlefish keeps hover spots over its stretch of reef edge, enough to gl
       for (const lane of [0, 1, 2, 3]) expect(reef.inspect(lane)!.spots).toBeGreaterThanOrEqual(REEF.cuttlefish.spots.fewest);
     }
   }
+});
+
+/** The garden eels and the seahorse as createMarineMotion makes them: on the seabed as it is drawn, clear of what stands on it. */
+const ROOTED = ['garden-eel', 'common-seahorse'] as const;
+function rootedAt(level: number, shape: 'reef' | 'mangrove') {
+  const seabed = createSeabed(level, shape);
+  const reef = createReefLife(ROOTED.map((model, lane) => ({ model, lane })), level, { shape, seed: .25, bottom: () => seabed.exact, stands: () => (x, z) => seabed.floor(x, z) - seabed.ground(x, z) });
+  return { seabed, reef };
+}
+
+test('the garden eels and the seahorse never leave their place, standing on the bottom, wholly under water', () => {
+  for (const [shape, model] of [['reef', 'garden-eel'], ['mangrove', 'common-seahorse']] as const) {
+    for (const level of [1, 6]) {
+      const { seabed, reef } = rootedAt(level, shape), lane = ROOTED.indexOf(model), hull = hullOf(model), first = { ...reef.get(lane)! };
+      // A great white passing right over them changes nothing.
+      const shark: ReefVisitor = { x: first.x, z: first.z + .4, hx: 1, hz: 0, threat: 1, size: 1.2, width: .4, presence: 1 };
+      for (let frame = 0; frame < 60 * 20; frame++) reef.step(1 / 60, [shark]);
+      reef.publish(1);
+      const pose = reef.get(lane)!;
+      expect([pose.x, pose.z, pose.heading, pose.speed, pose.turn]).toEqual([first.x, first.z, first.heading, 0, 0]);
+      const lowest = lowestMiddle({ floor: seabed.exact }, hull, 0, pose.x, pose.z, pose.heading, pose.pitch, pose.bank);
+      expect(pose.y + SWIM_LEVEL - lowest).toBeGreaterThanOrEqual(0);
+      expect(pose.y + SWIM_LEVEL - lowest).toBeLessThan(.01);
+      expect(pose.y + SWIM_LEVEL + hull.crest).toBeLessThan(OCEAN.surfaceLevel);
+      expect(reef.encounter(lane)).toBeNull();
+      expect(reef.dive(lane)).toMatchObject({ depth: 0, opacity: 1, visible: true });
+    }
+  }
+});
+
+test('they stand on open sand on their own islands at every level: nothing under them, clear of the dens, rocks, anemones and the small life', () => {
+  for (const [shape, model] of [['reef', 'garden-eel'], ['mangrove', 'common-seahorse']] as const) {
+    for (let level = 1; level <= 6; level++) {
+      const { seabed, reef } = rootedAt(level, shape), { x, z } = reef.inspect(ROOTED.indexOf(model))!, hull = hullOf(model), size = Math.max(hull.width, hull.length), where = `${model} at level ${level}`;
+      const { dens, rocks, anemones } = reefRocks(level, 2, 3, 2, shape);
+      for (const rock of [...dens.flat(), ...rocks, ...anemones]) expect({ where, clear: Math.hypot(rock.x - x, rock.z - z) > size + REEF_ROCK.radius }).toEqual({ where, clear: true });
+      for (const home of macroHomes(level, Object.keys(MACRO_SPECIES) as MacroSpecies[], shape)) expect({ where, clear: Math.hypot(home.x - x, home.z - z) > size + MACRO.radius[home.kind] }).toEqual({ where, clear: true });
+      let under = seabed.floor(x, z) - seabed.ground(x, z);
+      for (let k = 0; k < 12; k++) { const px = x + Math.cos(k * Math.PI / 6) * size / 2, pz = z + Math.sin(k * Math.PI / 6) * size / 2; under = Math.max(under, seabed.floor(px, pz) - seabed.ground(px, pz)); }
+      expect({ where, under: under < .01 }).toEqual({ where, under: true });
+    }
+  }
+});
+
+test('the garden eels and the seahorse arrive and leave by coming into view, and fading, where they stand', () => {
+  const reef = createReefLife(ROOTED.map((model, lane) => ({ model, lane })), 1, { seed: .25, arriving: [0, 1] });
+  const at = ROOTED.map((_, lane) => reef.inspect(lane)!);
+  for (const lane of [0, 1]) { expect(reef.dive(lane).visible).toBe(false); expect(reef.arrive(lane)).toBe(true); }
+  for (let frame = 0; frame < 60 * 4; frame++) reef.step(1 / 60, []);
+  for (const lane of [0, 1]) {
+    expect(reef.arrival(lane)!.stage).toBe('arrived');
+    expect(reef.dive(lane)).toMatchObject({ depth: 0, opacity: 1, visible: true });
+    expect([reef.inspect(lane)!.x, reef.inspect(lane)!.z]).toEqual([at[lane].x, at[lane].z]);
+  }
+  // Their places are no rock for the scene to draw.
+  expect(reef.rocks).toHaveLength(0);
+  expect(reef.depart(0)).toBe(true);
+  for (let frame = 0; frame < 60 * 4; frame++) reef.step(1 / 60, []);
+  expect(reef.get(0)).toBeUndefined();
+  // As the island grows they move out with it.
+  reef.setLevel(4);
+  for (let frame = 0; frame < 5; frame++) reef.step(1 / 60, []);
+  expect(Math.hypot(reef.inspect(1)!.x, reef.inspect(1)!.z)).toBeGreaterThan(Math.hypot(at[1].x, at[1].z));
 });
