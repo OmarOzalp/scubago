@@ -1,3 +1,4 @@
+import { fine } from './fine-numbers';
 import { islandReach, islandScale, shapeFor } from './island-outline';
 import { OCEAN } from './ocean';
 import type { OceanIsland } from './seabed';
@@ -65,6 +66,9 @@ function outermost(samples: { offsets: number[]; values: number[] }, target: num
   return (lo + hi) / 2;
 }
 
+/** The most the start of one ray may be past its neighbour's (units), and the rings added to an island where that moves any. */
+const STEEPEST = .4, BETWEEN = [.265, .34, .425, .52, .625, .74, .875, 1.05, 1.27, 1.52, 1.63, 1.9, 2.05, 2.5];
+
 /**
  * The seabed's mesh: a radial terrain around each island (beach slope, sandy shelf, reef drop-off, deep
  * floor) with a little relief, and under water that reaches past OCEAN.waterExtent (`reach`, the explorer's),
@@ -124,6 +128,16 @@ export function* seabedLatticeSteps(field: LatticeSource, level: number, reach: 
     }
     return best === Infinity ? 0 : best;
   };
+  // The same for every ray. Where the shore turns back on itself (a crescent's tip, a deep bay's mouth), two rays next to each other meet it at very different
+  // distances, and the ground between them would run aslant from the shallows of one to the deep of the other: there the rays start nearer in, a `STEEPEST` at a time.
+  const radiiOf = (outline: Float32Array) => {
+    const own = Array.from({ length: rays }, (_, r) => shoreRadius(outline, Math.PI * 2 * r / rays)), radii = [...own];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let r = 0; r < rays; r++) radii[r] = Math.min(radii[r], radii[(r + rays - 1) % rays] + STEEPEST);
+      for (let r = rays - 1; r >= 0; r--) radii[r] = Math.min(radii[r], radii[(r + 1) % rays] + STEEPEST);
+    }
+    return { radii, folded: radii.some((radius, r) => radius < own[r] - .01) };
+  };
   const positions: number[] = [], indices: number[] = [];
   // The open sea's floor between the islands: a coarse grid under all the water (finer where the islands
   // stand on a shallow bank, which shows through the clear water above it).
@@ -133,7 +147,7 @@ export function* seabedLatticeSteps(field: LatticeSource, level: number, reach: 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const x = box.x0 + c * step, z = box.z0 + r * step;
-        positions.push(x, known?.floor ? known.floor[r * cols + c] : field.profile(x, z).floor, z);
+        positions.push(fine(x), known?.floor ? known.floor[r * cols + c] : fine(field.profile(x, z).floor), fine(z));
       }
       if (r % 2 === 1) yield;
     }
@@ -148,13 +162,15 @@ export function* seabedLatticeSteps(field: LatticeSource, level: number, reach: 
   const terrain = indices.length;
   for (let which = 0; which < field.islands.length; which++) {
     const island = field.islands[which];
-    const offsets = offsetsFor(island), first = positions.length / 3, outline = field.shores[which];
+    const first = positions.length / 3, { radii, folded } = radiiOf(field.shores[which]);
+    // (rays that start inside the shore meet it anywhere along them: rings close enough together to draw its beach wherever that is)
+    const plain = offsetsFor(island), offsets = folded ? [...plain, ...BETWEEN.filter((o) => o < plain[plain.length - 1])].sort((a, b) => a - b) : plain;
     const reef = shapeFor(island.habitat) === 'reef', follows = reef ? field.crest : undefined, walls = reef ? field.wall : undefined;
     // The Coral Reef's rings from the wall out (from `outer`), which follow the wall round the islets too.
     const outer = walls ? offsets.findIndex((o) => o >= WALL_FROM) : -1;
     // One ray's vertices, ring by ring (x, y, z).
     const ray = (r: number): number[][] => {
-      const angle = Math.PI * 2 * r / rays, radius = shoreRadius(outline, angle);
+      const angle = Math.PI * 2 * r / rays, radius = radii[r];
       const ux = Math.cos(angle), uz = Math.sin(angle);
       // Where along the ray the reef's own measure is `target`: found by halving, the measure growing out from the shore (where it does not, the offset itself).
       const along = (target: number) => {
@@ -232,7 +248,7 @@ export function* seabedLatticeSteps(field: LatticeSource, level: number, reach: 
       let at = 0;
       for (const row of rows) {
         if (outer >= 0) row.splice(outer + (row.length - offsets.length), 0, ...Array.from({ length: extra - (row.length - offsets.length) }, () => row[row.length - (offsets.length - outer)]));
-        for (const v of row) positions.push(v[0], heights ? heights[at++] : v[1], v[2]);
+        for (const v of row) positions.push(fine(v[0]), heights ? heights[at++] : fine(v[1]), fine(v[2]));
       }
       n = offsets.length + extra;
     }

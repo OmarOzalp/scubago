@@ -1,3 +1,4 @@
+import { fine } from './fine-numbers';
 import { archipelagoBank, bankBox } from './banks';
 import { shoreDistance } from './island-outline';
 import { OCEAN, reefCrestAt, reefShape, seabedPatch, shelfStretch, type OceanConfig } from './ocean';
@@ -193,6 +194,9 @@ function* makeDepthTexelSteps(level: number, islands: readonly OceanIsland[], co
   };
 }
 
+/** How many of the lattice's cells, each way, one block of open sea takes (an even number: every second row is set in by half a cell). */
+export const SEA_BLOCK = 8;
+
 /**
  * The water's lattice, reaching `extent` units each way from every island's middle: jittered triangles, irregular
  * low-poly facets instead of a visible grid (vertex x, 0, z), and how much each vertex's waves shoal over the shallows
@@ -249,19 +253,37 @@ function* makeWaterVertexSteps(level: number, islands: readonly OceanIsland[], p
           surf[k + 2] = 1 - open;
         }
       }
-      if (shoaling !== baked) (shoaling as number[]).push(Math.min(1, Math.max(0, profile(x, z).wet / config.waveShoaling)));
+      if (shoaling !== baked) (shoaling as number[]).push(fine(Math.min(1, Math.max(0, profile(x, z).wet / config.waveShoaling))));
     }
     // (a row of the seabed's depths takes a phone a few milliseconds; a baked one's, hardly any)
     if (shoaling === baked ? r % 16 === 15 : r % 2 === 1) yield;
   }
   yield;
-  for (let r = 0; r < rows - 1; r++) {
-    for (let c = 0; c < cols - 1; c++) {
-      const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
-      if (r % 2 === 0) indices.push(a, d, b, b, d, e);
-      else indices.push(a, e, b, a, d, e);
+  // Out at sea, where no breaker needs its distance from the shore, a block of the lattice is drawn as a fan about its middle: the corners round
+  // its edge are its neighbours', so no gap opens, and the ripples are the picture's own, not the triangles' (ocean-mesh.ts).
+  const offshore = (r0: number, c0: number) => {
+    if (r0 + SEA_BLOCK > rows - 1 || c0 + SEA_BLOCK > cols - 1) return false;
+    for (let r = r0; r <= r0 + SEA_BLOCK; r++) for (let c = c0; c <= c0 + SEA_BLOCK; c++) { const k = (r * cols + c) * 3; if (surf[k] < 4 || surf[k + 1] < 4) return false; }
+    return true;
+  };
+  for (let r0 = 0; r0 < rows - 1; r0 += SEA_BLOCK) {
+    for (let c0 = 0; c0 < cols - 1; c0 += SEA_BLOCK) {
+      if (offshore(r0, c0)) {
+        const n = SEA_BLOCK, middle = (r0 + n / 2) * cols + c0 + n / 2, edge: number[] = [];
+        for (let i = 0; i < n; i++) edge.push((r0 + i) * cols + c0);
+        for (let i = 0; i < n; i++) edge.push((r0 + n) * cols + c0 + i);
+        for (let i = 0; i < n; i++) edge.push((r0 + n - i) * cols + c0 + n);
+        for (let i = 0; i < n; i++) edge.push(r0 * cols + c0 + n - i);
+        for (let i = 0; i < edge.length; i++) indices.push(middle, edge[i], edge[(i + 1) % edge.length]);
+        continue;
+      }
+      for (let r = r0; r < Math.min(rows - 1, r0 + SEA_BLOCK); r++) for (let c = c0; c < Math.min(cols - 1, c0 + SEA_BLOCK); c++) {
+        const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
+        if (r % 2 === 0) indices.push(a, d, b, b, d, e);
+        else indices.push(a, e, b, a, d, e);
+      }
     }
-    if (r % 8 === 7) yield;
+    yield;
   }
   return { positions, shoaling, surf, indices };
 }

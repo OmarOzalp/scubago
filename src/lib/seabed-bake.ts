@@ -1,4 +1,6 @@
 import { EXPLORER } from './explorer-view';
+import { fineBytes, putBytes, putFine, putWhole, takeBytes, takeFine, takeWhole } from './fine-numbers';
+import { inflate } from './inflate';
 import { shapeFor, type IslandShape } from './island-outline';
 import { OCEAN } from './ocean';
 import type { OceanIsland } from './seabed';
@@ -94,10 +96,58 @@ export function writeSeabedBake(key: string, bake: SeabedBake, meta?: string): U
   return bytes;
 }
 
+const PACKED = 0x5a424753; // 'SGBZ'
+type PackedSection = { offset: number; length: number; size: number; count: number };
+/**
+ * A bake as the app ships it: the same numbers put away small (fine-numbers.ts) and deflated by `compress`. The header is as above, each section's place, length and
+ * unpacked size with it. (An ocean a phone saves is written as it is, above: there is nothing on a phone to deflate it with.)
+ */
+export function packSeabedBake(key: string, bake: SeabedBake, compress: (bytes: Uint8Array) => Uint8Array): Uint8Array {
+  const parts: [string, Uint8Array, number][] = [];
+  if (bake.lattice) parts.push(['positions', putFine(bake.lattice.positions, 3), bake.lattice.positions.length], ['indices', putWhole(bake.lattice.indices), bake.lattice.indices.length]);
+  if (bake.depth) parts.push(['depth', putBytes(bake.depth, 4), bake.depth.length]);
+  if (bake.shoaling) parts.push(['shoaling', putFine(bake.shoaling), bake.shoaling.length]);
+  if (bake.bare) parts.push(['bare', putFine(bake.bare), bake.bare.length]);
+  if (bake.region || bake.regionMore) throw new Error('A lone island has no region maps to pack');
+  const sections: Record<string, PackedSection> = {}, packed = parts.map(([, bytes]) => compress(bytes));
+  let offset = 0;
+  parts.forEach(([name, bytes, count], i) => { sections[name] = { offset, length: packed[i].length, size: bytes.length, count }; offset += packed[i].length; });
+  const json = JSON.stringify({ key, sections, ...(bake.lattice ? { terrain: bake.lattice.terrain } : {}) }), start = 12 + json.length;
+  const out = new Uint8Array(start + offset), view = new DataView(out.buffer);
+  view.setUint32(0, PACKED, true); view.setUint32(4, VERSION, true); view.setUint32(8, json.length, true);
+  for (let i = 0; i < json.length; i++) out[12 + i] = json.charCodeAt(i);
+  parts.forEach(([name], i) => out.set(packed[i], start + sections[name].offset));
+  return out;
+}
+function readPacked(bytes: Uint8Array, view: DataView): { key: string; bake: SeabedBake } {
+  if (view.getUint32(4, true) !== VERSION) throw new Error(`Seabed bake version ${view.getUint32(4, true)}, not ${VERSION}`);
+  const length = view.getUint32(8, true), start = 12 + length;
+  let json = '';
+  for (let i = 0; i < length; i++) json += String.fromCharCode(bytes[12 + i]);
+  const header = JSON.parse(json) as { key: string; terrain?: number; sections: Record<string, PackedSection> };
+  const section = (name: string) => {
+    const s = header.sections[name];
+    if (!s) return undefined;
+    if (start + s.offset + s.length > bytes.byteLength) throw new Error(`Seabed bake section ${name} runs past the file`);
+    return { count: s.count, bytes: inflate(bytes.subarray(start + s.offset, start + s.offset + s.length), s.size) };
+  };
+  const floats = (name: string) => { const s = section(name); return s && takeFine(s.bytes, new Float32Array(s.count)); };
+  const positions = section('positions'), indices = section('indices'), depth = section('depth');
+  if (positions && positions.bytes.length !== fineBytes(positions.count)) throw new Error('Seabed bake damaged');
+  return {
+    key: header.key,
+    bake: {
+      lattice: positions && indices ? { positions: takeFine(positions.bytes, new Array<number>(positions.count), 3), indices: takeWhole(indices.bytes, new Array<number>(indices.count)) as number[], terrain: header.terrain ?? 0 } : undefined,
+      depth: depth && takeBytes(depth.bytes, 4), shoaling: floats('shoaling'), bare: floats('bare'),
+    },
+  };
+}
+
 /** A bake from its bytes (and the key, and the `meta`, it is for). Throws on anything else, a file cut short or damaged included. */
 export function readSeabedBake(source: ArrayBuffer | Uint8Array): { key: string; meta?: string; bake: SeabedBake } {
   const bytes = source instanceof Uint8Array ? source : new Uint8Array(source);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.byteLength >= 12 && view.getUint32(0, true) === PACKED) return readPacked(bytes, view);
   if (bytes.byteLength < 12 || view.getUint32(0, true) !== MAGIC) throw new Error('Not a seabed bake');
   if (view.getUint32(4, true) !== VERSION) throw new Error(`Seabed bake version ${view.getUint32(4, true)}, not ${VERSION}`);
   const length = view.getUint32(8, true);

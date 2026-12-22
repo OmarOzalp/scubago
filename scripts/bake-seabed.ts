@@ -19,9 +19,10 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { OCEAN } from '../src/lib/ocean';
 import { bareSeabedGrid, createSeabedField } from '../src/lib/seabed';
-import { seabedBakeKey, seabedBakeVariants, writeSeabedBake, type SeabedBake } from '../src/lib/seabed-bake';
+import { seabedBakeKey, packSeabedBake, seabedBakeVariants, type SeabedBake } from '../src/lib/seabed-bake';
 import { depthTexels, waterVertices } from '../src/lib/seabed-depth';
 import { finish } from '../src/lib/slices';
+import { smallest } from './art/pack-marine';
 import { buildOceanFiles, writeOceanFiles } from './bake-oceans';
 import { writeOceanVersion } from './ocean-version-file';
 
@@ -44,7 +45,7 @@ for (const variant of variants) {
   if (sections.includes('depth')) bake.depth = texels.data;
   if (sections.includes('shoaling')) bake.shoaling = Float32Array.from(waterVertices(level, islands, texels.profile, OCEAN, reach ?? OCEAN.waterExtent).shoaling);
   if (sections.includes('bare')) bake.bare = bareSeabedGrid(level, variant.shape);
-  const bytes = writeSeabedBake(seabedBakeKey(level, islands, reach), bake);
+  const bytes = packSeabedBake(seabedBakeKey(level, islands, reach), bake, smallest);
   writeFileSync(join(OUT, `${variant.name}.bin`), bytes);
   console.log(`${variant.name}: ${sections.join(', ')} (${bytes.byteLength} bytes, ${(performance.now() - started).toFixed(0)} ms)`);
 }

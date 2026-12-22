@@ -346,8 +346,9 @@ the animals swim over (seabed-lattice.ts), the depth map's texels, the water's s
 grid of the bottom. The Coral Reef's lattice was also worked out twice (once for the drawn seabed, once
 for the animals: their caches had different keys). Now the two share one, and `scripts/bake-seabed.ts`
 writes what each island alone at each level works out (and Home's island alone in the explorer, at a
-phone's reach) to `assets/baked/seabed/*.bin` (6.4 MB in all, 8.6 MB since the other islands' animals' grids were
-baked too, see "Ready before you open it" below; one file, 160 to 310 KB, is loaded for the island on show). Once loaded (`seabed-assets.ts`), a scene uses it instead: the very same numbers. The
+phone's reach) to `assets/baked/seabed/*.bin` (1.5 MB in all; one file, 40 to 52 KB, is loaded for the island on show). It
+was 8.8 MB until the numbers were kept to a sixteen-thousandth of a unit (`fine-numbers.ts`: the code works them out to that
+too, so a bake is still the very same numbers), each put away as the step from the one before, and deflated. Once loaded (`seabed-assets.ts`), a scene uses it instead: the very same numbers. The
 `seabed-bake-*.test.ts` tests compare every file with the computation, so a bake left stale by a change
 to the seabed fails them: run `npx tsx scripts/bake-seabed.ts` again. Without a bake (several islands in
 the explorer, another reach), everything is worked out as before.
@@ -816,7 +817,8 @@ the same numbers every time, so it now ships with the app, worked out ahead of t
   islands and one of level 2 or more may have all four: 85 sets of islands and levels (10 at level 1, 15 at each of levels 2 to 6), 336 lists in all
   with their orders. The explorer's water on any phone, or a tablet held upright, reaches 20 units each way (`waterReach`); only a screen wide enough
   to need more (a tablet on its side) works the ocean out as before, as does anything else nothing ships for.
-- **What is shipped** (`assets/baked/ocean`, 130 files, 3,764,576 bytes, all deflated: a zip around them gains nothing). Not the arrays (1.6 MB for the
+- **What is shipped** (`assets/baked/ocean`, 130 files, 2.28 MB, all deflated: a zip around them gains nothing; the sizes below are from before
+  `fine-numbers.ts`, when they came to 3.76 MB). Not the arrays (1.6 MB for the
   five islands, 85 of them would be 100 MB) but what the code cannot make quickly, kept as small as the ocean's structure allows:
   - a *pack* for each set and level (85, 2.29 MB): the depth map's four planes (each as predicted from its row above or its left neighbour), the
     water's shoaling, and the heights of the open sea's floor between the islands. These are the same in every order of the islands after Home's, so

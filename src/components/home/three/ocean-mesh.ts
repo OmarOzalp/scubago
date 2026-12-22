@@ -5,6 +5,7 @@ import {
 import type { Habitat } from '@/lib/home';
 import { OCEAN, SLOPE_STRIDE, valueNoise, waterAbsorption, waveTerms, type OceanConfig } from '@/lib/ocean';
 import type { OceanIsland } from '@/lib/seabed';
+import { CLOUD_GLSL } from './land/land-material';
 import { DEPTH, depthTexels, OCEAN_REGIONS, waterVertices } from '@/lib/seabed-depth';
 import type { WaterExtent } from '@/lib/seabed-lattice';
 import { animalKeyInView } from './animal-shading';
@@ -587,10 +588,13 @@ const WATER_VERTEX = /* glsl */ `
 ${WAVE_GLSL}
 ${WIND_VERTEX}
 uniform float uOceanSurface;
+uniform sampler2D uOceanGround;
+${CLOUD_GLSL}
 attribute float aShoaling;
 varying vec2 vWaterPoint;
 varying float vWave;
 varying float vClipY;
+varying float vCloud;
 void main() {
   vec3 p = position;
   vec3 w = oceanWave(p.xz) * aShoaling;
@@ -601,6 +605,7 @@ void main() {
   vWave = w.y;
   gl_Position = projectionMatrix * viewMatrix * world;
   vClipY = gl_Position.y / gl_Position.w;
+  vCloud = cloudAt(world.xz);
   oceanWind(world.xz);
 }`;
 
@@ -616,6 +621,7 @@ uniform vec2 uOceanEdge; uniform float uOceanCalm;
 varying vec2 vWaterPoint;
 varying float vWave;
 varying float vClipY;
+varying float vCloud;
 void main() {
   vec3 depthAt = oceanDepthOf(oceanDepthTexel(vWaterPoint));
   OceanWater water = oceanWaterAt(vWaterPoint);
@@ -646,6 +652,9 @@ void main() {
   vec3 white = mix(litWater(linearToOutputTexel(vec4(uOceanFoam, 1.0)).rgb), vec3(.17, .83, .85) * (.5 + .5 * ripples.web), uOceanLight.z * .6);
   color = mix(color, white * (.86 + .14 * ripples.height / .42), foam); alpha = mix(alpha, 1.0, foam);
   color += sunColor(uOceanSun) * (light.z * uOceanSparkle.z * calm * shore * smoothstep(.0, .9, depthAt.x) * (1.0 - foam));
+  // Under a cloud (its shadow drifts over the land alike: land-material.ts), the sea and what lies in it are a shade darker.
+  float cloud = 1.0 - vCloud;
+  color *= 1.0 - .75 * cloud; alpha = mix(alpha, 1.0, .5 * cloud);
   float edge = 1.0 - ${hazeGLSL('abs(vClipY)')};
   gl_FragColor = vec4(color * edge, alpha * edge);
 }`;
@@ -776,13 +785,17 @@ void main() {
     bed = mix(bed, water.seagrass * (.55 + .8 * leaves), weed * uOceanSeabed.z);
     float stones = smoothstep(.7, .8, near.b) * smoothstep(.62, .74, broad.a) * smoothstep(.12, .3, depthAt.y);
     bed = mix(bed, water.seagrass * .55 + water.sandWet * .12, stones * .75);
-    // (the coral only where there is coral; on the wall, plain reef rock: the map is read from above, so down a facet that falls away
-    // the pattern would be drawn out into streaks)
-    if (reef > 0.0) {
-      vec3 coral = ${glslColor(OCEAN.reefCrest.coral.rock[0])} * .4 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .4;
-      if (level > 0.0) coral = mix(coral * (.5 + texture2D(uOceanGround, vec2(vWorld.x + vWorld.z, vWorld.y * 1.6) * .8).a), oceanCoral(p), level);
-      // (its edge follows the heads: coral, then sand between the last few of them)
-      bed = mix(bed, coral, smoothstep(.12, .5, reef * .9 + (near.b - .5) * .5 * (1.0 - reef)));
+    // The coral, only where there is coral.
+    // (its edge follows the heads: coral, then sand between the last few of them)
+    if (reef > 0.0 && level > 0.0) bed = mix(bed, oceanCoral(p), smoothstep(.12, .5, reef * .9 + (near.b - .5) * .5 * (1.0 - reef)));
+    // A steep face is rock, in the reef's colours or the island's, its bands running along it: what lies on a gentle bottom, read from above,
+    // would be drawn out down it into bars.
+    if (level < 1.0) {
+      vec4 face = texture2D(uOceanGround, vec2(vWorld.x + vWorld.z, vWorld.y * 1.9) * .62), band = texture2D(uOceanGround, vec2((vWorld.x - vWorld.z) * .21, vWorld.y * 1.3));
+      vec3 rock = mix(water.sandWet * .62, ${glslColor(OCEAN.reefCrest.coral.rock[0])} * .5 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .5, smoothstep(.5, .8, water.clarity.w));
+      // (pale at its lip, where sand and broken coral lie and the sun still reaches)
+      rock = mix(rock, water.sandShallow, .85 * (1.0 - smoothstep(.12, 1.15, trueDepth)));
+      bed = mix(rock * (.42 + .5 * face.a + .35 * band.r), bed, level);
     }
     // The slopes facing the sun a little lighter, the drop-offs darker.
     bed *= 1.0 + uOceanSeabed.y * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 3.0, -1.0, 1.0);
@@ -806,8 +819,8 @@ void main() {
   // pale lagoon, the crest itself and the open-water colour behind swimmers.
   float shelf = smoothstep(.24, 1.1, depthAt.x) * (1.0 - smoothstep(1.1, 2.9, depthAt.x));
   color *= vec3(1.0) - vec3(.24, .12, .045) * shelf * (1.0 - reef);
-  // (and the steep face under the crest in its own shade)
-  color *= 1.0 - .34 * (1.0 - level) * smoothstep(.1, .5, trueDepth);
+  // (and the steep face under the crest in its own shade, lost in the blue before its foot, so no line is drawn where it meets the floor)
+  color *= 1.0 - .24 * (1.0 - level) * smoothstep(.35, .9, trueDepth) * (1.0 - smoothstep(1.0, 2.2, trueDepth));
   color = mix(color, uOceanCard, ${hazeGLSL('abs(vClipY)')});
   gl_FragColor = vec4(litWater(linearToOutputTexel(vec4(color, 1.0)).rgb), 1.0);
 }`;

@@ -1,3 +1,4 @@
+import { fineUp } from './fine-numbers';
 import { archipelagoBank, bankDepth } from './banks';
 import type { Habitat } from './home';
 import { islandScale, seabedProps, shapeFor, shoreDistance, shorePolygons, type IslandShape, type ShoreField, type ShoreSample } from './island-outline';
@@ -409,7 +410,7 @@ function bareGrid({ positions, indices }: Lattice, home: { x: number; z: number 
       for (let fj = Math.max(0, 2 * j - 2); fj <= Math.min(fineRows - 1, 2 * j + 2); fj++) {
         for (let fi = Math.max(0, 2 * i - 2); fi <= Math.min(fineColumns - 1, 2 * i + 2); fi++) if (fine[fj * fineColumns + fi] > top) top = fine[fj * fineColumns + fi];
       }
-      floors[j * COLUMNS + i] = top;
+      floors[j * COLUMNS + i] = fineUp(top);
     }
   }
   return floors;
