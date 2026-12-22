@@ -105,7 +105,7 @@ test('a leap happens only where there is room: off the island, in the clear midd
         for (const other of motion.swimmers) {
           if (other.lane === lane || motion.dive(other.lane).opacity < .1) continue;
           const o = motion.get(other.lane)!, m = MOVEMENT[other.model];
-          expect(Math.hypot(o.x - pose.x, o.z - pose.z)).toBeGreaterThan(m.halfWidth + .23);
+          expect(Math.hypot(o.x - pose.x, o.z - pose.z)).toBeGreaterThan(m.halfWidth + .26);
         }
       }
     });

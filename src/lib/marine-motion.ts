@@ -1793,8 +1793,11 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
       // Looking ahead along its heading, so it rises for a slope before it reaches it.
       if (now || tick % LOOK_EVERY === 0) {
         // (round the turn it is in, as far as it will have turned by then: straight ahead, the wall it turns over is not there until it is on it)
+        // (one dodging under a hunter turns too hard for where it would be in seconds to be where it is going: it looks only just ahead, and keeps down)
+        const dodging = hunts?.current()?.prey === a;
         let ahead = -Infinity;
         for (const seconds of LOOK_AHEAD) {
+          if (dodging && seconds > LOOK_AHEAD[0]) break;
           const turned = clamp(a.turn * seconds, -1.2, 1.2), way = a.heading + turned / 2, far = a.speed * seconds;
           ahead = Math.max(ahead, lowestMiddle(seabed, a.hull, a.margin, a.x + Math.sin(way) * far, a.z + Math.cos(way) * far, a.heading + turned, a.pitch, roll) - SWIM_LEVEL);
         }
@@ -2372,7 +2375,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     if (runUp < 0) return false;
     const ex = a.x + hx * runUp, ez = a.z + hz * runUp;
     if (into) { into.exitX = ex; into.exitZ = ez; into.landX = ex + hx * c.length; into.landZ = ez + hz * c.length; }
-    if (deciding && ((!selected && !approachClear(a, c, hx, hz, into?.start)) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
+    if (deciding && ((!selected && !(c.trigger === 'depth' ? approachClear : runUpClear)(a, c, hx, hz, into?.start)) || !plungeSmooth(a, c, ex + hx * c.length, ez + hz * c.length, hx, hz))) return false;
     // Deciding asks for a little more room than the last check, as the run-up may drift a little.
     const margin = c.islandMargin + (deciding ? .1 : 0), edge = c.frameEdge + (deciding ? -.03 : .02), view = c.view + (deciding ? 0 : .04);
     const { rise, gravity } = breachFlight(c), scale = ocean.world.x / WORLD.x;
@@ -2570,7 +2573,7 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     return distance;
   }
   /**
-   * Whether the whole run-up of a leap onto (hx, hz) keeps over the bottom: along that way, along the way it points now and half way between (it turns from
+   * Whether the whole run-up of a leap from depth onto (hx, hz) keeps over the bottom: along that way, along the way it points now and half way between (it turns from
    * the one to the other as it goes), both level and tipped as it will be, when its tail reaches far below where a level body's would.
    */
   function approachClear(a: Animal, c: BreachConfig, hx: number, hz: number, start?: { y: number; speed: number }) {
@@ -4083,7 +4086,9 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
     const inward = entering ? 0 : smoothstep(.93, 1.02, edgeAhead.edge) * 2 + smoothstep(.97, 1.02, edgeHere.edge) * 2 + Math.max(0, edgeHere.edge - 1) * 10;
     const bx = edgeAhead.nx * inward, bz = edgeAhead.nz * inward;
     const wx = rx + ax + ix + bx, wz = rz + az + iz + bz;
-    a.want += ((wx * wx + wz * wz > 1e-8 ? wrap(Math.atan2(wx, wz) - a.heading) : 0) - a.want) * ease(2, STEP);
+    // (lining up for a leap it holds the line that was judged clear, as a leader does: bent off it by the frame, it came down on its leader)
+    const lining = a.leap?.stage === 'build' ? a.leap.heading : wx * wx + wz * wz > 1e-8 ? Math.atan2(wx, wz) : a.heading;
+    a.want += (wrap(lining - a.heading) - a.want) * ease(2, STEP);
     // It turns as its leader turns, plus what it takes to hold its course, a little nimbler than the species
     // usually is; a leap holds its heading.
     const nimble = a.leap?.stage === 'build' ? LINE_UP : 1.3, lock = leapLock(a), turnRate = m.turnRate * nimble, turnEase = m.turnEase * nimble;

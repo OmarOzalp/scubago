@@ -43,12 +43,12 @@ export const MACRO = {
  * Each creature's home: degrees around the island (0 to the right of the view, 90 toward the
  * camera) and how far out on the shelf (reach: the beach meets the shelf at .62). Clear of the
  * corals, the reef rock, every moray's dens (and the moray resting half out of one), octopus's
- * rock and anemone (all at once), the islets and one another, at every level, and each deep enough
+ * rock and anemone (all at once), the garden eels, the islets and one another, at every level, and each deep enough
  * for what lives there: a tall one (the seahorse on its fan, the worms) stands wholly under the water.
  */
 const HOMES: Record<MacroKind, { angle: number; reach: number }> = {
   lobster: { angle: 2, reach: .5 },
-  'tree-worms': { angle: 34, reach: .56 },
+  'tree-worms': { angle: 32, reach: .46 },
   dancer: { angle: 56, reach: .3 },
   'coral-shrimp': { angle: 84, reach: .34 },
   seahorse: { angle: 112, reach: .44 },

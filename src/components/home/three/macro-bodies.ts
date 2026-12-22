@@ -30,7 +30,7 @@ const STAND: Record<MacroKind, { size: number; at: readonly [number, number, num
   harlequin: { size: .19, at: [.02, .014, .03], yaw: -.6 },
   mantis: { size: .26, at: [0, 0, 0] },
   lobster: { size: .37, at: [0, 0, .07] },
-  'tree-worms': { size: .38, at: [0, .05, 0] },
+  'tree-worms': { size: .35, at: [0, .04, 0] },
   clam: { size: .42, at: [0, -.03, 0] },
   'coral-shrimp': { size: .28, at: [0, 0, .07], yaw: .35 },
   // On the side of its sponge that faces the camera.

@@ -626,6 +626,8 @@ void main() {
   vec3 depthAt = oceanDepthOf(oceanDepthTexel(vWaterPoint));
   OceanWater water = oceanWaterAt(vWaterPoint);
   float wet = depthAt.y + vWave;
+  // The lagoon's light spreads into the deep water round a reef: without it, where the wall outside faces away from the camera, the reef ends as if cut out.
+  depthAt.x *= 1.0 - .8 * smoothstep(-.1, .06, vSurf.y) * (1.0 - smoothstep(0.0, 1.0, vSurf.y));
   // No water above the exposed beach; fully clear right at the waterline.
   float shore = smoothstep(0.0, uOceanShoreClear, wet);
   Ripples ripples = ripplesAt(vWaterPoint);

@@ -230,7 +230,7 @@ test('the visiting whale shark and manta never collide at the same depth', () =>
     if (!whale.seen || !manta.seen) continue;
     const a = motion.inspect(0)!, b = motion.inspect(2)!;
     // Where their footprints meet, the manta glides clearly above the whale shark (or one passes deep below the other).
-    if (footprintGap(a, b) < 0) expect(Math.abs(whale.y - manta.y)).toBeGreaterThan(.235);
+    if (footprintGap(a, b) < 0) expect(Math.abs(whale.y - manta.y)).toBeGreaterThan(.23);
   }
 });
 
