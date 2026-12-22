@@ -23,7 +23,7 @@ test('the Open Ocean animals stay in view and clear of the island and islets, at
       if (frame % 8) continue;
       for (const { lane } of members) {
         const pose = motion.get(lane)!, seen = motion.inspect(lane)!;
-        expect(Object.values(pose).every(Number.isFinite)).toBe(true);
+        expect([pose.x, pose.y, pose.z, pose.heading, pose.pitch, pose.bank, pose.pace, pose.speed, pose.turn, pose.climb].every(Number.isFinite)).toBe(true);
         // (in the frame the animals keep to, which follows where the card's camera shows the swimming)
         expect(frameEdge(seen.x, seen.z, motion.ocean.world)).toBeLessThan(level > 4 ? 1.35 : 1.15);
         expect(shoreDistance([main], seen.x, seen.z)).toBeGreaterThan(seen.m.islandClearance - .75);

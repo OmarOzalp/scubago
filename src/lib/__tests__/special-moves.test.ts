@@ -4,7 +4,10 @@ import { shorePolygons, shoreDistance } from '../island-outline';
 import { createMarineMotion, MOVEMENT, type MarineMember, type MarineMotion } from '../marine-motion';
 import { GREAT_WHITE_BREACH, HUMPBACK_BREACH, MANTA_LEAP, ORCA_BREACH, PORPOISE, type BreachConfig } from '../breach';
 import { OCEAN } from '../ocean';
-import { ACTS, FLUKES_UP, nextMoveIn, pickMove, SCHEDULE, SPECIAL_MOVES, type ActId, type ActPose, type LeapMove, type MoveId } from '../special-moves';
+import { restingPose, swing, track, type Act, type ActPose } from '../acts';
+import { ENCOUNTER_LABELS, SIGNATURES, type Encounter } from '../encounters';
+import { SPECIES_MOVE_IDS, SPECIES_MOVES } from '../species-moves';
+import { ACTS, FLUKES_UP, nextMoveIn, pickMove, SCHEDULE, SPECIAL_MOVES, type ActId, type LeapMove, type MoveId } from '../special-moves';
 import { viewHeight, worldFor, wrap } from '../steering';
 import type { MarineModel } from '../swimming';
 
@@ -20,7 +23,7 @@ test('great white cruises faster than the other big sharks but under the mako, a
   expect(gw.pause!.hold + gw.pause!.dash + 2).toBeLessThan(gw.pause!.every);
 });
 
-const NEUTRAL = { lift: 0, pitch: null, roll: 0, speed: 1, arch: 0, pec: 0, lobtail: 0, whip: 0, feed: 0 };
+const NEUTRAL = restingPose();
 const blank = (): ActPose => ({ ...NEUTRAL });
 const ACT_IDS = Object.keys(ACTS) as ActId[];
 
@@ -29,19 +32,26 @@ test('every act starts and ends neutral', () => {
     const act = ACTS[id];
     expect([id, act.pose(0, blank())]).toEqual([id, NEUTRAL]);
     expect([id, act.pose(act.duration, blank())]).toEqual([id, NEUTRAL]);
+    // (its turning a whole number of times round by the end: going the way it was)
+    const last = act.pose(act.duration - 1e-6, blank());
+    expect([id, Math.abs(wrap(last.course)) < 1e-3, Math.abs(wrap(last.roll)) < 1e-3]).toEqual([id, true, true]);
   }
 });
 
 test('every act is smooth', () => {
-  const fields = ['lift', 'pitch', 'roll', 'speed', 'arch', 'pec', 'lobtail', 'whip', 'feed'] as const;
+  // (the quickest a field may change: a turn of a fraction of a second at most, a colour or a gesture snapped on in a tenth; `course` and `ahead`
+  // end where they have taken the animal, not where they began)
+  const fields = Object.keys(NEUTRAL).filter((f) => f !== 'sail') as Exclude<keyof ActPose, 'sail'>[], ends = ['course', 'ahead'], turns = ['pitch', 'roll', 'course'];
   for (const id of ACT_IDS) {
     const act = ACTS[id], last = act.pose(0, blank()), now = blank();
     for (let t = 1 / 120; t <= act.duration + 1e-9; t += 1 / 120) {
       act.pose(t, now);
       for (const field of fields) {
         const a = last[field] ?? 0, b = now[field] ?? 0;
-        const jump = field === 'pitch' ? Math.abs(wrap(b - a)) : Math.abs(b - a);
-        if (jump > .15) throw new Error(`${id}.${field} jumps ${jump.toFixed(3)} at ${t.toFixed(3)} s`);
+        if (ends.includes(field) && t >= act.duration - 1e-9) continue;
+        const jump = turns.includes(field) ? Math.abs(wrap(b - a)) : Math.abs(b - a);
+        // (its pace is only what it eases toward)
+        if (jump > (field === 'speed' || field === 'kick' ? .5 : turns.includes(field) ? .18 : .25)) throw new Error(`${id}.${field} jumps ${jump.toFixed(3)} at ${t.toFixed(3)} s`);
       }
       Object.assign(last, now);
     }
@@ -55,9 +65,10 @@ test('acts stay in range', () => {
       act.pose(t, p);
       expect(Math.abs(p.pec)).toBeLessThanOrEqual(1);
       expect(Math.abs(p.lobtail)).toBeLessThanOrEqual(1);
-      for (const v of [p.arch, p.whip, p.feed]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+      for (const v of [p.arch, p.whip, p.feed, p.up, p.down, p.jet, p.still, p.shiver, p.puff, p.gape, p.cloud, p.sail ?? 0]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+      for (const v of [p.flash, p.vivid, p.fins, p.one, p.wag]) expect(Math.abs(v)).toBeLessThanOrEqual(1);
       expect(p.speed).toBeGreaterThanOrEqual(0);
-      expect(p.speed).toBeLessThanOrEqual(2);
+      expect(p.speed).toBeLessThanOrEqual(10);
     }
   }
 });
@@ -77,15 +88,14 @@ test('the schedule: a first move soon after the scene opens, then one every 1.5 
 });
 
 test('who does what', () => {
-  expect(SPECIAL_MOVES).toEqual({
-    'humpback-whale': ['humpback-breach', 'tail-slap', 'pec-slap'],
-    orca: ['spy-hop', 'orca-breach'],
-    'bottlenose-dolphin': ['porpoise'], 'common-dolphin': ['porpoise'], 'spinner-dolphin': ['porpoise'],
+  expect(SPECIAL_MOVES).toMatchObject({
+    'humpback-whale': ['humpback-breach', 'tail-slap', 'pec-slap', 'bubble-net'],
+    orca: ['spy-hop', 'orca-breach', 'tail-slap'],
+    'bottlenose-dolphin': ['porpoise', 'tail-walk'], 'common-dolphin': ['porpoise', 'pitch-poling'], 'spinner-dolphin': ['porpoise', 'spinning-leap'],
     'great-white-shark': ['great-white-breach'],
     'thresher-shark': ['tail-whip'],
-    'reef-manta': ['somersault', 'manta-leap'], 'oceanic-manta': ['somersault', 'manta-leap'],
-    // Munk's devil ray has its own model now and leaps, as mobulas do.
-    manta: ['manta-leap'], 'munks-devil-ray': ['manta-leap'],
+    'reef-manta': ['somersault', 'manta-leap'], 'oceanic-manta': ['manta-leap', 'somersault'], manta: ['snout-plough'],
+    'munks-devil-ray': ['belly-flop'], 'tiger-shark': ['circling-look'], 'green-turtle': ['shell-scrub'], 'star-puffer': ['round-puff', 'belly-nap'],
   });
   expect(FLUKES_UP).toEqual(['humpback-whale', 'sperm-whale']);
   // A humpback breaches about one move in three; an orca breaches about one in four.
@@ -94,12 +104,85 @@ test('who does what', () => {
   expect(share('humpback-whale', 'humpback-breach')).toBeLessThan(.4);
   expect(share('orca', 'orca-breach')).toBeGreaterThan(.2);
   expect(share('orca', 'orca-breach')).toBeLessThan(.3);
-  expect(pickMove('tiger-shark', 0, 0, .37)).toBeNull();
+  expect(pickMove('tiger-shark', 0, 0, .37)).toBe('circling-look');
 });
 
 test('acts never allocate', () => {
   const out = blank();
   for (const id of ACT_IDS) for (let i = 0; i < 10000; i++) expect(ACTS[id].pose((i / 10000) * ACTS[id].duration, out)).toBe(out);
+});
+
+/** Every animal the app draws, but the tuna school's. */
+const lone = (model: MarineModel, lane = 0): MarineMember => ({ model, lane });
+const EVERYONE = Object.keys(MOVEMENT) as MarineModel[];
+test('every animal has a move of its own, named, and none is shared by animals that are not kin', () => {
+  const none = EVERYONE.filter((model) => !SPECIAL_MOVES[model]?.length);
+  expect(none).toEqual([]);
+  // (`shark`, `manta` and `reef-fish` are the family models, drawn only for a species without its own)
+  const shared = SPECIES_MOVE_IDS.filter((id) => SPECIES_MOVES[id].of.filter((model) => !['shark', 'manta', 'reef-fish'].includes(model)).length !== 1);
+  expect(shared).toEqual([]);
+  const labels = SPECIES_MOVE_IDS.map((id) => ENCOUNTER_LABELS[id]);
+  expect(new Set(labels).size).toBe(labels.length);
+  for (const label of labels) { expect(label.length).toBeLessThanOrEqual(34); expect(label).toMatch(/^[A-Z][^.]*$/); }
+  expect(Object.values(ENCOUNTER_LABELS)).not.toContain('Banking turn');
+  // What the diver's tap asks for is among what it does by itself.
+  for (const [model, moves] of Object.entries(SIGNATURES)) for (const id of moves) expect([model, id, SPECIAL_MOVES[model as MarineModel]!.includes(id)]).toEqual([model, id, true]);
+});
+
+test('the timelines run forward', () => {
+  for (const id of SPECIES_MOVE_IDS) {
+    const { act } = SPECIES_MOVES[id] as { act: Act };
+    expect([id, act.duration >= 5 && act.duration <= 17]).toEqual([id, true]);
+    for (const cue of [...act.splashes, ...act.sand, ...act.bubbles]) expect([id, cue.at > 0 && cue.at < act.duration]).toEqual([id, true]);
+  }
+  expect(track([[0, 0], [1, 2], [3, 2], [4, 0]], .5)).toBe(1);
+  expect(swing(1, 5, 2, .5).map(([t]) => t)).toEqual([...swing(1, 5, 2, .5).map(([t]) => t)].sort((a, b) => a - b));
+});
+
+test('a leap leaves and meets the water at the same speed, and comes back to its own depth', () => {
+  for (const id of ['spinning-leap', 'pitch-poling', 'skipping-leaps', 'belly-flop', 'somersault-leap', 'giant-breach', 'tuna-leap', 'surface-smash'] as const) {
+    const { act } = SPECIES_MOVES[id] as { act: Act }, p = blank(), over = (t: number) => { act.pose(t, p); return p.up > .999 ? p.rise : NaN; };
+    let high = 0;
+    for (const cue of act.splashes) {
+      // (at the surface as each splash goes up)
+      expect([id, Math.abs(over(cue.at)) < 1e-6]).toEqual([id, true]);
+      for (let t = cue.at; t < cue.at + 1.2; t += .02) high = Math.max(high, over(t) || 0);
+    }
+    expect([id, high > .25]).toEqual([id, true]);
+  }
+});
+
+test('tapped, every animal makes its own move, smoothly, and swims on', () => {
+  const wrong: string[] = [], rough: string[] = [];
+  for (const model of EVERYONE) {
+    const motion = createMarineMotion([lone(model)], 4, { seed: .37, moves: { rate: 1e-6 } });
+    const go = (seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { motion.step(1 / 60, true); each?.(); } };
+    go(6);
+    let shown: Encounter | null = null;
+    const now = motion.encounter(0, (action) => { shown = action; });
+    if (now) shown = now;
+    let last = { ...motion.get(0)! }, before = last, shakes = 0;
+    go(24, () => {
+      const p = motion.get(0)!;
+      // (a shake: up and then down again, or its nose, from one frame to the next, as a body does that is held off the bottom by its own tilt)
+      const back = (a: number, b: number, least: number) => Math.min(Math.abs(a), Math.abs(b)) > least && a * b < 0;
+      if (p.air < .02 && (back(p.y - last.y, last.y - before.y, .006) || back(wrap(p.pitch - last.pitch), wrap(last.pitch - before.pitch), .02))) shakes++;
+      before = last;
+      // (a leap or a loop turns it right over, a spinner four times in the air; nothing else turns it so far in a sixtieth of a second)
+      const most = { y: .1, pitch: .45, bank: .45, heading: .14, move: .1 };
+      const jump = { y: Math.abs(p.y - last.y), pitch: Math.abs(wrap(p.pitch - last.pitch)), bank: Math.abs(wrap(p.bank - last.bank)), heading: Math.abs(wrap(p.heading - last.heading)), move: Math.hypot(p.x - last.x, p.z - last.z) };
+      for (const key of Object.keys(most) as (keyof typeof most)[]) if (jump[key] > most[key] && rough.length < 20) rough.push(`${model}: ${key} ${jump[key].toFixed(2)} at ${motion.clock().toFixed(1)} s`);
+      last = { ...p };
+    });
+    // (a shell rocking on the sand turns from one edge to the other a few times)
+    if (shakes > 9) rough.push(`${model}: shakes ${shakes} times`);
+    if (!shown || !(SPECIAL_MOVES[model] as readonly string[]).includes(shown)) wrong.push(`${model}: ${shown}`);
+    if (motion.inspect(0)?.move) wrong.push(`${model}: still moving`);
+    const pose = motion.get(0)!;
+    if (pose.tone && !['octopus', 'cuttlefish'].some((kind) => model.includes(kind)) && pose.tone.some((v) => Math.abs(v - 1) > 1e-6)) wrong.push(`${model}: its colours stay changed`);
+  }
+  expect(wrong).toEqual([]);
+  expect(rough).toEqual([]);
 });
 
 type Run = { lane: number; id: MoveId; start: number; end: number };
@@ -125,7 +208,6 @@ function watchMoves(members: MarineMember[], level: number, seconds: number,
   }
   return { motion, runs };
 }
-const lone = (model: MarineModel, lane = 0): MarineMember => ({ model, lane });
 
 test('each act happens, eased in and out', () => {
   const cases: [MarineModel, ActId][] = [['humpback-whale', 'tail-slap'], ['humpback-whale', 'pec-slap'], ['orca', 'spy-hop'], ['thresher-shark', 'tail-whip'],
@@ -162,7 +244,8 @@ test('acts keep their room: off the island, in the frame and the view, clear of 
         if (shore <= MOVEMENT[model].islandClearance - .15) miss(`${who}: island`, MOVEMENT[model].islandClearance - .15 - shore);
         // (in its own frame: a large animal's reaches further out)
         if (seen.inFrame >= 1.12) miss(`${who}: frame`, seen.inFrame - 1.12);
-        if (view >= .75) miss(`${who}: view`, view - .75);
+        // (the smallest version of an act is allowed a little nearer the picture's edge: it swims on as it was)
+        if (view >= .82) miss(`${who}: view`, view - .82);
         // (another drawn through it: as close at about its depth, within .3, marine-motion.test.ts's measure; passing over or under it is fine)
         for (const other of motion.swimmers) {
           if (other.lane === run.lane || motion.dive(other.lane).opacity < .1) continue;

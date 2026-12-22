@@ -17,7 +17,8 @@ import { costOff } from './cost-switches';
  * one ring mesh and one droplet mesh for every splash at once, nothing allocated per frame, and not
  * drawn at all while the water is calm. A whale's or a dolphin's breath also sends up its blow
  * (Movement.blow): a column of soft puffs of spray, shot up from the blowhole and spreading into a
- * bushy cloud as it hangs and thins away (BLOW, one more pooled mesh).
+ * bushy cloud as it hangs and thins away (BLOW, one more pooled mesh). A special move on the bottom puffs up the sand, and some let
+ * out bubbles (PUFF: two more pooled meshes, drawn by the blow's program, under the water's surface).
  */
 export const SPLASH = {
   /** How long a splash lasts (s): as long as the motion keeps it. */
@@ -33,6 +34,15 @@ export const SPLASH = {
  * way: they slow as they go) and spreading out over about `spread`; how opaque the thickest is.
  */
 export const BLOW = { life: BLOW_LIFE, puffs: 14, litePuffs: 7, rise: .22, spread: .55, opacity: .45 };
+
+/**
+ * A puff of sand off the bottom, or of bubbles, from a special move (acts.ts): how long it lasts (s), its soft blots (fewer in the lighter
+ * quality), how far they spread at full size (units) and how high they come (sand billows and settles, bubbles go on up), and how opaque.
+ */
+export const PUFF = {
+  sand: { life: 2.8, blots: 10, liteBlots: 5, spread: .4, rise: .16, size: .26, opacity: .34 },
+  bubbles: { life: 2.2, blots: 6, liteBlots: 3, spread: .1, rise: 1.1, size: .06, opacity: .8 },
+};
 
 const RING_SEGMENTS = 28;
 const TERMS = waveTerms();
@@ -121,11 +131,23 @@ export function MarineSplashes({ motion, lite = false }: { motion: MarineMotion;
     const fade = new InstancedBufferAttribute(new Float32Array(blows.length * puffs), 1).setUsage(DynamicDrawUsage);
     mist.geometry.setAttribute('aFade', fade);
     mist.instanceMatrix.setUsage(DynamicDrawUsage);
+    // Sand and bubbles are in the water, among the animals: under its surface, which tints them.
+    const clouds = (['sand', 'bubbles'] as const).map((kind) => {
+      const look = PUFF[kind], blots = lite ? look.liteBlots : look.blots, tint = kind === 'sand' ? new Color(OCEAN.palettes.island.sandShallow).lerp(new Color(OCEAN.palettes.island.mid), .22) : foam;
+      const mesh = new InstancedMesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+        vertexShader: MIST_VERTEX, fragmentShader: MIST_FRAGMENT, uniforms: { uMist: { value: tint } }, transparent: true, depthWrite: false,
+      }), motion.puffs.length * blots);
+      const thin = new InstancedBufferAttribute(new Float32Array(motion.puffs.length * blots), 1).setUsage(DynamicDrawUsage);
+      mesh.geometry.setAttribute('aFade', thin);
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.renderOrder = 1.5; mesh.frustumCulled = false; mesh.count = 0; mesh.visible = !costOff('splashes');
+      return { kind, look, blots, mesh, thin };
+    });
     // Drawn after the water surface, so the foam lies on top of it (and the spray over that); nothing is drawn while there are no splashes.
     for (const mesh of [rings, drops, mist]) if (mesh) { mesh.renderOrder = mesh === mist ? 4 : 3; mesh.frustumCulled = false; mesh.count = 0; mesh.visible = !costOff('splashes'); }
     const matrix = new Matrix4();
     return {
-      rings, drops, mist,
+      rings, drops, mist, clouds,
       /** Lay out every splash still under way, at the water's moving surface. */
       update() {
         const now = motion.clock(), time = ocean?.uOceanTime.value ?? now;
@@ -175,11 +197,29 @@ export function MarineSplashes({ motion, lite = false }: { motion: MarineMotion;
             puff++;
           }
         }
+        // Each puff's blots, spreading out from where it was kicked up, growing and thinning.
+        for (const { kind, look, blots, mesh, thin } of clouds) {
+          let blot = 0;
+          for (let i = 0; i < motion.puffs.length; i++) {
+            const p = motion.puffs[i], t = now - p.time, age = t / look.life;
+            if (p.bubbles !== (kind === 'bubbles') || !(age >= 0 && age < 1)) continue;
+            const out = 1 - Math.exp(-t / .5), settle = kind === 'sand' ? out * (1 - .5 * age) : age;
+            for (let k = 0; k < blots; k++) {
+              const angle = k * 2.39996 + i, far = look.spread * p.size * (.35 + .65 * ((k * 5 + i) % 7) / 6) * out, up = look.rise * (.4 + .6 * ((k * 3 + i) % 5) / 4) * settle * (kind === 'sand' ? p.size : 1);
+              const size = look.size * (kind === 'sand' ? p.size * (.6 + 1.1 * out) : .6 + .8 * ((k * 3 + i) % 4) / 3);
+              matrix.makeScale(size, size, size).setPosition(p.x + Math.cos(angle) * far, Math.min(p.y + up, OCEAN.surfaceLevel - .02), p.z + Math.sin(angle) * far);
+              mesh.setMatrixAt(blot, matrix);
+              thin.setX(blot++, look.opacity * Math.min(1, t / .1) * (1 - age) ** 1.4);
+            }
+          }
+          mesh.count = blot;
+          if (blot) { mesh.instanceMatrix.needsUpdate = true; thin.needsUpdate = true; }
+        }
         mist.count = puff;
         if (puff) { mist.instanceMatrix.needsUpdate = true; fade.needsUpdate = true; }
       },
       dispose() {
-        for (const mesh of [rings, drops, mist]) if (mesh) { mesh.geometry.dispose(); (mesh.material as { dispose(): void }).dispose(); mesh.dispose(); }
+        for (const mesh of [rings, drops, mist, ...clouds.map((c) => c.mesh)]) if (mesh) { mesh.geometry.dispose(); (mesh.material as { dispose(): void }).dispose(); mesh.dispose(); }
       },
     };
   }, [motion, ocean, lite]);
@@ -190,5 +230,6 @@ export function MarineSplashes({ motion, lite = false }: { motion: MarineMotion;
     <primitive object={view.rings} dispose={null} />
     {view.drops && <primitive object={view.drops} dispose={null} />}
     <primitive object={view.mist} dispose={null} />
+    {view.clouds.map(({ kind, mesh }) => <primitive key={kind} object={mesh} dispose={null} />)}
   </>;
 }

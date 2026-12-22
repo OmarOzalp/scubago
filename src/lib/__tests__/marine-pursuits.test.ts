@@ -12,8 +12,9 @@ function ocean(models: MarineModel[], level = 1, pursuits = true) {
     level, { shape, pursuits, seed: .37, cadence: 30, frameZ: explorerFrameZ(level), focus: 0 });
 }
 
-function swim(m: MarineMotion, seconds: number, check?: () => void) {
-  for (let i = 0; i < seconds * 30; i++) { m.step(1 / 30, true); check?.(); }
+/** Swims for `seconds`, or until `check` says it has seen enough. */
+function swim(m: MarineMotion, seconds: number, check?: () => boolean | void) {
+  for (let i = 0; i < seconds * 30; i++) { m.step(1 / 30, true); if (check?.()) return; }
 }
 
 test('the shark closes, the seal evades at a different depth and both survive', () => {
@@ -48,9 +49,10 @@ test.each([
   const m = ocean([hunter], 4);
   const shoal = ambientShoal('island', 4, AMBIENT.home.fish);
   let peak = 0, split = 0, ended = false;
-  swim(m, 160, () => {
+  // (until one has run its course: a hunter that has to come up for air, or go down, gives a chase up half way)
+  swim(m, 480, () => {
     const p = m.pursuit();
-    if (p?.kind !== kind) { if (split > 0) ended = true; return; }
+    if (p?.kind !== kind) { ended = split > .65; return ended; }
     if (!peak) expect(shoal.fish.some(f => shoal.clouds[f.cloud].x === p.bait?.x && shoal.clouds[f.cloud].z === p.bait.z)).toBe(true);
     peak = Math.max(peak, m.get(0)!.speed);
     split = Math.max(split, p.split);
@@ -63,9 +65,10 @@ test.each([
 test('the visiting marlin rises over clear water, scatters fish, and leaves no resident', () => {
   const m = ocean(['bottlenose-dolphin'], 4), bed = createSeabed(4, 'reef');
   let seen = 0, split = 0, distance = 0, lastZ = 0;
-  swim(m, 75, () => {
+  // (its visit waits for a quiet moment, no one making a move: until one has come and gone)
+  swim(m, 480, () => {
     const p = m.pursuit(), v = p?.visitor;
-    if (!p || !v) return;
+    if (!p || !v) return split > 0;
     if (seen++) distance += Math.abs(v.z - lastZ);
     lastZ = v.z;
     expect(v.y - bed.floor(v.x, v.z)).toBeGreaterThan(.3);

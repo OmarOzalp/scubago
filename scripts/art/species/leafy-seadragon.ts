@@ -68,7 +68,7 @@ export function buildLeafySeadragon() {
   for (let i = 0; i < 9; i++) { const s = place(.6 + .024 * i, 0)[0]; thorn(fish, s, fish.back(s) - .004, .022, .028, .006, DEEP, .01); }
   // Its own fins, small and clear: one on the back of the tail's root, two behind the head.
   const clear = (count: number) => (t: number): RGBA => [...mix(GOLD, LINE, .4), .22 + .4 * rays(t, count)] as RGBA;
-  fish.ridge({ from: place(.655, 0)[0], to: place(.735, 0)[0], bone: 'Dorsal', cols: 10, rows: 2, edge: at([.665, .238], [.69, .23], [.72, .236], [.745, .262]), paint: clear(12) });
+  fish.ridge({ from: place(.655, 0)[0], to: place(.735, 0)[0], ripple: true, cols: 10, rows: 2, edge: at([.665, .238], [.69, .23], [.72, .236], [.745, .262]), paint: clear(12) });
   const pectorals = fish.pair({ root: place(.372, .26), base: [[0, -.02], [0, .02]], edge: [[.03, -.035], [.055, -.02], [.06, .005], [.05, .03], [.025, .035]], out: .8, cols: 8, rows: 2, paint: clear(9), bone: (left) => (left ? 'PectoralL' : 'PectoralR') });
   fish.eye({ at: place(.285, .243), radius: .0155, dome: .7, rings: [[1, DEEP], [.86, AMBER], [.5, PUPIL]] });
   fish.spineBones();
@@ -78,5 +78,6 @@ export function buildLeafySeadragon() {
     { name: 'Dorsal', parent: (SWIM_RIGS['leafy-seadragon'] as SharkRig).dorsalParent, position: new Vector3(0, root[1], fish.z(root[0])) },
     { name: 'PectoralL', parent: 'Root', position: pectorals[0] }, { name: 'PectoralR', parent: 'Root', position: pectorals[1] },
   );
+  fish.medianBones();
   return { mesh: fish.mesh, bones: fish.bones };
 }

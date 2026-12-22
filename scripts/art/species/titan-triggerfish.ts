@@ -53,10 +53,10 @@ export function buildTitanTriggerfish() {
   });
   fish.body();
   flushEdges(fish, { back: [.8, 1], belly: [.8, 1] });
-  fish.ridge({ from: at.one([.41, .128])[0], to: at.one([.51, .126])[0], cols: 10, rows: 2, edge: at([.413, .12], [.43, .1], [.455, .093], [.485, .104], [.512, .121]), paint: (t) => mix(RIM, PLUM, .7 * rays(t, 3)) });
+  fish.ridge({ from: at.one([.41, .128])[0], to: at.one([.51, .126])[0], erect: 1 / .42, cols: 10, rows: 3, edge: at([.413, .12], [.43, .1], [.455, .093], [.485, .104], [.512, .121]), paint: (t) => mix(RIM, PLUM, .7 * rays(t, 3)) });
   const fin = (count: number, edge: (typeof edges)[number]) => (t: number, v: number, x: number, y: number): RGB => lay(mix(mix(GOLD, FIN, smoothstep(0, .3, v)), DARK, .5 * rays(t, count, .22) * smoothstep(.1, .3, v)), RIM, edge(x, y), .006);
-  fish.ridge({ from: at.one([.553, .132])[0], to: at.one([.762, .245])[0], bone: 'Dorsal', cols: 28, edge: at(...dorsal), paint: fin(27, edges[0]), bow: .008 });
-  fish.ridge({ under: true, from: at.one([.62, .521])[0], to: at.one([.798, .357])[0], cols: 24, edge: at(...anal), paint: fin(24, edges[1]), bow: .008 });
+  fish.ridge({ from: at.one([.553, .132])[0], to: at.one([.762, .245])[0], ripple: true, cols: 28, edge: at(...dorsal), paint: fin(27, edges[0]), bow: .008 });
+  fish.ridge({ under: true, ripple: true, from: at.one([.62, .521])[0], to: at.one([.798, .357])[0], cols: 24, edge: at(...anal), paint: fin(24, edges[1]), bow: .008 });
   const tail = fish.tail({
     at: at.one([.842, .306])[0], half: .049, cols: 26, edge: at(...tailEdge),
     paint: (t, v, x, y) => lay(lay(mix(mix(PALE, hex('#f0a860'), smoothstep(.2, .45, v)), DARK, .4 * rays(t, 18, .22) * smoothstep(.3, .5, v)), RIM, tailBand(x, y), .005), RIM, edges[2](x, y), .006),

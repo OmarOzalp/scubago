@@ -53,10 +53,10 @@ export function buildClownTriggerfish() {
   fish.body();
   flushEdges(fish, { back: [.76, 1], belly: [.76, 1] });
   // The trigger, the stout first dorsal, half folded in its groove.
-  fish.ridge({ from: at.one([.385, .18])[0], to: at.one([.5, .179])[0], cols: 10, rows: 2, edge: at([.392, .172], [.408, .148], [.43, .137], [.455, .145], [.48, .16], [.503, .174]), paint: (t) => mix(BLACK, SOOT, rays(t, 4)) });
+  fish.ridge({ from: at.one([.385, .18])[0], to: at.one([.5, .179])[0], erect: 1 / .42, cols: 10, rows: 3, edge: at([.392, .172], [.408, .148], [.43, .137], [.455, .145], [.48, .16], [.503, .174]), paint: (t) => mix(BLACK, SOOT, rays(t, 4)) });
   const fin = (t: number, v: number): RGB => lay(mix(mix(CLEAR, WHITE, .5 * smoothstep(.4, 1, v)), RAY, .45 * rays(t, 24)), ORANGE, .2 - v, .05);
-  fish.ridge({ from: at.one([.55, .188])[0], to: at.one([.705, .29])[0], bone: 'Dorsal', cols: 20, edge: at([.552, .184], [.575, .161], [.605, .149], [.64, .151], [.68, .168], [.71, .194], [.726, .226], [.724, .26], [.71, .288]), paint: fin, bow: .008 });
-  fish.ridge({ under: true, from: at.one([.578, .485])[0], to: at.one([.705, .37])[0], cols: 20, edge: at([.578, .489], [.6, .511], [.63, .53], [.665, .532], [.7, .511], [.728, .475], [.742, .43], [.738, .395], [.715, .37]), paint: fin, bow: .008 });
+  fish.ridge({ from: at.one([.55, .188])[0], to: at.one([.705, .29])[0], ripple: true, cols: 20, edge: at([.552, .184], [.575, .161], [.605, .149], [.64, .151], [.68, .168], [.71, .194], [.726, .226], [.724, .26], [.71, .288]), paint: fin, bow: .008 });
+  fish.ridge({ under: true, ripple: true, from: at.one([.578, .485])[0], to: at.one([.705, .37])[0], cols: 20, edge: at([.578, .489], [.6, .511], [.63, .53], [.665, .532], [.7, .511], [.728, .475], [.742, .43], [.738, .395], [.715, .37]), paint: fin, bow: .008 });
   const tail = fish.tail({
     at: at.one([.742, .326])[0], half: .044, edge: at([.783, .388], [.808, .416], [.832, .424], [.848, .413], [.862, .383], [.873, .345], [.88, .3], [.876, .256], [.861, .221], [.837, .196], [.808, .185], [.782, .208]),
     cols: 26, paint: (t, v, x, y) => lay(lay(flank(x, y), mix(CREAM, WHITE, .4 * rays(t, 20)), crescent(x, y), .004), WHITE, v - .972, .015),

@@ -7,6 +7,7 @@
 import { Vector3 } from 'three';
 import { blendSkins, chainSkin, clamp, curve, fin, MeshBuilder, mix, smoothstep, TAU, type RGB, type Skin } from './kit';
 import { any, lay, stroke, type XY } from './draw';
+import { RIM } from '../../../src/lib/marine-rigs';
 import { domeEye, patch } from './patch';
 import type { BoneSpec } from './export';
 import type { Cell } from './sheet';
@@ -31,6 +32,8 @@ export type Ray = {
   eyes: { x: number; z: number; y?: number; radius: number; out: readonly [number, number, number]; iris: RGB; rim: RGB; bar?: boolean };
   tail: { from: number; length: number; radius: number; paint: (t: number, under: number) => RGB; flat?: number; taper?: number; fold?: { over?: Points; under?: Points; paint: (t: number, v: number) => RGB }; spine?: { at: number; length: number; color: RGB } };
   joints: { wing: readonly number[]; tail: readonly number[] };
+  /** A stingray: hinged round its edge, in parts down each side, rather than out along its wings: how far out the hinge runs, and from where to where the parts are, front to back. */
+  rim?: { hinge: number; from: number; to: number };
   /** Fins at the root of the tail: the pelvics [out, back, breadth], and a small upright one. */
   pelvics?: { at: number; out: number; back: number; breadth: number; paint: RGB | ((x: number, z: number) => RGB) };
   dorsals?: readonly { at: number; long: number; high: number; lean: number; paint: (u: number, v: number) => RGB }[];
@@ -48,9 +51,14 @@ const airfoil = (u: number) => 5 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u 
 export function buildRay(ray: Ray) {
   const mesh = new MeshBuilder(), bones: BoneSpec[] = [], lead = edgeOf(ray.lead), trail = edgeOf(ray.trail), square = ray.square ? curve(ray.square) : () => 2, back = curve(ray.back), belly = curve(ray.belly), breadth = curve(ray.breadth), wing = curve(ray.wing), lie = ray.lie ? curve(ray.lie) : () => 0;
   const { joints, tail } = ray, tailEnd = tail.from - tail.length;
+  /** Its weights where its edge is hinged (`rim`): between the two parts it lies nearest, the more the farther out. */
+  const edged = (a: number, side: string, z: number, rim: NonNullable<Ray['rim']>): Skin => {
+    const place = clamp((rim.from - z) / (rim.from - rim.to), 0, 1) * (RIM - 1), i = Math.min(RIM - 2, Math.floor(place));
+    return blendSkins({ Root: 1 }, blendSkins({ [`Rim${side}${i + 1}`]: 1 }, { [`Rim${side}${i + 2}`]: 1 }, place - i), smoothstep(rim.hinge * .4, rim.hinge + .16, a));
+  };
   const skin = (x: number, z: number): Skin => {
     const a = Math.abs(x), side = x >= 0 ? 'L' : 'R', middle = 1 - smoothstep(.06, .12, a);
-    const wings = chainSkin(a, [0, ...joints.wing], ['Root', ...joints.wing.map((_, i) => `Wing${side}${i + 1}`)], .5);
+    const wings = ray.rim ? edged(a, side, z, ray.rim) : chainSkin(a, [0, ...joints.wing], ['Root', ...joints.wing.map((_, i) => `Wing${side}${i + 1}`)], .5);
     return blendSkins(blendSkins(wings, { Head: 1 }, smoothstep(ray.head.from, ray.head.from + .07, z) * middle), { Tail1: 1 }, smoothstep(tail.from + .06, tail.from + .01, z) * (1 - smoothstep(.03, .08, a)));
   };
   /** The disc at a place: its upper or lower face. */
@@ -66,7 +74,7 @@ export function buildRay(ray: Ray) {
   const places = ray.across ? curve(ray.across) : (t: number) => .5 * (.5 * t + .5 * (t < .5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2));
   const [w, h] = ray.texels ?? [210, 220];
   for (const over of [true, false]) patch(mesh, {
-    cols: over ? ray.cols ?? 40 : 28, rows: over ? ray.rows ?? 15 : 9, mirrored: true, texels: over ? [w, h] : [Math.round(w * .55), Math.round(h * .55)], spread: (v) => .55 * (.5 - .5 * Math.cos(Math.PI * v)) + .45 * v,
+    cols: over || ray.rim ? ray.cols ?? 40 : 28, rows: over || ray.rim ? ray.rows ?? 15 : 9, mirrored: true, texels: over ? [w, h] : [Math.round(w * .55), Math.round(h * .55)], spread: (v) => .55 * (.5 - .5 * Math.cos(Math.PI * v)) + .45 * v,
     gather: (u) => .5 - Math.sign(1 - 2 * u) * places(Math.abs(1 - 2 * u)),
     at: (u, v) => { const x = .5 - u, a = Math.min(.5, Math.abs(x)), front = lead(a), rear = trail(a); return face(x, front - (front - rear) * v, over); },
     paint: (_u, _v, p) => (over ? ray.top : ray.bottom)(Math.abs(p.x), p.z), skin: (p) => skin(p.x, p.z), outward: () => new Vector3(0, over ? 1 : -1, 0),
@@ -125,8 +133,8 @@ export function buildRay(ray: Ray) {
 
   bones.push(
     { name: 'Root', parent: null, position: new Vector3() }, { name: 'Head', parent: 'Root', position: new Vector3(0, .004, ray.head.from) },
-    ...[1, -1].map((side) => ({ name: side > 0 ? 'CephalicL' : 'CephalicR', parent: 'Head', position: new Vector3(side * ray.head.lobes[0], ray.head.lobes[1], ray.head.lobes[2]) })),
-    ...(['L', 'R'] as const).flatMap((side) => joints.wing.map((a, i) => ({ name: `Wing${side}${i + 1}`, parent: i ? `Wing${side}${i}` : 'Root', position: new Vector3((side === 'L' ? 1 : -1) * a, lie(a), lead(a) - .4 * (lead(a) - trail(a))) }))),
+    ...(ray.rim ? [] : [1, -1].map((side) => ({ name: side > 0 ? 'CephalicL' : 'CephalicR', parent: 'Head', position: new Vector3(side * ray.head.lobes[0], ray.head.lobes[1], ray.head.lobes[2]) }))),
+    ...(['L', 'R'] as const).flatMap((side) => ray.rim ? Array.from({ length: RIM }, (_, i) => ({ name: `Rim${side}${i + 1}`, parent: 'Root', position: new Vector3((side === 'L' ? 1 : -1) * ray.rim!.hinge, 0, ray.rim!.from + (ray.rim!.to - ray.rim!.from) * i / (RIM - 1)) })) : joints.wing.map((a, i) => ({ name: `Wing${side}${i + 1}`, parent: i ? `Wing${side}${i}` : 'Root', position: new Vector3((side === 'L' ? 1 : -1) * a, lie(a), lead(a) - .4 * (lead(a) - trail(a))) }))),
     ...joints.tail.map((z, i) => ({ name: `Tail${i + 1}`, parent: i ? `Tail${i}` : 'Root', position: new Vector3(0, axis, z) })),
   );
   return { mesh, bones };

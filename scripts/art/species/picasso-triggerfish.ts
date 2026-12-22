@@ -57,10 +57,10 @@ export function buildPicassoTriggerfish() {
   });
   fish.body();
   flushEdges(fish, { back: [.78, 1], belly: [.78, 1] });
-  fish.ridge({ from: at.one([.4, .165])[0], to: at.one([.5, .159])[0], cols: 10, rows: 2, edge: at([.405, .157], [.425, .137], [.45, .131], [.475, .143], [.5, .157]), paint: (t) => mix(BLACK, hex('#5a5560'), .6 * rays(t, 3)) });
+  fish.ridge({ from: at.one([.4, .165])[0], to: at.one([.5, .159])[0], erect: 1 / .42, cols: 10, rows: 3, edge: at([.405, .157], [.425, .137], [.45, .131], [.475, .143], [.5, .157]), paint: (t) => mix(BLACK, hex('#5a5560'), .6 * rays(t, 3)) });
   const fin = (count: number) => (t: number, v: number): RGB => mix(mix(CLEAR, WHITE, smoothstep(.5, 1, v)), RAY, .5 * rays(t, count) * smoothstep(.05, .3, v));
-  fish.ridge({ from: at.one([.56, .168])[0], to: at.one([.755, .25])[0], bone: 'Dorsal', cols: 20, edge: at([.565, .164], [.6, .148], [.64, .122], [.675, .1], [.692, .112], [.705, .15], [.74, .185], [.775, .215], [.775, .238], [.755, .252]), paint: fin(25), bow: .008 });
-  fish.ridge({ under: true, from: at.one([.588, .485])[0], to: at.one([.77, .355])[0], cols: 20, edge: at([.588, .488], [.6, .52], [.62, .545], [.645, .553], [.69, .535], [.74, .5], [.785, .45], [.802, .4], [.798, .362], [.778, .355]), paint: fin(22), bow: .008 });
+  fish.ridge({ from: at.one([.56, .168])[0], to: at.one([.755, .25])[0], ripple: true, cols: 20, edge: at([.565, .164], [.6, .148], [.64, .122], [.675, .1], [.692, .112], [.705, .15], [.74, .185], [.775, .215], [.775, .238], [.755, .252]), paint: fin(25), bow: .008 });
+  fish.ridge({ under: true, ripple: true, from: at.one([.588, .485])[0], to: at.one([.77, .355])[0], cols: 20, edge: at([.588, .488], [.6, .52], [.62, .545], [.645, .553], [.69, .535], [.74, .5], [.785, .45], [.802, .4], [.798, .362], [.778, .355]), paint: fin(22), bow: .008 });
   const tail = fish.tail({
     at: at.one([.822, .301])[0], half: .037, cols: 24, edge: at([.858, .4], [.895, .428], [.932, .438], [.945, .415], [.958, .37], [.97, .32], [.97, .27], [.96, .21], [.953, .16], [.925, .165], [.89, .193], [.855, .23]),
     paint: (t, v) => mix(mix(hex('#ddd0d4'), CLEAR, smoothstep(0, .35, v)), RAY, .5 * rays(t, 18) * smoothstep(.1, .4, v)),

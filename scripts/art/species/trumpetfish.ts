@@ -50,8 +50,8 @@ export function buildTrumpetfish() {
   fish.body();
   // The feathers of the arrow: clear brown rays, a black patch at the front of each root.
   const vane = (count: number) => (t: number, v: number): RGB => mix(mix(mix(ROSE, RUST, .5 + .3 * v), BROWN, .75 * (1 - rays(t, count, .3))), BLACK, .9 * smoothstep(.3, .16, Math.hypot((t - .2) * 1.2, (v - .28) * .8)));
-  fish.ridge({ from: .754, to: .838, bone: 'Dorsal', cols: 22, rows: 3, sink: .006, edge: [[.768, .061], [.78, .08], [.794, .093], [.808, .09], [.825, .084], [.842, .074], [.858, .06], [.869, .044], [.866, .028]], paint: vane(20) });
-  fish.ridge({ under: true, from: .75, to: .836, cols: 22, rows: 3, sink: .006, edge: [[.763, -.055], [.776, -.074], [.791, -.087], [.806, -.084], [.824, -.077], [.841, -.067], [.856, -.053], [.866, -.038], [.862, -.026]], paint: vane(19) });
+  fish.ridge({ from: .754, to: .838, ripple: true, cols: 22, rows: 3, sink: .006, edge: [[.768, .061], [.78, .08], [.794, .093], [.808, .09], [.825, .084], [.842, .074], [.858, .06], [.869, .044], [.866, .028]], paint: vane(20) });
+  fish.ridge({ under: true, ripple: true, from: .75, to: .836, cols: 22, rows: 3, sink: .006, edge: [[.763, -.055], [.776, -.074], [.791, -.087], [.806, -.084], [.824, -.077], [.841, -.067], [.856, -.053], [.866, -.038], [.862, -.026]], paint: vane(19) });
   // Low free spines lie along the back.
   const nibs: XY[] = Array.from({ length: 9 }, (_, i) => { const x = .4 + .036 * i; return [[x + .012, fish.back(x) + .0125], [x + .0155, fish.back(x) - .001], [x + .03, fish.back(x) - .001]] as XY[]; }).flat();
   fish.ridge({ from: .395, to: .73, cols: 54, rows: 1, sink: .004, edge: nibs, paint: () => ROSE });

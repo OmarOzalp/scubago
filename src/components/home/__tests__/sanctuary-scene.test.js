@@ -575,10 +575,11 @@ test('Explorer routes a species tap to its own swimming lane only while mounted'
   useMarineModels.mockReturnValue({ models: { 'whale-shark': {} }, failed: false, retry: jest.fn() });
   await act(async () => { root = create(<SanctuaryScene {...props} residents={residents} poses={poses} explorer={explorer} />); });
   const { motion, lane } = root.root.findByType('swimmer').props;
-  const before = motion.inspect(lane).direction;
+  expect(motion.inspect(lane).move).toBeFalsy();
   expect(poses.encounter('orca')).toBeNull();
-  expect(poses.encounter('whale-shark')).toBe('turn');
-  expect(motion.inspect(lane).direction).toBe(-before);
+  // (its own move: a whale shark feeds upright)
+  expect(poses.encounter('whale-shark')).toBe('vertical-feeding');
+  expect(motion.inspect(lane).move.id).toBe('vertical-feeding');
   const respond = jest.spyOn(motion, 'encounter');
   await act(async () => root.update(<SanctuaryScene {...props} residents={residents} poses={poses} explorer={explorer} paused />));
   expect(poses.encounter('whale-shark')).toBeNull();

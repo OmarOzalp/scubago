@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AnimationMixer, Group, Mesh, Object3D, SkinnedMesh, Vector3, type Material } from 'three';
+import { AnimationMixer, Euler, Group, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3, type Material } from 'three';
 import { OceanContext } from './ocean-context';
 import { useSceneQuality } from './scene-quality';
 import { costKey, costOff } from './cost-switches';
@@ -10,6 +10,7 @@ import { FLOOR_BIAS, prepareUnderwater, underwaterRimGLSL, underwaterUnveilGLSL,
 import { attachSwimRig, memberLook, steerOf, swimDrive } from './swim-rig-driver';
 import { MARINE_SIZE, TAP_SHAPES, TAP_SLOP, tapTarget } from './tap-target';
 import { disposeSkeletons } from './skeleton-dispose';
+import { closeUpUniforms } from './animal-shading';
 import { CLOSE_UP_POSE, pivotOffset, type Turn } from './scene-camera';
 import { EXPLORER_MARKS, markOnce, SceneMarksContext, type SceneMarks } from './scene-marks';
 import { IslandFocusContext } from './island-focus';
@@ -19,6 +20,7 @@ import { onScreen } from './view-cull';
 import { MOVEMENT, type MarineMotion, type MarinePose } from '@/lib/marine-motion';
 import { showreel, SHOWREEL_SECONDS, SWIM_RIGS, type ShowreelBeat, type SwimDrive, type SwimRigModel } from '@/lib/marine-rigs';
 import { PASS, sampleDive } from '@/lib/ocean-depth';
+import { poseAct, restingPose, toneOf, type Act, type ActPose } from '@/lib/acts';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { advanceSwimTime, sampleSwimPath, type MarineModel } from '@/lib/swimming';
@@ -158,10 +160,26 @@ export function swimmerOf(model: MarineModel, source: Object3D, { ocean, lite, i
 /** (the close-up with no turn of the user's, its animal's pivot at its model's origin, and where its pivot puts it: scratch, written each frame) */
 const NO_TURN: Turn = { yaw: 0, tilt: 0 }, NO_PIVOT = [0, 0, 0] as const, spot = [0, 0, 0];
 
-export function AnimatedMarine({ model, gltf, lane, active, inspect = false, turn, pivot, population = 1, motion, onPress, tapScale = 1, emerge = false }: {
+/** A special move played in the close-up: which act, how long it has run (s), and to which side. */
+export type Performance = { act: Act; since: number; side: number };
+/** How much smaller the close-up draws an animal while it makes its move (a share), so that all of it stays in view. */
+const STAND_BACK = .4, inner = new Quaternion(), lean = new Euler();
+/** One frame of it: its pose now, and how far it has stood back for it (0 to 1, eased at its ends); null once it is over. */
+function perform(show: Performance, dt: number, scratch: { pose: ActPose; away: number }) {
+  if (show.since >= show.act.duration) return null;
+  show.since += dt;
+  poseAct(show.act, show.since, show.side, scratch.pose);
+  const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+  scratch.away = ease(show.since / .7) * ease((show.act.duration - show.since) / .8);
+  return scratch;
+}
+
+export function AnimatedMarine({ model, gltf, lane, active, inspect = false, turn, pivot, performs, population = 1, motion, onPress, tapScale = 1, emerge = false }: {
   model: MarineModel; gltf: GLTF; lane: number; active: boolean; inspect?: boolean;
   /** The close-up's user turn (scene-camera.tsx's Turn, read every frame), added to the showreel's, about `pivot`: the middle of its body (CloseUpFrame). */
   turn?: RefObject<Turn>; pivot?: readonly [number, number, number]; population?: number; motion?: MarineMotion; onPress?: () => void;
+  /** The close-up's: the special move it is making (/inspect's button), played here from its start to its end. */
+  performs?: RefObject<Performance | null>;
   /** How much farther the camera has pulled back (the ocean's scale), so tap targets keep their size on screen. */
   tapScale?: number;
   /** Come into view emerging from the deep, head first, where it is (it joined a scene already on show): never popping in. A number is how long it takes (s). */
@@ -195,6 +213,20 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, tur
   const reel = useRef<{ beat: ShowreelBeat; pose: Pick<MarinePose, 'pace' | 'turn' | 'speed' | 'climb' | 'thrust' | 'intent'> }>({
     beat: showreel(0), pose: { pace: 1, turn: 0, speed: 0, climb: 0, thrust: 0, intent: 0 },
   });
+  // Its special move's pose in the close-up, and its colours (`perform`); and where along its body the dark bands run (closeUpUniforms).
+  const acting = useRef({ pose: restingPose(), away: 0 }), tone = useRef<[number, number, number]>([1, 1, 1]);
+  useEffect(() => {
+    if (!inspect) return;
+    let tail = Infinity, head = -Infinity;
+    instance.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      const at = object.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) { tail = Math.min(tail, at.getZ(i)); head = Math.max(head, at.getZ(i)); }
+    });
+    const mood = closeUpUniforms();
+    mood.uStageBands.value.set(0, tail, Math.max(head - tail, 1e-4));
+    return () => { mood.uStageMood.value.set(1, 1, 1, 0); };
+  }, [inspect, instance]);
   const mixer = useMemo(() => new AnimationMixer(instance), [instance]);
   // Slender animals get an invisible tap target over their body that moves (and leaps) with them. It depends on whether there is
   // a handler at all, never on which closure it is (the scene hands a new one down at every render), and on the body of the model
@@ -246,6 +278,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, tur
       // (its intent the course it still wants, as the motion's: the turn it will make over how readily it turns; the glance its head's alone)
       reelPose.turn = beat.turn; reelPose.intent = Math.max(-.8, Math.min(.8, beat.ahead / m.turnEase)); reelPose.thrust = beat.thrust; reelPose.climb = beat.climb;
       reelPose.speed = reelPose.pace * m.cruise;
+      const show = performs?.current ?? null, act = show ? perform(show, dt, acting.current) : null, away = act ? act.away : 0;
       const d = swimDrive(reelPose, SIZE[model], 0, m, drive.current);
       d.look = beat.glance;
       if (states) {
@@ -254,11 +287,28 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, tur
         d.effort = state.effort ?? 1; d.rest = state.rest; d.jet = state.jet; d.ground = state.ground; d.thrust = 0;
       } else if (close?.sail !== undefined) d.sail = beat.thrust > .3 ? 0 : close.sail;
       if (model === 'golden-jellyfish') d.effort = close?.effort ?? .6;
+      if (act) {
+        // The move's own drive over its everyday one, on the spot: how hard it swims, and what its body does.
+        const p = act.pose, own = hover ?? 1;
+        d.effort = own * p.speed + p.kick; d.turn = d.curvature = d.climb = 0; d.thrust = d.intent = d.look = 0; d.gesture = p;
+        d.arch = p.arch; d.pec = p.pec; d.lobtail = p.lobtail; d.whip = p.whip; d.feed = p.feed; d.jet = p.jet; if (p.sail !== null) d.sail = p.sail;
+        if (states) { d.rest = 0; d.ground = 1 - Math.max(p.jet, Math.min(1, p.rise * 8)); }
+      }
+      const mood = closeUpUniforms();
+      toneOf(act?.pose ?? null, tone.current); mood.uStageMood.value.set(tone.current[0], tone.current[1], tone.current[2], act?.pose.cloud ?? 0); mood.uStageBands.value.x = show?.since ?? 0;
       swimRig?.update(dt, d);
-      const a = .04 - .15 * beat.climb, b = -1.05 + beat.yaw, c = -.04 - Math.max(-.15, Math.min(.15, .8 * m.bank * beat.turn)), by = turn?.current ?? NO_TURN;
+      const a = .04 - .15 * beat.climb * (1 - away), b = -1.05 + beat.yaw * (1 - away), c = -.04 - Math.max(-.15, Math.min(.15, .8 * m.bank * beat.turn)) * (1 - away), by = turn?.current ?? NO_TURN;
       pivotOffset(pivot ?? NO_PIVOT, CLOSE_UP_POSE.scale, a, b, c, by, spot);
       group.current.position.set(spot[0], .2 + spot[1], spot[2]);
       group.current.rotation.set(a + by.tilt, b + by.yaw, c);
+      group.current.scale.setScalar(CLOSE_UP_POSE.scale * (1 - STAND_BACK * away));
+      if (act) {
+        // Stood back a little to leave it room, it rises, dips and tips as its move does (a leap, the surface or the bottom, only so far).
+        const p = act.pose, way = b + by.yaw + p.course, reach = CLOSE_UP_POSE.scale * (1 - STAND_BACK);
+        group.current.position.y += reach * Math.max(-.5, Math.min(1.05, .42 * p.up - .3 * p.down + .62 * p.rise));
+        group.current.position.x += Math.sin(way) * reach * .5 * p.ahead; group.current.position.z += Math.cos(way) * reach * .5 * p.ahead;
+        group.current.quaternion.multiply(inner.setFromEuler(lean.set((p.pitch ?? 0) + p.tip, p.course, p.roll, 'YXZ')));
+      }
       if (!swimRig) mixer.update(dt * Math.max(.4, Math.min(2.2, reelPose.pace * (1 + .6 * Math.max(0, beat.thrust)))));
     } else {
       const pose = swimming ?? sampleSwimPath(next, lane);
@@ -305,6 +355,7 @@ export function AnimatedMarine({ model, gltf, lane, active, inspect = false, tur
       if (swimming?.tone && swimming.hide) {
         underwater?.setTone(swimming.tone[0], swimming.tone[1], swimming.tone[2]);
         underwater?.setHide(swimming.hide[0], swimming.hide[1]);
+        if (swimming.cloud) underwater?.setCloud(swimming.cloud[0], swimming.cloud[1]);
       }
       // Yaw, then pitch about the animal's own lateral axis (positive = nose down), then roll into the turn.
       group.current.rotation.set(v.pitch, pose.heading, pose.bank, 'YXZ');

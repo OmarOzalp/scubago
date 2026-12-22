@@ -46,8 +46,8 @@ export function buildStarPuffer() {
   fish.body();
   flushEdges(fish, { back: [.86, 1], belly: [.86, 1] });
   const spotted = (count: number, from: number) => (t: number, v: number, x: number, y: number): RGB => lay(mix(mix(WHITE, GREY, .35 * smoothstep(.2, 1, v)), GREY, .5 * rays(t, count) * smoothstep(.1, .4, v)), BLACK, dots(x, y, .0185, .32) - .02 * smoothstep(from, 1, v), .0016);
-  fish.ridge({ from: at.one([.603, .156])[0], to: at.one([.662, .186])[0], bone: 'Dorsal', cols: 14, edge: at([.605, .148], [.614, .1], [.63, .058], [.648, .045], [.67, .058], [.688, .092], [.695, .13], [.683, .163], [.664, .187]), paint: spotted(11, .75), bow: .006 });
-  fish.ridge({ under: true, from: at.one([.668, .35])[0], to: at.one([.72, .33])[0], cols: 12, edge: at([.668, .354], [.686, .384], [.712, .414], [.74, .434], [.757, .418], [.767, .38], [.763, .345], [.742, .335], [.722, .331]), paint: spotted(10, .75), bow: .006 });
+  fish.ridge({ from: at.one([.603, .156])[0], to: at.one([.662, .186])[0], ripple: true, cols: 14, edge: at([.605, .148], [.614, .1], [.63, .058], [.648, .045], [.67, .058], [.688, .092], [.695, .13], [.683, .163], [.664, .187]), paint: spotted(11, .75), bow: .006 });
+  fish.ridge({ under: true, ripple: true, from: at.one([.668, .35])[0], to: at.one([.72, .33])[0], cols: 12, edge: at([.668, .354], [.686, .384], [.712, .414], [.74, .434], [.757, .418], [.767, .38], [.763, .345], [.742, .335], [.722, .331]), paint: spotted(10, .75), bow: .006 });
   const tail = fish.tail({
     at: at.one([.786, .266])[0], half: .058, cols: 22, edge: at([.835, .329], [.88, .333], [.915, .324], [.933, .297], [.944, .262], [.942, .222], [.924, .192], [.88, .186], [.835, .199]),
     paint: (t, v, x, y) => lay(lay(mix(WHITE, GREY, .4 * rays(t, 11) * smoothstep(.2, .5, v)), BLACK, dots(x, y, .021, .36), .0016), BLACK, v - .92, .05, .7),

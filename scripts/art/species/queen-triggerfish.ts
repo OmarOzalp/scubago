@@ -54,11 +54,11 @@ export function buildQueenTriggerfish() {
   });
   fish.body();
   flushEdges(fish, { back: [.7, 1], belly: [.7, 1] });
-  fish.ridge({ from: at.one([.3, .168])[0], to: at.one([.41, .172])[0], cols: 10, rows: 2, edge: at([.303, .163], [.325, .148], [.355, .143], [.385, .155], [.412, .168]), paint: (t, v) => lay(mix(FIN, DARK, .6 * rays(t, 3)), ELECTRIC, v - .75, .08) });
+  fish.ridge({ from: at.one([.3, .168])[0], to: at.one([.41, .172])[0], erect: 1 / .42, cols: 10, rows: 3, edge: at([.303, .163], [.325, .148], [.355, .143], [.385, .155], [.412, .168]), paint: (t, v) => lay(mix(FIN, DARK, .6 * rays(t, 3)), ELECTRIC, v - .75, .08) });
   const fin = (count: number, edge: readonly XY[]) => { const rim = stroke(at(...edge), .0078); return (t: number, v: number, x: number, y: number): RGB =>
     lay(mix(mix(GREEN, FIN, smoothstep(0, .25, v)), ELECTRIC, .6 * rays(t, count, .2) * smoothstep(.05, .2, v)), ELECTRIC, rim(x, y), .0025); };
-  fish.ridge({ from: at.one([.442, .181])[0], to: at.one([.648, .308])[0], bone: 'Dorsal', cols: 30, edge: at(...dorsal), paint: fin(26, dorsal), bow: .008 });
-  fish.ridge({ under: true, from: at.one([.462, .485])[0], to: at.one([.648, .37])[0], cols: 26, edge: at(...anal), paint: fin(24, anal), bow: .008 });
+  fish.ridge({ from: at.one([.442, .181])[0], to: at.one([.648, .308])[0], ripple: true, cols: 30, edge: at(...dorsal), paint: fin(26, dorsal), bow: .008 });
+  fish.ridge({ under: true, ripple: true, from: at.one([.462, .485])[0], to: at.one([.648, .37])[0], cols: 26, edge: at(...anal), paint: fin(24, anal), bow: .008 });
   const [hx, hy] = at.one([.66, .34]), low = stroke(at(...front.slice(0, 8)), .0065), high = stroke(at(...front.slice(10)), .0065);
   const tail = fish.forked({
     front: at(...front), trail: at(...trail), thickness: .008, stations: 34, upperPivot: .06, lowerPivot: .06,

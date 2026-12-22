@@ -7,6 +7,8 @@ import { OCEAN, seabedProfile, shelfStretch } from '../ocean';
 import { SWIM_LEVEL } from '../ocean-depth';
 import { createSeabed } from '../seabed';
 import { createReefLife, isReefModel, REEF, REEF_ROCK, REEF_SIZE, REEF_SPECIES, reefRocks, visitorGap, type ReefModel, type ReefVisitor } from '../reef-life';
+import { SPECIES_MOVES } from '../species-moves';
+import { wrap } from '../steering';
 import type { MarineModel } from '../swimming';
 
 const REEF_MODELS = Object.keys(REEF_SPECIES) as ReefModel[];
@@ -441,7 +443,8 @@ test('the reef animals roam: over 300 s, on every island and level with a cuttle
       for (const level of seed === .25 ? [1, 2, 3, 4, 5, 6] : [1, 2, 5, 6]) {
         const members: { model: ReefModel; lane: number }[] = [{ model: 'day-octopus', lane: 0 }, { model: 'giant-cuttlefish', lane: 1 }, { model: 'giant-moray', lane: 2 }];
         if (shape === 'reef') members.push({ model: 'clownfish', lane: 3 });
-        const reef = createReefLife(members, level, { seed, shape });
+        // (their everyday round: a special move holds one where it is for some ten seconds more, tested below)
+        const reef = createReefLife(members, level, { seed, shape, acts: false });
         let { x: px, z: pz } = reef.inspect(1)!, ax = px, az = pz, travel = 0, since = 0, longest = 0;
         let lastOut = 0, atRock = 0, outings = 0, wasOut = false;
         for (let frame = 1; frame <= SECONDS / dt; frame++) {
@@ -496,9 +499,46 @@ test('the garden eels and the seahorse never leave their place, standing on the 
       expect(pose.y + SWIM_LEVEL - lowest).toBeGreaterThanOrEqual(0);
       expect(pose.y + SWIM_LEVEL - lowest).toBeLessThan(.01);
       expect(pose.y + SWIM_LEVEL + hull.crest).toBeLessThan(OCEAN.surfaceLevel);
-      expect(reef.encounter(lane)).toBeNull();
+      // Tapped, it makes its own move where it stands, and is back as it was.
+      expect(reef.encounter(lane)).toBe(model === 'garden-eel' ? 'sink-away' : 'greeting-dance');
+      for (let frame = 0; frame < 60 * 12; frame++) reef.step(1 / 60, []);
+      reef.publish(1);
+      const after = reef.get(lane)!;
+      expect([after.x, after.z, after.y]).toEqual([first.x, first.z, pose.y]);
+      expect(Math.abs(Math.sin((after.heading - first.heading) / 2))).toBeLessThan(1e-3);
       expect(reef.dive(lane)).toMatchObject({ depth: 0, opacity: 1, visible: true });
     }
+  }
+});
+
+test('every reef animal makes its own special move, by itself and when tapped, and goes back to its everyday business', () => {
+  for (const model of Object.keys(REEF_SIZE) as ReefModel[]) {
+    const reef = createReefLife([{ model, lane: 0 }], 3, { seed: .25, shape: model === 'wolf-eel' ? 'kelp' : 'reef' }), pose = () => { reef.publish(1); return reef.get(0)!; };
+    // By itself, within its first minutes (it waits until it is about its everyday business)...
+    let began = NaN, last = { ...pose() }, jump = 0, hidden = 0;
+    for (let frame = 0; frame < 60 * 150; frame++) {
+      reef.step(1 / 60, []);
+      const now = pose(), moving = !!now.gesture;
+      if (moving && Number.isNaN(began)) began = frame / 60;
+      // (a moray hidden in one den comes out of another)
+      if (moving || last.gesture) jump = Math.max(jump, Math.abs(now.y - last.y), Math.hypot(now.x - last.x, now.z - last.z), Math.abs(wrap(now.pitch - last.pitch)) / 4, Math.abs(wrap(now.bank - last.bank)) / 4);
+      if (moving) hidden = Math.max(hidden, now.hide![0]);
+      last = { ...now };
+    }
+    expect([model, began > 20 && began < 120]).toEqual([model, true]);
+    expect([model, jump < .06]).toEqual([model, true]);
+    expect(hidden).toBeLessThanOrEqual(.95);
+    // ...and when tapped, once at a time (a clownfish mid-dart answers as well).
+    let told: string | null = null;
+    for (let second = 0; second < 60 && !told; second++) {
+      if (!reef.get(0)!.gesture) told = reef.encounter(0);
+      for (let frame = 0; frame < 60 && !told; frame++) { reef.step(1 / 60, []); reef.publish(1); }
+    }
+    expect([model, told && told in SPECIES_MOVES]).toEqual([model, true]);
+    expect(reef.encounter(0)).toBeNull();
+    for (let frame = 0; frame < 60 * 14; frame++) reef.step(1 / 60, []);
+    const rested = pose();
+    expect([model, rested.gesture, rested.cloud![1], rested.kick]).toEqual([model, undefined, 0, 0]);
   }
 });
 

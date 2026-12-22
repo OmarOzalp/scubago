@@ -73,11 +73,11 @@ test('a pod swims as one: followers keep close to their leader, turn with it, ne
     const apart: number[] = [];
     let clashes = 0, frames = 0;
     run([{ model, lane: 0, group }, { model: 'whale-shark', lane: 1 }, { model: 'green-turtle', lane: 2 }], level, 600, (motion) => {
-      const head = motion.get(0)!, leaping = motion.swimmers.some(({ lane }) => motion.inspect(lane)!.leap);
+      const head = motion.get(0)!, leaping = motion.swimmers.some(({ lane }) => motion.inspect(lane)!.leap || motion.inspect(lane)!.move);
       for (const lane of lanes) {
         const pose = motion.get(lane)!, before = last.get(lane);
         if (before && !leaping) {
-          // Nimbler than usual to hold its place, but never beyond that, and never a jump.
+          // Nimbler than usual to hold its place, but never beyond that, and never a jump. (Leaps and special moves have tests of their own.)
           const turned = Math.abs(Math.atan2(Math.sin(pose.heading - before.heading), Math.cos(pose.heading - before.heading)));
           expect(turned).toBeLessThanOrEqual(m.turnRate * 1.3 * .05 + 1e-6);
           expect(Math.hypot(pose.x - before.x, pose.z - before.z)).toBeLessThanOrEqual(m.cruise * 2.2 * .05 + 1e-6);

@@ -1224,3 +1224,17 @@ Nine cephalopods: six drawn until now as the day octopus or the giant cuttlefish
   shell, never squeezes. No clean side view of a living *Nautilus pompilius* was found among the open photographs, so its body is traced from a Palau nautilus
   (*N. belauensis*), and its stripes from *pompilius* shells.
 - The flamboyant cuttlefish has the cuttlefish's rig and the octopus's way of life (`reef-life.ts`).
+
+## Parts for swimming and for the special moves (December 2026)
+
+Bones and rig settings added so that every animal swims as its body does and can make its own move ([animal-moves.md](animal-moves.md)):
+
+- **Median fins.** Triggerfish, boxfish, puffers, the trumpetfish, the seadragons and the seahorse have bones along their back and belly fins (`fish.ts`), so a ripple
+  runs along the fin while the tail is held still.
+- **Disc rims.** The southern and marbled stingrays and the ribbontail have a ring of bones round the disc: the whole edge ripples. The electric ray has none, for it holds its disc stiff.
+- **A trigger that locks.** The four triggerfish are modelled with their first dorsal spine half up (`ridge({ erect })` in `fish.ts`) on a bone of its own: the rig (`sail` in
+  `src/lib/marine-rigs.ts`) keeps it folded, and snaps it up for *trigger-lock*.
+- **Puffing up.** The porcupinefish and the starry puffer swell from the middle out (`puff` in the rig): how much wider and how much deeper they get.
+- **Burrowing.** Garden eels shorten into the sand rather than sinking whole through it (`burrows`).
+
+`scripts/art/motion/motion-view.ts` plays any act on any animal and lays it out as a strip of frames, between the surface and the bottom.

@@ -48,8 +48,8 @@ export function buildYellowBoxfish() {
   /** Boxes have their sides' height in their corners: the height that puts a fin or an eye on the flank at `y`. */
   const onSide = (s: number, y: number) => { const c = fish.center(s), h = y >= c ? fish.top(s) : fish.bottom(s), t = clamp((y - c) / h, -1, 1); return c + h * Math.sign(t) * Math.abs(t) ** 2.2; };
   const fan = (count: number) => (t: number, v: number): RGB => mix(mix(YELLOW, CLEAR, smoothstep(.05, .5, v)), AMBER, .55 * rays(t, count));
-  fish.ridge({ from: .575, to: .645, bone: 'Dorsal', cols: 12, edge: [[.572, .222], [.565, .28], [.575, .335], [.605, .362], [.645, .352], [.675, .315], [.685, .265], [.665, .205]], paint: fan(9), bow: .006 });
-  fish.ridge({ under: true, from: .625, to: .678, cols: 12, sink: .02, edge: [[.625, -.25], [.63, -.29], [.655, -.325], [.69, -.33], [.722, -.305], [.735, -.265], [.72, -.225], [.69, -.2]], paint: fan(9), bow: .006 });
+  fish.ridge({ from: .575, to: .645, ripple: true, cols: 12, edge: [[.572, .222], [.565, .28], [.575, .335], [.605, .362], [.645, .352], [.675, .315], [.685, .265], [.665, .205]], paint: fan(9), bow: .006 });
+  fish.ridge({ under: true, ripple: true, from: .625, to: .678, cols: 12, sink: .02, edge: [[.625, -.25], [.63, -.29], [.655, -.325], [.69, -.33], [.722, -.305], [.735, -.265], [.72, -.225], [.69, -.2]], paint: fan(9), bow: .006 });
   const tail = fish.tail({
     at: .775, half: .03, cols: 22, edge: [[.82, -.052], [.87, -.07], [.92, -.074], [.965, -.058], [.993, -.022], [1, .014], [.993, .052], [.965, .086], [.92, .1], [.87, .094], [.82, .074]],
     paint: (t, v) => mix(mix(YELLOW, LIME, smoothstep(0, .35, v)), LEAF, .55 * rays(t, 10) * smoothstep(.1, .4, v)), upperPivot: .03, lowerPivot: .03,

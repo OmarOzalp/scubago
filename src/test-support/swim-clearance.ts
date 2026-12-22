@@ -6,6 +6,7 @@ import { hullBottom, hullOf, hullTop, marginOf, POKE, stanceOf, type Hull } from
 import { createMarineMotion, MOVEMENT, type MarineMember, type ShownView } from '@/lib/marine-motion';
 import { isReefModel } from '@/lib/reef-life';
 import { createSeabed, SURFACE_Y, type OceanIsland, type Seabed } from '@/lib/seabed';
+import { ACTS } from '@/lib/special-moves';
 import type { WaterExtent } from '@/lib/seabed-lattice';
 import { EXPLORER, explorerFrameZ, islandShown, islandView, shownWater } from '@/lib/explorer-view';
 import { oceanScale, viewBounds } from '@/lib/steering';
@@ -155,6 +156,8 @@ const HIDDEN_SLACK = .05;
 /** How far toward the viewer (units) a body's sight line is followed: past where it has risen above any reef. */
 const SIGHT = 1.5;
 const points = new Float64Array(7 * 3);
+/** Which of a hull's points (marine-bodies.ts: its middle, nose and tail, then its sides) are out of sight in a den, a bit each: a moray leaves tail first, and goes in head first. */
+const outOfSight = (hide?: readonly number[]) => !hide ? 0 : (hide[0] > .15 ? 4 : 0) | (hide[1] > .15 ? 2 : 0) | (Math.max(hide[0], hide[1]) > .5 ? 0b1111001 : 0);
 /** Run `scene` for `seconds` (simulated at 60 Hz), sampling every `every` seconds; one survey per model, and the school's fish as 'tuna'. */
 export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Record<string, Survey> {
   const members: MarineMember[] = scene.models.map((model, lane) => ({ model, lane, group: groupOf(model), speciesId: scene.species?.[lane] }));
@@ -173,13 +176,15 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
   // The bottom under a point as drawn, with what stands on it: the coral heads and rocks, and the steamer. The reef's own animals
   // (octopus, cuttlefish, moray, clownfish) live in and against its rocks and dens: judged without them.
   const bottomAt = (reefAnimal: boolean, x: number, z: number) => drawn(x, z) + (reefAnimal ? Math.max(0, seabed.solid(x, z) - seabed.ground(x, z)) : Math.max(0, seabed.floor(x, z) - seabed.ground(x, z)));
-  const judge = (name: string, kind: Survey['kind'], hull: Hull, x: number, y: number, z: number, heading: number, pitch: number, roll: number, shallow: boolean, at: number, seen: boolean, hidden = 0) => {
+  const judge = (name: string, kind: Survey['kind'], hull: Hull, x: number, y: number, z: number, heading: number, pitch: number, roll: number, shallow: boolean, at: number, seen: boolean, hidden = 0, upright = false) => {
     const e = entry(name, kind), s = e.s;
     hullBottom(hull, x, z, heading, pitch, roll, points);
     const reefAnimal = kind !== 'tuna' && isReefModel(name as MarineModel);
     let room = Infinity;
     for (let i = 0; i < 7; i++) room = Math.min(room, y + points[i * 3 + 1] - bottomAt(reefAnimal, points[i * 3], points[i * 3 + 2]));
     s.samples++;
+    // (a great whale or whale shark standing on end is longer than the scene's water is deep: its tail may pass the bottom, acts.ts `deep`)
+    if (upright) room = Math.max(room, marginOf(hull));
     if (room < s.leastRoom) { s.leastRoom = room; if (room < 0) s.where = `${name} at (${x.toFixed(2)}, ${z.toFixed(2)}) t=${at.toFixed(1)}s: ${(-room).toFixed(3)} below the bottom, y ${y.toFixed(2)}, bottom ${bottomAt(reefAnimal, x, z).toFixed(2)}`; }
     if (room < 0) { s.clipped++; if (seen) s.clippedSeen++; s.worst = Math.max(s.worst, -room); }
     // (a near miss counts where it is seen: a body sunk on a dive is faded out where it is, and only must not clip)
@@ -243,8 +248,8 @@ export function surveyScene(scene: SurveyScene, seconds: number, every = .5): Re
       const dive = motion.dive(swimmer.lane);
       // Counted whether or not it is drawn (out of sight on a dive it must still be above the bottom); `seen` says which.
       // (the reef's own animals, in the shallows by habit, have no such limits to ask)
-      const limits = motion.inspect(swimmer.lane)?.bottom;
-      judge(nameOf(swimmer), kindOf(swimmer), hullOf(swimmer.model), pose.x, pose.y + dive.y, pose.z, pose.heading, pose.pitch, pose.bank, !!limits && pose.air < .05 && limits.lo - limits.hi > POKE * hullTop(hullOf(swimmer.model), pose.pitch, pose.bank) + STRANDED_SLACK, at, dive.opacity > .05, pose.hide && pose.hide[0] > .3 ? 4 : 0);
+      const inside = motion.inspect(swimmer.lane), limits = inside?.bottom, move = inside?.move?.id;
+      judge(nameOf(swimmer), kindOf(swimmer), hullOf(swimmer.model), pose.x, pose.y + dive.y, pose.z, pose.heading, pose.pitch, pose.bank, !!limits && pose.air < .05 && limits.lo - limits.hi > POKE * hullTop(hullOf(swimmer.model), pose.pitch, pose.bank) + STRANDED_SLACK, at, dive.opacity > .05, outOfSight(pose.hide), !!move && move in ACTS && !!ACTS[move as keyof typeof ACTS].deep);
     }
     const school = motion.school;
     if (school) {
