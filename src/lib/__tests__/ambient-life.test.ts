@@ -20,6 +20,8 @@ jest.mock('@/components/home/three/water-surface', () => ({ useOcean: () => ({ u
 jest.mock('@/components/home/three/land/island-land', () => ({ IslandLand: () => null, Afloat: () => null, Gift: () => null }));
 jest.mock('@/components/home/three/land/reef-corals', () => ({ ReefCorals: () => null, ReefShowpieces: () => null, SunkenWreck: () => null }));
 jest.mock('@/components/home/three/volcano-air', () => ({ VolcanoAir: () => null }));
+jest.mock('@/components/home/three/seabirds', () => ({ Seabirds: () => null }));
+jest.mock('@/components/home/three/night-lights', () => ({ NightLights: () => null }));
 jest.mock('@/components/home/three/ocean-mesh', () => ({ islandOceanUniforms: () => ({}) }));
 jest.mock('@/components/home/three/island-shape', () => ({ islandScale: () => 1 }));
 jest.mock('@/components/home/three/kelp-movers', () => ({ createKelpMovers: () => ({ value: [] }), KelpMoversContext: jest.requireActual<typeof import('react')>('react').createContext(null) }));

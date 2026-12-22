@@ -36,6 +36,8 @@ jest.mock('../three/land/reef-corals', () => {
   return { ReefCorals: () => <Arrive><corals /></Arrive>, ReefShowpieces: () => null, SunkenWreck: () => null };
 });
 jest.mock('../three/volcano-air', () => ({ VolcanoAir: () => null }));
+jest.mock('../three/seabirds', () => ({ Seabirds: () => null }));
+jest.mock('../three/night-lights', () => ({ NightLights: () => null }));
 jest.mock('../three/kelp-forest', () => ({ KelpForest: () => <kelpforest /> }));
 jest.mock('../three/seagrass-meadow', () => ({ SeagrassMeadow: () => <seagrass /> }));
 jest.mock('../three/archipelago-sea', () => ({ ArchipelagoSea: () => <sea /> }));

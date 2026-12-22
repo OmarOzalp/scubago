@@ -171,6 +171,26 @@ cuttlefish; now it costs 0.09 ms.
 
 Its 8 puffs (4 in lite quality) are one instanced mesh with an opacity per puff (`createSteamMaterial`): one draw, not 8.
 
+## Seabirds
+
+`seabirds.tsx` puts a few birds over each island: white terns over the Coral Reef, frigatebirds over the volcano, pelicans
+off the kelp coast, egrets over the mangroves and gulls round the Shipwreck (`FLOCKS`). They mostly glide on wide,
+drifting rings, lean into their turns and beat their wings for a while now and then, each with its shadow running over the
+water and the land below. An island's birds and shadows are one instanced draw of 18 triangles a bird, moved wholly in the
+vertex shader on the water's clock. At night they are gone.
+
+## Clouds on the water
+
+The soft cloud shadows that drift over the land (`CLOUD_GLSL` in `land/land-material.ts`) run on over the sea: the water
+works them out at its vertices and darkens itself and what lies in it (`ocean-mesh.ts`, full quality).
+
+## Lights at night
+
+`night-lights.tsx` lights each island at dusk: the lantern on the Coral Reef's landing, its dive hut, its boat and a fire on
+the beach; the lookout's windows; the landing among the mangroves; the glow over the lava; and the Shipwreck's lighthouse,
+whose beam goes round every 14 seconds (`NIGHT_LIGHTS`). One draw an island, added to what is on the screen. By day every
+corner of it is in one place, so nothing is drawn.
+
 ## Costs
 
 | | Before | After |

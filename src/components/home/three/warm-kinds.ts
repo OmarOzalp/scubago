@@ -26,19 +26,22 @@ export type WarmKind =
   | 'islet'
   /** The ambient fish round every island with something logged on it (ambient-fish.tsx). */
   | 'ambient'
+  /** The seabirds over every island (seabirds.tsx), and the lights lit on it at dusk (night-lights.tsx). */
+  | 'birds'
   /** The clownfish's anemones, their tentacles swaying in the shader (reef-anemone.tsx: underwater-material.ts ANEMONE_SWAY). */
   | 'anemone';
 
 /**
  * Which kinds the shores of these islands (and the tuna school) bring. Every scene has an ocean and animals; the rest depends on the island: the
  * reef's corals, rocks and small life, the wreck's sunken hull, the kelp forest, the mangroves' seagrass, the volcano's steam and lava, and the islands' own
- * land, rising islets and ambient fish.
+ * land, rising islets, ambient fish and seabirds.
  */
 export function kindsFor(habitats: readonly Habitat[], school = false): WarmKind[] {
   const kinds = new Set<WarmKind>(['ocean', 'animals', 'coast']);
   for (const habitat of habitats) {
     kinds.add('islet');
     kinds.add('ambient');
+    kinds.add('birds');
     if (habitat === 'kelp') kinds.add('kelp');
     else if (habitat === 'volcanic') { kinds.add('steam'); kinds.add('lava'); }
     else if (habitat === 'mangrove') { kinds.add('seagrass'); kinds.add('creek'); }

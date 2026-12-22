@@ -14,6 +14,8 @@ import { createTunaGeometry } from './tuna-geometry';
 import { createCreekMaterial, createLavaMaterial } from './land/land-fluids';
 import { createBuiltMaterial, createGroundMaterial, createPlantMaterial, shadeTexture } from './land/land-material';
 import { LAND_PALETTES } from './land/land-palettes';
+import { createNightLights } from './night-lights';
+import { createFlock } from './seabirds';
 import { createSteamMaterial } from './volcano-air';
 import type { WarmKind } from './warm-kinds';
 
@@ -95,6 +97,7 @@ const SPECIMENS: Record<WarmKind, (context: SpecimenContext) => Object3D[]> = {
   steam: () => { const puff = triangle(0); puff.setAttribute('aPuff', new InstancedBufferAttribute(new Float32Array(1), 1)); return [new InstancedMesh(puff, createSteamMaterial(), 1)]; },
   school: ({ ocean, lite }) => [new InstancedMesh(createTunaGeometry(lite), createSchoolMaterial(ocean, lite), 1)],
   ambient: ({ ocean, lite }) => [ambientSpecimen(ocean, lite)],
+  birds: ({ ocean }) => [createFlock('reef', ocean).mesh, createNightLights('reef', ocean).mesh],
   islet: ({ ocean, lite }) => {
     // An islet's own materials, made to look under water as it rises: copies of the land's.
     const root = new Group();

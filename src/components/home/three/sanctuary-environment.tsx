@@ -17,6 +17,8 @@ import { useSceneQuality } from './scene-quality';
 import { submerge } from './islet-material';
 import { VolcanoAir } from './volcano-air';
 import { Afloat, Gift, IslandLand } from './land/island-land';
+import { NightLights } from './night-lights';
+import { Seabirds } from './seabirds';
 import { ReefCorals, ReefShowpieces, SunkenWreck } from './land/reef-corals';
 import { SeagrassMeadow } from './seagrass-meadow';
 import { builtKey, wasBuilt } from './built-islands';
@@ -62,6 +64,7 @@ function IslandPlace({ island, ocean, level, growIn }: { island: SceneIsland; oc
   const reef = shore !== 'kelp' && shore !== 'volcanic' && shore !== 'mangrove' && shore !== 'wreck';
   const shape = shapeFor(shore);
   const coast = <IslandLand shape={shape} level={level}>
+    <NightLights shape={shape} />
     {shape === 'volcanic' && <VolcanoAir />}
     {shape === 'wreck' && <SunkenWreck />}
     {reef && <>
@@ -78,6 +81,7 @@ function IslandPlace({ island, ocean, level, growIn }: { island: SceneIsland; oc
         <Whole memory={memory}>
           <Stage at={STAGE.coast} staged={false}>
             <group scale={islandScale(level)}>{coast}</group>
+            <Seabirds shape={shape} />
             {/* (in the island's frame, not scaled with it, like the corals and the kelp) */}
             {fish > 0 && <AmbientFish habitat={island.habitat} level={level} count={fish} movers={movers} />}
           </Stage>

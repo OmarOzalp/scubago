@@ -81,11 +81,14 @@ export function kelpPlants(level: number, limit: number = KELP.plants.full): Kel
       if (bed < 1 - KELP.cover) continue;
       const { floor } = seabedProfile(distance / shelfStretch(x, z));
       const angle = KELP.current + (hash(i * 3.1, j * 1.7) - .5) * 2 * KELP.currentSpread;
-      const [shortest, longest] = KELP.canopy;
+      const [shortest, longest] = KELP.canopy, dx = Math.cos(angle), dz = Math.sin(angle);
+      // Its canopy streams over water, never up onto the shore: as long as it is until it would come within the surf (a plant with no room for any is not there).
+      let canopy = shortest + (longest - shortest) * hash(i + 7, j - 3) * clamp(.4 + bed, 0, 1);
+      while (canopy > .2 && [.5, .8, 1.15, 1.35].some((u) => shoreDistance(polygons, x + dx * canopy * u, z + dz * canopy * u) < .16)) canopy *= .85;
+      if (canopy <= .2) continue;
       candidates.push({
         x, z, floor, height: OCEAN.surfaceLevel - floor,
-        dx: Math.cos(angle), dz: Math.sin(angle),
-        canopy: shortest + (longest - shortest) * hash(i + 7, j - 3) * clamp(.4 + bed, 0, 1),
+        dx, dz, canopy,
         stipes: KELP.stipes[0] + Math.floor(hash(i - 5, j + 9) * (KELP.stipes[1] - KELP.stipes[0] + 1)),
         phase: hash(i * 7.7, j * 5.3) * Math.PI * 2, size: .8 + .4 * hash(i + 13, j + 21),
         rank: hash(i * .37 + 2, j * .71 - 4),
