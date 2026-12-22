@@ -11,7 +11,7 @@ import { fishContext } from './fish';
 import { patch } from './patch';
 import type { Cell } from './sheet';
 
-const MAROON = hex('#7d1f19'), DARK = hex('#3d0e0c'), WHITE = hex('#fff4ea'), ROSE = hex('#e6a08c'), PLUME = hex('#e4ecf6'), RED = hex('#a5342a');
+const MAROON = hex('#6b1816'), DARK = hex('#360b0b'), WHITE = hex('#fff4ea'), ROSE = hex('#e6a08c'), PLUME = hex('#e4ecf6'), RED = hex('#94271f');
 
 const at = traced({ snout: [.209, .405], end: .87, level: [.74, .31] });
 const eyeAt = at.one([.268, .352]);
@@ -31,7 +31,7 @@ export function buildLionfish() {
       const lean = x + .16 * (y - .03) ** 2 / .03 - .12 * y + .006 * lumps(x * 14, y * 9, 3);
       const beat = lean / .0335, f = beat - Math.floor(beat), thin = Math.floor(beat) & 1;
       let c: RGB = mix(MAROON, RED, .35 + .4 * lumps(x * 9, y * 9, 5));
-      c = lay(c, WHITE, (thin ? .15 : .23) - Math.abs(f - .5), .06, .96);
+      c = lay(c, WHITE, (thin ? .12 : .19) - Math.abs(f - .5), .06, .96);
       const slant = (x * .82 - y * .62 + .05 * Math.hypot(x - ex, y - ey) + .003 * lumps(x * 30, y * 30, 9)) / .026, g = slant - Math.floor(slant);
       const face = lay(mix(RED, MAROON, .5), WHITE, .24 - Math.abs(g - .5), .07, .96);
       c = mix(c, face, smoothstep(-.012, .012, head(x, y)));
@@ -51,9 +51,9 @@ export function buildLionfish() {
       at: (u, v) => shaft(v).addScaledVector(across, (u - (kind === 'spine' ? .25 : .5)) * width(v)),
       paint: (u, v) => {
         const bar = smoothstep(-.15, .15, Math.sin(v * (kind === 'spine' ? 30 : 26) + .8 * lumps(v * 5, 1, 2))), edge = Math.abs(u - .5) * 2;
-        let c = kind === 'spine' ? mix(WHITE, MAROON, .9 * bar) : mix(mix(WHITE, PLUME, .6 + .4 * edge), mix(MAROON, ROSE, .25 + .35 * v), (.9 - .3 * v) * bar);
+        let c = kind === 'spine' ? mix(WHITE, MAROON, .9 * bar) : mix(mix(WHITE, PLUME, .5 + .5 * edge), mix(MAROON, ROSE, .15 + .3 * v), (.95 - .3 * v) * bar);
         c = mix(c, kind === 'spine' ? DARK : RED, .55 * smoothstep(.28, .1, Math.abs(u - (kind === 'spine' ? .25 : .5)) * 2.2) * (1 - .5 * v));
-        const alpha = kind === 'spine' ? 1 : 1 - .12 * edge;
+        const alpha = kind === 'spine' ? 1 : 1 - .04 * edge;
         return [...c, alpha] as RGBA;
       },
       skin: (_p, _u, v) => (bone ? blendSkins(own, { [bone]: 1 }, smoothstep(0, .25, v)) : own),
@@ -68,17 +68,17 @@ export function buildLionfish() {
     const [a, b] = at.one(foot), [c, d] = at.one(TIPS[i]), lean = ((i & 1) ? 1 : -1) * .02;
     spine = feather(new Vector3(0, b - .012, fish.z(a)), new Vector3(lean, d, fish.z(c)), new Vector3(0, .008, .01), new Vector3(0, .15, -1).normalize(), (v) => .014 + .022 * smoothstep(.45, .85, v) * smoothstep(1.02, .93, v), 'Dorsal', 'spine', spine);
   });
-  // The pectorals: eleven free rays a side, from pointing forward and down round to straight back.
-  const [px, py] = at.one([.372, .378]), pectorals: Vector3[] = [], RAYS = 11;
+  // The pectorals: ten free rays a side, from pointing forward and down round to straight back.
+  const [px, py] = at.one([.372, .378]), pectorals: Vector3[] = [], RAYS = 10;
   let ray: Cell | undefined;
   for (const side of [1, -1]) {
     const root = fish.surface(px, side * fish.angle(px, py), -.008), bone = side > 0 ? 'PectoralL' : 'PectoralR';
     for (let i = 0; i < RAYS; i++) {
-      const t = i / (RAYS - 1), a = -1.02 + 2.75 * t, long = .3 + .09 * Math.sin(Math.PI * (.15 + .8 * t)), spread = .62 - .12 * Math.cos(a * 1.3);
+      const t = i / (RAYS - 1), a = -1.02 + 2.75 * t, long = .35 + .1 * Math.sin(Math.PI * (.15 + .8 * t)), spread = .62 - .12 * Math.cos(a * 1.3);
       // (a: 0 straight down, back as it grows; each swung out from the body by `spread`)
       const down = new Vector3(side * Math.sin(spread), -Math.cos(a) * Math.cos(spread) + .1, -Math.sin(a) * Math.cos(spread)).normalize();
       const foot = root.clone().add(new Vector3(0, .026 - .052 * Math.abs(t - .5), .022 - .044 * t)), across = down.clone().cross(new Vector3(side, .25, 0)).normalize();
-      ray = feather(foot, foot.clone().addScaledVector(down, long), new Vector3(side * .02, .018, .012), across, (v) => .012 + .04 * smoothstep(.1, .75, v) * Math.sqrt(Math.max(0, 1 - Math.max(0, (v - .82) / .18) ** 2)), bone, 'ray', ray);
+      ray = feather(foot, foot.clone().addScaledVector(down, long), new Vector3(side * .02, .018, .012), across, (v) => .012 + .05 * smoothstep(.1, .7, v) * Math.sqrt(Math.max(0, 1 - Math.max(0, (v - .82) / .18) ** 2)), bone, 'ray', ray);
     }
     // A short web between the feet of the rays, spotted.
     pectorals.push(root);

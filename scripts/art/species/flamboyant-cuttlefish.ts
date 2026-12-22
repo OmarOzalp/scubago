@@ -1,7 +1,7 @@
 /**
  * Flamboyant cuttlefish (Metasepia pfefferi): a stubby, deep little cuttlefish that walks. It stands on its lowest pair of arms, broad and dark as legs, and
  * on two flaps of its belly; the other arms are blades held out and up, white and lilac running into hot magenta at the tips. The mantle is as deep as it is
- * wide, dark purple brown with ragged white saddles, a thick, bright yellow ridge along each side over the narrow, clear fin, and tall soft flaps standing on
+ * wide, dark chestnut with broad white saddles, a thick, bright yellow ridge along each side over the narrow, clear fin, and tall soft flaps standing on
  * its back and over its eyes. Traced from photographs of it on the sand, displaying.
  */
 import { Vector3 } from 'three';
@@ -10,8 +10,8 @@ import { lay, lumps, mottle, scattered } from './draw';
 import { flap } from './cephalopod-kit';
 import { cuttleBones, drawBigEyes, drawCuttleArms, drawFins, drawTube, type CuttleArm } from './cuttle-kit';
 
-const PLUM = hex('#4a1f33'), DARK = hex('#2a101d'), LILAC = hex('#efe6f4'), GREY = hex('#b9a6bd'), YELLOW = hex('#fcc419'), ORANGE = hex('#f07a22'), MAGENTA = hex('#d81b84'), CRIMSON = hex('#b01549');
-const PINK = hex('#f3b9d6'), BROWN = hex('#6b3427'), CLEAR = hex('#cfc4e2'), CREAM = hex('#f6e2b8'), IRIS = hex('#e3e0c4');
+const PLUM = hex('#532517'), DARK = hex('#2b110c'), LILAC = hex('#efe6f4'), GREY = hex('#b9a6bd'), YELLOW = hex('#fcc419'), ORANGE = hex('#f07a22'), MAGENTA = hex('#d81b84'), CRIMSON = hex('#b01549');
+const BROWN = hex('#7a3f20'), TAN = hex('#c9793c'), APRICOT = hex('#f2a65a'), CLEAR = hex('#cfc4e2'), IRIS = hex('#e3e0c4');
 
 /** The mantle's own skin at `x` round from the middle of its back and `z` along it (units). */
 function hide(x: number, z: number, seed: number): RGB {
@@ -35,13 +35,14 @@ export function buildFlamboyantCuttlefish() {
     paint: ({ a, z, v }) => {
       const x = a * .15, line = ridge(z);
       let c = hide(x, z, 3);
-      // Ragged white saddles over its back, each running down to the ridge and shaded grey behind.
-      const run = z * 6.4 + .42 * Math.sin(a * 2.6) + .3 * lumps(x * 17, z * 17, 5), beat = Math.abs(run - Math.floor(run) - .5) * 2, white = .4 + .22 * lumps(x * 12, z * 7, 7) - beat;
+      c = mix(c, TAN, .75 * smoothstep(.55, .1, a + .3 * lumps(x * 14, z * 14, 8)));
+      // Broad white saddles over its back, each running down to the ridge and shaded grey behind.
+      const run = z * 4.6 + .1 + .2 * Math.sin(a * 2.2) + .2 * lumps(x * 13, z * 13, 5), beat = Math.abs(run - Math.floor(run) - .5) * 2, white = .36 + .16 * lumps(x * 12, z * 7, 7) - beat;
       c = lay(c, GREY, white + .12, .12, .55 * smoothstep(line, line - .15, a));
       c = lay(c, LILAC, Math.min(white, (line - .1 - a) * 1.2), .08, .97);
       // Below the ridge: orange and yellow blots, thinning out toward the belly.
-      const { near, own } = scattered(x / .045 + 7, z / .06, 9, .8), below = smoothstep(line, line + .1, a);
-      c = lay(c, own > .5 ? YELLOW : ORANGE, (.2 + .22 * own) * (1 - smoothstep(line + .3, line + 1, a)) - near, .06, below);
+      const { near, own } = scattered(x / .075 + 7, z / .068, 9, .7), below = smoothstep(line, line + .1, a);
+      c = lay(c, own > .3 ? YELLOW : ORANGE, (.3 + .16 * own) * (1 - smoothstep(line + .3, line + 1, a)) - near, .06, below);
       c = lay(c, LILAC, .1 - near, .05, .5 * smoothstep(2.2, 2.6, a));
       // The ridge itself, thick and lumpy.
       const off = Math.abs(a - line + .06 * lumps(z * 40, 2, 11)), thick = .085 + .035 * lumps(z * 32, 5, 12);
@@ -54,10 +55,10 @@ export function buildFlamboyantCuttlefish() {
   const stand = (v: number, a: number, high: number, thick: number, lean: readonly [number, number, number], end: RGB) => {
     for (const side of [1, -1]) {
       const p = surface(side * a, v), tip = p.clone().add(new Vector3(side * lean[0], lean[1], lean[2]).normalize().multiplyScalar(high));
-      flap(mesh, { base: p.clone().lerp(new Vector3(0, p.y, p.z), .08), tip, across: new Vector3(0, .1, 1), thick, flat: .36, blunt: .68, round: true, foot: PLUM, end, skin: { Mantle: 1 }, sides: 6 });
+      flap(mesh, { base: p.clone().lerp(new Vector3(0, p.y, p.z), .08), tip, across: new Vector3(0, .1, 1), thick: thick * 1.3, flat: .5, blunt: .64, foot: end, end: DARK, skin: { Mantle: 1 }, sides: 8 });
     }
   };
-  const EMBER = mix(PLUM, ORANGE, .62), ROSE = mix(PLUM, CRIMSON, .6);
+  const EMBER = mix(PLUM, ORANGE, .45), ROSE = mix(PLUM, ORANGE, .25);
   stand(.76, .5, .112, .04, [.35, 1, -.5], EMBER);
   stand(.44, .62, .084, .032, [.45, 1, -.25], EMBER);
   stand(.6, 1.02, .046, .024, [.9, .8, -.2], ROSE);
@@ -71,7 +72,7 @@ export function buildFlamboyantCuttlefish() {
     y: curve([[0, .03], [.1, .044], [.2, .046], [.235, .042]]), skin: () => ({ Head: 1 }), crowd: 1, tuck: 0, square: 1, cols: 18, rows: 9, texels: [100, 80],
     paint: ({ a, z }) => {
       const x = a * .09;
-      let c = mix(mix(PINK, LILAC, smoothstep(.05, .2, z)), BROWN, .85 * smoothstep(-.1, .25, mottle(x * 26, z * 26, 21) + .3 * smoothstep(.12, .02, z)));
+      let c = mix(mix(APRICOT, YELLOW, .5 * smoothstep(.05, .2, z)), PLUM, .85 * smoothstep(-.1, .25, mottle(x * 26, z * 26, 21) + .3 * smoothstep(.12, .02, z)));
       c = lay(c, YELLOW, lumps(x * 27 + .7 * lumps(x * 60, z * 60, 24), z * 27, 23) - .42, .12, .95);
       return lay(c, DARK, .008 - Math.abs(z - .105 - .02 * Math.sin(a * 9)), .006, .5 * smoothstep(1.8, 1.2, a));
     },
@@ -81,13 +82,15 @@ export function buildFlamboyantCuttlefish() {
     lid: { size: [.03, .032, .036], texels: [36, 30], paint: (u, v) => lay(mix(BROWN, DARK, .4), YELLOW, lumps(u * 9 + 3, v * 4, 33) - .35 + .3 * v, .1) },
     paint: (_x, _y, r) => lay(lay(DARK, YELLOW, .97 - r, .05), IRIS, .82 - r, .06),
   });
-  for (const side of [1, -1]) flap(mesh, { base: new Vector3(side * .074, .108, .11), tip: new Vector3(side * .088, .182, .088), across: new Vector3(0, 0, 1), thick: .023, flat: .4, blunt: .66, round: true, foot: BROWN, end: mix(BROWN, ORANGE, .7), skin: { Head: 1 }, sides: 6 });
+  for (const side of [1, -1]) flap(mesh, { base: new Vector3(side * .074, .108, .11), tip: new Vector3(side * .088, .182, .088), across: new Vector3(0, 0, 1), thick: .029, flat: .5, blunt: .64, foot: ORANGE, end: DARK, skin: { Head: 1 }, sides: 8 });
 
   // --- The arms ---
-  const blade = (w: number, tip = .5) => curve([[0, w * .75], [.25, w], [.6, w], [.82, w * .82], [.94, w * tip], [1, .004]]);
-  /** White or cream at the root, magenta to the tip, its lower edge spotted with yellow and dark. */
+  /** A broad petal, round at its end. */
+  const blade = (w: number) => { const line = curve([[0, w * .9], [.3, w * 1.08], [.6, w * 1.14], [.8, w * 1.02], [1, w * .86]]); return (v: number) => line(v) * Math.sqrt(Math.max(.0004, 1 - (Math.max(0, v - .7) / .3) ** 2)); };
+  /** Orange at the root and yellow along its edges, white or `from` down its middle, magenta at the tip. */
   const petal = (from: RGB, seed: number, turn: number) => ({ a, v }: { a: number; v: number }): RGB => {
-    let c = mix(from, PINK, smoothstep(.2, turn, v));
+    let c = mix(APRICOT, from, smoothstep(.1, .45, v));
+    c = lay(c, YELLOW, .42 - Math.abs(a - 1.6) + .25 * lumps(v * 11, a, seed + 4), .16, .95 * smoothstep(1, turn, v));
     c = lay(c, MAGENTA, v - turn - .06 * lumps(a * 2, 1, seed), .12);
     c = lay(c, CRIMSON, v - .93, .04, .8);
     const spot = scattered(v * 9, 3, seed, .5).near, edge = smoothstep(.75, 1.1, a);
@@ -101,10 +104,10 @@ export function buildFlamboyantCuttlefish() {
     return lay(lay(c, ORANGE, .33 * own + .04 - near, .06, .9), YELLOW, .28 * own - near, .05);
   };
   const arms: CuttleArm[] = [
-    { group: 'U', roll: .1, width: blade(.031), flat: .45, line: [[.028, .082, .2], [.043, .12, .27], [.052, .175, .32], [.055, .215, .335], [.056, .245, .32]], paint: petal(mix(CREAM, PINK, .4), 41, .5), texels: [44, 90] },
-    { group: 'U', roll: .9, width: blade(.029), flat: .42, line: [[.055, .058, .2], [.088, .062, .29], [.118, .055, .39], [.128, .066, .455], [.13, .088, .49]], paint: petal(LILAC, 42, .48), texels: [44, 90] },
-    { group: 'D', roll: .9, width: blade(.039), flat: .38, line: [[.05, .02, .19], [.066, -.012, .28], [.08, -.055, .385], [.084, -.082, .46], [.084, -.078, .5]], paint: petal(LILAC, 43, .56), texels: [48, 90] },
-    { group: 'D', roll: 1.25, width: curve([[0, .034], [.25, .046], [.6, .052], [.85, .05], [.96, .034], [1, .004]]), flat: .32, line: [[.07, .01, .15], [.118, -.03, .175], [.15, -.09, .19], [.165, -.15, .2], [.178, -.188, .222]], paint: leg, texels: [48, 90] },
+    { group: 'U', roll: .1, width: blade(.034), flat: .45, line: [[.028, .082, .2], [.043, .12, .27], [.052, .175, .32], [.055, .215, .335], [.056, .245, .32]], paint: petal(mix(YELLOW, ORANGE, .35), 41, .68), texels: [44, 90], cols: 10, rows: 11, round: true },
+    { group: 'U', roll: .9, width: blade(.034), flat: .42, line: [[.055, .058, .2], [.088, .062, .29], [.118, .055, .39], [.128, .066, .455], [.13, .088, .49]], paint: petal(LILAC, 42, .68), texels: [44, 90], cols: 10, rows: 11, round: true },
+    { group: 'D', roll: .9, width: blade(.042), flat: .38, line: [[.05, .02, .19], [.066, -.012, .28], [.08, -.055, .385], [.084, -.082, .46], [.084, -.078, .5]], paint: petal(LILAC, 43, .7), texels: [48, 90], cols: 10, rows: 11, round: true },
+    { group: 'D', roll: 1.25, width: blade(.047), flat: .32, line: [[.07, .01, .15], [.118, -.03, .175], [.15, -.09, .19], [.165, -.15, .2], [.178, -.188, .222]], paint: leg, texels: [48, 90], cols: 10, rows: 11, round: true },
   ];
   drawCuttleArms(mesh, bones, arms, { U: [[.045, .065, .2], [.085, .11, .32]], D: [[.07, 0, .165], [.12, -.07, .26]] });
 

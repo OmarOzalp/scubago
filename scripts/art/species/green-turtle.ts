@@ -12,10 +12,10 @@ const BROWN = hex('#8a5a34'), DARK = hex('#4b2f1c'), GOLD = hex('#c79a4e'), CREA
 const shell = (p: Plate): RGB => {
   const ray = sunburst(p, 26, p.kind === 'marginal' ? 7 : 3), r = Math.hypot(p.dx, p.dz);
   let c = mix(BROWN, OLIVE, .45 + .4 * lumps(p.x * 7 + 3, p.z * 7, 5));
-  c = mix(c, DARK, .85 * smoothstep(.56, .34, ray));
-  c = mix(c, GOLD, .7 * smoothstep(.56, .72, ray));
+  c = mix(c, DARK, .6 * smoothstep(.62, .28, ray));
+  c = mix(c, GOLD, .5 * smoothstep(.5, .78, ray));
   // The cream runs out from the plate's corner and breaks up toward its edge.
-  c = mix(c, CREAM, .85 * smoothstep(.7, .84, ray + .1 * lumps(p.x * 40, p.z * 40, 8)) * smoothstep(.0, .03, r));
+  c = mix(c, CREAM, .6 * smoothstep(.68, .9, ray + .1 * lumps(p.x * 40, p.z * 40, 8)) * smoothstep(.0, .03, r));
   return mix(c, BROWN, .5 * smoothstep(.035, 0, r));
 };
 

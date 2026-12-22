@@ -45,10 +45,10 @@ export function buildHarborSeal() {
   });
   seal.body();
   const fore = seal.limbs({
-    root: [.265, -.05], front: [[-.012, -.018], [-.009, .012], [-.007, .04], [-.004, .07], [.005, .097], [.016, .114], [.026, .118]], trail: [[.042, -.018], [.045, .012], [.047, .036], [.048, .06], [.048, .084], [.041, .107], [.026, .118]],
-    droop: .55, sweep: 1.02, twist: 1.05, thickness: (v) => .018 * (1 - .65 * v), stations: 9, chordPoints: 6, skin: (body, v, left) => limb(body, v, left ? 'ForeL1' : 'ForeR1', left ? 'ForeL2' : 'ForeR2'),
+    root: [.255, -.04], front: [[-.014, -.018], [-.013, .014], [-.012, .048], [-.007, .086], [.006, .122], [.02, .144], [.034, .149]], trail: [[.05, -.018], [.054, .014], [.059, .045], [.062, .076], [.062, .107], [.053, .135], [.034, .149]],
+    droop: .42, sweep: .78, twist: .42, thickness: (v) => .018 * (1 - .65 * v), stations: 9, chordPoints: 6, skin: (body, v, left) => limb(body, v, left ? 'ForeL1' : 'ForeR1', left ? 'ForeL2' : 'ForeR2'),
     paint: (u, v, under) => {
-      const c = mix(mix(SILVER, FOOT, smoothstep(.15, .7, v)), DARK, (under ? .3 : .12) + .3 * smoothstep(.5, .8, v) * smoothstep(.2, .9, Math.cos(u * 2 * Math.PI * 4.5)));
+      const c = mix(mix(SILVER, mix(BACK, FOOT, .5), smoothstep(.2, .9, v)), DARK, (under ? .3 : .06) + .3 * smoothstep(.5, .8, v) * smoothstep(.2, .9, Math.cos(u * 2 * Math.PI * 4.5)));
       // Five dark claws along its end.
       return lay(c, NOSE, smoothstep(.74, .8, v) * (Math.cos(u * 2 * Math.PI * 4.5 + Math.PI) - .5), .2, .9);
     },
@@ -59,6 +59,7 @@ export function buildHarborSeal() {
     paint: (u, v) => mix(mix(SILVER, FOOT, smoothstep(.08, .35, v)), DARK, .85 * smoothstep(.3, .6, v) * smoothstep(-.1, .8, Math.cos(u * 2 * Math.PI * 4))),
   });
   seal.eye({ at: [.0675, .0245], radius: .0112, rings: [[1, hex('#1a1b1e')], [.86, hex('#2b1f18')], [.66, hex('#040405')]] });
-  seal.whiskers([...Array.from({ length: 9 }, (_, i) => { const row = i % 3, k = Math.floor(i / 3); return { s: .012 + .007 * k, theta: 1.5 + .26 * row, to: [.85, -.15 - .2 * row, .1 - .35 * k] as const, length: .04 + .006 * k, droop: .35 }; }), { s: .056, theta: .55, to: [.4, .6, -.2], length: .02 }, { s: .06, theta: .66, to: [.5, .6, -.3], length: .022 }], WHISKER, .0008);
+  // (fanned out to the sides and back: hanging, they run together into a tusk)
+  seal.whiskers([...Array.from({ length: 8 }, (_, i) => { const row = i % 2, k = Math.floor(i / 2); return { s: .011 + .006 * k, theta: 1.5 + .22 * row, to: [.95, .1 - .22 * row, .02 - .24 * k] as const, length: .03 + .003 * k, droop: .1 }; }), { s: .056, theta: .55, to: [.4, .6, -.2], length: .02 }, { s: .06, theta: .66, to: [.5, .6, -.3], length: .022 }], WHISKER, .0008);
   return seal.pinnipedBones({ arm: (side) => fore.lying(side, .02, 0), hand: (side) => fore.lying(side, .028, .052), hind: (side) => hind.lying(side, 0, .01) });
 }

@@ -51,7 +51,7 @@ export function drawTube(mesh: MeshBuilder, o: {
  * One arm on a chain of two bones: its middle line, half its width and how flat it is, and which way its back faces (the angle round the bundle, 0 up, + to the
  * animal's left).
  */
-export type CuttleArm = { group: 'U' | 'D'; line: readonly Point[]; width: Curve; flat: number; roll: number; paint: (at: { a: number; v: number; w: number }) => RGB | RGBA; texels?: readonly [number, number]; cols?: number; rows?: number };
+export type CuttleArm = { group: 'U' | 'D'; line: readonly Point[]; width: Curve; flat: number; roll: number; paint: (at: { a: number; v: number; w: number }) => RGB | RGBA; texels?: readonly [number, number]; cols?: number; rows?: number; /** Its rows crowd to its tip, for a round one. */ round?: boolean };
 /** Four pairs of arms (the left's are given, the right's mirror them), the upper two on the rig's upper chains; `joints` is where each chain's two hinges are, for the upper and the lower. */
 export function drawCuttleArms(mesh: MeshBuilder, bones: BoneSpec[], arms: readonly CuttleArm[], joints: Readonly<Record<'U' | 'D', readonly [Point, Point]>>, hinge: readonly [number, number] = [.08, .5]) {
   const cells = new Map<number, Cell>();
@@ -66,7 +66,7 @@ export function drawCuttleArms(mesh: MeshBuilder, bones: BoneSpec[], arms: reado
       };
       const samples = Array.from({ length: 16 }, (_, k) => line(k / 15));
       const made = patch(mesh, {
-        cols: arm.cols ?? 8, rows: arm.rows ?? 9, mirrored: true, texels: cells.get(i) ?? arm.texels ?? [44, 100],
+        cols: arm.cols ?? 8, rows: arm.rows ?? 9, mirrored: true, spread: arm.round ? (v) => Math.sin(v * Math.PI / 2) : undefined, texels: cells.get(i) ?? arm.texels ?? [44, 100],
         at: (u, v) => { const a = TAU * u - Math.PI, w = arm.width(v), { back, across } = frame(v); return line(v).addScaledVector(across, Math.sin(a) * w).addScaledVector(back, Math.cos(a) * w * arm.flat); },
         paint: (u, v) => arm.paint({ a: Math.abs(TAU * u - Math.PI), v, w: arm.width(v) }),
         skin: (_p, _u, v) => blendSkins({ Head: 1 }, chainSkin(v, hinge, names, 1), smoothstep(hinge[0] - .06, hinge[0] + .1, v)),
@@ -113,7 +113,7 @@ export function drawFins(mesh: MeshBuilder, bones: BoneSpec[], o: {
  * rest at x (forward), y (up) and r from its middle, -1 to 1 each.
  */
 export function drawBigEyes(mesh: MeshBuilder, o: {
-  at: Vector3; out: Vector3; radius: number; height?: number; proud: number; lid?: { size: readonly [number, number, number]; paint: (u: number, v: number) => RGB | RGBA; texels?: readonly [number, number]; cols?: number; rows?: number };
+  at: Vector3; out: Vector3; radius: number; height?: number; proud: number; lid?: { size: readonly [number, number, number]; paint: (u: number, v: number) => RGB | RGBA; texels?: readonly [number, number]; cols?: number; rows?: number; /** Its rows crowd to its tip, for a round one. */ round?: boolean };
   pupil: 'w' | 'round'; size?: number; paint: (x: number, y: number, r: number) => RGB; texels?: number; skin?: Skin;
 }) {
   const skin = o.skin ?? { Head: 1 };

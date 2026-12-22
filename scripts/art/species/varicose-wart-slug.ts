@@ -7,7 +7,7 @@ import { any, disc, lay, lumps, mottle, stroke, type Shape } from './draw';
 import { between, bone, knob, v3, type MacroDesign } from './macro-kit';
 import { horn, mantle } from './slug-kit';
 
-const BLACK = hex('#090a10'), PALE = hex('#b9d3ee'), BLUE = hex('#7fa8d6'), WHITE = hex('#e6f0fa'), GOLD = hex('#ffb414'), LEMON = hex('#ffd44a'), AMBER = hex('#f08c08');
+const BLACK = hex('#090a10'), PALE = hex('#8cc3f3'), BLUE = hex('#4b93dd'), WHITE = hex('#c3e2fb'), GOLD = hex('#ffb414'), LEMON = hex('#ffd44a'), AMBER = hex('#f08c08');
 
 type Wart = readonly [z: number, x: number, r: number];
 /** Its warts, down the middle and out to either side: how far back, how far across, how large. No two sides alike. */
@@ -29,9 +29,9 @@ export function buildVaricoseWartSlug(): MacroDesign {
   const rows = [0, 1, 2].map((k) => WARTS.slice(0, 10).map((_, i) => (k === 0 ? WARTS[i] : WARTS[(k === 1 ? 10 : 35) + Math.min(8, i)])).filter((w, i, all) => i === 0 || w !== all[i - 1]).map(([z, x]) => [z, x] as const));
   const flanks = WARTS.filter(([z, x]) => Math.abs(x) > .1 && z > .12 && z < .88);
   const pale: Shape = any(
-    stroke(rows[0], (t) => .022 + .006 * Math.sin(t * 40)), ...[1, 2].flatMap((k) => [stroke(rows[k].slice(0, 4), (t) => .024 + .006 * Math.sin(t * 22)), stroke(rows[k].slice(4), (t) => .024 + .006 * Math.sin(t * 25 + 2))]),
-    ...WARTS.map(([z, x, r]) => disc(z, x, r * (Math.abs(x) > .1 ? 1.3 : 1.42))),
-    ...flanks.map(([z, x, r], i) => stroke([[z, x], [z + .012 * wobble(i, 21), x * 1.12], [z + .02 * wobble(i, 22), x * 1.32]], (t) => r * (.95 - .35 * t))),
+    stroke(rows[0], (t) => .028 + .005 * Math.sin(t * 40)), ...[1, 2].flatMap((k) => [stroke(rows[k].slice(0, 4), (t) => .03 + .005 * Math.sin(t * 22)), stroke(rows[k].slice(4), (t) => .03 + .005 * Math.sin(t * 25 + 2))]),
+    ...WARTS.map(([z, x, r]) => disc(z, x, r * (Math.abs(x) > .1 ? 1.6 : 1.5))),
+    ...flanks.map(([z, x, r], i) => stroke([[z, x], [z + .012 * wobble(i, 21), x * 1.12], [z + .02 * wobble(i, 22), x * 1.32]], (t) => r * (1.25 - .3 * t))),
     ...Array.from({ length: 34 }, (_, i) => { const z = .04 + (i >> 1) * .057, side = i & 1 ? 1 : -1; return stroke([[z, side * .175], [z + .01 * wobble(i, 23), side * .235]], .0075); }),
     // the hem's bars where it turns round the head and the tail
     ...Array.from({ length: 22 }, (_, i) => { const end = i < 11 ? 0 : 1, a = ((i % 11) - 5) * .27, z = (r: number) => (end ? 1 - .2 + r * Math.cos(a) : .2 - r * Math.cos(a)); return stroke([[z(.15), Math.sin(a) * .15], [z(.215), Math.sin(a) * .215]], .0075); }));
@@ -46,8 +46,8 @@ export function buildVaricoseWartSlug(): MacroDesign {
   let cell: ReturnType<typeof knob> | undefined;
   for (const [z, x, r] of WARTS) {
     const q = x / back.half(z), p = back.place(z, q), e = .02, n = back.place(z + e, q).sub(back.place(z - e, q)).cross(back.place(z, Math.min(1, q + e)).sub(back.place(z, q - e))).normalize(); if (n.y < 0) n.negate();
-    const big = 1.12 * r;
-    cell = knob(mesh, { center: p.addScaledVector(n, -.15 * r), out: n.add(v3(0, .15, 0)), radius: big, height: 1.15, round: 8, skin: skin(z), cell, texels: 40, full: .5, paint: (u, v, d) => { let c: RGB = mix(PALE, WHITE, .4 * smoothstep(1, .7, d)); c = mix(c, BLUE, .4 * smoothstep(.8, 1, d)); c = lay(c, AMBER, .7 + .05 * lumps(u * 4, v * 4, 2) - d, .05); return lay(c, mix(GOLD, LEMON, smoothstep(.45, .05, d)), .6 - d, .1); } });
+    const big = r;
+    cell = knob(mesh, { center: p.addScaledVector(n, -.15 * r), out: n.add(v3(0, .15, 0)), radius: big, height: .72, round: 8, skin: skin(z), cell, texels: 40, full: .5, paint: (u, v, d) => { let c: RGB = mix(PALE, WHITE, .4 * smoothstep(1, .7, d)); c = mix(c, BLUE, .4 * smoothstep(.8, 1, d)); c = lay(c, AMBER, .66 + .05 * lumps(u * 4, v * 4, 2) - d, .05); return lay(c, mix(GOLD, LEMON, smoothstep(.45, .05, d)), .54 - d, .1); } });
   }
   let horns: ReturnType<typeof horn> | undefined;
   for (const side of [1, -1]) { const root = back.place(.1, side * .34); horns = horn(mesh, { from: root.clone().add(v3(0, -.012, 0)), to: root.clone().add(v3(side * .03, .075, .045)), thick: .0165, body: GOLD, ring: AMBER, skin: { Horns: 1 }, texels: horns ?? [14, 50], rings: 70 }); }

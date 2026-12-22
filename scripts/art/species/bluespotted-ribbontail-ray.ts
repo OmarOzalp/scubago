@@ -6,8 +6,8 @@ import { hex, mix, smoothstep } from './kit';
 import { any, lay, lumps, scattered, stroke } from './draw';
 import { buildStingray, oval } from './stingray-kit';
 
-const OCHRE = hex('#a87a2b'), GOLD = hex('#bf9038'), SHADE = hex('#7f5a26'), BLUE = hex('#1470d6'), RING = hex('#6a5f9a');
-const front = oval(0, .59, 2), back = oval(0, -.57, 2.2), stripe = any(stroke([[.03, -.39], [.034, -.47], [.03, -.57]], .005));
+const OCHRE = hex('#c18a22'), GOLD = hex('#dda433'), SHADE = hex('#93661f'), BLUE = hex('#1583f0'), RING = hex('#6a6fae');
+const front = oval(0, .59, 2), back = oval(0, -.57, 2.2), stripe = any(stroke([[.03, -.39], [.034, -.47], [.026, -.57]], .0085));
 
 export const buildBluespottedRibbontailRay = () => buildStingray({
   lead: front, trail: back, nose: .59, rear: -.57, high: .075,
@@ -18,13 +18,13 @@ export const buildBluespottedRibbontailRay = () => buildStingray({
     c = mix(c, GOLD, .7 * smoothstep(.08, .02, rim)); c = mix(c, SHADE, .3 * smoothstep(.07, 0, x) * smoothstep(.2, 0, z));
     // Bigger spots over the middle, small ones between and toward the edge.
     const inner = smoothstep(.06, .18, rim), a = scattered(x / .066, z / .066, 5, .8), b = scattered(x / .042, z / .042, 21, .85), mound = Math.hypot(x - .082, z - .288) < .05;
-    const big = (.17 + .1 * a.own) * .066 * (.5 + .5 * inner) - a.near * .066, small = rim < .05 ? -1 : (.13 + .1 * b.own) * .042 - b.near * .042, spot = mound ? -1 : Math.max(big, a.near * .066 > .03 ? small : -1);
+    const big = (.2 + .12 * a.own) * .066 * (.5 + .5 * inner) - a.near * .066, small = rim < .05 ? -1 : (.15 + .1 * b.own) * .042 - b.near * .042, spot = mound ? -1 : Math.max(big, a.near * .066 > .03 ? small : -1);
     c = lay(c, RING, spot + .0022, .0022, .45);
     return lay(lay(c, BLUE, spot, .0018), BLUE, stripe(x, z), .002, .8);
   },
   hole: hex('#241a10'), lip: hex('#a4732a'), belly: hex('#fbf8ef'), margin: hex('#d8b56a'), line: hex('#a08c66'), rim: .03,
   tail: {
-    from: -.555, length: .8, radius: .032, taper: .95, flat: .62, paint: (t, under) => mix(lay(mix(OCHRE, SHADE, .3 * smoothstep(.2, .8, t)), BLUE, .11 - Math.abs(under - .42), .05), hex('#f4f2ea'), Math.max(smoothstep(.93, .97, t), .8 * smoothstep(.75, .95, under))),
+    from: -.555, length: .8, radius: .037, taper: .95, flat: .62, paint: (t, under) => mix(lay(mix(OCHRE, SHADE, .3 * smoothstep(.2, .8, t)), BLUE, .12 - Math.abs(under - .3), .04), hex('#f4f2ea'), Math.max(smoothstep(.93, .97, t), .8 * smoothstep(.75, .95, under))),
     fold: { under: [[.52, 0], [.62, .026], [.8, .03], [.93, .016], [1, .002]], over: [[.6, 0], [.72, .008], [.92, .006], [1, .001]], paint: (t) => (t > .86 ? hex('#f4f2ea') : BLUE) }, spine: { at: .5, length: .07, color: hex('#e7dcc0') },
   },
   joints: [-.63, -.85, -1.09], pelvic: { at: -.5, out: .06, back: .115, breadth: .075, paint: hex('#c98f3a') },

@@ -8,7 +8,7 @@ import { any, lay, lumps, mottle, scattered, stroke, type Shape } from './draw';
 import { between, blunted, bone, cutout, through, tube, v3, type MacroDesign } from './macro-kit';
 import { horn, mantle } from './slug-kit';
 
-const RED = hex('#e01a26'), CRIMSON = hex('#b80d1d'), DARK = hex('#7d0714'), ROSE = hex('#ff6a5e'), BLUSH = hex('#ffc9bd'), WHITE = hex('#fff6f2'), SALMON = hex('#f7806a');
+const RED = hex('#e00a14'), CRIMSON = hex('#b00410'), DARK = hex('#74040c'), ROSE = hex('#ff5038'), BLUSH = hex('#ffb3a0'), WHITE = hex('#ffece4'), SALMON = hex('#f57a5c');
 /** The bones that send a wave along its hem: three down each side (how far back each is). */
 const HEM = [.2, .52, .84];
 
@@ -27,10 +27,10 @@ export function buildSpanishDancer(): MacroDesign {
     cols: 20, rows: 46, texels: [190, 460], skin,
     paint: (s, x, d) => {
       let c = mix(RED, CRIMSON, .5 + .5 * mottle(s * 14, x * 14, 3)); c = mix(c, DARK, .3 * smoothstep(.03, 0, Math.abs(Math.abs(x) - .1 - .02 * Math.sin(s * 14))));
-      const fleck = scattered(s * LONG / .02, x / .02, 5, .9); if (fleck.own > .55) c = lay(c, ROSE, .13 - fleck.near, .07, .55);
+      const fleck = scattered(s * LONG / .02, x / .02, 5, .9); if (fleck.own > .55) c = lay(c, ROSE, .11 - fleck.near, .07, .4);
       // The hem: rose, clouded with white, white at its very edge.
-      const hem = smoothstep(.05, .018, d + .012 * lumps(s * 30, x * 14, 4)); c = mix(c, ROSE, .75 * hem); c = mix(c, BLUSH, .75 * hem * smoothstep(-.05, .45, mottle(s * 24, x * 24, 6)));
-      return lay(c, WHITE, .009 - d, .003, .95);
+      const hem = smoothstep(.05, .018, d + .012 * lumps(s * 30, x * 14, 4)); c = mix(c, ROSE, .6 * hem); c = mix(c, BLUSH, .4 * hem * smoothstep(-.05, .45, mottle(s * 24, x * 24, 6)));
+      return lay(c, BLUSH, .006 - d, .003, .9);
     },
   });
   const wide = through([.06, .09, .095, .1, .1, .07, .02]);
@@ -42,7 +42,7 @@ export function buildSpanishDancer(): MacroDesign {
   // The gill trees: a stem that parts and parts again, white at every tip. Each is two leaves of it, crossed.
   const twigs: Shape[] = [stroke([[0, 0], [.01, .25], [-.01, .45]], (t) => .085 - .03 * t)], tips: [number, number][] = [];
   for (let i = 0; i < 7; i++) { const a = (i - 3) * .36, from: [number, number] = [-.01 + .02 * (i - 3), .3 + .05 * (3 - Math.abs(i - 3))], reach = .54 - .04 * Math.abs(i - 3), to: [number, number] = [from[0] + Math.sin(a) * reach, from[1] + Math.cos(a) * reach]; twigs.push(stroke([from, [(from[0] + to[0]) / 2 + .02 * Math.sin(i * 3), (from[1] + to[1]) / 2], to], (t) => .07 - .012 * t)); for (const b of [-.5, 0, .5]) for (const f of [.62, 1]) { const x = from[0] + (to[0] - from[0]) * f, y = from[1] + (to[1] - from[1]) * f, tip: [number, number] = [x + Math.sin(a + b) * .12, y + Math.cos(a + b) * .12]; twigs.push(stroke([[x, y], tip], .044, true)); tips.push(tip); } }
-  const tree = any(...twigs), sprig = (x: number, y: number): RGBA => { let c: RGB = mix(SALMON, RED, .6 * smoothstep(.75, .1, y)); c = mix(c, BLUSH, .35 * smoothstep(.1, .8, Math.abs(Math.sin(x * 40 / (.4 + y))))); const near = Math.min(...tips.map(([a, b]) => Math.hypot(a - x, b - y))); c = lay(c, WHITE, .058 - near, .03, .95); return [...c, smoothstep(-.012, .012, tree(x, y))]; };
+  const tree = any(...twigs), sprig = (x: number, y: number): RGBA => { let c: RGB = mix(SALMON, RED, .6 * smoothstep(.75, .1, y)); c = mix(c, BLUSH, .35 * smoothstep(.1, .8, Math.abs(Math.sin(x * 40 / (.4 + y))))); const near = Math.min(...tips.map(([a, b]) => Math.hypot(a - x, b - y))); c = lay(c, WHITE, .042 - near, .03, .8); return [...c, smoothstep(-.012, .012, tree(x, y))]; };
   const seat = back.place(.76, 0).add(v3(0, -.01, 0)); let leaf: ReturnType<typeof cutout> | undefined;
   for (let k = 0; k < 6; k++) {
     const a = TAU * (k + .5) / 6, out = v3(Math.sin(a), 0, Math.cos(a)), round = v3(Math.cos(a), 0, -Math.sin(a)), tall = .15 * (1 + .1 * Math.sin(k * 2.3)), root = seat.clone().addScaledVector(out, .055);

@@ -11,7 +11,7 @@ import { limb, mammalContext } from './mammal-kit';
 const FUR = hex('#38261d'), WARM = hex('#5a3d2b'), DARK = hex('#211612'), PALE = hex('#d8c09a'), CREAM = hex('#efe2c6'), GRIZZLE = hex('#8d6f52'), NOSE = hex('#1a1413'), LINE = hex('#2b1b14'), PAW = hex('#2a201c'), WHISKER = hex('#f6efdc');
 
 /** The nose and the mouth, as seen from ahead (out from the middle, up). */
-const nose = area([[-.0005, .0195], [.0065, .019], [.0128, .0145], [.0138, .0082], [.0085, .0015], [.003, -.003], [-.0005, -.0045], [-.006, .004]]);
+const nose = area([[-.0005, .0245], [.0085, .0238], [.0158, .018], [.0166, .0098], [.0102, .0018], [.0036, -.0034], [-.0005, -.005], [-.007, .005]]);
 const mouth = stroke([[0, -.004], [0, -.011], [.0045, -.0155], [.012, -.0165], [.0205, -.0135]], (t) => .0013 - .0004 * t);
 const socket = area([[.038, .02], [.0465, .0265], [.057, .026], [.0615, .0205], [.056, .0145], [.0445, .0135]]);
 
@@ -34,15 +34,15 @@ export function buildSeaOtter() {
       head = mix(head, CREAM, .85 * smoothstep(.05, .02, x) + .4 * smoothstep(.55, .3, up) * smoothstep(.13, .07, x));
       c = mix(c, head, smoothstep(edge - .015, edge - .075, x));
       c = lay(c, GRIZZLE, socket(x, y), .006, .7);
-      if (x < .03) { c = lay(c, LINE, mouth(out, y), .0011, .95); c = lay(c, NOSE, nose(out, y), .0016); c = lay(c, hex('#050404'), x < .02 ? .0032 - Math.hypot(out - .0062, (y - .0045) * 1.2) : -1, .001); }
+      if (x < .03) { c = lay(c, LINE, mouth(out, y), .0011, .95); c = lay(c, NOSE, x < .017 ? nose(out, y) : -1, .0016); c = lay(c, hex('#050404'), x < .02 ? .0032 - Math.hypot(out - .0062, (y - .0045) * 1.2) : -1, .001); }
       return c;
     },
   });
   otter.body();
   // Forepaws: short, round mittens, tucked back under the chest.
   const fore = otter.limbs({
-    root: [.225, -.036], front: [[-.012, -.012], [-.006, .015], [.001, .042], [.01, .064], [.022, .078], [.034, .081]], trail: [[.036, -.012], [.04, .015], [.045, .038], [.051, .058], [.049, .074], [.034, .081]],
-    droop: .45, sweep: .85, thickness: (v) => .026 * (1 - .45 * v), stations: 8, chordPoints: 6, skin: (body, v, left) => limb(body, v, left ? 'ForeL1' : 'ForeR1', left ? 'ForeL2' : 'ForeR2', .5),
+    root: [.205, -.03], front: [[-.016, -.014], [-.012, .018], [-.008, .05], [-.004, .08], [.008, .103], [.022, .11]], trail: [[.038, -.014], [.04, .018], [.042, .047], [.046, .074], [.042, .098], [.022, .11]],
+    droop: .34, sweep: .42, thickness: (v) => .03 * (1 - .4 * v), stations: 8, chordPoints: 6, skin: (body, v, left) => limb(body, v, left ? 'ForeL1' : 'ForeR1', left ? 'ForeL2' : 'ForeR2', .5),
     paint: (u, v) => mix(mix(WARM, PAW, smoothstep(.35, .75, v)), NOSE, .6 * smoothstep(.75, .9, v) * smoothstep(.2, .9, Math.cos(u * 2 * Math.PI * 4))),
   });
   const hind = otter.limbs({
@@ -55,6 +55,7 @@ export function buildSeaOtter() {
     skin: () => ({ Head: 1 }), paint: (_u, v, under) => mix(GRIZZLE, under ? DARK : FUR, .25 + .6 * v),
   });
   otter.eye({ at: [.0498, .0215], radius: .0066, rings: [[1, hex('#1d1310')], [.82, hex('#2f1d14')], [.6, hex('#050404')]] });
-  otter.whiskers(Array.from({ length: 12 }, (_, i) => { const row = i % 3, k = Math.floor(i / 3); return { s: .01 + .007 * k, theta: 1.62 + .24 * row, to: [.8, -.3 - .18 * row, .25 - .3 * k] as const, length: .034 + .004 * k, droop: .35 }; }), WHISKER, .0009);
+  // (fanned out to the sides: hanging, they run together into a tusk)
+  otter.whiskers(Array.from({ length: 8 }, (_, i) => { const row = i % 2, k = Math.floor(i / 2); return { s: .01 + .007 * k, theta: 1.55 + .22 * row, to: [.95, .06 - .24 * row, .12 - .24 * k] as const, length: .03 + .002 * k, droop: .1 }; }), WHISKER, .0008);
   return otter.pinnipedBones({ arm: (side) => fore.lying(side, .016, 0), hand: (side) => fore.lying(side, .022, .042), hind: (side) => hind.lying(side, 0, .005), hindParent: 'RearBody' });
 }

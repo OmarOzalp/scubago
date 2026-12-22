@@ -1,27 +1,28 @@
 /**
  * Reef stonefish (Synanceia verrucosa): the fish that passes for a rock. A huge, lumpy, warty head and shoulders, the mouth a deep, upturned gash at the front, tiny eyes on
  * bumps at the top of the head with a hollow between and below them, a body dwindling fast to a small tail, a low back fin of thick, buried spines,
- * and enormous fleshy pectorals fanned round it, scalloped at the edge. Crusted like the reef it lies on: brown and mauve under patches of pink,
- * cream, orange and red. Shaped and coloured from photographs of it on the reef.
+ * and enormous fleshy pectorals fanned round it, scalloped at the edge. Crusted like the reef it lies on: brown and moss-green under patches
+ * of pink, cream, orange and red. Shaped and coloured from photographs of it on the reef.
  */
 import { SWIM_RIGS, type SharkRig } from '../../../src/lib/marine-rigs';
 import { hex, mix, smoothstep, type RGB } from './kit';
 import { lay, lumps, mottle, rays, scattered, stroke } from './draw';
 import { fishContext } from './fish';
 
-const BROWN = hex('#7b5a49'), MAUVE = hex('#85606c'), PINK = hex('#c9688f'), ROSE = hex('#dfa3b4'), CREAM = hex('#f3e9cf'), ORANGE = hex('#e08a2e'), RED = hex('#b9402c'), DARK = hex('#3a2622'), OCHRE = hex('#c79a4c'), PALE = hex('#ecd9a2'), PUPIL = hex('#070505');
+const BROWN = hex('#6d5239'), MAUVE = hex('#7a5f58'), PINK = hex('#c9688f'), ROSE = hex('#dfa3b4'), CREAM = hex('#f3e9cf'), ORANGE = hex('#e08a2e'), RED = hex('#b9402c'), DARK = hex('#3a2622'), OCHRE = hex('#b08a4a'), MOSS = hex('#6b6a3c'), PALE = hex('#ecd9a2'), PUPIL = hex('#070505');
 
-/** The crust: brown and mauve, grown over in patches. */
+/** The crust: brown and moss, grown over in patches. */
 function hide(x: number, y: number, seed = 0): RGB {
   const fine = .3 * lumps(x * 42, y * 42, 3 + seed), at = (k: number, f: number) => mottle(x * f + k * 3.7, y * f + k * 1.9, 5 * k + seed) + fine;
   let c = mix(BROWN, MAUVE, smoothstep(-.2, .3, at(1, 8)));
-  c = mix(c, PINK, .85 * smoothstep(.1, .24, at(2, 9)));
-  c = mix(c, ROSE, .6 * smoothstep(.2, .4, at(3, 14)));
+  c = mix(c, MOSS, .75 * smoothstep(.02, .22, at(8, 8)));
+  c = mix(c, PINK, .7 * smoothstep(.22, .34, at(2, 9)));
+  c = mix(c, ROSE, .5 * smoothstep(.28, .46, at(3, 14)));
   c = mix(c, OCHRE, .7 * smoothstep(.08, .25, at(7, 9)));
-  c = mix(c, CREAM, .92 * smoothstep(.15, .28, at(4, 11)));
-  c = mix(c, ORANGE, .95 * smoothstep(.25, .33, at(5, 12)));
-  c = mix(c, RED, .9 * smoothstep(.33, .41, at(6, 13)));
-  return mix(c, DARK, .55 * smoothstep(.1, .5, lumps(x * 70, y * 70, 8 + seed)) * smoothstep(-.1, .3, lumps(x * 11, y * 11, 12)));
+  c = mix(c, CREAM, .85 * smoothstep(.27, .38, at(4, 11)));
+  c = mix(c, ORANGE, .85 * smoothstep(.33, .41, at(5, 12)));
+  c = mix(c, RED, .8 * smoothstep(.4, .48, at(6, 13)));
+  return mix(c, DARK, .7 * smoothstep(.1, .5, lumps(x * 70, y * 70, 8 + seed)) * smoothstep(-.1, .3, lumps(x * 11, y * 11, 12)));
 }
 const mouth = stroke([[-.01, .088], [.012, .066], [.034, .034], [.052, -.004], [.062, -.036]], (t) => .008 * (1 - .4 * t));
 
@@ -57,9 +58,9 @@ export function buildStonefish() {
   const pectorals = fish.pair({
     root: [.27, -.035], base: [[-.03, -.05], [.03, .05]], edge: rim, out: .62, roll: -.42, cols: RAYS * 2, rows: 6, cup: .07, bone: (left) => (left ? 'PectoralL' : 'PectoralR'),
     paint: (t, v, x, y) => {
-      let c = mix(mix(OCHRE, BROWN, .55 * smoothstep(-.1, .4, mottle(x * 14, y * 14, 6))), PINK, .55 * smoothstep(.15, .4, mottle(x * 9, y * 9, 15)));
-      c = lay(c, PALE, .17 - Math.abs(((v * 9 + .5 * Math.abs(((t * RAYS) % 1) - .5)) % 1) - .5), .1, .75);
-      c = mix(c, DARK, .4 * rays(t, RAYS, .14) * (1 - v));
+      let c = mix(mix(OCHRE, BROWN, .85 * smoothstep(-.3, .25, mottle(x * 14, y * 14, 6))), PINK, .4 * smoothstep(.2, .45, mottle(x * 9, y * 9, 15)));
+      c = lay(c, PALE, .17 - Math.abs(((v * 9 + .5 * Math.abs(((t * RAYS) % 1) - .5)) % 1) - .5), .1, .4);
+      c = mix(c, DARK, .5 * rays(t, RAYS, .14) * (1 - v));
       return mix(c, ORANGE, .6 * smoothstep(.86, .97, v));
     },
   });

@@ -82,7 +82,7 @@
   "green-turtle": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 131380,
+    "bytes": 130784,
     "triangles": 3178,
     "source": "Original procedural geometry and rig",
     "bones": 9,
@@ -258,8 +258,8 @@
   "golden-jellyfish": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 128984,
-    "triangles": 4592,
+    "bytes": 128292,
+    "triangles": 4720,
     "source": "Original procedural geometry and rig",
     "bones": 19,
     "clip": "Swim",
@@ -354,8 +354,8 @@
   "harbor-seal": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 132556,
-    "triangles": 3368,
+    "bytes": 132120,
+    "triangles": 3356,
     "source": "Original procedural geometry and rig",
     "bones": 13,
     "clip": "Swim",
@@ -370,8 +370,8 @@
   "sea-otter": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 111788,
-    "triangles": 3404,
+    "bytes": 109400,
+    "triangles": 3356,
     "source": "Original procedural geometry and rig",
     "bones": 13,
     "clip": "Swim",
@@ -402,7 +402,7 @@
   "leafy-seadragon": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 95056,
+    "bytes": 95504,
     "triangles": 2449,
     "source": "Original procedural geometry and rig",
     "bones": 12,
@@ -498,7 +498,7 @@
   "marine-iguana": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 146912,
+    "bytes": 145604,
     "triangles": 4126,
     "source": "Original procedural geometry and rig",
     "bones": 12,
@@ -658,8 +658,8 @@
   "lionfish": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 132420,
-    "triangles": 3086,
+    "bytes": 131720,
+    "triangles": 3030,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -930,8 +930,8 @@
   "basking-shark": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 135856,
-    "triangles": 3984,
+    "bytes": 154240,
+    "triangles": 4824,
     "source": "Original procedural geometry and rig",
     "bones": 12,
     "clip": "Swim",
@@ -1186,7 +1186,7 @@
   "bluespotted-ribbontail-ray": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 89772,
+    "bytes": 91904,
     "triangles": 2567,
     "source": "Original procedural geometry and rig",
     "bones": 17,
@@ -1506,7 +1506,7 @@
   "stonefish": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 126432,
+    "bytes": 129804,
     "triangles": 3556,
     "source": "Original procedural geometry and rig",
     "bones": 12,
@@ -1522,7 +1522,7 @@
   "leaf-scorpionfish": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 125148,
+    "bytes": 132420,
     "triangles": 2732,
     "source": "Original procedural geometry and rig",
     "bones": 12,
@@ -1970,8 +1970,8 @@
   "flamboyant-cuttlefish": {
     "status": "stylized-draft",
     "version": 2,
-    "bytes": 120256,
-    "triangles": 3568,
+    "bytes": 129164,
+    "triangles": 4092,
     "source": "Original procedural geometry and rig",
     "bones": 25,
     "clip": "Swim",

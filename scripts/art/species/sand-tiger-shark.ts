@@ -51,7 +51,7 @@ export function buildSandTigerShark() {
     nostrils: { lines: [at([.0515, .1765], [.0575, .181])], width: .0026, color: hex('#54432f') },
     extra: (fish) => {
       const jaw = Array.from({ length: 12 }, (_, i) => .0765 + .0042 * i), edge = curve([[.076, .188], [.088, .1862], [.103, .1872], [.125, .194]]);
-      teeth(fish, jaw.flatMap((x, i) => [[at.one([x, edge(x) - .0005]), .0105 - .0004 * i + .002 * ((i * 5) % 3), 10 * ((i % 3) - 1)] as const, [at.one([x + .002, edge(x) + .0065]), -.0095 + .0004 * i - .0018 * ((i * 7) % 3), 12 * ((i % 2) - .5)] as const]), undefined, .16);
+      teeth(fish, jaw.flatMap((x, i) => [[at.one([x, edge(x) - .0005]), .0145 - .0005 * i + .0025 * ((i * 5) % 3), 10 * ((i % 3) - 1)] as const, [at.one([x + .002, edge(x) + .0065]), -.013 + .0005 * i - .0022 * ((i * 7) % 3), 12 * ((i % 2) - .5)] as const]), undefined, .16);
     },
   });
 }
