@@ -7,7 +7,7 @@ import { OCEAN, SLOPE_STRIDE, valueNoise, waterAbsorption, waveTerms, type Ocean
 import type { OceanIsland } from '@/lib/seabed';
 import { CLOUD_GLSL } from './land/land-material';
 import { DEPTH, depthTexels, OCEAN_REGIONS, waterVertices } from '@/lib/seabed-depth';
-import type { WaterExtent } from '@/lib/seabed-lattice';
+import { RAYS, type WaterExtent } from '@/lib/seabed-lattice';
 import { animalKeyInView } from './animal-shading';
 import { createGroundMap, createRippleMap, WEB_CELLS } from './ocean-ripples';
 import { holdStill } from './static-matrix';
@@ -922,10 +922,19 @@ function farthestFirst(positions: readonly number[], indices: readonly number[],
  */
 export function createSeabedMesh(uniforms: OceanUniforms, field: DepthField, reach: WaterExtent = OCEAN.waterExtent) {
   // (its triangles are made in seabed-lattice.ts: the animals swim over the same ones)
-  const { positions, indices, terrain } = field.lattice(reach);
+  const { positions, indices, terrain } = field.lattice(reach), corners = Float32Array.from(positions), drawn = farthestFirst(positions, indices, terrain);
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setIndex(new Uint16BufferAttribute(farthestFirst(positions, indices, terrain), 1));
+  // A lone island's terrain starts at its beach: the sand goes on to its middle, drawn first, so there is ground there before its land is (several islands have the open sea's floor under them).
+  const [alone, another] = field.islands;
+  if (!another) {
+    const middle = positions.length / 3, rings = middle / RAYS, inland: number[] = [];
+    for (let r = 0; r < RAYS; r++) inland.push(middle, (r + 1) % RAYS * rings, r * rings);
+    geometry.setAttribute('position', new Float32BufferAttribute([...corners, alone.x, OCEAN.surfaceLevel + .06, alone.z], 3));
+    geometry.setIndex(new Uint16BufferAttribute([...inland, ...drawn], 1));
+  } else {
+    geometry.setAttribute('position', new Float32BufferAttribute(corners, 3));
+    geometry.setIndex(new Uint16BufferAttribute(drawn, 1));
+  }
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   const material = createSeabedMaterial(uniforms, field.habitats.length);

@@ -66,6 +66,9 @@ function outermost(samples: { offsets: number[]; values: number[] }, target: num
   return (lo + hi) / 2;
 }
 
+/** How many rays an island's terrain is made of. */
+export const RAYS = 96;
+
 /** The most the start of one ray may be past its neighbour's (units), and the rings added to an island where that moves any. */
 const STEEPEST = .4, BETWEEN = [.265, .34, .425, .52, .625, .74, .875, 1.05, 1.27, 1.52, 1.63, 1.9, 2.05, 2.5];
 
@@ -101,7 +104,7 @@ export type LatticeKnown = {
  * milliseconds' work each, so a phone can do it a slice at a time. Run to the end, it is `seabedLattice`.
  */
 export function* seabedLatticeSteps(field: LatticeSource, level: number, reach: WaterExtent = OCEAN.waterExtent, known?: LatticeKnown): Steps<Lattice> {
-  const rays = 96;
+  const rays = RAYS;
   const near = [-.12, -.04, 0, .04, .08, .12, .17, .23, .3, .38, .47, .57, .68, .8, .95, 1.15, 1.4, 1.75, 2.2, 2.8, 3.6, 4.6, 6, 8, 10.5];
   const corner = Math.hypot(extentOf(reach).x, extentOf(reach).z) + 1;
   const alone = field.islands.length === 1;

@@ -267,5 +267,5 @@ test('every small reef creature responds and returns to idle in both graphics mo
       if (after.some((v, i) => v !== idle[i])) throw Error(kind + ' did not settle');
       look.dispose();
     }
-  `], { env: { ...process.env, TSX_TSCONFIG_PATH: 'scripts/tsconfig.meshes.json' }, stdio: 'pipe' });
+  `], { stdio: 'pipe' });
 });

@@ -48,8 +48,9 @@ for (let level = 1; level <= 6; level++) {
       // The reef wall follows 96 rays. The two islet levels add rings around the outer wall
       // (seabed-lattice.ts). Pin the shipped topology independently of the water budget.
       const rings = level >= 5 ? 42 : 32;
-      assert.equal(vertices, 96 * rings, `level ${level}: unexpected reef vertex count`);
-      assert.equal(triangles, 2 * 96 * (rings - 1), `level ${level}: unexpected reef triangle count`);
+      // (and one more corner, the island's middle, which the sand goes on to: a triangle for each ray)
+      assert.equal(vertices, 96 * rings + 1, `level ${level}: unexpected reef vertex count`);
+      assert.equal(triangles, 2 * 96 * (rings - 1) + 96, `level ${level}: unexpected reef triangle count`);
     } else {
       assert(vertices < 3000, `level ${level}: ${mesh.name} has ${vertices} vertices`);
       assert(triangles < 6000, `level ${level}: ${mesh.name} has ${triangles} triangles`);

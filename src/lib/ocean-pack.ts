@@ -5,7 +5,7 @@ import { shapeFor, shorePolygons } from './island-outline';
 import type { OceanIsland } from './seabed';
 import { digestBytes, type SeabedBake } from './seabed-bake';
 import { depthGrid, habitatsOf, regionFiller } from './seabed-depth';
-import { oceanBox, seabedLatticeSteps, type Lattice, type LatticeKnown, type LatticeSource, type WaterExtent } from './seabed-lattice';
+import { oceanBox, RAYS, seabedLatticeSteps, type Lattice, type LatticeKnown, type LatticeSource, type WaterExtent } from './seabed-lattice';
 import type { Steps } from './slices';
 
 /**
@@ -36,8 +36,6 @@ const CODES: Record<string, string> = { island: 'r', kelp: 'k', volcanic: 'v', m
 const PLACES = Object.entries(ISLANDS).map(([id, habitat]) => ({ x: ISLAND_PLACES[id as keyof typeof ISLANDS][0], z: ISLAND_PLACES[id as keyof typeof ISLANDS][1], habitat: habitat as OceanIsland['habitat'], code: CODES[habitat] }));
 /** The explorer's water on a phone: this far each way from every island's middle (EXPLORER.reach in explorer-view.ts). The packs are for it only. */
 export const PACK_REACH = { x: 20, z: 20 } as const;
-/** The rays of an island's terrain (seabed-lattice.ts). */
-const RAYS = 96;
 
 /** The islands in the order a pack keeps them: north to south along the chain (by z). */
 export const chainOrder = <T extends { x: number; z: number }>(islands: readonly T[]) => [...islands].sort((a, b) => a.z - b.z || a.x - b.x);
