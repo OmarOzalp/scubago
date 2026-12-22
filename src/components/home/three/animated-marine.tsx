@@ -30,16 +30,18 @@ const SIZE: Record<MarineModel, number> = MARINE_SIZE;
 const GAIT: Record<MarineModel, number> = {
   shark: .58, manta: .85, 'reef-fish': .68, 'whale-shark': 1, 'tiger-shark': 1, 'great-white-shark': 1, 'scalloped-hammerhead': 1, 'reef-manta': 1, 'mola-mola': 1,
   'green-turtle': 1, 'bottlenose-dolphin': 1, 'day-octopus': 1, 'giant-cuttlefish': 1, 'giant-moray': 1,
+  'giant-pacific-octopus': 1, 'blue-ringed-octopus': 1, 'mimic-octopus': 1, 'coconut-octopus': 1, 'broadclub-cuttlefish': 1, 'flamboyant-cuttlefish': 1, 'bigfin-reef-squid': 1, 'bobtail-squid': 1, 'chambered-nautilus': 1,
   'great-barracuda': 1, sailfish: 1, 'california-sea-lion': 1, 'spotted-eagle-ray': 1, 'golden-jellyfish': 1, clownfish: 1,
   'humpback-whale': 1, 'sperm-whale': 1, 'oceanic-whitetip': 1, 'leatherback-turtle': 1, 'oceanic-manta': 1,
   'harbor-seal': 1, 'sea-otter': 1, garibaldi: 1, 'leafy-seadragon': 1, orca: 1,
   'marine-iguana': 1, 'galapagos-shark': 1, 'thresher-shark': 1, 'giant-trevally': 1, 'king-angelfish': 1,
   dugong: 1, sawfish: 1, 'lemon-shark': 1, 'southern-stingray': 1, tarpon: 1,
   'grey-reef-shark': 1, 'blacktip-reef-shark': 1, 'whitetip-reef-shark': 1, 'hawksbill-turtle': 1, 'napoleon-wrasse': 1, 'bumphead-parrotfish': 1,
-  'sand-tiger-shark': 1, 'loggerhead-turtle': 1, 'goliath-grouper': 1, lionfish: 1, batfish: 1,
+  'sand-tiger-shark': 1, 'loggerhead-turtle': 1, 'goliath-grouper': 1, lionfish: 1,
   'bull-shark': 1, 'bull-ray': 1, 'cownose-ray': 1,
   'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': 1, 'blue-shark': 1, 'common-minke-whale': 1, 'short-finned-pilot-whale': 1, 'west-indian-manatee': 1, 'common-dolphin': 1, 'basking-shark': 1, 'spinner-dolphin': 1, 'great-hammerhead': 1, 'shortfin-mako': 1, 'silvertip-shark': 1, 'olive-ridley-turtle': 1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': 1, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1, 'bluespotted-ribbontail-ray': 1, 'yellow-boxfish': 1, 'clown-triggerfish': 1, 'porcupinefish': 1, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': 1, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1, 'yellowhead-jawfish': 1, 'mandarinfish': 1, 'stonefish': 1, 'leaf-scorpionfish': 1, 'giant-frogfish': 1, 'crocodilefish': 1, 'flying-gurnard': 1, 'munks-devil-ray': 1, 'marbled-ray': 1, 'giant-guitarfish': 1, 'marbled-electric-ray': 1, 'lingcod': 1, 'pygmy-sweeper': 1, 'longnose-hawkfish': 1, 'trumpetfish': 1, 'titan-triggerfish': 1, 'picasso-triggerfish': 1, 'raccoon-butterflyfish': 1, 'bluestreak-cleaner-wrasse': 1,
   'yellowfin-tuna': 1, 'dogtooth-tuna': 1, 'ribbon-eel': 1, 'garden-eel': 1, 'common-seahorse': 1,
+  'epaulette-shark': 1, 'brownbanded-bamboo-shark': 1, 'bowmouth-guitarfish': 1, 'giant-grouper': 1, 'potato-cod': 1, 'chevron-barracuda': 1, 'circular-batfish': 1, 'green-moray': 1, 'wolf-eel': 1, 'banded-sea-krait': 1,
 };
 const rigModel = (model: MarineModel) => (Object.hasOwn(SWIM_RIGS, model) ? model as SwimRigModel : null);
 const where = new Vector3();
@@ -56,18 +58,30 @@ function reefLook(model: MarineModel): ReefLook | undefined {
  */
 const CLOSE_UP: Partial<Record<MarineModel, Partial<SwimDrive>>> = {
   'day-octopus': { effort: .8 }, 'giant-cuttlefish': { effort: .25 }, 'giant-moray': { effort: .25, rest: 1 },
+  'giant-pacific-octopus': { effort: .8 }, 'blue-ringed-octopus': { effort: .8 }, 'mimic-octopus': { effort: .8 }, 'coconut-octopus': { effort: .8 }, 'flamboyant-cuttlefish': { effort: .8 },
+  'broadclub-cuttlefish': { effort: .25 }, 'bigfin-reef-squid': { effort: .4 }, 'bobtail-squid': { effort: .5 }, 'chambered-nautilus': { effort: .6 },
   clownfish: { effort: .3 }, 'great-barracuda': { effort: .3 }, sailfish: { effort: .5, sail: 1 }, 'golden-jellyfish': { effort: .6 },
   garibaldi: { effort: .3 }, 'leafy-seadragon': { effort: .3 }, 'king-angelfish': { effort: .3 },
   'ribbon-eel': { effort: .6 }, 'garden-eel': { effort: .25 }, 'common-seahorse': { effort: .5 },
+  'epaulette-shark': { effort: .5 }, 'green-moray': { effort: .25, rest: 1 }, 'wolf-eel': { effort: .25, rest: 1 },
 };
+type Reel = readonly (readonly [number, Partial<SwimDrive>])[];
+const OCTOPUS_REEL: Reel = [[0, { effort: .8, ground: 1 }], [10, { effort: .25, rest: 1, ground: 1 }], [17, { effort: 1.5, jet: 1, ground: 0 }], [18.2, { effort: .6, ground: 0 }], [21, { effort: .8, ground: 1 }]];
+const WALK_REEL: Reel = [[0, { effort: .8, ground: 1 }], [11, { effort: .25, rest: 1, ground: 1 }], [18, { effort: .8, ground: 1 }]];
 /**
  * The reef's own animals go through their close-up states in turn over the showreel (seconds from its start, each held until the next):
  * the octopus walks, settles, jets and glides; the cuttlefish hovers, swims and jets; the moray rests in its den and swims out.
  */
-export const REEF_REEL: Partial<Record<MarineModel, readonly (readonly [number, Partial<SwimDrive>])[]>> = {
-  'day-octopus': [[0, { effort: .8, ground: 1 }], [10, { effort: .25, rest: 1, ground: 1 }], [17, { effort: 1.5, jet: 1, ground: 0 }], [18.2, { effort: .6, ground: 0 }], [21, { effort: .8, ground: 1 }]],
+export const REEF_REEL: Partial<Record<MarineModel, Reel>> = {
+  'day-octopus': OCTOPUS_REEL,
   'giant-cuttlefish': [[0, { effort: .25 }], [11, { effort: 1 }], [17, { effort: 1.5, jet: 1 }], [18, { effort: .25 }]],
   'giant-moray': [[0, { effort: .25, rest: 1 }], [12, { effort: .9 }], [20, { effort: .25, rest: 1 }]],
+  'giant-pacific-octopus': OCTOPUS_REEL, 'blue-ringed-octopus': OCTOPUS_REEL, 'mimic-octopus': OCTOPUS_REEL,
+  // (the coconut octopus never lets go of its shell: it walks and settles; the flamboyant cuttlefish walks and stands)
+  'coconut-octopus': WALK_REEL, 'flamboyant-cuttlefish': WALK_REEL,
+  'broadclub-cuttlefish': [[0, { effort: .25 }], [11, { effort: 1 }], [17, { effort: 1.5, jet: 1 }], [18, { effort: .25 }]],
+  'green-moray': [[0, { effort: .25, rest: 1 }], [12, { effort: .9 }], [20, { effort: .25, rest: 1 }]],
+  'wolf-eel': [[0, { effort: .25, rest: 1 }], [13, { effort: .8 }], [21, { effort: .25, rest: 1 }]],
 };
 
 

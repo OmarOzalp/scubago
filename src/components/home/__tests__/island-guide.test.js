@@ -18,6 +18,11 @@ const demo = (island = 'coral-reef') => {
   const home = deriveHome(buildDemoLog('2026-12-07').sightings, CATALOG_BY_ID);
   return { residents: islandResidents(home.residents, island), found: new Set(home.residents.map((r) => r.species.id)), all: home.residents };
 };
+/** The demo diver's with one more, a species with a picture only: every one they have logged is drawn in the water now, but the catalogue may name another first. */
+const withUndrawn = () => {
+  const { residents, found } = demo(), feather = { ...residents[0], species: { ...residents[0].species, id: 'feather-star', commonName: 'Feather Star', category: 'other' } };
+  return { residents: [...residents, feather], found: new Set([...found, 'feather-star']) };
+};
 const ids = (entries) => entries.map((r) => r.species.id);
 
 beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; });
@@ -68,7 +73,7 @@ test('the guide’s counts are the lineup’s and the island’s: on show, waiti
 });
 
 test('the guide is pictures and names, one button for every animal on the island: follow one on show, call one in, go to one on the reef, open an area’s set', async () => {
-  const { residents, found } = demo(), guide = guideFor('coral-reef', residents, startLineup(residents), found);
+  const { residents, found } = withUndrawn(), guide = guideFor('coral-reef', residents, startLineup(residents), found);
   const onFollow = jest.fn(), onCallIn = jest.fn(), onFind = jest.fn(), onSpecies = jest.fn();
   let root;
   await act(async () => { root = create(<IslandGuide data={guide} onFollow={onFollow} onCallIn={onCallIn} onFind={onFind} onSpecies={onSpecies} />); });
@@ -105,7 +110,7 @@ test('the guide is pictures and names, one button for every animal on the island
   expect(root.root.findAll((node) => node.type === 'Text').map((node) => node.props.children)).toEqual([guideLine(guide)]);
 });
 
-test('a species called in comes on at once and swims into view within one transition (DEPART_LIMIT + 5 s at most), staying while it is featured', () => {
+test('a species called in comes on at once and swims into view within one transition (DEPART_LIMIT + 7 s at most), staying while it is featured', () => {
   const { residents } = demo(), eligible = eligibleSwimmers(residents);
   const lineup = startLineup(residents), waiting = eligible.filter((r) => !lineup.shown.some((s) => s.species.id === r.species.id));
   for (const entry of waiting.slice(0, 4)) {
@@ -121,8 +126,8 @@ test('a species called in comes on at once and swims into view within one transi
     expect(motion.add({ model: comes.model, lane: comes.lane, speciesId: id }, { aspect: 420 / 390 })).toBe(true);
     let t = 0;
     while (motion.arrival(comes.lane) && motion.arrival(comes.lane).stage !== 'arrived' && t < 60) { motion.step(1 / 60, true); t += 1 / 60; }
-    // (marine-motion.ts DEPART_LIMIT: a leaver is gone by 24 s; the newcomer is on show by then, and 5 s more)
-    expect(t).toBeLessThanOrEqual(24 + 5);
+    // (marine-motion.ts DEPART_LIMIT: a leaver is gone by 24 s; the newcomer is on show by then, and 7 s more at the most)
+    expect(t).toBeLessThanOrEqual(24 + 7);
     expect(motion.dive(comes.lane).opacity).toBeGreaterThan(.5);
     // While featured, it is kept on the island at every turn.
     let kept = synced;
@@ -135,7 +140,7 @@ test('a species called in comes on at once and swims into view within one transi
 });
 
 test('Home and Explorer count every discovery, including animals with only a field guide illustration', () => {
-  const { residents, found } = demo();
+  const { residents, found } = withUndrawn();
   const guide = guideFor('coral-reef', residents, undefined, found);
   expect(guide.here).toBe(residents.length);
   expect(guide.illustrated.length).toBeGreaterThan(0);

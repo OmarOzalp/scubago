@@ -628,13 +628,16 @@ are too small for the Home card, so they are drawn only in the explorer
 | Anna's chromodoris | A low rock grown with an orange sponge | Crawls slowly round the rock's top, its gills swaying |
 | Pikachu nudibranch | A rock tufted with hydroids | Crawls round the rock's top the other way |
 | Spanish dancer | A sandy patch scattered with coral rubble | Crawls a slow loop, the frilled edge of its mantle rippling |
-| Pygmy seahorse | A sea fan | Sways with the fan; pinker than the fan, and only just findable |
+| Pygmy seahorse | A sea fan | Holds a branch by its tail and sways with the fan, its red warts the fan's own polyps |
 | Ornate ghost pipefish | A feather star on a rock | Hangs head-down beside it, drifting |
 | Harlequin shrimp | A blue starfish | Waves its great petal claws |
 | Peacock mantis shrimp | A burrow ringed with rubble | Comes out to look about for 7 s, then backs in for 6 |
 | Caribbean spiny lobster | A rock ledge | Peers out from under it, sweeping its long antennae |
-| Christmas tree worm | A coral head | Seven worms, each now and then snapping into its tube and unfurling again |
+| Christmas tree worm | A coral head | Three pairs of little trees, each worm now and then snapping into its tube and unfurling again |
 | Giant clam | A bed of coral rubble | Its mantle breathes; every half minute it half-closes, then opens |
+| Varicose wart slug | A rock crusted with yellow and pink sponge | Crawls round the rock's top, slowest of all; draws in its horns when met |
+| Banded coral shrimp | A dark crack between two rocks | Stands at its mouth, its long white feelers sweeping about |
+| Hairy squat lobster | A barrel sponge | Clings to its side in the folds, its spotted arms held out |
 
 **Where.** Each home is at a fixed angle around the island and reach out on the shelf
 (`HOMES`), moving out as the island grows. Every home stays clear of the corals, the
@@ -653,13 +656,18 @@ a creature is the same size on screen whenever it appears, on any device.
 pt per unit, with the creature in the middle. Once the creatures are in view, a tap on
 one (or its home) opens its page. Tap targets keep at least 28 pt on screen.
 
-**Drawing.** The creatures and their homes are built in code from a small kit of tubes,
-lathes and lumpy blobs (`macro-shapes.ts`, `macro-creatures.ts`), flat-shaded with one
-color per face like the island's other low-poly props. They take on the water like the
-reef's rocks and anemones; the creatures take on less of it, so they stay bright. All
-ten together are about 10,700 triangles (6,900 in the lite quality for software
-renderers) in at most 35 meshes, drawn only in the explorer. Their motion is cheap: parts
-turning or sliding, and a few hundred vertices on the Spanish dancer's mantle.
+**Drawing.** Each creature is a model of its own, traced from photographs and painted like every
+other animal ([animal-models.md](animal-models.md)): 700 to 2,950 triangles, 13 files of 20 to 70 KB
+(`assets/baked/macro`), drawn with the animals' own program, light and grade. A creature's model is
+read only if it is logged, and only once the explorer is most of the way to where it shows
+(`LOAD_FROM`), and it is let go, picture and all, when the explorer closes; until it is there its home
+stands empty, and a creature that arrives late fades in. Their homes are built in code from a small
+kit of tubes, lathes and lumpy blobs (`macro-shapes.ts`, `macro-homes.ts`), flat-shaded with one
+color per face like the island's other low-poly props: about 6,250 triangles in 14 meshes for all
+thirteen, and a creature adds one mesh. They take on the water like the reef's rocks and anemones;
+the creatures take on less of it, so they stay bright. `macro-bodies.ts` stands each creature in its
+home and moves it, cheaply, by a few of its bones: a head, a pair of feelers, a clam's valves, the
+three ripples down each side of the Spanish dancer's mantle.
 
 **On Home.** Logging a macro species shows "New on your reef: Pygmy Seahorse. Go full
 screen and zoom in close to find it" where an arriving animal would swim in. A
@@ -816,7 +824,9 @@ explorer's swimming among the other islands (see [Its animals](#its-animals): it
 npx jest src/lib/__tests__/macro-life.test.ts src/components/home/__tests__/sanctuary-scene.test.js
 ```
 
-- every macro species in the catalog having a creature;
+- every macro species in the catalog having a creature, with a model of its own packed for the app
+  (`marine-pack.test.ts`), each moving gently, answering an encounter and settling again
+  (`encounters.test.ts`);
 - every home in the water on the shelf, clear of the reef's props, the islets and each
   other at all six levels, moving out as the island grows;
 - the creatures coming into view only as the explorer zooms in close;
@@ -836,7 +846,7 @@ water a wide screen draws stays within 16-bit indices, and
   are alive at once.
 - The reef's animals pay the small life no attention: a crawling octopus may pass over
   a nudibranch's rock, drawn above it.
-- The pygmy seahorse is about 32 pt tall on a phone all the way in: finding it is meant
+- The pygmy seahorse is a fingertip tall on a phone even all the way in: finding it is meant
   to take a moment.
 - On the first island a palm frond hangs over part of the ornate ghost pipefish's
   feather star when zoomed all the way in; the pipefish itself stays in view.
@@ -845,8 +855,8 @@ water a wide screen draws stays within 16-bit indices, and
 - "Still to find" opens an area's set in the field guide (`/rewards/collections/area-<id>`),
   not the field guide's Animals tab filtered to the island: that tab has no area filter. So Home's
   island, whose species come from three areas, lists three sets to open.
-- A species logged that nothing draws in the water (seven in the catalog: the hairy squat lobster,
-  the bobtail squid, the banded sea krait...) is in neither of the guide's counts nor its rows.
+- A species logged that nothing draws in the water (a few in the catalog: the hairy squat lobster...)
+  is in neither of the guide's counts nor its rows.
 - Back from a page opened over the explorer, the meet card is gone (it closes as the explorer is
   left), and the view opens afresh on the island.
 - A species called back while it swims off at the end of its turn leaves at once and swims in

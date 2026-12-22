@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { unpackMarine } from '@/lib/marine-pack';
 import type { MarineModel } from '@/lib/swimming';
 import { readAssetBytes } from './asset-bytes';
-import { animalLook } from './animal-shading';
+import { animalLook, type AnimalLook } from './animal-shading';
 import { animalMaterial, paintedSkin, standardizeVertexColors } from './marine-colors';
 import type { SkinInfo } from '@/lib/marine-skin';
 import { cardLodSettled, forCard } from './card-lod';
@@ -38,7 +38,8 @@ export async function skinsOf(gltf: GLTF): Promise<Map<Material, Texture>> {
   return skins;
 }
 
-function parseModel(buffer: ArrayBuffer, model: MarineModel): Promise<GLTF> {
+/** A model as the animals are drawn: its painted skin read and its materials the animals' own, with this look (the reef's small creatures' too: macro-loader.ts). */
+export function parseAnimal(buffer: ArrayBuffer, look: AnimalLook): Promise<GLTF> {
   return parseAsStored(buffer).then(async (gltf) => {
     const skins = await skinsOf(gltf);
     // Every mesh gets vertex colors with an alpha (white where it had none), so all the animals share one program (marine-colors.ts).
@@ -51,7 +52,7 @@ function parseModel(buffer: ArrayBuffer, model: MarineModel): Promise<GLTF> {
       const source = Array.isArray(object.material) ? object.material : [object.material];
       const converted = source.map((material) => {
         if (!(material instanceof MeshStandardMaterial)) return material;
-        if (!materials.has(material)) materials.set(material, animalMaterial(material, animalLook(model), skins.get(material)));
+        if (!materials.has(material)) materials.set(material, animalMaterial(material, look, skins.get(material)));
         return materials.get(material)!;
       });
       object.material = Array.isArray(object.material) ? converted : converted[0];
@@ -95,7 +96,7 @@ function loadParsed(model: MarineModel): Promise<GLTF> {
   });
   // Only the winning attempt writes the cache. A timed-out read may finish later,
   // but cannot overwrite a successful retry or remove its in-flight entry.
-  const request = Promise.race([readAssetBytes(MARINE_FILES[model]).then((bytes) => parseModel(unpackMarine(bytes), model)), timeout])
+  const request = Promise.race([readAssetBytes(MARINE_FILES[model]).then((bytes) => parseAnimal(unpackMarine(bytes), animalLook(model))), timeout])
     .then((gltf) => { loaded[model] = gltf; return gltf; })
     .finally(() => {
       clearTimeout(timer);

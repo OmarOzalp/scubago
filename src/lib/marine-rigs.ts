@@ -18,13 +18,15 @@ export type SwimRigModel = 'tiger-shark' | 'whale-shark' | 'great-white-shark' |
   | 'oceanic-manta' | 'harbor-seal' | 'sea-otter' | 'garibaldi' | 'leafy-seadragon' | 'orca'
   | 'marine-iguana' | 'galapagos-shark' | 'thresher-shark' | 'giant-trevally' | 'king-angelfish'
   | 'dugong' | 'sawfish' | 'lemon-shark' | 'southern-stingray' | 'tarpon'
-  | 'lionfish' | 'batfish'
+  | 'lionfish'
   | 'grey-reef-shark' | 'blacktip-reef-shark' | 'whitetip-reef-shark' | 'sand-tiger-shark'
   | 'napoleon-wrasse' | 'bumphead-parrotfish' | 'goliath-grouper'
   | 'bull-shark' | 'bull-ray' | 'cownose-ray'
+  | 'giant-pacific-octopus' | 'blue-ringed-octopus' | 'mimic-octopus' | 'coconut-octopus' | 'broadclub-cuttlefish' | 'flamboyant-cuttlefish' | 'bigfin-reef-squid' | 'bobtail-squid' | 'chambered-nautilus'
   | 'nurse-shark' | 'zebra-shark' | 'tasselled-wobbegong'
   | 'blue-shark' | 'common-minke-whale' | 'short-finned-pilot-whale' | 'west-indian-manatee' | 'common-dolphin' | 'basking-shark' | 'spinner-dolphin' | 'great-hammerhead' | 'shortfin-mako' | 'silvertip-shark' | 'olive-ridley-turtle' | 'weedy-seadragon' | 'giant-sea-bass' | 'bat-ray' | 'silky-shark' | 'angelshark' | 'queen-angelfish' | 'emperor-angelfish' | 'moorish-idol' | 'french-angelfish' | 'blue-tang' | 'bluespotted-ribbontail-ray' | 'yellow-boxfish' | 'clown-triggerfish' | 'porcupinefish' | 'stoplight-parrotfish' | 'oriental-sweetlips' | 'star-puffer' | 'queen-triggerfish' | 'masked-butterflyfish' | 'sea-goldie' | 'yellowhead-jawfish' | 'mandarinfish' | 'stonefish' | 'leaf-scorpionfish' | 'giant-frogfish' | 'crocodilefish' | 'flying-gurnard' | 'munks-devil-ray' | 'marbled-ray' | 'giant-guitarfish' | 'marbled-electric-ray' | 'lingcod' | 'pygmy-sweeper' | 'longnose-hawkfish' | 'trumpetfish' | 'titan-triggerfish' | 'picasso-triggerfish' | 'raccoon-butterflyfish' | 'bluestreak-cleaner-wrasse'
-  | 'yellowfin-tuna' | 'dogtooth-tuna' | 'ribbon-eel' | 'garden-eel' | 'common-seahorse';
+  | 'yellowfin-tuna' | 'dogtooth-tuna' | 'ribbon-eel' | 'garden-eel' | 'common-seahorse'
+  | 'epaulette-shark' | 'brownbanded-bamboo-shark' | 'bowmouth-guitarfish' | 'giant-grouper' | 'potato-cod' | 'chevron-barracuda' | 'circular-batfish' | 'green-moray' | 'wolf-eel' | 'banded-sea-krait';
 
 export const SHARK_BONES = [
   'Root', 'Head', 'Spine1', 'Spine2', 'RearBody', 'TailBase', 'Tail', 'TailUpper', 'TailLower',
@@ -639,6 +641,56 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     kind: 'cuttlefish', frequency: .95, waveLag: .78, amplitude: .62, hover: .38, turnAsymmetry: .6,
     sway: .08, raise: .24, trail: .85, breath: .035, breathRate: .4, squeeze: .1, fold: .4, bob: .0025, pitch: .1,
   },
+  // The day octopus's walk in a body ten times the weight: slow, the great skirt swaying as the arms under it pull one after another, the
+  // bag of a mantle swelling and sinking with each breath.
+  'giant-pacific-octopus': {
+    kind: 'octopus', frequency: .22, phases: [0, 2.3, 4.1, 1.2, 3.6, 5.5, .7, 2.9], vigor: [1, .85, 1.05, .9, .95, 1.1, .8, 1],
+    curl: .13, curlLag: .8, reach: .2, press: .07, coil: .3, settle: .006, breath: .06, breathRate: .2,
+    mantle: .06, bob: .003, trail: .85, squeeze: .12, streamline: .3, swirl: .18,
+  },
+  // Small and quick, its short arms never still, tips curling and uncurling as it noses along.
+  'blue-ringed-octopus': {
+    kind: 'octopus', frequency: .46, phases: [0, 2.3, 4.1, 1.2, 3.6, 5.5, .7, 2.9], vigor: [1, .9, 1.1, .85, 1.05, .95, .8, 1],
+    curl: .2, curlLag: 1, reach: .28, press: .12, coil: .5, settle: .008, breath: .05, breathRate: .45,
+    mantle: .09, bob: .004, trail: .94, squeeze: .14, streamline: .4, swirl: .25,
+  },
+  // Long, thin arms that snake over the sand, a slow wave running out along each.
+  'mimic-octopus': {
+    kind: 'octopus', frequency: .32, phases: [0, 2.3, 4.1, 1.2, 3.6, 5.5, .7, 2.9], vigor: [1, .85, 1.1, .9, .95, 1.15, .8, 1.05],
+    curl: .24, curlLag: 1.1, reach: .26, press: .1, coil: .55, settle: .006, breath: .05, breathRate: .32,
+    mantle: .1, bob: .004, trail: .94, squeeze: .14, streamline: .42, swirl: .3,
+  },
+  // Stilt-walking: it sits in its shell and tiptoes along on stiff arms, short, even steps, the arms that hold the shell hardly moving.
+  'coconut-octopus': {
+    kind: 'octopus', frequency: .5, phases: [0, 3.1, 1.6, 4.7, 3.1, 0, 4.7, 1.6], vigor: [1, 1, .7, .6, 1, 1, .7, .6],
+    curl: .1, curlLag: .8, reach: .2, press: .1, coil: .16, settle: .004, breath: .05, breathRate: .32,
+    mantle: .05, bob: .005, trail: .5, squeeze: .1, streamline: .2, swirl: .12,
+  },
+  // The giant cuttlefish's hover in a smaller body: a quicker ripple along the skirt, the broad arms swinging together under the head.
+  'broadclub-cuttlefish': {
+    kind: 'cuttlefish', frequency: 1.05, waveLag: .8, amplitude: .58, hover: .36, turnAsymmetry: .6,
+    sway: .07, raise: .2, trail: .85, breath: .035, breathRate: .42, squeeze: .1, fold: .4, bob: .0025, pitch: .1,
+  },
+  // It walks: the lowest arms and two flaps of its belly step along the sand while the fins only flutter.
+  'flamboyant-cuttlefish': {
+    kind: 'cuttlefish', frequency: .8, waveLag: .9, amplitude: .42, hover: .3, turnAsymmetry: .4,
+    sway: .16, raise: .1, trail: .5, breath: .05, breathRate: .5, squeeze: .1, fold: .4, bob: .004, pitch: .08,
+  },
+  // Hangs in the water on the ripple of the fin that runs all round it, body level, arms held together; a jet snaps them straight.
+  'bigfin-reef-squid': {
+    kind: 'cuttlefish', frequency: 1.15, waveLag: .75, amplitude: .5, hover: .34, turnAsymmetry: .6,
+    sway: .05, raise: .06, trail: .9, breath: .035, breathRate: .55, squeeze: .12, fold: .5, bob: .003, pitch: .14,
+  },
+  // A thumb-sized hoverer: its two round fins row like ears, quickly, the plump body bobbing between them.
+  'bobtail-squid': {
+    kind: 'cuttlefish', frequency: 1.9, waveLag: .3, amplitude: .62, hover: .45, turnAsymmetry: .5,
+    sway: .07, raise: .1, trail: .7, breath: .05, breathRate: .7, squeeze: .1, fold: .4, bob: .008, pitch: .16,
+  },
+  // Pumps itself along with its funnel, shell first: rocking and rising a little with each push, the tentacles trailing behind. (The shell is the
+  // jellyfish rig's bell, which never squeezes here.)
+  'chambered-nautilus': {
+    kind: 'jelly', frequency: .55, squeeze: 0, stretch: 0, contract: .35, sway: .1, lag: .8, trail: 0, tilt: .07, spin: 0, bob: .03,
+  },
   // Anguilliform: the whole long body waves, the wave growing toward the tail; resting in its den it
   // lies in a lazy curve, looking about and breathing through its slowly opening mouth.
   // Subcarangiform and stiff-bodied: the stroke lives in the rear third and the forked tail. Lurking,
@@ -1130,12 +1182,6 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
   },
   // A schooling gliding disc: easy, slow beats of the small tail, the tall dorsal and anal fins riding
   // the body, the pectorals trimming; it tilts a little with each beat.
-  batfish: {
-    kind: 'shark', joints: [.3, .45, .58, .7, .78], dorsalParent: 'Spine2', dorsalAt: .45,
-    frequency: .75, wavelength: 1.1, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .008, envelope: 1.9,
-    lobes: { upper: .09, lower: .09, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
-    dorsal: .07, pectoral: { flap: .06, pitch: .05, turn: .5, climb: .3, row: .2 }, roll: .04, bend: .85, hover: .5,
-  },
   'giant-moray': {
     kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
     frequency: .85, wavelength: .62, amplitude: .085, headAmplitude: .012, envelope: 1.1, bend: .9,
@@ -1203,6 +1249,76 @@ export const SWIM_RIGS: Record<SwimRigModel, SwimRigSpec> = {
     frequency: .55, wavelength: 2.4, tailAmplitude: .012, rootAmplitude: .002, headAmplitude: .03, envelope: 1.1,
     lobes: { upper: .4, lower: .1, upperAngle: 0, lowerAngle: 0, lag: 1 },
     dorsal: .05, pectoral: { flap: .15, pitch: .05, turn: .25, climb: .15, row: .35 }, roll: .035, bend: .3, hover: .8,
+  },
+  // A shark that walks: over the bottom it rows its paired fins one after the other like legs, slowly, the slim body winding behind them in
+  // a lizard's wriggle; it lies propped on them to rest.
+  'epaulette-shark': {
+    kind: 'shark', joints: [.21, .36, .5, .65, .82], dorsalParent: 'Spine2', dorsalAt: .4,
+    frequency: .55, wavelength: .78, tailAmplitude: .1, rootAmplitude: .014, headAmplitude: .014, envelope: 1.15, headSteady: .6,
+    lobes: { upper: .06, lower: .05, upperAngle: .2, lowerAngle: .3, lag: 1 },
+    dorsal: .04, pectoral: { flap: .05, pitch: .04, turn: .4, climb: .2, row: .42 }, roll: .03, bend: .95, hover: .1,
+    lie: { sink: .062, fins: .08, pump: .02 },
+  },
+  // Its plainer cousin rests under a ledge for most of the day, and swims with the whole slender body, in slow waves.
+  'brownbanded-bamboo-shark': {
+    kind: 'shark', joints: [.24, .39, .53, .67, .83], dorsalParent: 'Spine2', dorsalAt: .44,
+    frequency: .46, wavelength: .85, tailAmplitude: .11, rootAmplitude: .01, headAmplitude: .008, envelope: 1.3, headSteady: .55,
+    lobes: { upper: .06, lower: .05, upperAngle: .2, lowerAngle: .3, lag: 1 },
+    dorsal: .035, pectoral: { flap: .03, pitch: .03, turn: .45, climb: .25, row: .12 }, roll: .02, bend: .9, hover: .08,
+    lie: { sink: .065, fins: .3, pump: .02 },
+  },
+  // A ray built like a shark, heavier than the giant guitarfish: slow, strong sweeps of the tail, the wide pectorals held out like wings.
+  'bowmouth-guitarfish': {
+    kind: 'shark', joints: [.36, .5, .62, .72, .82], dorsalParent: 'Spine2', dorsalAt: .5,
+    frequency: .46, wavelength: 1.05, tailAmplitude: .1, rootAmplitude: .003, headAmplitude: .004, envelope: 2.3,
+    lobes: { upper: .1, lower: .08, upperAngle: .8, lowerAngle: .8, lag: 1 },
+    dorsal: .025, pectoral: { flap: .06, pitch: .03, turn: .5, climb: .3 }, roll: .012, bend: .75,
+  },
+  // The biggest of the reef's groupers moves like the goliath, slower still: long rests on its pectorals, then a few heavy beats of the round tail.
+  'giant-grouper': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .5,
+    frequency: .4, wavelength: 1.1, tailAmplitude: .075, rootAmplitude: .003, headAmplitude: .005, envelope: 2.4,
+    lobes: { upper: .05, lower: .05, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .03, pectoral: { flap: .06, pitch: .03, turn: .4, climb: .2, row: .18 }, roll: .01, bend: .7, hover: .25,
+  },
+  // Curious and easy-going: it comes up to a diver on slow sweeps of its dark pectorals, the tail pushing now and then.
+  'potato-cod': {
+    kind: 'shark', joints: [.3, .46, .6, .71, .8], dorsalParent: 'Spine2', dorsalAt: .5,
+    frequency: .5, wavelength: 1.1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .005, envelope: 2.3,
+    lobes: { upper: .05, lower: .05, upperAngle: 1, lowerAngle: 1, lag: 1 },
+    dorsal: .03, pectoral: { flap: .07, pitch: .04, turn: .45, climb: .25, row: .22 }, roll: .012, bend: .75, hover: .28,
+  },
+  // One of a turning school: steadier than the great barracuda, always under way on small, even beats of the forked tail.
+  'chevron-barracuda': {
+    kind: 'shark', joints: [.29, .45, .59, .71, .815], dorsalParent: 'Spine2', dorsalAt: .425,
+    frequency: .95, wavelength: 1, tailAmplitude: .08, rootAmplitude: .003, headAmplitude: .004, envelope: 2.5,
+    lobes: { upper: .07, lower: .07, upperAngle: .8, lowerAngle: .8, lag: .9 },
+    dorsal: .03, pectoral: { flap: .1, pitch: .06, turn: .5, climb: .25 }, roll: .012, bend: .8, hover: .35,
+  },
+  // The round batfish glides, its short fins and round tail beating a little faster than it seems to need.
+  'circular-batfish': {
+    kind: 'shark', joints: [.3, .45, .58, .7, .78], dorsalParent: 'Spine2', dorsalAt: .45,
+    frequency: .85, wavelength: 1.1, tailAmplitude: .06, rootAmplitude: .004, headAmplitude: .008, envelope: 1.9,
+    lobes: { upper: .09, lower: .09, upperAngle: 1.05, lowerAngle: 1.05, lag: 1 },
+    dorsal: .05, pectoral: { flap: .08, pitch: .05, turn: .5, climb: .3, row: .25 }, roll: .035, bend: .85, hover: .5,
+  },
+  // The giant moray's way of life in a smoother, deeper-finned body: slow, wide loops, and heavy breaths at the mouth of its hole.
+  'green-moray': {
+    kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
+    frequency: .75, wavelength: .66, amplitude: .085, headAmplitude: .012, envelope: 1.1, bend: .9,
+    drape: .9, sway: .012, look: .28, gape: .32, breathRate: .24, curve: .035,
+  },
+  // A wolf eel looks out of its crevice with its great head on one side, breathing slowly; out of it, it swims in long, loose waves.
+  'wolf-eel': {
+    kind: 'moray', joints: [.15, .26, .38, .5, .61, .72, .82, .91],
+    frequency: .6, wavelength: .6, amplitude: .09, headAmplitude: .008, envelope: 1, bend: .9,
+    drape: .9, sway: .01, look: .34, gape: .16, breathRate: .2, curve: .03,
+  },
+  // A snake in the water: even waves from the neck to the flat paddle of its tail, all in one plane, never still.
+  'banded-sea-krait': {
+    kind: 'moray', joints: [.13, .25, .37, .49, .6, .71, .81, .9],
+    frequency: .62, wavelength: .6, amplitude: .1, headAmplitude: .014, envelope: .55, bend: .9,
+    drape: .9, sway: .012, look: .35, gape: .02, breathRate: .1, curve: .03,
   },
 };
 

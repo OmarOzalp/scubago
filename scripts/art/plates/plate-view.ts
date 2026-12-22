@@ -14,6 +14,8 @@ export type Pose = {
   view: 'side' | 'over' | 'crown' | 'three';
   /** Turned further about the way it is looked at (degrees). */ tilt?: number;
   /** Raised (degrees): how far above its side it is seen from. */ rise?: number; turn?: number;
+  /** A long body in the middle of a stroke: how far each joint down its back turns (degrees, at most), where along the wave the first is and how far on each next one is (radians). */
+  wave?: [number, number, number];
 };
 const BOX = { width: 200, height: 128 }, MARGIN = .035;
 
@@ -35,6 +37,11 @@ async function plate(name: string, pose: Pose, width: number, quality: number) {
     o.frustumCulled = false;
   };
   for (const o of meshes) await dress(o);
+  if (pose.wave) {
+    const [most, start, step] = pose.wave; let at = 0;
+    gltf.scene.traverse((o) => { if (/^(Body|Spine)\d/.test(o.name)) o.rotation.y += T.MathUtils.degToRad(most) * Math.sin(start + step * at++); });
+    gltf.scene.updateMatrixWorld(true);
+  }
   const scene = new T.Scene();
   scene.add(gltf.scene, new T.HemisphereLight('#FFFDF4', '#B9AFA0', 1.75));
   const sun = new T.DirectionalLight('#FFF6E6', 1.75);

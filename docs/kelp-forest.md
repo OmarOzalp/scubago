@@ -34,7 +34,7 @@ edge of the surf out to deep water, with channels of open water between the beds
   turning about it and angled up toward the light; at the surface, the stipe lies along the water
   as a runner, under a ragged plume of floating fronds widening downstream, with long, narrow
   blades streaming from it, lighter at their tips, every other one on a round yellowish float.
-  About 15,700 triangles at full quality, 5,500 in lite (`npm run verify:underwater` checks the
+  About 20,300 triangles at full quality, 6,100 in lite (`npm run verify:underwater` checks the
   budget, that every vertex is finite, and that the canopy floats at the surface).
 - **Colour.** Olive-brown stipes, olive-gold blades, a golden-tan canopy. The vertex colours are
   dark because the scene's lighting brightens flat, sun-facing blades about two and a half times;

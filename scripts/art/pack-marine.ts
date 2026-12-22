@@ -1,6 +1,6 @@
 /**
  * Put the marine models away small for the app (src/lib/marine-pack.ts): assets/models/marine/*.glb, slimmed (slim-marine.mjs), to
- * assets/baked/marine/*.bin. Run it after any change to a model:
+ * assets/baked/marine/*.bin; and the reef's small creatures, assets/models/macro (build-macro.ts), to assets/baked/macro the same way. Run it after any change to a model:
  *
  *   npm run build:marine [-- --only=orca,manta]
  *
@@ -72,8 +72,14 @@ export const smallest = (bytes: Uint8Array) => {
   return new Uint8Array(all.reduce((a, b) => (b.length < a.length ? b : a)));
 };
 
-function main() {
-  const root = resolve(dirname(process.argv[1]), '../..'), from = join(root, 'assets/models/marine'), to = join(root, 'assets/baked/marine'), only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+/** The app's lists of its models' files, by folder: where each is written, and what it says. */
+const LISTS = {
+  marine: { file: 'marine-files.ts', from: "import type { MarineModel } from '@/lib/swimming';", list: "/** Every animal's model as the app ships it (written by scripts/art/pack-marine.ts with the files themselves: don't edit by hand). */\nexport const MARINE_FILES: Record<MarineModel, number>" },
+  macro: { file: 'macro-files.ts', from: "import type { MacroSpecies } from '@/lib/macro-life';", list: "/** Every small reef creature's model as the app ships it (written by scripts/art/pack-marine.ts with the files themselves: don't edit by hand). */\nexport const MACRO_FILES: Record<MacroSpecies, number>" },
+} as const;
+
+function pack(folder: keyof typeof LISTS, only?: string[]) {
+  const root = resolve(dirname(process.argv[1]), '../..'), from = join(root, 'assets/models', folder), to = join(root, 'assets/baked', folder);
   mkdirSync(to, { recursive: true });
   let was = 0, is = 0, n = 0;
   for (const file of readdirSync(from).filter((f) => f.endsWith('.glb'))) {
@@ -86,16 +92,22 @@ function main() {
     was += glb.length; is += packed.length; n++;
   }
   // A model that is gone takes its file with it, and the app's list is of those there are: Metro bundles an asset only where a require() names it.
-  const models = readdirSync(from).filter((f) => f.endsWith('.glb')).map((f) => basename(f, '.glb'));
-  for (const file of readdirSync(to)) if (!models.includes(basename(file, '.bin'))) rmSync(join(to, file));
-  writeFileSync(join(root, 'src/components/home/three/marine-files.ts'), `import type { MarineModel } from '@/lib/swimming';
+  // (and only of those packed: a model just drawn joins it when it is packed itself)
+  const drawn = readdirSync(from).filter((f) => f.endsWith('.glb')).map((f) => basename(f, '.glb')), { file, from: type, list } = LISTS[folder];
+  for (const old of readdirSync(to)) if (!drawn.includes(basename(old, '.bin'))) rmSync(join(to, old));
+  const models = readdirSync(to).map((f) => basename(f, '.bin'));
+  writeFileSync(join(root, 'src/components/home/three', file), `${type}
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles an asset only where a require() names it */
-/** Every animal's model as the app ships it (written by scripts/art/pack-marine.ts with the files themselves: don't edit by hand). */
-export const MARINE_FILES: Record<MarineModel, number> = {
-${models.map((m) => `  '${m}': require('@/assets/baked/marine/${m}.bin'),`).join('\n')}
+${list} = {
+${models.map((m) => `  '${m}': require('@/assets/baked/${folder}/${m}.bin'),`).join('\n')}
 };
 `);
-  console.log(`${n} models: ${(was / 1e6).toFixed(2)} MB to ${(is / 1e6).toFixed(2)} MB`);
+  if (n) console.log(`${folder}: ${n} models: ${(was / 1e6).toFixed(2)} MB to ${(is / 1e6).toFixed(2)} MB`);
+}
+
+function main() {
+  const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+  for (const folder of ['marine', 'macro'] as const) pack(folder, only);
 }
 if (process.argv[1] && /pack-marine\.[tj]s$/.test(process.argv[1])) main();

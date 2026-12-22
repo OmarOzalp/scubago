@@ -1,32 +1,45 @@
 import type { MarineModel } from './swimming';
 
 /**
- * The colour of each species model's back as the camera sees it from above: the mean sRGB vertex colour of the faces turned up toward
- * it (normal y over .6), from its GLB in assets/models/marine. Measured once (docs/island-cast.md says how) and checked in, since
- * nothing here reads a GLB; measured again whenever a model's art changes. The family models (shark, manta, reef-fish) carry no vertex
- * colours: none is vivid. Listed from the greyest to the most colourful.
+ * The colour of each species model's back as the camera sees it from above: the mean colour (sRGB) of its painted skin over the faces turned up
+ * toward it, by area. Written by scripts/art/back-colour.ts, since nothing here reads a model: run it again whenever a model's art changes. The
+ * family models (shark, manta, reef-fish) have no skin: none is vivid. Listed from the greyest to the most colourful.
  */
 export const BACK_COLOUR: Readonly<Partial<Record<MarineModel, string>>> = {
-  'yellowfin-tuna': '#6f6f75', 'dogtooth-tuna': '#434d55', 'ribbon-eel': '#a78bae', 'garden-eel': '#ccbba3',
-  'sperm-whale': '#515152', 'humpback-whale': '#8e9090', 'common-minke-whale': '#4b4f52', 'short-finned-pilot-whale': '#222528', 'oceanic-manta': '#6c6f6e', 'spotted-eagle-ray': '#c0c2bf',
-  'leatherback-turtle': '#adb0ad', 'marine-iguana': '#686763', orca: '#222427', 'reef-manta': '#4f5454', 'harbor-seal': '#5f6365',
-  'bull-shark': '#81827c', 'whale-shark': '#c2cbc8', 'tiger-shark': '#61645b', 'oceanic-whitetip': '#94938a',
-  'giant-trevally': '#6a7474', 'scalloped-hammerhead': '#6e6c61', 'great-hammerhead': '#696c69', 'great-white-shark': '#6c767d', 'shortfin-mako': '#404e7b', 'basking-shark': '#676461', dugong: '#7a6e68', 'west-indian-manatee': '#76746d',
-  'king-angelfish': '#ada59b', 'great-barracuda': '#606c72', 'whitetip-reef-shark': '#857e73', 'bumphead-parrotfish': '#778875',
-  'galapagos-shark': '#746f61', 'grey-reef-shark': '#7e8891', 'silvertip-shark': '#929698', 'mola-mola': '#748087', 'bottlenose-dolphin': '#59646d', 'common-dolphin': '#2c313b', 'spinner-dolphin': '#393f46',
-  tarpon: '#607074', 'sea-otter': '#7e7366', 'bull-ray': '#8a8770', batfish: '#a39f88', 'nurse-shark': '#665c4b',
-  sawfish: '#8e8871', 'goliath-grouper': '#746e56', 'giant-sea-bass': '#5f6262', 'bat-ray': '#47443f', 'silky-shark': '#606261', 'angelshark': '#867b66', 'queen-angelfish': '#9eb2bc', 'emperor-angelfish': '#8a939e', 'moorish-idol': '#d8b76d', 'french-angelfish': '#735e2a', 'blue-tang': '#4a53c4', 'bluespotted-ribbontail-ray': '#9b8a82', 'yellow-boxfish': '#ad912a', 'clown-triggerfish': '#75684a', 'porcupinefish': '#736952', 'stoplight-parrotfish': '#73a392', 'oriental-sweetlips': '#e3d0a6', 'star-puffer': '#5b554f', 'queen-triggerfish': '#70857c', 'masked-butterflyfish': '#f4bc2c', 'sea-goldie': '#e77750', 'yellowhead-jawfish': '#cec3b5', 'mandarinfish': '#8b8aa3', 'stonefish': '#8e7e66', 'leaf-scorpionfish': '#dcbc61', 'giant-frogfish': '#d39151', 'crocodilefish': '#a09270', 'flying-gurnard': '#c3b298', 'munks-devil-ray': '#5d5b70', 'marbled-ray': '#666158', 'giant-guitarfish': '#c2b69a', 'marbled-electric-ray': '#826948', 'lingcod': '#848b70', 'pygmy-sweeper': '#cd9655', 'longnose-hawkfish': '#e4beaf', 'trumpetfish': '#998e73', 'titan-triggerfish': '#816b4b', 'picasso-triggerfish': '#b8b898', 'raccoon-butterflyfish': '#cbb43f', 'bluestreak-cleaner-wrasse': '#b0b0ab', 'napoleon-wrasse': '#6e8e74', 'blacktip-reef-shark': '#897e69',
-  'southern-stingray': '#766a54', 'giant-moray': '#7b6d54', lionfish: '#c4a49a', 'zebra-shark': '#705c3e',
-  'green-turtle': '#7b6d48', 'sand-tiger-shark': '#977f62', sailfish: '#5a7a93', 'california-sea-lion': '#845e47',
-  'cownose-ray': '#89704a', 'thresher-shark': '#303e71', 'blue-shark': '#47639d', 'tasselled-wobbegong': '#b29e72', 'giant-cuttlefish': '#b7976f',
-  'day-octopus': '#935f4a', 'loggerhead-turtle': '#9b6443', 'olive-ridley-turtle': '#6f6e50', 'lemon-shark': '#bda761', 'leafy-seadragon': '#b9a152', 'weedy-seadragon': '#a66653',
-  'hawksbill-turtle': '#b38c47', clownfish: '#e38562', 'common-seahorse': '#e5bb56', 'golden-jellyfish': '#de8f2a', garibaldi: '#f47e1c',
+  'silvertip-shark': '#767677', 'harbor-seal': '#949695', 'sperm-whale': '#5f5c5e', 'oceanic-manta': '#505253', 'grey-reef-shark': '#808484',
+  'circular-batfish': '#91938f', 'spotted-eagle-ray': '#615c5b', 'marine-iguana': '#575d59', 'common-minke-whale': '#5b5e61',
+  'basking-shark': '#8e8d88', 'giant-grouper': '#626761', 'short-finned-pilot-whale': '#35373c', orca: '#393b40', 'giant-sea-bass': '#414249',
+  'leatherback-turtle': '#6c7074', 'marbled-ray': '#454b4d', 'humpback-whale': '#3a3e43', 'reef-manta': '#3d4346', 'bull-shark': '#807d77',
+  'great-white-shark': '#5f6468', 'tiger-shark': '#646e6c', 'galapagos-shark': '#655f5b', 'southern-stingray': '#615c56',
+  'oceanic-whitetip': '#7e7b73', 'whale-shark': '#6c7477', 'common-dolphin': '#3a3d45', 'star-puffer': '#a9a79d', 'yellowhead-jawfish': '#c8cdc2',
+  'potato-cod': '#8d8c82', 'scalloped-hammerhead': '#76716a', 'spinner-dolphin': '#494e56', 'french-angelfish': '#8d9588', 'silky-shark': '#59514b',
+  'wolf-eel': '#888a96', 'queen-angelfish': '#9198a0', 'whitetip-reef-shark': '#6b655c', tarpon: '#576765', 'great-hammerhead': '#787268',
+  dugong: '#837c72', 'mimic-octopus': '#988c86', 'west-indian-manatee': '#726d60', 'chevron-barracuda': '#6a7a7c', 'california-sea-lion': '#382d26',
+  'flying-gurnard': '#bcb1a9', sawfish: '#787364', 'bottlenose-dolphin': '#505b65', 'emperor-angelfish': '#bfbcaa', 'blacktip-reef-shark': '#948a7e',
+  'bat-ray': '#3c3125', 'sand-tiger-shark': '#817667', 'dogtooth-tuna': '#32424d', 'great-barracuda': '#51636c', 'picasso-triggerfish': '#beada2',
+  'blue-ringed-octopus': '#a68b8b', 'giant-guitarfish': '#948c78', 'queen-triggerfish': '#808f73', 'nurse-shark': '#6b5e4f',
+  'flamboyant-cuttlefish': '#bb9ea7', 'munks-devil-ray': '#6e6b8a', 'giant-trevally': '#4f5d6e', 'mola-mola': '#646c83',
+  'longnose-hawkfish': '#e0bfbf', 'thresher-shark': '#444f66', 'banded-sea-krait': '#758897', 'giant-moray': '#9a8478',
+  'bigfin-reef-squid': '#be9ca6', 'olive-ridley-turtle': '#8d8b68', lionfish: '#c1a19c', 'bowmouth-guitarfish': '#927f6c', 'sea-otter': '#64513f',
+  lingcod: '#a1927b', 'stoplight-parrotfish': '#76949d', 'napoleon-wrasse': '#8bb394', 'bumphead-parrotfish': '#779f90', 'blue-tang': '#0c1735',
+  'bluestreak-cleaner-wrasse': '#c7bf9e', 'marbled-electric-ray': '#7a644f', 'giant-cuttlefish': '#996e71', crocodilefish: '#b5a887',
+  'king-angelfish': '#794a5b', 'lemon-shark': '#928662', 'broadclub-cuttlefish': '#b49884', 'bobtail-squid': '#639193', angelshark: '#968366',
+  'tasselled-wobbegong': '#b7a585', 'coconut-octopus': '#7e554c', 'chambered-nautilus': '#c5af92', 'goliath-grouper': '#847850',
+  'bull-ray': '#92745e', mandarinfish: '#a0776b', 'green-turtle': '#978361', 'garden-eel': '#d6c69f', porcupinefish: '#c8bb91',
+  'shortfin-mako': '#2f3d6c', 'yellowfin-tuna': '#385074', 'bluespotted-ribbontail-ray': '#a78369', 'day-octopus': '#865647', sailfish: '#293a6c',
+  'zebra-shark': '#b6a170', trumpetfish: '#906449', 'cownose-ray': '#8f6d47', 'blue-shark': '#43588b', 'epaulette-shark': '#b6966b',
+  stonefish: '#b8896c', 'green-moray': '#7e8c3f', 'clown-triggerfish': '#8d763e', 'loggerhead-turtle': '#946744',
+  'brownbanded-bamboo-shark': '#a37a53', 'hawksbill-turtle': '#a2844f', 'moorish-idol': '#a77f53', 'titan-triggerfish': '#a98751',
+  'ribbon-eel': '#746ccb', 'giant-pacific-octopus': '#90362a', 'pygmy-sweeper': '#a7823a', 'oriental-sweetlips': '#c3a450',
+  'golden-jellyfish': '#f4c181', clownfish: '#f38e79', 'giant-frogfish': '#e4805b', 'weedy-seadragon': '#c78136', 'raccoon-butterflyfish': '#a77b11',
+  'leafy-seadragon': '#d97b3e', 'common-seahorse': '#e3b343', 'leaf-scorpionfish': '#db9d2d', 'masked-butterflyfish': '#d3aa1a',
+  'sea-goldie': '#fc812a', 'yellow-boxfish': '#f2cb18', garibaldi: '#fe6306',
 };
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 /**
  * How strong a colour is: its largest sRGB channel less its smallest (0 grey to 1 pure colour), saturation times brightness, so a dark
- * back (the zebra shark's brown, the thresher's navy) or a pale one has little, however saturated.
+ * back (the sea lion's brown, the thresher's navy) or a pale one has little, however saturated.
  */
 export function colourStrength(hex: string) {
   const c = channels(hex);
@@ -41,7 +54,7 @@ export function hueOf(hex: string) {
 }
 
 /** A back at least this strong pops out of the water: the orange, gold and warm brown animals. */
-export const VIVID_STRENGTH = .27;
+export const VIVID_STRENGTH = .31;
 /**
  * The water's own hues (degrees): its colours (ocean.ts palettes) run from the green-teal shallows (167) to the open ocean's deep blue
  * (215). A back of these hues melts into it, however strong.

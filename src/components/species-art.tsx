@@ -1,14 +1,13 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useId, useMemo, useState } from 'react';
+import { memo, useId, useMemo } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { luminance } from '@/components/ui/color';
 import { Engraving } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
-import { OUTLINE_BOX } from '@/lib/plate-bounds';
+import { OUTLINE_BOX, PLATE_BOX } from '@/lib/plate-bounds';
 import { PLATE_FILES, PLATE_OUTLINES } from '@/lib/plate-files';
-import { cachedPlate, hasPlate, PLATE_BOX, type PlateDrawing, requestPlate } from '@/lib/plates';
 import { ART_BOX, artFor, composeArt, type ArtShape } from '@/lib/species-art';
 import type { Species } from '@/lib/types';
 
@@ -32,11 +31,7 @@ export const SpeciesArt = memo(function SpeciesArt({ species, width, found = tru
   const theme = useTheme();
   const backing = paper ?? theme.backgroundElement;
   if (PLATE_FILES[species.id] !== undefined) return found ? <Print id={species.id} width={width} style={style} /> : <Pencil id={species.id} width={width} paper={backing} style={style} />;
-  return hasPlate(species.id) ? (
-    <PlateArt id={species.id} width={width} found={found} paper={backing} style={style} />
-  ) : (
-    <GroupArt species={species} width={width} found={found} paper={backing} style={style} />
-  );
+  return <GroupArt species={species} width={width} found={found} paper={backing} style={style} />;
 });
 
 interface ArtProps {
@@ -66,55 +61,6 @@ function Pencil({ id, width, paper, style }: { id: string; width: number; paper:
         <Path d={PLATE_OUTLINES[id]} fill={lead} fillOpacity={0.07} stroke={lead} strokeOpacity={0.85} strokeWidth={line} strokeLinejoin="round" />
         <Path d={PLATE_OUTLINES[id]} fill="none" stroke={lead} strokeOpacity={0.35} strokeWidth={line * 0.8} strokeLinejoin="round" transform="rotate(0.7 500 320) translate(3 -2)" />
       </Svg>
-    </View>
-  );
-}
-
-/** An engraved plate, drawn when the queue reaches it (at once if it has been drawn before). */
-function PlateArt({ id, width, found, paper, style }: ArtProps & { id: string }) {
-  // Clip ids must be unique on the page (the web shares one document).
-  const uid = `pl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const height = (width * PLATE_BOX.height) / PLATE_BOX.width;
-  const options = useMemo(() => ({ width, found, paper }), [width, found, paper]);
-  const key = `${id}|${Math.round(width)}|${found}|${paper}`;
-  const [ready, setReady] = useState<{ key: string; drawing: PlateDrawing | null } | null>(null);
-  const drawing = ready?.key === key ? ready.drawing : (cachedPlate(id, options) ?? null);
-
-  useEffect(() => {
-    if (cachedPlate(id, options)) return;
-    return requestPlate(id, options, (d) => setReady({ key, drawing: d }));
-  }, [id, options, key]);
-
-  return (
-    // Hidden and untouchable on the wrapper: on the web, Svg hands its props straight to the <svg> element.
-    <View aria-hidden style={[{ width, height, pointerEvents: 'none' }, style]}>
-      {drawing ? (
-        <Svg width={width} height={height} viewBox={`0 0 ${PLATE_BOX.width} ${PLATE_BOX.height}`}>
-          <Defs>
-            <ClipPath id={`${uid}-trunk`}>
-              <Path d={drawing.trunk} />
-            </ClipPath>
-            <ClipPath id={`${uid}-body`}>
-              <Path d={drawing.body} />
-            </ClipPath>
-          </Defs>
-          {drawing.shapes.map((s, i) => (
-            <Path
-              key={i}
-              d={s.d}
-              fill={s.fill ?? 'none'}
-              fillOpacity={s.fillOpacity}
-              stroke={s.stroke}
-              strokeWidth={s.strokeWidth}
-              strokeOpacity={s.strokeOpacity}
-              strokeDasharray={s.dash}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              clipPath={s.clip ? `url(#${uid}-${s.clip})` : undefined}
-            />
-          ))}
-        </Svg>
-      ) : null}
     </View>
   );
 }

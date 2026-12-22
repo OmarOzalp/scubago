@@ -94,7 +94,7 @@ const PASSERS: Record<IslandShape, MarineModel[]> = {
   kelp: ['orca', 'harbor-seal', 'great-white-shark', 'humpback-whale', 'garibaldi', 'sea-otter', 'california-sea-lion', 'leafy-seadragon'],
   volcanic: ['thresher-shark', 'galapagos-shark', 'giant-trevally', 'scalloped-hammerhead', 'marine-iguana', 'king-angelfish', 'mola-mola', 'sailfish'],
   mangrove: ['dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon', 'green-turtle', 'bull-shark', 'cownose-ray'],
-  wreck: ['sand-tiger-shark', 'nurse-shark', 'loggerhead-turtle', 'goliath-grouper', 'batfish', 'zebra-shark', 'bull-ray', 'great-barracuda'],
+  wreck: ['sand-tiger-shark', 'nurse-shark', 'loggerhead-turtle', 'goliath-grouper', 'circular-batfish', 'zebra-shark', 'bull-ray', 'great-barracuda'],
 };
 
 // A deep pass keeps an animal in sight, sunk below the others: drawn nearer the viewer the deeper it is (apparentShift), so on the island's far

@@ -151,11 +151,12 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'tasselled-wobbegong': { threat: .15, gap: .26 },
   'angelshark': { threat: .15, gap: .26 },
   lionfish: { threat: .1, gap: .16 },
-  batfish: { threat: 0, gap: .18 },
   // Reef animals keep to the reef (reef-life.ts): the school never meets them.
   'day-octopus': { threat: 0, gap: 0 },
   'giant-cuttlefish': { threat: 0, gap: 0 },
   'giant-moray': { threat: 0, gap: 0 },
+  'giant-pacific-octopus': { threat: 0, gap: 0 }, 'blue-ringed-octopus': { threat: 0, gap: 0 }, 'mimic-octopus': { threat: 0, gap: 0 }, 'coconut-octopus': { threat: 0, gap: 0 }, 'broadclub-cuttlefish': { threat: 0, gap: 0 }, 'flamboyant-cuttlefish': { threat: 0, gap: 0 },
+  'bigfin-reef-squid': { threat: .05, gap: .12 }, 'bobtail-squid': { threat: 0, gap: .06 }, 'chambered-nautilus': { threat: 0, gap: .12 },
   clownfish: { threat: 0, gap: 0 },
   'garden-eel': { threat: 0, gap: 0 },
   'common-seahorse': { threat: 0, gap: 0 },
@@ -163,6 +164,10 @@ export const SCHOOL_REACTIONS: Record<MarineModel, { threat: number; gap: number
   'yellowfin-tuna': { threat: 0, gap: .12 },
   'dogtooth-tuna': { threat: .1, gap: .16 },
   'ribbon-eel': { threat: 0, gap: .08 },
+  // The barracuda and the groupers hunt fish; the small bottom sharks, the guitarfish, the batfish and the krait are no danger. The morays keep to their dens.
+  'chevron-barracuda': { threat: .3, gap: .28 }, 'giant-grouper': { threat: .35, gap: .36 }, 'potato-cod': { threat: .25, gap: .3 },
+  'epaulette-shark': { threat: 0, gap: .12 }, 'brownbanded-bamboo-shark': { threat: .05, gap: .14 }, 'bowmouth-guitarfish': { threat: 0, gap: .26 }, 'circular-batfish': { threat: 0, gap: .18 }, 'banded-sea-krait': { threat: 0, gap: .1 },
+  'green-moray': { threat: 0, gap: 0 }, 'wolf-eel': { threat: 0, gap: 0 },
 };
 
 /** The great white's hunting behavior (used by src/lib/marine-motion.ts). */

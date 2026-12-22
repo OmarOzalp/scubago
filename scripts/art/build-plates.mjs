@@ -1,5 +1,5 @@
 /**
- * Print the field guide's plates: every species that has a model of its own (assets/models/marine), as a picture of that model in the manner of a
+ * Print the field guide's plates: every species that has a model of its own (assets/models/marine and macro), as a picture of that model in the manner of a
  * tinted lithograph (assets/plates/<id>.webp), with its outline for the pencil drawing (src/lib/plate-outlines.ts) and the app's list of the files.
  *
  *   node scripts/art/build-plates.mjs                      (all of them, about two minutes)
@@ -16,18 +16,19 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { POSES } from './plates/poses.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), MODELS = join(ROOT, 'assets/models/marine');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), MODELS = ['marine', 'macro'].map((folder) => join(ROOT, 'assets/models', folder));
 const flag = (name, value) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? value;
 const only = flag('only')?.split(','), out = resolve(flag('out', join(ROOT, 'assets/plates'))), width = +flag('width', 720), quality = +flag('quality', .8);
 // (the stand-ins for species with no model of their own are no species' portrait)
 const STAND_INS = ['reef-fish', 'shark', 'manta'];
-const names = readdirSync(MODELS).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4)).filter((n) => !STAND_INS.includes(n) && (!only || only.includes(n)));
+const names = MODELS.flatMap((folder) => readdirSync(folder)).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4)).filter((n) => !STAND_INS.includes(n) && (!only || only.includes(n)));
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const { outputFiles: [script] } = await build({ entryPoints: [join(ROOT, 'scripts/art/plates/plate-view.ts')], bundle: true, write: false, format: 'iife', alias: { '@': join(ROOT, 'src') }, define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.bin': 'empty' }, logLevel: 'error' });
 const server = createServer((request, response) => {
   const model = /^\/models\/([\w-]+\.glb)$/.exec(request.url)?.[1];
-  if (model && existsSync(join(MODELS, model))) { response.setHeader('content-type', 'model/gltf-binary'); createReadStream(join(MODELS, model)).pipe(response); return; }
+  const file = model && MODELS.map((folder) => join(folder, model)).find(existsSync);
+  if (file) { response.setHeader('content-type', 'model/gltf-binary'); createReadStream(file).pipe(response); return; }
   response.setHeader('content-type', 'text/html'); response.end('<!doctype html><title>plates</title>');
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));

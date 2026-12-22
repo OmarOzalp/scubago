@@ -28,13 +28,18 @@ export type MarineHabitat = 'open-water' | 'seabed' | 'reef-edge' | 'crevice' | 
  * on to its seagrass, and neither ever leaves its place. The open-water animals and the tuna school pay them no
  * attention; they notice large animals passing close above them.
  */
-export const REEF_SPECIES = { 'day-octopus': 'octopus', 'giant-cuttlefish': 'cuttlefish', 'giant-moray': 'moray', clownfish: 'clownfish', 'garden-eel': 'rooted', 'common-seahorse': 'rooted' } as const;
+export const REEF_SPECIES = {
+  // (the flamboyant cuttlefish walks the bottom as the octopuses do)
+  'giant-pacific-octopus': 'octopus', 'blue-ringed-octopus': 'octopus', 'mimic-octopus': 'octopus', 'coconut-octopus': 'octopus', 'flamboyant-cuttlefish': 'octopus', 'broadclub-cuttlefish': 'cuttlefish',
+  'day-octopus': 'octopus', 'giant-cuttlefish': 'cuttlefish', 'giant-moray': 'moray', clownfish: 'clownfish', 'garden-eel': 'rooted', 'common-seahorse': 'rooted', 'green-moray': 'moray', 'wolf-eel': 'moray' } as const;
 export type ReefModel = keyof typeof REEF_SPECIES;
 type Kind = (typeof REEF_SPECIES)[ReefModel];
 export const isReefModel = (model: MarineModel): model is ReefModel => Object.hasOwn(REEF_SPECIES, model);
 
 /** How long the scene draws each reef model (world units); MARINE_SIZE (tap-target.ts) takes these. */
-export const REEF_SIZE: Record<ReefModel, number> = { 'day-octopus': 1.1, 'giant-cuttlefish': .85, 'giant-moray': 1.65, clownfish: .46, 'garden-eel': .75, 'common-seahorse': .4 };
+export const REEF_SIZE: Record<ReefModel, number> = {
+  'giant-pacific-octopus': 1.05, 'blue-ringed-octopus': .6, 'mimic-octopus': 1.15, 'coconut-octopus': .85, 'flamboyant-cuttlefish': .55, 'broadclub-cuttlefish': .72,
+  'day-octopus': 1.1, 'giant-cuttlefish': .85, 'giant-moray': 1.65, clownfish: .46, 'garden-eel': .75, 'common-seahorse': .4, 'green-moray': 1.65, 'wolf-eel': 1.65 };
 
 /** A color state as (brightness, saturation, contrast); 1, 1, 1 is the model's own coloring. */
 type Tone = readonly [number, number, number];
@@ -50,6 +55,8 @@ export const REEF = {
     radius: .55,
     /** Its patch of shelf: between these reaches, within `spread` (rad) either way of its rock, every arm clear of the beach as seen. */
     reach: [.5, .98], spread: .5, clear: .62,
+    /** The giant Pacific octopus stands too tall for the shallowest of it: it keeps this much farther out (reach). */
+    tall: .1,
     /** Walking pace (units/s), fastest turn (rad/s) and how high its body sits off the bottom. */
     crawl: .1, turnRate: .9, lift: .005,
     /** Seconds resting by its rock (short enough that it is out on the reef at least once every 30 s); walks per outing; how often a walk ends in a pause, and for how long (s). */
@@ -119,7 +126,7 @@ export const REEF = {
 } as const;
 
 const O = REEF.octopus, F = REEF.cuttlefish, M = REEF.moray, C = REEF.clownfish, R = REEF.rooted;
-/** The moray's body length (units): how far its body reaches into and out of a den. */
+/** The moray's body length (units; the green moray and the wolf eel are drawn as long): how far its body reaches into and out of a den. */
 const length = REEF_SIZE['giant-moray'];
 
 /**
@@ -132,6 +139,7 @@ export const REEF_THREAT: Partial<Record<MarineModel, number>> = {
   'oceanic-whitetip': .9, 'sperm-whale': .3, 'oceanic-manta': .2, 'humpback-whale': .15, 'leatherback-turtle': .05, 'blue-shark': .85, 'common-minke-whale': .2, 'short-finned-pilot-whale': .3, 'common-dolphin': .6, 'basking-shark': .1, 'spinner-dolphin': .55, 'great-hammerhead': .9, 'shortfin-mako': 1, 'silvertip-shark': .9, 'weedy-seadragon': 0, 'silky-shark': .8, 'queen-angelfish': 0, 'emperor-angelfish': 0, 'moorish-idol': 0, 'french-angelfish': 0, 'blue-tang': 0, 'bluespotted-ribbontail-ray': 0, 'yellow-boxfish': 0, 'clown-triggerfish': 0, 'porcupinefish': 0, 'stoplight-parrotfish': 0, 'oriental-sweetlips': 0, 'star-puffer': 0, 'queen-triggerfish': 0, 'masked-butterflyfish': 0, 'sea-goldie': 0, 'yellowhead-jawfish': 0, 'mandarinfish': 0, 'stonefish': 0, 'leaf-scorpionfish': 0, 'giant-frogfish': 0, 'crocodilefish': 0, 'flying-gurnard': 0, 'munks-devil-ray': .15, 'marbled-ray': .1, 'giant-guitarfish': .3, 'marbled-electric-ray': 0, 'lingcod': 0, 'pygmy-sweeper': 0, 'longnose-hawkfish': 0, 'trumpetfish': 0, 'titan-triggerfish': 0, 'picasso-triggerfish': 0, 'raccoon-butterflyfish': 0, 'bluestreak-cleaner-wrasse': 0,
   orca: 1, 'harbor-seal': .65, 'sea-otter': .55, garibaldi: .05, 'leafy-seadragon': 0,
   'galapagos-shark': .9, 'thresher-shark': .5, 'giant-trevally': .6, 'king-angelfish': 0, 'marine-iguana': 0,
+  'chevron-barracuda': .4, 'bowmouth-guitarfish': .3,
   'lemon-shark': .85, 'bull-shark': .9, 'bull-ray': .1, 'cownose-ray': .1, sawfish: .4, tarpon: .3, 'southern-stingray': .1, dugong: 0,
 };
 
@@ -249,6 +257,7 @@ export function reefRocks(level: number, morays: number, octopuses: number, anem
       return { x: p.x, z: p.z, floor: p.floor, kind: 'den', spotX: p.x + dx * REEF_ROCK.mouth, spotZ: p.z + dz * REEF_ROCK.mouth, dirX: dx, dirZ: dz };
     });
   });
+  const taken: { x: number; z: number }[] = [];
   const rocks = Array.from({ length: octopuses }, (_, i): ReefRock => {
     const spec = OCTOPUS_ROCKS[i % OCTOPUS_ROCKS.length], p = locate(polygons, spec.angle, spec.reach, shape);
     // Beside the rock along the coast: on the side nearer the camera, unless a coral is in the way there
@@ -258,6 +267,10 @@ export function reefRocks(level: number, morays: number, octopuses: number, anem
     const room = (side: number) => clearance(p.x + side * tx * REEF_ROCK.rest, p.z + side * tz * REEF_ROCK.rest);
     if (room(1) < .85 && room(-1) > room(1)) { tx = -tx; tz = -tz; }
     if (Math.floor(i / OCTOPUS_ROCKS.length) % 2) { tx = -tx; tz = -tz; }
+    // Nor beside one resting by the next rock along (the first and the third are near each other): then the other side, if that is any farther.
+    const near = (side: number) => Math.min(9, ...taken.map((o) => Math.hypot(p.x + side * tx * REEF_ROCK.rest - o.x, p.z + side * tz * REEF_ROCK.rest - o.z)));
+    if (near(1) < .9 && near(-1) > near(1)) { tx = -tx; tz = -tz; }
+    taken.push({ x: p.x + tx * REEF_ROCK.rest, z: p.z + tz * REEF_ROCK.rest });
     return { x: p.x, z: p.z, floor: p.floor, kind: 'rock', spotX: p.x + tx * REEF_ROCK.rest, spotZ: p.z + tz * REEF_ROCK.rest, dirX: tx, dirZ: tz };
   });
   const homes = Array.from({ length: anemones }, (_, i): ReefRock => {
@@ -449,18 +462,18 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     for (let k = 0; k < 24; k++) {
       // (its own, then a step either way, farther and farther round)
       const angle = own + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI / 12;
-      const spots = spotsAt(angle);
+      const spots = spotsAt(angle, d.model);
       if (spots.length >= F.spots.fewest) { d.angle = angle; d.spots = spots; return; }
     }
     // (none anywhere: its own stretch, and the middle of it to hover at)
-    const p = pointAt(own, (F.reach[0] + F.reach[1]) / 2), [low, high] = heights(p.x, p.z);
+    const p = pointAt(own, (F.reach[0] + F.reach[1]) / 2), [low, high] = heights(d.model, p.x, p.z);
     d.angle = own; d.spots = [{ x: p.x, z: p.z, low, high }];
   }
   /** Each stretch's spots, found once for each level (they depend on the island and the seabed alone; layOut asks again at every change of who is on the reef). */
   const spotsFound = new Map<string, Dweller['spots']>();
   /** The spots a cuttlefish could hover at over the stretch of reef edge about `angle`: over the edge, clear of the island as seen, its body clear of the bottom within its band. */
-  function spotsAt(angle: number) {
-    const key = `${current}:${angle}`, found = spotsFound.get(key);
+  function spotsAt(angle: number, model: ReefModel) {
+    const key = `${current}:${model}:${angle}`, found = spotsFound.get(key);
     if (found) return found;
     const spots: Dweller['spots'] = [], { across, out } = F.spots;
     spotsFound.set(key, spots);
@@ -468,7 +481,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       for (let j = 0; j < out; j++) {
         const p = pointAt(angle + (i / (across - 1) - .5) * 2 * F.spread * .9, F.reach[0] + (F.reach[1] - F.reach[0]) * (j + .5) / out);
         if (!edgeRoom(angle, p.x, p.z)) continue;
-        const [low, high] = heights(p.x, p.z);
+        const [low, high] = heights(model, p.x, p.z);
         // Not where its body must ride above its band to clear the bottom (the foot of the reef's crest, or the lagoon by the beach: its back would be out of the water).
         if (low + SWIM_LEVEL > F.height[1] + .06) continue;
         spots.push({ x: p.x, z: p.z, low, high });
@@ -612,11 +625,13 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   /** Ground an octopus may be on: its patch of shelf, its arms clear of the beach (as seen), of corals and rocks (it may stay close by its own). */
   function octopusGround(d: Dweller, x: number, z: number) {
     const r = reach(x, z);
-    if (r < O.reach[0] || r > O.reach[1] || Math.abs(wrap(Math.atan2(z, x) - d.angle)) > O.spread) return false;
+    if (r < O.reach[0] + (d.model === 'giant-pacific-octopus' ? O.tall : 0) || r > O.reach[1] || Math.abs(wrap(Math.atan2(z, x) - d.angle)) > O.spread) return false;
     if (apparent(x, z, floor(x, z) - SWIM_LEVEL + O.lift) < O.clear) return false;
-    for (const p of props) if (Math.hypot(p.x - x, p.z - z) < .25 + O.radius * .8) return false;
+    // (its own arms' reach: a small one fits where the day octopus does not)
+    const radius = O.radius * REEF_SIZE[d.model] / REEF_SIZE['day-octopus'];
+    for (const p of props) if (Math.hypot(p.x - x, p.z - z) < .25 + radius * .8) return false;
     for (const rock of rocks) {
-      if (Math.hypot(rock.x - x, rock.z - z) < REEF_ROCK.radius + (rock === d.rock ? .2 : O.radius * .8)) return false;
+      if (Math.hypot(rock.x - x, rock.z - z) < REEF_ROCK.radius + (rock === d.rock ? .2 : radius * .8)) return false;
     }
     return true;
   }
@@ -625,7 +640,9 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if (!octopusGround(d, x, z)) return false;
     for (const o of dwellers) {
       if (o === d || o.kind === 'cuttlefish' || o.arrival?.stage === 'offstage') continue;
-      if (Math.hypot(o.x - x, o.z - z) < 1 || (o.kind === 'octopus' && Math.hypot(o.tx - x, o.tz - z) < 1)) return false;
+      // (a unit between two day octopuses; smaller ones need less)
+      const apart = o.kind === 'octopus' ? (REEF_SIZE[d.model] + REEF_SIZE[o.model]) / (2 * REEF_SIZE['day-octopus']) : 1;
+      if (Math.hypot(o.x - x, o.z - z) < apart || (o.kind === 'octopus' && Math.hypot(o.tx - x, o.tz - z) < apart)) return false;
       if (o.kind === 'moray') for (const den of o.dens) if (Math.hypot(den.spotX + den.dirX * .4 - x, den.spotZ + den.dirZ * .4 - z) < .9) return false;
     }
     return true;
@@ -650,6 +667,8 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   }
   /** A short jet, mantle first (backward), if there is room behind it: it first turns a little to line up. */
   function planJet(d: Dweller) {
+    // (nor ever with its shell in its arms)
+    if (d.model === 'coconut-octopus') return false;
     const distance = range(d, O.jet.distance);
     for (const turn of [0, .35, -.35, .7, -.7]) {
       const heading = d.heading + turn, x = d.x - Math.sin(heading) * distance, z = d.z - Math.cos(heading) * distance;
@@ -750,9 +769,12 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
       d.speed += (0 - d.speed) * ease(6, dt);
     }
     move(d, dt);
+    // (a jet lifts it off the bottom, but no higher than the water over its head: the giant Pacific octopus stands nearly as tall as the shelf is deep)
+    const low = clear(d.model, d.x, d.z, d.heading) + O.lift;
+    lift = Math.min(lift, Math.max(0, OCEAN.surfaceLevel - SWIM_LEVEL - hullOf(d.model).crest - low));
     d.lift += (lift - d.lift) * ease(lift > d.lift ? 5 : 2.2, dt);
     d.rest = rest; d.jet = jet; d.ground = ground;
-    const y = clear(d.model, d.x, d.z, d.heading) + O.lift + d.lift;
+    const y = low + d.lift;
     d.climb = clamp((y - d.y) / dt / .05, -1, 1);
     d.y = y;
     look(d, d.alarm ? O.tone.wary : jet || ground < 1 ? O.tone.jet : rest > .5 ? O.tone.rest : O.tone.walk, dt, jet ? 4 : 1.2);
@@ -775,11 +797,12 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
   /** Room for a cuttlefish: over its stretch of reef edge, clear of the island as seen, and of the other cuttlefish. */
   function cuttlefishRoom(d: Dweller, x: number, z: number) { return edgeRoom(d.angle, x, z) && apart(d, x, z); }
   /** Heights it may hover at here (above the swimming level): its band, kept off the bottom. */
-  function heights(x: number, z: number) {
+  function heights(model: ReefModel, x: number, z: number) {
     // Over the bottom here, and its body clear of it whichever way it points (along the coast, or across).
     const way = Math.atan2(z, x) + Math.PI / 2;
     let low = Math.max(F.height[0], floor(x, z) + F.floor);
-    for (let k = 0; k < 4; k++) low = Math.max(low, clear('giant-cuttlefish', x, z, way + k * Math.PI / 4) + SWIM_LEVEL);
+    // (either end first, for the broadclub: its arms hang far lower than its tail)
+    for (let k = 0; k < (model === 'giant-cuttlefish' ? 4 : 8); k++) low = Math.max(low, clear(model, x, z, way + k * Math.PI / 4) + SWIM_LEVEL);
     return [low - SWIM_LEVEL, Math.max(low, F.height[1]) - SWIM_LEVEL] as const;
   }
   /** One of its hover spots, and a height there, clear of the other cuttlefish (any of them, if none is). */
@@ -905,7 +928,7 @@ export function createReefLife(members: readonly { model: ReefModel; lane: numbe
     if (d.speed < 0 && !cuttlefishRoom(d, d.x - Math.sin(d.heading) * .15, d.z - Math.cos(d.heading) * .15)) d.speed += (0 - d.speed) * ease(6, dt);
     move(d, dt);
     // Up and down within its band, gently; a jet lifts it a little.
-    const [low, high] = heights(d.x, d.z), goal = clamp(d.ty + (d.state === 'push' || d.state === 'coast' ? .05 : 0), low, high);
+    const [low, high] = heights(d.model, d.x, d.z), goal = clamp(d.ty + (d.state === 'push' || d.state === 'coast' ? .05 : 0), low, high);
     const y = d.y + clamp((goal - d.y) * .8, -.05, .05) * dt;
     d.climb = clamp((y - d.y) / dt / .05, -1, 1);
     // Arriving, it rises into its band from deeper water.

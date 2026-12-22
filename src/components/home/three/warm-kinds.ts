@@ -14,7 +14,7 @@ export type WarmKind =
   | 'creek'
   /** Every animal: one program for all of them, reef and open water alike (marine-colors.ts, underwater-material.ts). */
   | 'animals'
-  /** What the reef and the wreck have on the bottom, tinted by the water: coral heads and the sunken wreck, rocks and anemones, the small life. */
+  /** What the reef and the wreck have on the bottom, tinted by the water: coral heads and the sunken wreck, rocks and anemones, the small life's homes (its creatures are drawn as 'animals'). */
   | 'reef'
   | 'kelp'
   | 'seagrass'

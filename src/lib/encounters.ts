@@ -53,6 +53,9 @@ export const ENCOUNTER_LABELS = {
   lobster: 'Sweeping its antennae',
   'tree-worms': 'Retreating into their tubes',
   clam: 'Closing its shell',
+  'wart-slug': 'Drawing in its horns',
+  'coral-shrimp': 'Waving its antennae',
+  'squat-lobster': 'Brandishing its claws',
 } satisfies Record<MoveId | MacroKind, string> & Record<string, string>;
 
 export type Encounter = keyof typeof ENCOUNTER_LABELS;

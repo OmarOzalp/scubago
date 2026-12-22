@@ -863,20 +863,44 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     pause: { every: 12, hold: 6, slow: .05, burst: 1.5, dash: .5 },
   },
   // A small school gliding gently round the wreck, close together.
-  batfish: {
-    cruise: .22, swing: .14, swingPeriod: 14, surge: 0, turnRate: .5, turnEase: .6, bank: .25, bankMax: .1, bankEase: 1.6, lazyRoll: 0, tilt: 0,
-    halfLength: .28, halfWidth: .12, personalSpace: .14, avoidance: 1, islandClearance: .6, roam: [.05, .6], roamPeriod: 30, patrol: .1,
-    depth: -.02, bob: .025, bobPeriod: 10,
-  },
   // Reef animals keep to the reef: the octopus on the seabed shelf, the cuttlefish over the reef edge,
   // the moray in its crevice, the clownfish in their anemone (their behavior is in reef-life.ts).
   'day-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .5, halfWidth: .55, habitat: 'seabed' },
+  'giant-pacific-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .48, halfWidth: .45, habitat: 'seabed' },
+  'blue-ringed-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .29, halfWidth: .22, habitat: 'seabed' },
+  'mimic-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .45, halfWidth: .5, habitat: 'seabed' },
+  'coconut-octopus': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .36, halfWidth: .36, habitat: 'seabed' },
+  // (a cuttlefish that walks the bottom as they do)
+  'flamboyant-cuttlefish': { ...FAMILY, cruise: .075, turnRate: .9, halfLength: .27, halfWidth: .12, habitat: 'seabed' },
+  'broadclub-cuttlefish': { ...FAMILY, cruise: .13, turnRate: .55, halfLength: .36, halfWidth: .16, habitat: 'reef-edge' },
   'giant-cuttlefish': { ...FAMILY, cruise: .13, turnRate: .55, halfLength: .43, halfWidth: .2, habitat: 'reef-edge' },
   'giant-moray': { ...FAMILY, cruise: .2, turnRate: .75, halfLength: .83, halfWidth: .09, habitat: 'crevice' },
+  'green-moray': { ...FAMILY, cruise: .2, turnRate: .75, halfLength: .83, halfWidth: .09, habitat: 'crevice' },
+  'wolf-eel': { ...FAMILY, cruise: .2, turnRate: .75, halfLength: .83, halfWidth: .11, habitat: 'crevice' },
   clownfish: { ...FAMILY, cruise: .16, turnRate: 3, halfLength: .25, halfWidth: .1, habitat: 'anemone' },
   // Two that never leave their place: the garden eels in their burrows, the seahorse holding on to its seagrass.
   'garden-eel': { ...FAMILY, cruise: .02, turnRate: .2, halfLength: .4, halfWidth: .4, habitat: 'seabed' },
   'common-seahorse': { ...FAMILY, cruise: .02, turnRate: .2, halfLength: .1, halfWidth: .05, habitat: 'seabed' },
+  // Hangs in the water over the seagrass with a few of its own kind, all facing one way, drifts on with its fin rippling, and hangs again; startled, it is off in a dash.
+  'bigfin-reef-squid': {
+    cruise: .2, swing: .16, swingPeriod: 11, surge: 0, turnRate: .7, turnEase: .8, bank: .25, bankMax: .1, bankEase: 1.8, lazyRoll: 0, tilt: 0,
+    halfLength: .38, halfWidth: .14, personalSpace: .16, avoidance: 1, islandClearance: .6, roam: [.05, .6], roamPeriod: 30, patrol: .1,
+    depth: 0, bob: .03, bobPeriod: 7, weave: .2, weavePeriod: 9,
+    pause: { every: 13, hold: 6, slow: .12, burst: 2, dash: .5 },
+  },
+  // A thumb-sized hoverer, close over the sand on its two round fins: a little way, a stop, a little way.
+  'bobtail-squid': {
+    cruise: .09, swing: .25, swingPeriod: 7, surge: 0, turnRate: 1, turnEase: 1, bank: .2, bankMax: .1, bankEase: 2.2, lazyRoll: 0, tilt: 0,
+    halfLength: .2, halfWidth: .15, personalSpace: .11, avoidance: 1, islandClearance: .55, roam: [0, .25], roamPeriod: 22, patrol: 0,
+    depth: -.2, bob: .02, bobPeriod: 5, weave: .25, weavePeriod: 6, sway: .02,
+    pause: { every: 9, hold: 5, slow: .06, burst: 1.8, dash: .4 },
+  },
+  // Drifts along the drop-off shell first, pumped on by its funnel, slow and rocking, never quite still.
+  'chambered-nautilus': {
+    cruise: .1, swing: .22, swingPeriod: 9, surge: 0, turnRate: .3, turnEase: .45, bank: .08, bankMax: .04, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .34, halfWidth: .13, personalSpace: .16, avoidance: 1, islandClearance: .75, roam: [.1, .7], roamPeriod: 46, patrol: 0,
+    depth: 0, bob: .05, bobPeriod: 8, weave: .2, weavePeriod: 15,
+  },
   // Family representatives stand in for species without their own model.
   shark: FAMILY,
   manta: { ...FAMILY, cruise: .31, turnRate: .3, turnEase: .45, halfLength: .9, halfWidth: .8, islandClearance: 1.05, leaps: { 'manta-leap': MANTA_LEAP } },
@@ -922,6 +946,60 @@ export const MOVEMENT: Record<MarineModel, Movement> = {
     depth: -.2, bob: .01, bobPeriod: 9, weave: .2, weavePeriod: 9, sway: .02,
     pause: { every: 20, hold: 9, slow: .15, burst: 1.3, dash: .5 },
   },
+  // It walks: over the reef flat on its paired fins, slowly, winding its way between the rocks, and stops often, propped on them.
+  'epaulette-shark': {
+    cruise: .12, swing: .2, swingPeriod: 12, surge: 0, turnRate: .55, turnEase: .7, bank: .06, bankMax: .03, bankEase: 1.5, lazyRoll: 0, tilt: 0,
+    halfLength: .56, halfWidth: .16, personalSpace: .15, avoidance: 1, islandClearance: .6, roam: [0, .35], roamPeriod: 34, patrol: 0,
+    depth: -.4, bob: .002, bobPeriod: 14, weave: .3, weavePeriod: 9,
+    pause: { every: 18, hold: 7, slow: .04, burst: 1.5, dash: .6 },
+  },
+  // Asleep under the coral for most of the day; then off along the bottom, slim and sinuous, to another ledge.
+  'brownbanded-bamboo-shark': {
+    cruise: .19, swing: .12, swingPeriod: 20, surge: 0, turnRate: .45, turnEase: .6, bank: .2, bankMax: .08, bankEase: 1.3, lazyRoll: 0, tilt: 0,
+    halfLength: .65, halfWidth: .2, personalSpace: .18, avoidance: .95, islandClearance: .65, roam: [.05, .5], roamPeriod: 40, patrol: .1,
+    depth: -.35, bob: .006, bobPeriod: 18, weave: .15, weavePeriod: 11,
+    pause: { every: 26, hold: 15, slow: .02, burst: 1.4, dash: .8 },
+  },
+  // Big and solid, a shark's tail behind a ray's wings: it cruises close over the sand in long, slow, straight runs.
+  'bowmouth-guitarfish': {
+    cruise: .28, swing: .1, swingPeriod: 26, surge: 0, turnRate: .32, turnEase: .45, bank: .3, bankMax: .12, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .97, halfWidth: .4, personalSpace: .26, avoidance: .85, islandClearance: .85, roam: [.05, .8], roamPeriod: 52, patrol: .25,
+    depth: -.2, bob: .02, bobPeriod: 23,
+    pause: { every: 38, hold: 8, slow: .1, burst: 1.3, dash: 1.2 },
+  },
+  // The giant of the wreck: it hangs in its shade, moves off a little way with a few heavy beats, and hangs again.
+  'giant-grouper': {
+    cruise: .13, swing: .1, swingPeriod: 22, surge: 0, turnRate: .28, turnEase: .4, bank: .18, bankMax: .07, bankEase: 1, lazyRoll: 0, tilt: 0,
+    halfLength: .9, halfWidth: .3, personalSpace: .26, avoidance: .9, islandClearance: .75, roam: [0, .45], roamPeriod: 54, patrol: 0,
+    depth: -.16, bob: .015, bobPeriod: 20,
+    pause: { every: 20, hold: 10, slow: .05, burst: 1.2, dash: .6 },
+  },
+  // Bold and curious: it comes along the reef to look, hangs a while on its dark fins, and goes on.
+  'potato-cod': {
+    cruise: .17, swing: .14, swingPeriod: 18, surge: 0, turnRate: .4, turnEase: .5, bank: .22, bankMax: .09, bankEase: 1.2, lazyRoll: 0, tilt: 0,
+    halfLength: .7, halfWidth: .24, personalSpace: .22, avoidance: .9, islandClearance: .7, roam: [.05, .55], roamPeriod: 44, patrol: 0,
+    depth: -.14, bob: .02, bobPeriod: 16, weave: .15, weavePeriod: 12,
+    pause: { every: 16, hold: 6, slow: .07, burst: 1.3, dash: .6 },
+  },
+  // A school on the move, all turning together: never hanging still as the great barracuda does, never dashing.
+  'chevron-barracuda': {
+    cruise: .32, swing: .1, swingPeriod: 19, surge: 0, turnRate: .45, turnEase: .6, bank: .4, bankMax: .14, bankEase: 1.7, lazyRoll: 0, tilt: 0,
+    halfLength: .66, halfWidth: .1, personalSpace: .2, avoidance: .9, islandClearance: .75, roam: [.1, .75], roamPeriod: 34, patrol: .5,
+    depth: 0, bob: .025, bobPeriod: 17, weave: .12, weavePeriod: 13,
+  },
+  // Tame and nosy, a few together round the wreck and up over it.
+  'circular-batfish': {
+    cruise: .22, swing: .16, swingPeriod: 13, surge: 0, turnRate: .5, turnEase: .6, bank: .25, bankMax: .1, bankEase: 1.6, lazyRoll: 0, tilt: 0,
+    halfLength: .28, halfWidth: .12, personalSpace: .14, avoidance: 1, islandClearance: .6, roam: [.05, .6], roamPeriod: 28, patrol: .1,
+    depth: -.02, bob: .03, bobPeriod: 10,
+  },
+  // A sea snake at work: it winds along low over the coral, nosing into one hole after another, and every so often goes up, head first, for a breath.
+  'banded-sea-krait': {
+    cruise: .2, swing: .2, swingPeriod: 10, surge: 0, turnRate: .6, turnEase: .8, bank: .08, bankMax: .04, bankEase: 2, lazyRoll: 0, tilt: 0,
+    halfLength: .7, halfWidth: .14, personalSpace: .13, avoidance: 1, islandClearance: .6, roam: [0, .45], roamPeriod: 26, patrol: 0,
+    depth: -.1, bob: .02, bobPeriod: 10, weave: .35, weavePeriod: 9, sway: .03,
+    breathe: { every: 32, rise: 2.8, hold: 1.6, clearance: .05 }, pitch: .8,
+  },
 };
 
 /**
@@ -938,6 +1016,8 @@ export const ARRIVAL_PACE: Partial<Record<MarineModel, number>> = {
   'bull-shark': 1.2, 'bull-ray': 1.05, 'cownose-ray': 1.15,
   'nurse-shark': 1, 'zebra-shark': 1, 'tasselled-wobbegong': .9, 'blue-shark': 1.15, 'common-minke-whale': 1.1, 'short-finned-pilot-whale': 1.1, 'west-indian-manatee': 1.1, 'common-dolphin': 1.3, 'basking-shark': 1.15, 'spinner-dolphin': 1.25, 'great-hammerhead': 1.15, 'shortfin-mako': 1.2, 'silvertip-shark': 1.15, 'olive-ridley-turtle': 1.1, 'weedy-seadragon': 1, 'giant-sea-bass': 1, 'bat-ray': 1, 'silky-shark': 1, 'angelshark': .9, 'queen-angelfish': 1, 'emperor-angelfish': 1, 'moorish-idol': 1, 'french-angelfish': 1, 'blue-tang': 1.1, 'bluespotted-ribbontail-ray': .9, 'yellow-boxfish': .9, 'clown-triggerfish': 1, 'porcupinefish': .9, 'stoplight-parrotfish': 1, 'oriental-sweetlips': 1, 'star-puffer': .9, 'queen-triggerfish': 1, 'masked-butterflyfish': 1, 'sea-goldie': 1.1, 'yellowhead-jawfish': .9, 'mandarinfish': .9, 'stonefish': 1, 'leaf-scorpionfish': 1, 'giant-frogfish': 1, 'crocodilefish': 1.3, 'flying-gurnard': 1, 'munks-devil-ray': 1.1, 'marbled-ray': 1, 'giant-guitarfish': 0.9, 'marbled-electric-ray': 0.9, 'lingcod': 1, 'pygmy-sweeper': 1, 'longnose-hawkfish': 1, 'trumpetfish': .9, 'titan-triggerfish': 1, 'picasso-triggerfish': 1, 'raccoon-butterflyfish': 1, 'bluestreak-cleaner-wrasse': 1.1,
   'yellowfin-tuna': 1.25, 'dogtooth-tuna': 1.2, 'ribbon-eel': 1.2,
+  'bigfin-reef-squid': 1.2, 'bobtail-squid': 1.2, 'chambered-nautilus': 1.2,
+  'epaulette-shark': 1.1, 'brownbanded-bamboo-shark': 1.1, 'bowmouth-guitarfish': 1, 'giant-grouper': 1, 'potato-cod': 1, 'chevron-barracuda': 1.15, 'circular-batfish': 1, 'banded-sea-krait': 1.15,
 };
 /**
  * What a camera shows at a world height, in the island's own frame (the animals' x and z): x within `x` of `cx` (0 unless given), z from
@@ -1076,7 +1156,7 @@ const MOST_PACE = 2.2;
 const RIDGE_EVERY = 6;
 /** How many steps apart an animal looks ahead for the bottom rising under it. */
 const LOOK_EVERY = 10;
-/** How quickly (a second) an animal climbs toward the depth it wants. */
+/** How quickly (a second) an animal climbs for a wall rising in front of it. */
 const CLIMB = 2.4;
 /** How far ahead (s) an animal looks along its way for the bottom rising under it, and how fast (units/s) its aim sinks back after it has risen over something. */
 const LOOK_AHEAD = [.4, .8, 1.2, 1.7, 2.6] as const;
@@ -2752,8 +2832,8 @@ export function createMarineMotion(everyMember: readonly MarineMember[], level =
    */
   function rise(a: Animal, target: number) {
     const was = a.level;
-    // (quicker up than down: a wall it has seen ahead is climbed before it is there)
-    a.level += (target - a.level) * ease(target > a.level ? CLIMB : .9, STEP);
+    // (quicker up where the bottom ahead comes up to it: a wall it has seen is climbed before it is there. In open water it rises as gently as it sinks)
+    a.level += (target - a.level) * ease(target > a.level ? .9 + (CLIMB - .9) * smoothstep(-.12, .1, a.ahead - a.level) : .9, STEP);
     // However gently it eases, never lower than its body clears the bottom here.
     if (a.level < a.lo) a.level = a.lo;
     a.slope += ((a.level - was) / STEP - a.slope) * ease(3, STEP);

@@ -72,7 +72,7 @@ const SPECIMENS: Record<WarmKind, (context: SpecimenContext) => Object3D[]> = {
     return [root];
   },
   reef: ({ ocean, lite }) => {
-    // Rocks and anemones (one-sided); corals, the sunken wreck and the small life (two-sided).
+    // Rocks and anemones (one-sided); corals, the sunken wreck and the small life's homes (two-sided).
     const made = [lambert(FrontSide), lambert(DoubleSide)].map((material, i) => {
       const part = mesh(material);
       prepareUnderwater(part, ocean, lite, reefLook([.45, .25][i]));

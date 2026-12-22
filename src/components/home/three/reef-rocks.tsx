@@ -4,21 +4,10 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import type { IslandShape } from '@/lib/island-outline';
 import { REEF_ROCK, reefRocks, type ReefRock } from '@/lib/reef-life';
 import { OceanContext } from './ocean-context';
+import { stoneAt } from './reef-stone';
 import { useSceneQuality } from './scene-quality';
 import { FLOOR_BIAS, prepareUnderwater } from './underwater-material';
 import { holdStill } from './static-matrix';
-
-/** Weathered reef rock, and what grows over it: pink coralline algae and olive turf on top, a yellow sponge here and there, dark in its hollows. */
-const ROCK = new Color('#7C7765'), LIGHT = new Color('#A39C82'), HOLLOW = new Color('#3F4238'), PINK = new Color('#B07A88'), TURF = new Color('#6F7F45'), SPONGE = new Color('#C79A3E');
-const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Soft noise in 0..1, its lumps about a unit across; and three sizes of it at once. */
-function noise(x: number, y: number, z: number) {
-  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = smooth(0, 1, x - ix), fy = smooth(0, 1, y - iy), fz = smooth(0, 1, z - iz);
-  const at = (i: number, j: number, k: number) => hash(ix + i + 57 * (iz + k), iy + j + 31 * (iz + k)), mix = (p: number, q: number, t: number) => p + (q - p) * t;
-  return mix(mix(mix(at(0, 0, 0), at(1, 0, 0), fx), mix(at(0, 1, 0), at(1, 1, 0), fx), fy), mix(mix(at(0, 0, 1), at(1, 0, 1), fx), mix(at(0, 1, 1), at(1, 1, 1), fx), fy), fz);
-}
-const lumps = (x: number, y: number, z: number) => noise(x, y, z) * .55 + noise(x * 2.1 + 9, y * 2.1, z * 2.1) * .3 + noise(x * 4.3, y * 4.3 + 5, z * 4.3) * .15;
 
 /** One boulder: worn, pitted and overgrown, about an ellipsoid with these semi-axes, turned `yaw`, its middle at (x, y, z); `detail`: how finely it is cut. */
 function boulder(x: number, y: number, z: number, [a, b, c]: readonly [number, number, number], yaw: number, seed: number, detail: number): BufferGeometry {
@@ -27,11 +16,8 @@ function boulder(x: number, y: number, z: number, [a, b, c]: readonly [number, n
   const geometry = mergeVertices(ball, 1e-4), at = geometry.attributes.position, colors = new Float32Array(at.count * 3), color = new Color();
   ball.dispose();
   for (let i = 0; i < at.count; i++) {
-    const nx = at.getX(i), ny = at.getY(i), nz = at.getZ(i), big = lumps(nx * 1.3 + seed, ny * 1.3, nz * 1.3), pits = lumps(nx * 3.4, ny * 3.4 + seed, nz * 3.4), r = .82 + .42 * big - .22 * smooth(.55, .8, pits);
+    const nx = at.getX(i), ny = at.getY(i), nz = at.getZ(i), r = stoneAt(nx, ny, nz, seed, color);
     at.setXYZ(i, nx * r, ny * r, nz * r);
-    color.copy(ROCK).lerp(LIGHT, smooth(.4, .75, big) * .8).lerp(TURF, smooth(.1, .7, ny) * smooth(.45, .62, lumps(nx * 2 + 3, ny * 2, nz * 2 + seed)) * .75);
-    color.lerp(PINK, smooth(.5, .66, lumps(nx * 2.4 - seed, ny * 2.4 + 7, nz * 2.4)) * .7).lerp(SPONGE, smooth(.7, .76, lumps(nx * 3.1, ny * 3.1 - seed, nz * 3.1 + 2)) * .9);
-    color.lerp(HOLLOW, Math.min(.85, .8 * smooth(.52, .78, pits) + .5 * smooth(.1, -.5, ny)));
     colors.set([color.r, color.g, color.b], i * 3);
   }
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));

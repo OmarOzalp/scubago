@@ -30,8 +30,8 @@ if (!('FileReader' in globalThis)) {
   (globalThis as Record<string, unknown>).FileReader = NodeFileReader;
 }
 
-export function assemble(model: SwimRigModel, mesh: MeshBuilder, layout: BoneSpec[]) {
-  const order = rigBones(model);
+/** `order`: the bones the model must have, in the skeleton's order (a swimming animal's, its rig's; a small reef creature's, those of its design: build-macro.ts). */
+export function assemble(model: string, mesh: MeshBuilder, layout: BoneSpec[], order: readonly string[] = rigBones(model as SwimRigModel)) {
   const missing = order.filter((name) => !layout.some((b) => b.name === name));
   if (missing.length) throw new Error(`${model}: missing bones ${missing.join(', ')}`);
   const byName = new Map<string, Bone>();
@@ -113,8 +113,8 @@ export function bakeSwim(model: SwimRigModel, bones: Map<string, Bone>, samples 
   return new AnimationClip('Swim', duration, tracks);
 }
 
-export async function exportGlb(group: Group, clip: AnimationClip): Promise<ArrayBuffer> {
+export async function exportGlb(group: Group, clip?: AnimationClip): Promise<ArrayBuffer> {
   const exporter = new GLTFExporter();
-  const result = await exporter.parseAsync(group, { binary: true, animations: [clip], onlyVisible: false });
+  const result = await exporter.parseAsync(group, { binary: true, animations: clip ? [clip] : [], onlyVisible: false });
   return result as ArrayBuffer;
 }

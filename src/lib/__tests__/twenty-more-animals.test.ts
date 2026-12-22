@@ -79,16 +79,12 @@ describe('the twenty new animals', () => {
     expect(GROUP_STYLES['bull-ray']).toBeUndefined();
   });
 
-  it('swim on the island with their family’s model: every shark, ray and mammal, none borrowed as a 3D model of its own', () => {
-    const expected: Record<string, string> = {
-      'bowmouth-guitarfish': 'southern-stingray',
-      'epaulette-shark': 'whitetip-reef-shark', 'brownbanded-bamboo-shark': 'whitetip-reef-shark',
-    };
-    for (const [id, model] of Object.entries(expected)) {
-      expect({ id, model: marineModelFor(SPECIES_BY_ID.get(id)!) }).toEqual({ id, model });
-      expect(speciesMarineModel(id)).toBeNull();
+  it('swim on the island with models of their own: every shark, ray and mammal, none borrowed', () => {
+    for (const id of ['bowmouth-guitarfish', 'epaulette-shark', 'brownbanded-bamboo-shark']) {
+      expect({ id, model: marineModelFor(SPECIES_BY_ID.get(id)!) }).toEqual({ id, model: id });
+      expect(speciesMarineModel(id)).toBe(id);
     }
-    // The reef fish keep the fish family's model; the small macro animals have none, like the others.
+    // So do the reef fish; the small macro animals have none, like the others.
     for (const id of ['bluestreak-cleaner-wrasse', 'picasso-triggerfish', 'pygmy-sweeper', 'longnose-hawkfish']) {
       expect(marineModelFor(SPECIES_BY_ID.get(id)!)).toBe(id); // since given their own
     }

@@ -3,9 +3,10 @@
  * back is vivid. The lists in swimming.ts and marine-vividness.ts are judgement calls; these tests pin them to the data they come from.
  */
 import { expect, jest, test } from '@jest/globals';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { measureBack } from '../../../scripts/art/back-colour';
 import { CATALOG } from '@/lib/catalog';
 import { GROUP_SIZES } from '@/lib/marine-groups';
 import { MOVEMENT } from '@/lib/marine-motion';
@@ -42,6 +43,7 @@ test('the role table: every model has exactly one role, generic first, then hero
     'whale-shark': 'hero', 'tiger-shark': 'hero', 'great-white-shark': 'hero', 'scalloped-hammerhead': 'hero', 'reef-manta': 'hero',
     'mola-mola': 'character', 'green-turtle': 'hero', 'bottlenose-dolphin': 'hero',
     'day-octopus': 'character', 'giant-cuttlefish': 'character', 'giant-moray': 'character',
+    'giant-pacific-octopus': 'character', 'blue-ringed-octopus': 'character', 'mimic-octopus': 'character', 'coconut-octopus': 'character', 'broadclub-cuttlefish': 'character', 'flamboyant-cuttlefish': 'character', 'bigfin-reef-squid': 'hero', 'bobtail-squid': 'character', 'chambered-nautilus': 'character',
     'great-barracuda': 'character', sailfish: 'hero', 'california-sea-lion': 'hero', 'spotted-eagle-ray': 'hero', 'golden-jellyfish': 'hero', clownfish: 'character',
     'humpback-whale': 'hero', 'sperm-whale': 'hero', 'oceanic-whitetip': 'hero', 'leatherback-turtle': 'hero', 'oceanic-manta': 'hero',
     'harbor-seal': 'character', 'sea-otter': 'hero', garibaldi: 'character', 'leafy-seadragon': 'character', orca: 'hero',
@@ -49,10 +51,11 @@ test('the role table: every model has exactly one role, generic first, then hero
     dugong: 'character', sawfish: 'hero', 'lemon-shark': 'hero', 'southern-stingray': 'character', tarpon: 'hero',
     'grey-reef-shark': 'hero', 'blacktip-reef-shark': 'character', 'whitetip-reef-shark': 'character', 'hawksbill-turtle': 'hero',
     'napoleon-wrasse': 'character', 'bumphead-parrotfish': 'hero',
-    'sand-tiger-shark': 'hero', 'loggerhead-turtle': 'hero', 'goliath-grouper': 'character', lionfish: 'character', batfish: 'character',
+    'sand-tiger-shark': 'hero', 'loggerhead-turtle': 'hero', 'goliath-grouper': 'character', lionfish: 'character',
     'bull-shark': 'hero', 'bull-ray': 'character', 'cownose-ray': 'hero',
     'nurse-shark': 'hero', 'zebra-shark': 'hero', 'tasselled-wobbegong': 'character', 'blue-shark': 'hero', 'common-minke-whale': 'hero', 'short-finned-pilot-whale': 'hero', 'west-indian-manatee': 'character', 'common-dolphin': 'hero', 'basking-shark': 'hero', 'spinner-dolphin': 'hero', 'great-hammerhead': 'hero', 'shortfin-mako': 'hero', 'silvertip-shark': 'hero', 'olive-ridley-turtle': 'hero', 'weedy-seadragon': 'character', 'giant-sea-bass': 'character', 'bat-ray': 'character', 'silky-shark': 'hero', 'angelshark': 'character', 'queen-angelfish': 'character', 'emperor-angelfish': 'character', 'moorish-idol': 'character', 'french-angelfish': 'character', 'blue-tang': 'character', 'bluespotted-ribbontail-ray': 'character', 'yellow-boxfish': 'character', 'clown-triggerfish': 'character', 'porcupinefish': 'character', 'stoplight-parrotfish': 'character', 'oriental-sweetlips': 'character', 'star-puffer': 'character', 'queen-triggerfish': 'character', 'masked-butterflyfish': 'character', 'sea-goldie': 'character', 'yellowhead-jawfish': 'character', 'mandarinfish': 'character', 'stonefish': 'character', 'leaf-scorpionfish': 'character', 'giant-frogfish': 'character', 'crocodilefish': 'character', 'flying-gurnard': 'character', 'munks-devil-ray': 'character', 'marbled-ray': 'character', 'giant-guitarfish': 'character', 'marbled-electric-ray': 'character', 'lingcod': 'character', 'pygmy-sweeper': 'hero', 'longnose-hawkfish': 'character', 'trumpetfish': 'character', 'titan-triggerfish': 'character', 'picasso-triggerfish': 'character', 'raccoon-butterflyfish': 'hero', 'bluestreak-cleaner-wrasse': 'character',
     'yellowfin-tuna': 'character', 'dogtooth-tuna': 'character', 'ribbon-eel': 'character', 'garden-eel': 'character', 'common-seahorse': 'character',
+    'epaulette-shark': 'character', 'brownbanded-bamboo-shark': 'character', 'bowmouth-guitarfish': 'hero', 'giant-grouper': 'character', 'potato-cod': 'character', 'chevron-barracuda': 'hero', 'circular-batfish': 'hero', 'green-moray': 'character', 'wolf-eel': 'character', 'banded-sea-krait': 'character',
   };
   expect(Object.keys(table).sort()).toEqual([...MARINE_MODELS].sort());
   for (const model of MARINE_MODELS) {
@@ -87,7 +90,7 @@ test('the five turtles are heroes, and a species in a group is a hero on a borro
   // The chevron barracuda schools (the great barracuda hunts alone); the circular batfish schools round wrecks.
   expect(castRole('great-barracuda', 'chevron-barracuda')).toBe('hero');
   expect(castRole('great-barracuda', 'great-barracuda')).toBe('character');
-  expect(castRole('batfish', 'circular-batfish')).toBe('hero');
+  expect(castRole('circular-batfish', 'circular-batfish')).toBe('hero');
   // Every catalogue species with a model has a role, and its own model's role unless it swims in a group.
   for (const species of CATALOG) {
     const model = marineModelFor(species);
@@ -97,60 +100,25 @@ test('the five turtles are heroes, and a species in a group is a hero on a borro
   }
 });
 
-test("body shapes: each model's is its species' family, as drawn (the sawfish and the giant guitarfish, rays, are drawn with a shark's body)", () => {
+test("body shapes: each model's is its species' family, as drawn (the sawfish and the guitarfish, rays, are drawn with a shark's body; the krait is a snake)", () => {
   expect(Object.keys(BODY_SHAPES).sort()).toEqual([...MARINE_MODELS].sort());
   const byFamily: Record<string, BodyShape> = { shark: 'shark', ray: 'ray', turtle: 'turtle', mammal: 'mammal', cephalopod: 'cephalopod', fish: 'fish', other: 'jellyfish', reptile: 'iguana' };
-  const drawnAs: Partial<Record<MarineModel, BodyShape>> = { sawfish: 'shark', 'giant-guitarfish': 'shark' };
+  const drawnAs: Partial<Record<MarineModel, BodyShape>> = { sawfish: 'shark', 'giant-guitarfish': 'shark', 'bowmouth-guitarfish': 'shark', 'banded-sea-krait': 'snake' };
   for (const species of CATALOG) {
     const own = speciesMarineModel(species.id);
     if (own) expect([own, BODY_SHAPES[own]]).toEqual([own, drawnAs[own] ?? byFamily[species.category]]);
   }
   expect([BODY_SHAPES.shark, BODY_SHAPES.manta, BODY_SHAPES['reef-fish']]).toEqual(['shark', 'ray', 'fish']);
-  // A borrowed model's shape is the lender's: the bowmouth guitarfish lies on the sand drawn as the southern stingray.
-  expect(BODY_SHAPES[marineModelFor({ id: 'bowmouth-guitarfish', category: 'ray' })!]).toBe('ray');
 });
 
 test('the reef-bound are the reef-life kinds', () => {
-  expect(MARINE_MODELS.filter(reefBound).sort()).toEqual(['clownfish', 'common-seahorse', 'day-octopus', 'garden-eel', 'giant-cuttlefish', 'giant-moray']);
+  expect(MARINE_MODELS.filter(reefBound).sort()).toEqual(['blue-ringed-octopus', 'broadclub-cuttlefish', 'clownfish', 'coconut-octopus', 'common-seahorse', 'day-octopus', 'flamboyant-cuttlefish', 'garden-eel', 'giant-cuttlefish', 'giant-moray',
+    'giant-pacific-octopus', 'green-moray', 'mimic-octopus', 'wolf-eel']);
   expect(MARINE_MODELS.filter((model) => MOVEMENT[model].habitat && MOVEMENT[model].habitat !== 'open-water').sort())
     .toEqual(MARINE_MODELS.filter(reefBound).sort());
 });
 
-/**
- * A model's back colour as marine-vividness.ts measures it: the mean vertex colour (COLOR_0, linear) of the vertices whose normal
- * points up (y over .6), in sRGB.
- */
-function measureBack(file: string): [number, number, number] | null {
-  const glb = readFileSync(file);
-  const length = glb.readUInt32LE(12), json = JSON.parse(glb.subarray(20, 20 + length).toString()), bin = 20 + length + 8;
-  const read = (index: number, i: number, k: number) => {
-    const accessor = json.accessors[index], view = json.bufferViews[accessor.bufferView];
-    const size = ({ 5126: 4, 5123: 2, 5122: 2, 5121: 1, 5120: 1 } as Record<number, number>)[accessor.componentType];
-    const width = ({ VEC4: 4, VEC3: 3, VEC2: 2, SCALAR: 1 } as Record<string, number>)[accessor.type];
-    const at = bin + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0) + i * (view.byteStride || width * size) + k * size;
-    switch (accessor.componentType) {
-      case 5126: return glb.readFloatLE(at);
-      case 5123: return glb.readUInt16LE(at) / (accessor.normalized ? 65535 : 1);
-      case 5122: return accessor.normalized ? Math.max(-1, glb.readInt16LE(at) / 32767) : glb.readInt16LE(at);
-      case 5121: return glb[at] / (accessor.normalized ? 255 : 1);
-      default: return accessor.normalized ? Math.max(-1, glb.readInt8(at) / 127) : glb.readInt8(at);
-    }
-  };
-  const sum = [0, 0, 0];
-  let n = 0;
-  for (const mesh of json.meshes) for (const { attributes } of mesh.primitives) {
-    if (attributes.COLOR_0 === undefined || attributes.NORMAL === undefined) continue;
-    for (let i = 0; i < json.accessors[attributes.COLOR_0].count; i++) {
-      if (read(attributes.NORMAL, i, 1) < .6) continue;
-      for (let k = 0; k < 3; k++) sum[k] += read(attributes.COLOR_0, i, k);
-      n++;
-    }
-  }
-  const sRGB = (c: number) => (c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055);
-  return n ? sum.map((c) => sRGB(c / n)) as [number, number, number] : null;
-}
-
-test('back colours: every species model is measured, as its art is now; the family models carry none', () => {
+test('back colours: every species model is measured, as its art is now (scripts/art/back-colour.ts); the family models have none', () => {
   expect(Object.keys(BACK_COLOUR).sort()).toEqual(MARINE_MODELS.filter((model) => !FAMILY.includes(model)).sort());
   for (const model of MARINE_MODELS) {
     const measured = measureBack(join(MODELS_DIR, `${model}.glb`));
@@ -163,17 +131,17 @@ test('back colours: every species model is measured, as its art is now; the fami
 
 test("vivid backs: strong colour, not of the water's hues; the orange, gold and warm brown animals, not the dark or blue ones", () => {
   for (const model of FAMILY) expect(isVivid(model)).toBe(false);
-  expect(VIVID_STRENGTH).toBe(.27);
+  expect(VIVID_STRENGTH).toBe(.31);
   expect(colourStrength('#808080')).toBe(0);
   expect(colourStrength('#ff0000')).toBe(1);
   expect([hueOf('#ff0000'), hueOf('#00ff00'), hueOf('#0000ff'), hueOf('#45D3CA')].map(Math.round)).toEqual([0, 120, 240, 176]);
   expect(MARINE_MODELS.filter(isVivid).sort()).toEqual([
-    'clownfish', 'common-seahorse', 'day-octopus', 'french-angelfish', 'garibaldi', 'giant-cuttlefish', 'giant-frogfish', 'golden-jellyfish', 'hawksbill-turtle', 'leaf-scorpionfish', 'leafy-seadragon', 'lemon-shark',
-    'loggerhead-turtle', 'masked-butterflyfish', 'moorish-idol', 'pygmy-sweeper', 'raccoon-butterflyfish', 'sea-goldie', 'weedy-seadragon', 'yellow-boxfish',
+    'brownbanded-bamboo-shark', 'clownfish', 'common-seahorse', 'garibaldi', 'giant-frogfish', 'giant-pacific-octopus', 'golden-jellyfish', 'hawksbill-turtle', 'leaf-scorpionfish', 'leafy-seadragon', 'loggerhead-turtle',
+    'masked-butterflyfish', 'moorish-idol', 'oriental-sweetlips', 'pygmy-sweeper', 'raccoon-butterflyfish', 'ribbon-eel', 'sea-goldie', 'titan-triggerfish', 'weedy-seadragon', 'yellow-boxfish',
   ]);
-  // Saturated but dark, or of the water's own blue, they would not pop out: the zebra shark's brown, the thresher's navy.
-  for (const model of ['zebra-shark', 'thresher-shark', 'california-sea-lion', 'cownose-ray'] as const) expect(isVivid(model)).toBe(false);
-  expect(colourStrength(BACK_COLOUR['zebra-shark']!)).toBeLessThan(VIVID_STRENGTH);
+  // Saturated but dark, or of the water's own blue, they would not pop out: the sea lion's brown, the thresher's navy.
+  for (const model of ['thresher-shark', 'california-sea-lion', 'cownose-ray', 'blue-shark'] as const) expect(isVivid(model)).toBe(false);
+  expect(colourStrength(BACK_COLOUR['california-sea-lion']!)).toBeLessThan(VIVID_STRENGTH);
   const thresher = hueOf(BACK_COLOUR['thresher-shark']!);
   expect(thresher).toBeGreaterThan(WATER_HUES[0]);
   expect(thresher).toBeLessThan(WATER_HUES[1]);

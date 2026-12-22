@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { CLIPPED, forApp } from '../../../scripts/art/pack-marine';
+import { MACRO_SPECIES } from '../macro-life';
 import { unpackMarine } from '../marine-pack';
 
 const ROOT = join(__dirname, '../../..'), GLB = join(ROOT, 'assets/models/marine'), PACKED = join(ROOT, 'assets/baked/marine');
@@ -10,6 +11,30 @@ const partsOf = (glb: Uint8Array) => {
   const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength), length = view.getUint32(12, true);
   return { length: view.getUint32(8, true), json: Buffer.from(glb.subarray(20, 20 + length)).toString('utf8').trimEnd(), body: glb.subarray(28 + length) };
 };
+
+describe('the reef\'s small creatures as the app ships them', () => {
+  const glbs = join(ROOT, 'assets/models/macro'), packed = join(ROOT, 'assets/baked/macro'), names = readdirSync(glbs).map((file) => basename(file, '.glb')).sort();
+
+  it('there is a model, and a file, for every one of them and for nothing else', () => {
+    expect(names).toEqual(Object.keys(MACRO_SPECIES).sort());
+    expect(readdirSync(packed).map((file) => basename(file, '.bin')).sort()).toEqual(names);
+    // The app's list names each (written with the files).
+    const list = readFileSync(join(ROOT, 'src/components/home/three/macro-files.ts'), 'utf8');
+    expect([...list.matchAll(/baked\/macro\/([\w-]+)\.bin/g)].map((m) => m[1]).sort()).toEqual(names);
+  });
+
+  it.each(Object.keys(MACRO_SPECIES))('%s holds what its GLB does, is slimmed, small, and its weights need no pass of the loader\'s', (name) => {
+    const file = readFileSync(join(glbs, `${name}.glb`)), { text, body } = forApp(file, false), back = partsOf(new Uint8Array(unpackMarine(readFileSync(join(packed, `${name}.bin`)))));
+    expect(back.json).toBe(Buffer.from(text).toString('utf8'));
+    expect(Buffer.compare(Buffer.from(back.body.subarray(0, body.length)), Buffer.from(body))).toBe(0);
+    const json = JSON.parse(back.json), [primitive] = json.meshes[0].primitives, bin = Buffer.from(back.body), weights = json.accessors[primitive.attributes.WEIGHTS_0], view = json.bufferViews[weights.bufferView];
+    expect(json.extensionsUsed).toEqual(['KHR_mesh_quantization']);
+    expect(json.materials[0].extras.skin.height).toBeLessThanOrEqual(604);
+    expect(json.accessors[primitive.indices].count / 3).toBeLessThan(3000);
+    expect([weights.componentType, weights.normalized]).toEqual([5121, true]);
+    for (let v = 0; v < weights.count; v++) { const at = (view.byteOffset ?? 0) + (weights.byteOffset ?? 0) + v * (view.byteStride ?? 4); if (bin[at] + bin[at + 1] + bin[at + 2] + bin[at + 3] !== 255) throw new Error(`${name}: vertex ${v}'s weights do not sum to 255`); }
+  });
+});
 
 describe('the marine models as the app ships them', () => {
   it('there is a file for every model and for nothing else', () => {

@@ -25,7 +25,7 @@ test('every model has a hull and a place in the water, and every species that li
   for (const id of ['tasselled-wobbegong', 'nurse-shark', 'zebra-shark', 'giant-guitarfish', 'marbled-ray', 'garden-eel', 'stonefish']) expect(stance(id)).toBe('bottom');
   for (const id of ['shortfin-mako', 'silky-shark', 'munks-devil-ray']) expect(stance(id)).toBe('open');
   // The owner's groups: bottom-dwellers, reef fish and the big open-water animals.
-  for (const model of ['southern-stingray', 'sawfish', 'goliath-grouper', 'lionfish', 'batfish', 'whitetip-reef-shark'] as const) expect(STANCES[model].kind).toBe('bottom');
+  for (const model of ['southern-stingray', 'sawfish', 'goliath-grouper', 'lionfish', 'circular-batfish', 'whitetip-reef-shark'] as const) expect(STANCES[model].kind).toBe('bottom');
   for (const model of ['whale-shark', 'reef-manta', 'oceanic-manta', 'great-white-shark', 'humpback-whale', 'sperm-whale', 'mola-mola', 'sailfish'] as const) expect(STANCES[model].kind).toBe('open');
   for (const model of ['reef-fish', 'garibaldi', 'king-angelfish', 'napoleon-wrasse', 'bumphead-parrotfish', 'hawksbill-turtle'] as const) expect(STANCES[model].kind).toBe('reef');
 });

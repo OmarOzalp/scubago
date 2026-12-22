@@ -1,5 +1,7 @@
 import { PLATE_OUTLINES } from './plate-files';
 
+/** The shape every plate is printed in. */
+export const PLATE_BOX = { width: 200, height: 128 } as const;
 /** The box the outlines are written in (scripts/art/plates/plate-view.ts): a plate's, five times the size. */
 export const OUTLINE_BOX = { width: 1000, height: 640 } as const;
 

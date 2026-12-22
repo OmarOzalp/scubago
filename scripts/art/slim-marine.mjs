@@ -5,6 +5,7 @@
  *
  *   node scripts/art/slim-marine.mjs                  (every model)
  *   node scripts/art/slim-marine.mjs --only=orca,shark
+ *   node scripts/art/slim-marine.mjs --dir=macro      (the reef's small creatures: assets/models/macro, build-macro.ts)
  *
  * Each model goes through the gltf-transform command line (fetched by npx: a tool for this script only,
  * not one of the app's dependencies), step by step:
@@ -33,7 +34,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 const GLTF_TRANSFORM = '@gltf-transform/cli@4.5.1';
-const DIR = resolve(dirname(process.argv[1]), '../../assets/models/marine');
+const DIR = resolve(dirname(process.argv[1]), '../../assets/models', process.argv.find((arg) => arg.startsWith('--dir='))?.slice(6) ?? 'marine');
 const SKINS = resolve(dirname(process.argv[1]), '../../node_modules/.cache/marine-skins');
 const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7).split(',');
 const models = readdirSync(DIR).filter((file) => file.endsWith('.glb')).map((file) => basename(file, '.glb')).filter((model) => !only || only.includes(model));
@@ -115,7 +116,9 @@ try {
 
 // The manifests' sizes.
 for (const name of ['manifest.json', 'species-manifest.json']) {
-  const path = join(DIR, name), manifest = JSON.parse(readFileSync(path, 'utf8'));
+  const path = join(DIR, name);
+  if (!existsSync(path)) continue;
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
   for (const [model, bytes] of Object.entries(sizes)) if (manifest[model]) manifest[model].bytes = bytes;
   writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
 }

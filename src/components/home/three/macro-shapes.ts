@@ -1,9 +1,10 @@
 import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Vector3 } from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
- * A small kit for the reef's procedural small life (macro-creatures.ts): tubes along a curve, lathes
+ * A small kit for the reef's procedural small life (macro-homes.ts): tubes along a curve, lathes
  * and lumpy blobs, built as flat-shaded triangles, each face one color, like the island's other
- * low-poly props. A paint function picks each face's color from where it is: along the shape (u, 0
+ * low-poly props; and boulders and sponges, which are smooth. A paint function picks each face's color from where it is: along the shape (u, 0
  * to 1), around it (v, 0 to 1; a quarter of the way round is its top) and the face's middle.
  */
 export type Paint = Color | ((u: number, v: number, at: Vector3) => Color);
@@ -12,12 +13,13 @@ const pick = (paint: Paint, u: number, v: number, at: Vector3) => (paint instanc
 /** A deterministic value from 0 to 1 for a pair of numbers (patterns that look random but never change). */
 export const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-const center = new Vector3();
+const center = new Vector3(), facing = new Vector3(), edge = new Vector3(), other = new Vector3();
 
 /** Collects triangles, each its own color, under a transform; `geometry()` makes them one mesh's worth. */
 export class Sculpt {
   private positions: number[] = [];
   private colors: number[] = [];
+  private normals: number[] = [];
   private matrix = new Matrix4();
   /** Build `draw` moved by `matrix` (on top of any transform already in place). */
   at(matrix: Matrix4, draw: () => void) {
@@ -28,11 +30,15 @@ export class Sculpt {
     return this;
   }
   tri(a: Vector3, b: Vector3, c: Vector3, color: Color) {
-    for (const p of [a, b, c]) {
-      const q = p.clone().applyMatrix4(this.matrix);
-      this.positions.push(q.x, q.y, q.z);
-      this.colors.push(color.r, color.g, color.b);
-    }
+    const n = facing.crossVectors(edge.copy(b).sub(a), other.copy(c).sub(a)).normalize();
+    this.corner(a, n, color); this.corner(b, n, color); this.corner(c, n, color);
+  }
+  /** One corner of a triangle (three make one), with a normal and a color of its own: a face that is part of something round. */
+  corner(p: Vector3, normal: Vector3, color: Color) {
+    const q = p.clone().applyMatrix4(this.matrix), n = normal.clone().transformDirection(this.matrix);
+    this.positions.push(q.x, q.y, q.z);
+    this.normals.push(n.x, n.y, n.z);
+    this.colors.push(color.r, color.g, color.b);
   }
   quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) { this.tri(a, b, c, color); this.tri(a, c, d, color); }
   get triangles() { return this.positions.length / 9; }
@@ -40,7 +46,7 @@ export class Sculpt {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
-    geometry.computeVertexNormals();
+    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
     return geometry;
   }
 }
@@ -120,6 +126,27 @@ export function blob(sculpt: Sculpt, at: Vector3, axes: readonly [number, number
     const d = center.clone().sub(at);
     sculpt.tri(a, b, c, pick(paint, (d.y / axes[1] + 1) / 2, (Math.atan2(-d.z, d.x) / (Math.PI * 2) + 1) % 1, center));
   }
+}
+
+/**
+ * A round, worn thing (a boulder, a sponge): an icosphere with these semi-axes, its middle at `at`, smooth over its lumps. `shape` says how far
+ * out it reaches in a direction and writes the color there; cut flat `below` and `above` as a blob is, and where it is cut on top it is whole.
+ */
+export function worn(sculpt: Sculpt, at: Vector3, axes: readonly [number, number, number], options: { detail?: number; below?: number; above?: number; shape: (x: number, y: number, z: number, color: Color) => number }) {
+  const { detail = 2, below = -Infinity, above = Infinity, shape } = options, ball = new IcosahedronGeometry(1, detail);
+  ball.deleteAttribute('normal'); ball.deleteAttribute('uv');
+  const geometry = mergeVertices(ball, 1e-4), positions = geometry.attributes.position, colors: Color[] = [];
+  ball.dispose();
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i), color = new Color(), r = shape(x, y, z, color);
+    const high = Math.max(below, y * r * axes[1]);
+    positions.setXYZ(i, x * r * axes[0], y > .7 && above < Infinity ? above : Math.min(above, high), z * r * axes[2]);
+    colors.push(color);
+  }
+  geometry.computeVertexNormals();
+  const index = geometry.index!, normals = geometry.attributes.normal, p = new Vector3(), n = new Vector3();
+  for (let k = 0; k < index.count; k++) { const i = index.getX(k); sculpt.corner(p.fromBufferAttribute(positions, i).add(at), n.fromBufferAttribute(normals, i), colors[i]); }
+  geometry.dispose();
 }
 
 /** A flat fan of triangles from `root` through `edge` (a fin, a leaf, a petal), one color or painted along the edge. */

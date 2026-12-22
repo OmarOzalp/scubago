@@ -213,7 +213,7 @@ test('the opening cast varies its body shapes before following the collection or
 
 test('the casting director favours vivid backs: they come on before plainer animals of the same role and shape, wherever they are in the collection', () => {
   // Seven plain fish characters, then three vivid ones last.
-  const plain = ['mola-mola', 'great-barracuda', 'king-angelfish', 'napoleon-wrasse', 'goliath-grouper', 'lionfish', 'batfish'];
+  const plain = ['mola-mola', 'great-barracuda', 'king-angelfish', 'napoleon-wrasse', 'goliath-grouper', 'lionfish', 'blue-tang'];
   const vivid = ['garibaldi', 'leafy-seadragon', 'clownfish'];
   for (const id of [...plain, ...vivid]) {
     expect(castRole(marineModelFor(entry(id, 'fish').species)!, id)).toBe('character');
@@ -492,10 +492,10 @@ test('hammerheads and dolphins swim as their own models, the great hammerhead an
   expect(speciesMarineModel('great-hammerhead')).toBe('great-hammerhead');
   expect(speciesMarineModel('spinner-dolphin')).toBe('spinner-dolphin');
   expect(speciesMarineModel('scalloped-hammerhead')).toBe('scalloped-hammerhead');
-  // Squid still have no model, so a collection of squid alone leaves the ocean empty.
-  expect(marineModelFor(entry('bigfin-reef-squid', 'cephalopod').species)).toBeNull();
-  expect(noneSwim([entry('bigfin-reef-squid', 'cephalopod')])).toBe(true);
-  expect(pickSwimmers([entry('bigfin-reef-squid', 'cephalopod'), entry('spinner-dolphin', 'mammal'), entry('great-hammerhead', 'shark')]).map((s) => s.model))
+  // A squid without a model (none in the catalogue now) stays off the island, so a collection of it alone leaves the ocean empty.
+  expect(marineModelFor(entry('a-squid-without-one', 'cephalopod').species)).toBeNull();
+  expect(noneSwim([entry('a-squid-without-one', 'cephalopod')])).toBe(true);
+  expect(pickSwimmers([entry('a-squid-without-one', 'cephalopod'), entry('spinner-dolphin', 'mammal'), entry('great-hammerhead', 'shark')]).map((s) => s.model))
     .toEqual(['spinner-dolphin', 'great-hammerhead']);
 });
 
@@ -515,36 +515,36 @@ test("the Open Ocean's whales, whitetip, leatherback and oceanic manta swim as t
   expect(marineModelFor(entry('reef-manta', 'ray').species)).toBe('reef-manta');
 });
 
-test('the reef species swim as their own models; their close relatives borrow them; squid and nautilus still have none', () => {
+test('the reef species swim as their own models, and so does every other octopus, cuttlefish and squid, and the nautilus', () => {
   expect(marineModelFor(entry('day-octopus', 'cephalopod').species)).toBe('day-octopus');
   expect(marineModelFor(entry('giant-cuttlefish', 'cephalopod').species)).toBe('giant-cuttlefish');
   expect(marineModelFor(entry('giant-moray', 'fish').species)).toBe('giant-moray');
-  for (const id of ['giant-pacific-octopus', 'blue-ringed-octopus', 'mimic-octopus', 'coconut-octopus']) expect(marineModelFor(entry(id, 'cephalopod').species)).toBe('day-octopus');
-  for (const id of ['broadclub-cuttlefish', 'flamboyant-cuttlefish']) expect(marineModelFor(entry(id, 'cephalopod').species)).toBe('giant-cuttlefish');
-  expect(marineModelFor(entry('green-moray', 'fish').species)).toBe('giant-moray');
-  // Borrowed, never claimed as their own 3D model.
-  expect(speciesMarineModel('blue-ringed-octopus')).toBeNull();
-  expect(speciesMarineModel('green-moray')).toBeNull();
-  // The ribbon eel has its own; a fish without one (none in the catalogue now) keeps the fish family's; squid and the nautilus have no model yet.
+  for (const id of ['giant-pacific-octopus', 'blue-ringed-octopus', 'mimic-octopus', 'coconut-octopus', 'broadclub-cuttlefish', 'flamboyant-cuttlefish', 'bigfin-reef-squid', 'bobtail-squid', 'chambered-nautilus']) {
+    expect(marineModelFor(entry(id, 'cephalopod').species)).toBe(id);
+    expect(speciesMarineModel(id)).toBe(id);
+    expect(islandPresence(entry(id, 'cephalopod').species)).toBe('animal');
+  }
+  expect(marineModelFor(entry('green-moray', 'fish').species)).toBe('green-moray');
+  expect(speciesMarineModel('green-moray')).toBe('green-moray');
+  // The ribbon eel has its own; a fish without one (none in the catalogue now) keeps the fish family's; any other animal without one has none.
   expect(marineModelFor(entry('ribbon-eel', 'fish').species)).toBe('ribbon-eel');
   expect(marineModelFor(entry('a-fish-without-one', 'fish').species)).toBe('reef-fish');
-  expect(marineModelFor(entry('bigfin-reef-squid', 'cephalopod').species)).toBeNull();
-  expect(islandPresence(entry('chambered-nautilus', 'cephalopod').species)).toBeNull();
-  expect(islandPresence(entry('mimic-octopus', 'cephalopod').species)).toBe('animal');
+  expect(marineModelFor(entry('a-squid-without-one', 'cephalopod').species)).toBeNull();
+  expect(islandPresence(entry('a-squid-without-one', 'cephalopod').species)).toBeNull();
   // One species, one animal: each logged reef species takes one place among the island's animals.
   expect(pickSwimmers([entry('day-octopus', 'cephalopod'), entry('mimic-octopus', 'cephalopod'), entry('green-moray', 'fish')]).map((s) => [s.species.id, s.model]))
-    .toEqual([['day-octopus', 'day-octopus'], ['mimic-octopus', 'day-octopus'], ['green-moray', 'giant-moray']]);
+    .toEqual([['day-octopus', 'day-octopus'], ['mimic-octopus', 'mimic-octopus'], ['green-moray', 'green-moray']]);
 });
 
-test('the six newer species swim as their own models; chevron barracuda borrow the great barracuda; the mammals and jellies without one stay off the island', () => {
+test('the six newer species swim as their own models, and so do chevron barracuda; the mammals and jellies without one stay off the island', () => {
   expect(marineModelFor(entry('great-barracuda', 'fish').species)).toBe('great-barracuda');
   expect(marineModelFor(entry('sailfish', 'fish').species)).toBe('sailfish');
   expect(marineModelFor(entry('clownfish', 'fish').species)).toBe('clownfish');
   expect(marineModelFor(entry('california-sea-lion', 'mammal').species)).toBe('california-sea-lion');
   expect(marineModelFor(entry('spotted-eagle-ray', 'ray').species)).toBe('spotted-eagle-ray');
   expect(marineModelFor(entry('golden-jellyfish', 'other').species)).toBe('golden-jellyfish');
-  expect(marineModelFor(entry('chevron-barracuda', 'fish').species)).toBe('great-barracuda');
-  expect(speciesMarineModel('chevron-barracuda')).toBeNull();
+  expect(marineModelFor(entry('chevron-barracuda', 'fish').species)).toBe('chevron-barracuda');
+  expect(speciesMarineModel('chevron-barracuda')).toBe('chevron-barracuda');
   // Other jellies are not golden: still no model of their own.
   expect(islandPresence(entry('moon-jellyfish', 'other').species)).toBeNull();
 });
@@ -554,9 +554,9 @@ test("the Kelp Forest's seal, otter, garibaldi, seadragons and orca swim as thei
     expect(marineModelFor(entry(id, category).species)).toBe(id);
     expect(speciesMarineModel(id)).toBe(id);
   }
-  // The wolf eel swims as the giant moray: borrowed, never claimed.
-  expect(marineModelFor(entry('wolf-eel', 'fish').species)).toBe('giant-moray');
-  expect(speciesMarineModel('wolf-eel')).toBeNull();
+  // The wolf eel has its own too, no longer the giant moray's. A sea snake, the one reptile beside the iguana with one, swims as itself.
+  expect(marineModelFor(entry('wolf-eel', 'fish').species)).toBe('wolf-eel');
+  expect(marineModelFor(entry('banded-sea-krait', 'reptile').species)).toBe('banded-sea-krait');
   // The giant sea bass and the stonefish have models of their own.
   expect(marineModelFor(entry('giant-sea-bass', 'fish').species)).toBe('giant-sea-bass');
   expect(marineModelFor(entry('stonefish', 'fish').species)).toBe('stonefish');

@@ -19,10 +19,8 @@ test('the Shipwreck has an island of its own at the chain\'s southern end, and i
     expect(islandOf(id)).toBe('shipwreck');
   }
   for (const id of NEW) expect(marineModelFor({ id, category: 'fish' })).toBe(id);
-  // Their fellow species swim as them: the giant grouper as the goliath, the circular batfish as the longfin, the green moray as the giant moray.
-  expect(marineModelFor({ id: 'giant-grouper', category: 'fish' })).toBe('goliath-grouper');
-  expect(marineModelFor({ id: 'circular-batfish', category: 'fish' })).toBe('batfish');
-  expect(marineModelFor({ id: 'green-moray', category: 'fish' })).toBe('giant-moray');
+  // Their fellow species have models of their own, no longer theirs.
+  for (const id of ['giant-grouper', 'circular-batfish', 'green-moray']) expect(marineModelFor({ id, category: 'fish' })).toBe(id);
 });
 
 test('the cay is a crescent round a bight, and the wreck lies in it: her bow aground by the shore, her stern out in deeper water', () => {
@@ -55,7 +53,7 @@ test('the Shipwreck\'s animals swim as they do round a wreck', () => {
   expect(grouper.roam[1]).toBeLessThan(.5);
   expect(lionfish.cruise).toBeLessThan(.1);
   expect(GROUP_SIZES['circular-batfish'][0]).toBeGreaterThan(2);
-  expect(GROUP_STYLES.batfish).toBeDefined();
+  expect(GROUP_STYLES['circular-batfish']).toBeDefined();
   // The loggerhead swims heavier than the green turtle.
   expect(MOVEMENT['loggerhead-turtle'].cruise).toBeLessThan(MOVEMENT['green-turtle'].cruise);
 });

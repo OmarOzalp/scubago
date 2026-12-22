@@ -120,6 +120,34 @@ test('each keeps to its habitat at every level: the octopus on the shelf, the cu
   }
 });
 
+test('the other octopuses and cuttlefish live as the first of their kind do, each in its own body: on the bottom, or over the reef edge', () => {
+  const seabed = createSeabed(1, 'reef'), drawn = { floor: seabed.exact };
+  for (const model of ['giant-pacific-octopus', 'blue-ringed-octopus', 'mimic-octopus', 'coconut-octopus', 'flamboyant-cuttlefish', 'broadclub-cuttlefish'] as const) {
+    const reef = createReefLife([{ model, lane: 0 }], 1, { seed: .6, bottom: () => seabed.exact }), hull = hullOf(model), first = { ...reef.get(0)! };
+    let far = 0;
+    for (let frame = 0; frame < 60 * 60; frame++) {
+      reef.step(1 / 60, []);
+      if (frame % 60) continue;
+      reef.publish(1);
+      const pose = reef.get(0)!, over = pose.y + SWIM_LEVEL - lowestMiddle(drawn, hull, 0, pose.x, pose.z, pose.heading, pose.pitch, pose.bank);
+      far = Math.max(far, Math.hypot(pose.x - first.x, pose.z - first.z));
+      // (the tips of the broadclub's drooping arms may just brush a rise as it turns over it)
+      expect({ model, clear: over > -.04 }).toEqual({ model, clear: true });
+      if (REEF_SPECIES[model] === 'octopus') expect({ model, low: over < .12 }).toEqual({ model, low: true });
+      // The coconut octopus never jets off with its shell in its arms.
+      if (model === 'coconut-octopus') expect(pose.jet).toBe(0);
+    }
+    expect({ model, moved: far > .3 }).toEqual({ model, moved: true });
+  }
+});
+
+test('octopuses at neighbouring rocks do not rest on top of one another', () => {
+  for (const shape of ['reef', 'volcanic', 'kelp', 'mangrove', 'wreck'] as const) for (const level of [1, 6]) {
+    const { rocks } = reefRocks(level, 0, 4, 0, shape);
+    rocks.forEach((a, i) => rocks.slice(i + 1).forEach((b) => expect(Math.hypot(a.spotX - b.spotX, a.spotZ - b.spotZ)).toBeGreaterThan(.6)));
+  }
+});
+
 test('the reef rocks sit on the shelf, clear of the corals, the reef rock, the islets and each other, at every level', () => {
   for (let level = 1; level <= 6; level++) {
     const { dens, rocks } = reefRocks(level, 2, 3), all = [...dens.flat(), ...rocks], s = islandScale(level);

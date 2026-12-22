@@ -1,9 +1,7 @@
 /**
- * A species' drawing on a card. The app's `SpeciesArt` draws a plate when the screen's turn comes
- * in a queue (a moment after it first appears), and a species a diver added themselves in the
- * colours of the phone's light or dark scheme. A card is captured the moment it is on screen and
- * must be the same in both schemes, so this draws the plate straight away and the group drawing in
- * the light colours.
+ * A species' drawing on a card: its printed plate, the same in the phone's light and dark schemes. A species a diver added themselves has
+ * none, and the app draws its group's drawing in the colours of the scheme; a card must come out the same in both, so here it is
+ * always in the light ones.
  */
 import { memo, useId, useMemo } from 'react';
 import { View } from 'react-native';
@@ -11,7 +9,6 @@ import Svg, { Circle, ClipPath, Defs, LinearGradient, Path, RadialGradient, Stop
 
 import { SpeciesArt } from '@/components/species-art';
 import { PLATE_FILES } from '@/lib/plate-files';
-import { hasPlate, plateDrawing } from '@/lib/plates';
 import { ART_BOX, artFor, composeArt, type ArtShape } from '@/lib/species-art';
 import type { Species } from '@/lib/types';
 
@@ -21,11 +18,6 @@ type ArtSpecies = Pick<Species, 'id' | 'category'>;
 
 export const CardSpeciesArt = memo(function CardSpeciesArt({ species, width }: { species: ArtSpecies; width: number }) {
   if (PLATE_FILES[species.id] !== undefined) return <SpeciesArt species={species} width={width} />;
-  if (hasPlate(species.id)) {
-    // Drawn here, so `SpeciesArt` finds it ready on its first render instead of queueing it.
-    plateDrawing(species.id, { width });
-    return <SpeciesArt species={species} width={width} paper={CARD_COLORS.sheet} />;
-  }
   return <LightGroupArt species={species} width={width} />;
 });
 

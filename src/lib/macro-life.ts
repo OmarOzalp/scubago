@@ -21,6 +21,9 @@ export const MACRO_SPECIES = {
   'caribbean-spiny-lobster': 'lobster',
   'christmas-tree-worm': 'tree-worms',
   'giant-clam': 'clam',
+  'varicose-wart-slug': 'wart-slug',
+  'banded-coral-shrimp': 'coral-shrimp',
+  'hairy-squat-lobster': 'squat-lobster',
 } as const;
 export type MacroSpecies = keyof typeof MACRO_SPECIES;
 export type MacroKind = (typeof MACRO_SPECIES)[MacroSpecies];
@@ -33,7 +36,7 @@ export const MACRO = {
    */
   appear: 100, clear: 150,
   /** How far each creature's home reaches from its middle (units): perches keep this clear of the reef's props. */
-  radius: { chromodoris: .16, pikachu: .14, dancer: .2, seahorse: .2, pipefish: .18, harlequin: .2, mantis: .2, lobster: .3, 'tree-worms': .2, clam: .22 } satisfies Record<MacroKind, number>,
+  radius: { chromodoris: .16, pikachu: .14, dancer: .2, seahorse: .2, pipefish: .18, harlequin: .2, mantis: .2, lobster: .3, 'tree-worms': .22, clam: .22, 'wart-slug': .14, 'coral-shrimp': .18, 'squat-lobster': .14 } satisfies Record<MacroKind, number>,
 };
 
 /**
@@ -54,6 +57,9 @@ const HOMES: Record<MacroKind, { angle: number; reach: number }> = {
   clam: { angle: 264, reach: .44 },
   pipefish: { angle: 298, reach: .45 },
   chromodoris: { angle: 332, reach: .38 },
+  'wart-slug': { angle: 200, reach: .24 },
+  'coral-shrimp': { angle: 56, reach: .28 },
+  'squat-lobster': { angle: 221, reach: .27 },
 };
 
 /** A creature's home on the reef. */

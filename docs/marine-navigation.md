@@ -929,9 +929,9 @@ water's in the same fixed 60 Hz steps:
 
 | Species (model) | Habitat | Where | How it moves |
 | --- | --- | --- | --- |
-| Day octopus (`day-octopus`) | `seabed` | Its patch of the sandy shelf beside its rock | Walks a short way, pauses, rests coiled by its rock; now and then a short jet |
-| Giant cuttlefish (`giant-cuttlefish`) | `reef-edge` | Its stretch of the reef edge, where the bottom drops away, higher in the water | Hovers, glides to a new spot, rises and sinks; a rare jet |
-| Giant moray (`giant-moray`) | `crevice` | Its den in the rocks, head out; now and then its other den nearby | Lies still breathing, slides out, swims along the shelf, goes in head first |
+| Day octopus (`day-octopus`); giant Pacific, blue-ringed, mimic and coconut octopuses and flamboyant cuttlefish (their ids) | `seabed` | Its patch of the sandy shelf beside its rock | Walks a short way, pauses, rests coiled by its rock; now and then a short jet (never the coconut octopus, with its shell in its arms; never higher than the water over its head) |
+| Giant cuttlefish (`giant-cuttlefish`), broadclub cuttlefish (`broadclub-cuttlefish`) | `reef-edge` | Its stretch of the reef edge, where the bottom drops away, higher in the water | Hovers, glides to a new spot, rises and sinks; a rare jet |
+| Giant moray (`giant-moray`), green moray (`green-moray`), wolf eel (`wolf-eel`) | `crevice` | Its den in the rocks, head out; now and then its other den nearby | Lies still breathing, slides out, swims along the shelf, goes in head first |
 | Ocellaris clownfish (`clownfish`) | `anemone` | A pair over their anemone on the shelf | Hover rowing with their pectorals, dart about in short hops, now and then one ventures out and darts back; duck down into the tentacles when a big animal comes close |
 | Spotted garden eels (`garden-eel`) | `seabed` | A colony of seven on open sand | Never leave it: each leans and bows in the current on its own two joints |
 | Common seahorse (`common-seahorse`) | `seabed` | Its stem of seagrass on open sand | Never leaves it: only its fins flutter and its head turns a little |
@@ -1474,8 +1474,7 @@ touching the open water's programs.
   broadclub and flamboyant cuttlefish, with the day octopus's and giant cuttlefish's colors.
 - The sailfish's sail stands up from its back, so seen from almost overhead it shows best when
   the fish crosses the view or rolls it into sight in a display; heading straight toward or away
-  from the camera it is mostly the long dark body and bill. Chevron barracuda borrow the great
-  barracuda's bars and blotches.
+  from the camera it is mostly the long dark body and bill.
 - The jellyfish pass deep on the island's dive schedule like every open-water species (in sight),
   though the real ones keep near the surface; their swarm is drawn from the shared group budget,
   so with several other groups logged it may be only two or three.

@@ -153,14 +153,14 @@ test('a logged dolphin swims as a pod whose every member opens its one page; a g
   }
 });
 test('reef animals swim as one animal each, opening their own page, with rocks only for those that need them', async () => {
-  useMarineModels.mockReturnValue({ models: { 'day-octopus': {}, 'giant-cuttlefish': {}, 'giant-moray': {} }, failed: false, retry: jest.fn() });
+  useMarineModels.mockReturnValue({ models: { 'day-octopus': {}, 'broadclub-cuttlefish': {}, 'giant-moray': {}, 'green-moray': {} }, failed: false, retry: jest.fn() });
   const octopus = logged('day-octopus', 'cephalopod'), cuttlefish = logged('broadclub-cuttlefish', 'cephalopod');
   const morays = [logged('giant-moray', 'fish'), logged('green-moray', 'fish')];
   await act(async () => { root = create(<SanctuaryScene {...props} residents={[octopus, cuttlefish, ...morays]} />); });
   // (the loader fetches each model once)
-  expect(useMarineModels).toHaveBeenLastCalledWith(['day-octopus', 'giant-cuttlefish', 'giant-moray', 'giant-moray'], true);
+  expect(useMarineModels).toHaveBeenLastCalledWith(['day-octopus', 'broadclub-cuttlefish', 'giant-moray', 'green-moray'], true);
   const swimmers = root.root.findAllByType('swimmer');
-  expect(swimmers.map((swimmer) => swimmer.props.model)).toEqual(['day-octopus', 'giant-cuttlefish', 'giant-moray', 'giant-moray']);
+  expect(swimmers.map((swimmer) => swimmer.props.model)).toEqual(['day-octopus', 'broadclub-cuttlefish', 'giant-moray', 'green-moray']);
   ['day-octopus', 'broadclub-cuttlefish', 'giant-moray', 'green-moray'].forEach((id, i) => {
     swimmers[i].props.onPress();
     expect(router.push).toHaveBeenLastCalledWith(`/species/${id}`);
@@ -171,7 +171,7 @@ test('reef animals swim as one animal each, opening their own page, with rocks o
   // Deleting the morays and the octopus takes their rocks away.
   await act(async () => root.update(<SanctuaryScene {...props} residents={[cuttlefish]} />));
   expect(root.root.findAllByType('rocks')).toHaveLength(0);
-  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['giant-cuttlefish']);
+  expect(root.root.findAllByType('swimmer').map((swimmer) => swimmer.props.model)).toEqual(['broadclub-cuttlefish']);
 });
 test('a logged clownfish swims as a pair in its anemone, both opening its page; the open-water newcomers swim in their groups', async () => {
   useMarineModels.mockReturnValue({ models: { clownfish: {}, 'spotted-eagle-ray': {}, 'great-barracuda': {} }, failed: false, retry: jest.fn() });

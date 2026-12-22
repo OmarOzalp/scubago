@@ -124,8 +124,16 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   'tasselled-wobbegong': [.05, .07, .05, .06, .21, .44, 1],
   'angelshark': [.04, .15, .04, .16, .16, .46, 1.01],
   lionfish: [.18, .23, .13, .14, .23, .16, .3],
-  batfish: [.34, .36, .13, .36, .38, .11, .37],
   'day-octopus': [.04, .06, .07, .05, .23, .48, .56],
+  'giant-pacific-octopus': [.04, .01, .01, .04, .31, .45, .5],
+  'blue-ringed-octopus': [.03, .02, .03, .03, .14, .21, .28],
+  'mimic-octopus': [.04, .02, .02, .02, .21, .52, .57],
+  'coconut-octopus': [.01, .02, .02, .01, .29, .35, .4],
+  'broadclub-cuttlefish': [.18, .16, .2, .08, .11, .17, .4],
+  'flamboyant-cuttlefish': [.1, .11, .08, .09, .15, .14, .29],
+  'bigfin-reef-squid': [.08, .05, .12, .07, .09, .16, .44],
+  'bobtail-squid': [.12, .11, .11, .09, .09, .17, .21],
+  'chambered-nautilus': [.25, .22, .19, .15, .25, .13, .36],
   'giant-cuttlefish': [.07, .08, .11, .06, .1, .22, .47],
   'giant-moray': [.11, .11, .1, .08, .14, .16, .83],
   clownfish: [.13, .11, .05, .1, .12, .12, .28],
@@ -135,6 +143,16 @@ const HULL_ROWS: Record<MarineModel, readonly [number, number, number, number, n
   // (Down to the sand the colony stands in, and to the foot of the seahorse's seagrass: these two stand on the bottom.)
   'garden-eel': [.16, .17, .18, .15, .17, .29, .33],
   'common-seahorse': [.2, .13, -.1, .13, .2, .06, .12],
+  'epaulette-shark': [.13, .12, .07, .04, .11, .2, .68],
+  'brownbanded-bamboo-shark': [.13, .14, .07, .07, .18, .24, .8],
+  'bowmouth-guitarfish': [.1, .21, .08, .21, .38, .45, 1.26],
+  'giant-grouper': [.4, .34, .23, .35, .36, .42, 1.17],
+  'potato-cod': [.3, .25, .18, .21, .24, .31, .9],
+  'chevron-barracuda': [.11, .13, .08, .13, .16, .2, .76],
+  'circular-batfish': [.34, .33, .14, .29, .38, .1, .37],
+  'green-moray': [.12, .12, .1, .09, .17, .16, .83],
+  'wolf-eel': [.1, .12, .11, .07, .16, .21, .83],
+  'banded-sea-krait': [.05, .05, .05, .05, .05, .33, .8],
 };
 const HULLS = {} as Record<MarineModel, Hull>;
 for (const [model, [keel, wing, nose, tail, crest, width, length]] of Object.entries(HULL_ROWS)) HULLS[model as MarineModel] = { keel, wing, nose, tail, crest, width, length };
@@ -370,17 +388,21 @@ export const STANCES: Record<MarineModel, Stance> = {
   'lemon-shark': reef(.3), tarpon: reef(.6), 'grey-reef-shark': reef(.45), 'silvertip-shark': reef(.5), 'blacktip-reef-shark': reef(.7), 'napoleon-wrasse': reef(.45), 'bumphead-parrotfish': reef(.35),
   'sand-tiger-shark': reef(.35), 'reef-fish': reef(.5),
   'bull-shark': reef(.35), 'bull-ray': reef(.45), 'bat-ray': reef(.45), 'cownose-ray': reef(.5), 'giant-sea-bass': reef(.35),
+  'bigfin-reef-squid': reef(.6), 'chambered-nautilus': reef(.4),
   // Bottom-dwellers: close above the seabed, following it.
-  'southern-stingray': bottom(.04), 'bluespotted-ribbontail-ray': bottom(.04), sawfish: bottom(.06), 'whitetip-reef-shark': bottom(.05), 'goliath-grouper': bottom(.08), 'nurse-shark': bottom(.02), 'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), lionfish: bottom(.06), batfish: bottom(.08),
+  'bobtail-squid': bottom(.08),
+  'southern-stingray': bottom(.04), 'bluespotted-ribbontail-ray': bottom(.04), sawfish: bottom(.06), 'whitetip-reef-shark': bottom(.05), 'goliath-grouper': bottom(.08), 'nurse-shark': bottom(.02), 'zebra-shark': bottom(.015), 'tasselled-wobbegong': bottom(.01), lionfish: bottom(.06),
   'stonefish': bottom(.03), 'leaf-scorpionfish': bottom(.03), 'giant-frogfish': bottom(.03), 'crocodilefish': bottom(.03), 'flying-gurnard': bottom(.03),
   'munks-devil-ray': open(.55), 'yellowfin-tuna': open(.6), 'dogtooth-tuna': open(.5),
   'ribbon-eel': bottom(.03),
+  'epaulette-shark': bottom(.004), 'brownbanded-bamboo-shark': bottom(.012), 'bowmouth-guitarfish': bottom(.05), 'giant-grouper': bottom(.08), 'potato-cod': bottom(.08), 'circular-batfish': bottom(.08), 'chevron-barracuda': reef(.55), 'banded-sea-krait': reef(.3),
   'marbled-ray': bottom(.04),
   'giant-guitarfish': bottom(.05),
   'marbled-electric-ray': bottom(.03),
   'leafy-seadragon': bottom(.12), 'weedy-seadragon': bottom(.12), 'angelshark': bottom(.01), dugong: bottom(.08), 'west-indian-manatee': bottom(.08),
   // The reef's own (reef-life.ts steers these along the bottom itself).
-  'day-octopus': bottom(.03), 'giant-cuttlefish': reef(.4), 'giant-moray': bottom(.03), clownfish: bottom(.12), 'garden-eel': bottom(0), 'common-seahorse': bottom(0),
+  'giant-pacific-octopus': bottom(.03), 'blue-ringed-octopus': bottom(.03), 'mimic-octopus': bottom(.03), 'coconut-octopus': bottom(.03), 'flamboyant-cuttlefish': bottom(.03), 'broadclub-cuttlefish': reef(.4),
+  'day-octopus': bottom(.03), 'giant-cuttlefish': reef(.4), 'giant-moray': bottom(.03), clownfish: bottom(.12), 'garden-eel': bottom(0), 'common-seahorse': bottom(0), 'green-moray': bottom(.03), 'wolf-eel': bottom(.03),
 };
 /**
  * Species drawn with a family's model that live differently from it: the wobbegong, zebra and nurse

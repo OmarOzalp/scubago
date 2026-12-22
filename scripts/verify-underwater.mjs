@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildDepthField, buildLiteOceanMap, createLiteOceanMesh, createOceanUniforms, createSeabedMesh, oceanDepthAt, setOceanDepthMap, surfaceOver } from '../src/components/home/three/ocean-mesh.ts';
 import { DEPTH } from '../src/lib/seabed-depth.ts';
-import { animalMaterial, CLOSE_UP_KEY, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
+import { animalMaterial, CLOSE_UP_KEY, paintedSkin, standardizeVertexColors } from '../src/components/home/three/marine-colors.ts';
 import { FLOOR_BIAS, prepareUnderwater } from '../src/components/home/three/underwater-material.ts';
 import { createSchoolHitArea, SCHOOL_HIT_DEPTH } from '../src/components/home/three/school-hit-area.ts';
 import { createSchoolMaterial } from '../src/components/home/three/school-material.ts';
@@ -63,29 +63,34 @@ const { ANIMAL_KEY, animalGrade, animalLook, CLOSE_UP, closeUpUniforms, gradeOf,
   createRequire(import.meta.url)('../src/components/home/three/animal-shading.ts');
 
 const MODELS = ['shark', 'manta', 'reef-fish', 'whale-shark', 'tiger-shark', 'great-white-shark', 'scalloped-hammerhead', 'reef-manta', 'mola-mola', 'green-turtle', 'bottlenose-dolphin',
+  'giant-pacific-octopus', 'blue-ringed-octopus', 'mimic-octopus', 'coconut-octopus', 'broadclub-cuttlefish', 'flamboyant-cuttlefish', 'bigfin-reef-squid', 'bobtail-squid', 'chambered-nautilus',
   'day-octopus', 'giant-cuttlefish', 'giant-moray', 'great-barracuda', 'sailfish', 'california-sea-lion', 'spotted-eagle-ray', 'golden-jellyfish', 'clownfish',
   'humpback-whale', 'sperm-whale', 'oceanic-whitetip', 'leatherback-turtle', 'oceanic-manta',
   'harbor-seal', 'sea-otter', 'garibaldi', 'leafy-seadragon', 'orca',
   'marine-iguana', 'galapagos-shark', 'thresher-shark', 'giant-trevally', 'king-angelfish',
   'dugong', 'sawfish', 'lemon-shark', 'southern-stingray', 'tarpon', 'bull-shark', 'bull-ray', 'cownose-ray', 'blue-shark', 'common-minke-whale', 'short-finned-pilot-whale', 'west-indian-manatee', 'common-dolphin', 'basking-shark', 'spinner-dolphin', 'great-hammerhead', 'shortfin-mako', 'silvertip-shark', 'olive-ridley-turtle', 'weedy-seadragon', 'giant-sea-bass', 'bat-ray', 'silky-shark', 'angelshark', 'queen-angelfish', 'emperor-angelfish', 'moorish-idol', 'french-angelfish', 'blue-tang', 'bluespotted-ribbontail-ray', 'yellow-boxfish', 'clown-triggerfish', 'porcupinefish', 'stoplight-parrotfish', 'oriental-sweetlips', 'star-puffer', 'queen-triggerfish', 'masked-butterflyfish', 'sea-goldie', 'yellowhead-jawfish', 'mandarinfish', 'stonefish', 'leaf-scorpionfish', 'giant-frogfish', 'crocodilefish', 'flying-gurnard', 'munks-devil-ray', 'marbled-ray', 'giant-guitarfish', 'marbled-electric-ray', 'lingcod', 'pygmy-sweeper', 'longnose-hawkfish', 'trumpetfish', 'titan-triggerfish', 'picasso-triggerfish', 'raccoon-butterflyfish', 'bluestreak-cleaner-wrasse',
-  'yellowfin-tuna', 'dogtooth-tuna', 'ribbon-eel', 'garden-eel', 'common-seahorse'];
-const REEF = ['day-octopus', 'giant-cuttlefish', 'giant-moray', 'clownfish', 'garden-eel', 'common-seahorse'];
+  'yellowfin-tuna', 'dogtooth-tuna', 'ribbon-eel', 'garden-eel', 'common-seahorse',
+  'epaulette-shark', 'brownbanded-bamboo-shark', 'bowmouth-guitarfish', 'giant-grouper', 'potato-cod', 'chevron-barracuda', 'circular-batfish', 'green-moray', 'wolf-eel', 'banded-sea-krait'];
+const REEF = ['giant-pacific-octopus', 'blue-ringed-octopus', 'mimic-octopus', 'coconut-octopus', 'broadclub-cuttlefish', 'flamboyant-cuttlefish',
+  'day-octopus', 'giant-cuttlefish', 'giant-moray', 'clownfish', 'garden-eel', 'common-seahorse', 'green-moray', 'wolf-eel'];
 const loadModel = async (name) => {
   const bytes = readFileSync(new URL(`../assets/models/marine/${name}.glb`, import.meta.url));
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
 };
 /**
  * A model as the app's loader makes it (marine-loader.ts): its vertex colors given an alpha, and its glTF materials made the animals' own,
- * carrying its species' look (and so its grade). Checked by flag, not instanceof: the loader's three.js may be another copy than this module's.
+ * carrying its species' look (and so its grade) and its painted skin. Checked by flag, not instanceof: the loader's three.js may be another copy than this module's.
  */
 const loadAnimal = async (name) => {
   const gltf = await loadModel(name), made = new Map();
   standardizeVertexColors(gltf.scene);
+  const skins = new Map();
+  for (const material of gltf.parser.associations.keys()) if (material.userData?.skin) skins.set(material, paintedSkin(new Uint8Array(await gltf.parser.getDependency('bufferView', material.userData.skin.bufferView)), material.userData.skin));
   gltf.scene.traverse((object) => {
     if (!object.isMesh) return;
     const convert = (material) => {
       if (!material.isMeshStandardMaterial) return material;
-      if (!made.has(material)) made.set(material, animalMaterial(material, animalLook(name)));
+      if (!made.has(material)) made.set(material, animalMaterial(material, animalLook(name), skins.get(material)));
       return made.get(material);
     };
     object.material = Array.isArray(object.material) ? object.material.map(convert) : convert(object.material);
@@ -93,17 +98,21 @@ const loadAnimal = async (name) => {
   return gltf;
 };
 /**
- * What a model's average shade is measured as, worked out here on its own: over its vertices (each vertex color times its material's color,
- * by luma), and over the triangles of its back (facing up, by area): the camera above an open-water animal sees its back.
+ * What a model's average shade is measured as, worked out here on its own: over its vertices (its skin's color there times the vertex's and
+ * its material's, by luma), and over the triangles of its back (facing up, by area): the camera above an open-water animal sees its back.
  */
 function shadesOf(root) {
   let vertices = 0, count = 0, back = 0, area = 0;
   root.updateMatrixWorld(true);
   root.traverse((object) => {
     if (!object.isMesh) return;
-    const { position, normal, color } = object.geometry.attributes, index = object.geometry.index;
-    const tint = [object.material].flat()[0].color, weights = [.2126 * tint.r, .7152 * tint.g, .0722 * tint.b];
-    const shade = (i) => weights[0] * color.getX(i) + weights[1] * color.getY(i) + weights[2] * color.getZ(i);
+    const { position, normal, color, uv } = object.geometry.attributes, index = object.geometry.index;
+    const { color: tint, map } = [object.material].flat()[0], weights = [.2126 * tint.r, .7152 * tint.g, .0722 * tint.b], skin = map?.image;
+    // (the skin is read where each vertex is, a texel, as the screen shows it, turned into light)
+    const texel = (i, k) => { if (!skin?.data || !uv) return 1;
+      const x = Math.min(skin.width - 1, Math.floor(uv.getX(i) * skin.width)), y = Math.min(skin.height - 1, Math.floor(uv.getY(i) * skin.height)), c = skin.data[(y * skin.width + x) * 4 + k] / 255;
+      return Math.fround(c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); };
+    const shade = (i) => weights[0] * Math.fround(color.getX(i) * texel(i, 0)) + weights[1] * Math.fround(color.getY(i) * texel(i, 1)) + weights[2] * Math.fround(color.getZ(i) * texel(i, 2));
     for (let i = 0; i < color.count; i++) { vertices += shade(i); count++; }
     const turn = new Matrix3().getNormalMatrix(object.matrixWorld), corner = (t) => (index ? index.getX(t) : t), corners = index ? index.count : position.count;
     for (let t = 0; t + 2 < corners; t += 3) {
@@ -607,7 +616,7 @@ for (const level of [1, 6]) {
 
 // The Kelp Forest's kelp (kelp-geometry.ts): within its triangle budget, every vertex finite and its
 // sway attributes in range, the holdfasts on the seabed and the canopy floating at the surface.
-for (const [quality, budget] of [['full', 17000], ['lite', 6000]]) {
+for (const [quality, budget] of [['full', 21000], ['lite', 6500]]) {
   for (const level of [1, 4, 6]) {
     const plants = kelpPlants(level, KELP.plants[quality]);
     const geometry = buildKelpGeometry(plants, KELP_DETAIL[quality]);

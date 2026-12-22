@@ -54,7 +54,6 @@ import { buildLemonShark } from './species/lemon-shark';
 import { buildSouthernStingray } from './species/southern-stingray';
 import { buildTarpon } from './species/tarpon';
 import { buildLionfish } from './species/lionfish';
-import { buildBatfish } from './species/batfish';
 import { buildGreyReefShark } from './species/grey-reef-shark';
 import { buildBlacktipReefShark } from './species/blacktip-reef-shark';
 import { buildWhitetipReefShark } from './species/whitetip-reef-shark';
@@ -123,6 +122,25 @@ import { buildDogtoothTuna } from './species/dogtooth-tuna';
 import { buildRibbonEel } from './species/ribbon-eel';
 import { buildGardenEel } from './species/garden-eel';
 import { buildCommonSeahorse } from './species/common-seahorse';
+import { buildGiantPacificOctopus } from './species/giant-pacific-octopus';
+import { buildBlueRingedOctopus } from './species/blue-ringed-octopus';
+import { buildMimicOctopus } from './species/mimic-octopus';
+import { buildCoconutOctopus } from './species/coconut-octopus';
+import { buildBroadclubCuttlefish } from './species/broadclub-cuttlefish';
+import { buildFlamboyantCuttlefish } from './species/flamboyant-cuttlefish';
+import { buildBigfinReefSquid } from './species/bigfin-reef-squid';
+import { buildBobtailSquid } from './species/bobtail-squid';
+import { buildChamberedNautilus } from './species/chambered-nautilus';
+import { buildEpauletteShark } from './species/epaulette-shark';
+import { buildBrownbandedBambooShark } from './species/brownbanded-bamboo-shark';
+import { buildBowmouthGuitarfish } from './species/bowmouth-guitarfish';
+import { buildGiantGrouper } from './species/giant-grouper';
+import { buildPotatoCod } from './species/potato-cod';
+import { buildChevronBarracuda } from './species/chevron-barracuda';
+import { buildCircularBatfish } from './species/circular-batfish';
+import { buildGreenMoray } from './species/green-moray';
+import { buildWolfEel } from './species/wolf-eel';
+import { buildBandedSeaKrait } from './species/banded-sea-krait';
 
 const OUT = resolve(dirname(process.argv[1]), '../../assets/models/marine') + '/';
 const SKINS = resolve(dirname(process.argv[1]), '../../node_modules/.cache/marine-skins') + '/';
@@ -145,6 +163,15 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'golden-jellyfish': { build: buildGoldenJellyfish, scientificName: 'Mastigias papua', reference: 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=135288' },
   clownfish: { build: buildClownfish, scientificName: 'Amphiprion ocellaris', reference: 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=278398' },
   'day-octopus': { build: buildDayOctopus, scientificName: 'Octopus cyanea', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Octopus%20cyanea' },
+  'giant-pacific-octopus': { build: buildGiantPacificOctopus, scientificName: 'Enteroctopus dofleini', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Enteroctopus%20dofleini' },
+  'blue-ringed-octopus': { build: buildBlueRingedOctopus, scientificName: 'Hapalochlaena lunulata', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Hapalochlaena%20lunulata' },
+  'mimic-octopus': { build: buildMimicOctopus, scientificName: 'Thaumoctopus mimicus', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Thaumoctopus%20mimicus' },
+  'coconut-octopus': { build: buildCoconutOctopus, scientificName: 'Amphioctopus marginatus', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Amphioctopus%20marginatus' },
+  'broadclub-cuttlefish': { build: buildBroadclubCuttlefish, scientificName: 'Sepia latimanus', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Sepia%20latimanus' },
+  'flamboyant-cuttlefish': { build: buildFlamboyantCuttlefish, scientificName: 'Metasepia pfefferi', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Metasepia%20pfefferi' },
+  'bigfin-reef-squid': { build: buildBigfinReefSquid, scientificName: 'Sepioteuthis lessoniana', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Sepioteuthis%20lessoniana' },
+  'bobtail-squid': { build: buildBobtailSquid, scientificName: 'Euprymna berryi', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Euprymna%20berryi' },
+  'chambered-nautilus': { build: buildChamberedNautilus, scientificName: 'Nautilus pompilius', reference: 'https://www.marinespecies.org/aphia.php?p=taxlist&tName=Nautilus%20pompilius' },
   'humpback-whale': { build: buildHumpbackWhale, scientificName: 'Megaptera novaeangliae', reference: 'https://www.fisheries.noaa.gov/species/humpback-whale' },
   'sperm-whale': { build: buildSpermWhale, scientificName: 'Physeter macrocephalus', reference: 'https://www.fisheries.noaa.gov/species/sperm-whale' },
   'oceanic-whitetip': { build: buildOceanicWhitetip, scientificName: 'Carcharhinus longimanus', reference: 'https://www.fisheries.noaa.gov/species/oceanic-whitetip-shark' },
@@ -168,7 +195,6 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'southern-stingray': { build: buildSouthernStingray, scientificName: 'Hypanus americanus', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/hypanus-americanus/' },
   tarpon: { build: buildTarpon, scientificName: 'Megalops atlanticus', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/megalops-atlanticus/' },
   lionfish: { build: buildLionfish, scientificName: 'Pterois volitans', reference: 'https://www.fishbase.se/summary/Pterois-volitans.html' },
-  batfish: { build: buildBatfish, scientificName: 'Platax teira', reference: 'https://www.fishbase.se/summary/Platax-teira.html' },
   'grey-reef-shark': { build: buildGreyReefShark, scientificName: 'Carcharhinus amblyrhynchos', reference: 'https://www.fishbase.se/summary/Carcharhinus-amblyrhynchos.html' },
   'blacktip-reef-shark': { build: buildBlacktipReefShark, scientificName: 'Carcharhinus melanopterus', reference: 'https://www.fishbase.se/summary/Carcharhinus-melanopterus.html' },
   'whitetip-reef-shark': { build: buildWhitetipReefShark, scientificName: 'Triaenodon obesus', reference: 'https://www.fishbase.se/summary/Triaenodon-obesus.html' },
@@ -233,6 +259,16 @@ const SPECIES: Partial<Record<SwimRigModel, { build: () => { mesh: MeshBuilder; 
   'ribbon-eel': { build: buildRibbonEel, scientificName: 'Rhinomuraena quaesita', reference: 'https://www.fishbase.se/summary/Rhinomuraena-quaesita.html' },
   'garden-eel': { build: buildGardenEel, scientificName: 'Heteroconger hassi', reference: 'https://www.fishbase.se/summary/Heteroconger-hassi.html' },
   'common-seahorse': { build: buildCommonSeahorse, scientificName: 'Hippocampus kuda', reference: 'https://www.fishbase.se/summary/Hippocampus-kuda.html' },
+  'epaulette-shark': { build: buildEpauletteShark, scientificName: 'Hemiscyllium ocellatum', reference: 'https://www.fishbase.se/summary/Hemiscyllium-ocellatum.html' },
+  'brownbanded-bamboo-shark': { build: buildBrownbandedBambooShark, scientificName: 'Chiloscyllium punctatum', reference: 'https://www.fishbase.se/summary/Chiloscyllium-punctatum.html' },
+  'bowmouth-guitarfish': { build: buildBowmouthGuitarfish, scientificName: 'Rhina ancylostomus', reference: 'https://www.fishbase.se/summary/Rhina-ancylostomus.html' },
+  'giant-grouper': { build: buildGiantGrouper, scientificName: 'Epinephelus lanceolatus', reference: 'https://www.fishbase.se/summary/Epinephelus-lanceolatus.html' },
+  'potato-cod': { build: buildPotatoCod, scientificName: 'Epinephelus tukula', reference: 'https://www.fishbase.se/summary/Epinephelus-tukula.html' },
+  'chevron-barracuda': { build: buildChevronBarracuda, scientificName: 'Sphyraena qenie', reference: 'https://www.fishbase.se/summary/Sphyraena-qenie.html' },
+  'circular-batfish': { build: buildCircularBatfish, scientificName: 'Platax orbicularis', reference: 'https://www.fishbase.se/summary/Platax-orbicularis.html' },
+  'green-moray': { build: buildGreenMoray, scientificName: 'Gymnothorax funebris', reference: 'https://www.fishbase.se/summary/Gymnothorax-funebris.html' },
+  'wolf-eel': { build: buildWolfEel, scientificName: 'Anarrhichthys ocellatus', reference: 'https://www.fishbase.se/summary/Anarrhichthys-ocellatus.html' },
+  'banded-sea-krait': { build: buildBandedSeaKrait, scientificName: 'Laticauda colubrina', reference: 'https://reptile-database.reptarium.cz/species?genus=Laticauda&species=colubrina' },
   'goliath-grouper': { build: buildGoliathGrouper, scientificName: 'Epinephelus itajara', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/epinephelus-itajara/' },
   'bull-shark': { build: buildBullShark, scientificName: 'Carcharhinus leucas', reference: 'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/carcharhinus-leucas/' },
   'bull-ray': { build: buildBullRay, scientificName: 'Aetomylaeus bovinus', reference: 'https://www.fishbase.se/summary/Aetomylaeus-bovinus.html' },
