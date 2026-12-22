@@ -54,9 +54,7 @@ export function IslandCard({
   const head = (
     <>
       <View style={[styles.art, { backgroundColor: habitat.water }]}>
-        <View style={styles.zoom}>
-          <IslandArt habitat={habitat.id} level={1} />
-        </View>
+        <IslandArt habitat={habitat.id} />
         {island.unlocked ? null : (
           <View style={[StyleSheet.absoluteFill, styles.mist, { backgroundColor: theme.backgroundElement }]}>
             <View style={[styles.lock, { backgroundColor: theme.backgroundElement }]}>
@@ -147,10 +145,6 @@ const styles = StyleSheet.create({
     height: 112,
     borderRadius: Radius.md,
     overflow: 'hidden',
-  },
-  zoom: {
-    flex: 1,
-    transform: [{ scale: 1.5 }],
   },
   mist: {
     opacity: 0.74,

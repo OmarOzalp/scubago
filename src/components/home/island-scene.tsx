@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { CreatureArt } from './creature-art';
+import { SpeciesArt } from '@/components/species-art';
 import { IslandArt } from './island-art';
 import { useSceneActive } from '@/hooks/use-scene-active';
 import type { Habitat } from '@/lib/home';
@@ -27,13 +27,13 @@ function Resident({ species, index, total, width, active }: { species: Species; 
   ] }]}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${species.commonName}, view your sightings`} onPress={() => router.push(`/species/${species.id}`)} style={styles.touch}>
       <Animated.View style={{ transform: [{ scaleX: phase.interpolate({ inputRange, outputRange: angles.map((a) => Math.sin(a) > 0 ? -1 : 1) }) }] }}>
-        <CreatureArt species={species} size={56} />
+        <SpeciesArt species={species} width={56} />
       </Animated.View>
     </Pressable>
   </Animated.View>;
 }
 
-/** Illustrated island: the fallback when 3D rendering is unavailable. */
+/** The island's picture with the diver's animals going round it: the fallback when 3D rendering is unavailable. */
 export function IslandScene({ habitat, level, residents, paused = false }: { habitat: Habitat; level: number; residents: DexEntry[]; paused?: boolean }) {
   const active = useSceneActive(paused);
   const [width, setWidth] = useState(360);
@@ -47,7 +47,7 @@ export function IslandScene({ habitat, level, residents, paused = false }: { hab
   const visible = residents.slice((page % Math.max(1, pages)) * 12, (page % Math.max(1, pages)) * 12 + 12);
   return <View style={styles.scene} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
     <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} accessible accessibilityRole="image" accessibilityLabel={`Level ${level} ${habitat}, home to ${residents.length} discovered species`}>
-      <IslandArt habitat={habitat} level={level} />
+      <IslandArt habitat={habitat} />
     </View>
     {visible.map((entry, index) => <Resident key={entry.species.id} species={entry.species} index={index} total={visible.length} width={width} active={active} />)}
   </View>;

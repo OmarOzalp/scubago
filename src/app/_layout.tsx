@@ -12,12 +12,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { LogBox, Platform } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { DemoFrame } from '@/components/demo/demo-banner';
 import { AppError, ScreenError } from '@/components/error-screen';
 import { HeaderBack } from '@/components/dive/header-back';
 import { startHome } from '@/components/home/home-start';
 import { SiteMeta } from '@/components/site-meta/site-meta';
+import { SplashOverlay } from '@/components/splash-overlay';
 import { StorageProblem } from '@/components/storage-problem';
 import { WebFrame } from '@/components/ui/web-frame';
 import { Colors, TypeScale } from '@/constants/theme';
@@ -107,7 +107,7 @@ export default function RootLayout() {
     <ThemeProvider value={navTheme}>
       {/* Each page's title and link-preview tags on the web, kept right as the diver moves (src/lib/site-meta.ts). */}
       {Platform.OS === 'web' ? <SiteMeta /> : null}
-      <AnimatedSplashOverlay />
+      <SplashOverlay />
       {/* The demo log's banner over every screen while it is on (src/components/demo/). */}
       <DemoFrame>
       <Stack

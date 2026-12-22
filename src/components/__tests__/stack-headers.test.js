@@ -13,7 +13,7 @@ jest.mock('@expo-google-fonts/alegreya-sans/800ExtraBold', () => ({ AlegreyaSans
 jest.mock('@expo-google-fonts/im-fell-english/400Regular', () => ({ IMFellEnglish_400Regular: 1 }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(async () => undefined), hideAsync: jest.fn(async () => undefined) }));
-jest.mock('@/components/animated-icon', () => ({ AnimatedSplashOverlay: () => null }));
+jest.mock('@/components/splash-overlay', () => ({ SplashOverlay: () => null }));
 jest.mock('@/components/storage-problem', () => ({ StorageProblem: () => null }));
 jest.mock('@/lib/store', () => ({ useAppStore: (select) => select({ init: () => {} }) }));
 jest.mock('expo-router', () => {

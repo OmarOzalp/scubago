@@ -75,13 +75,18 @@ void main() {
   // Light from above on a wing leaning away or toward it.
   vColor.rgb *= .78 + .3 * clamp(up.y - way * .35 * sign(position.x) * (aPart > .5 ? sin(lean) : 0.0), 0.0, 1.0);
   vColor.rgb *= mix(vec3(1.0), vec3(1.0, .82, .68), uOceanLight.y);
+  // Looked at closely, the reef is what matters: the birds are out of the way (and too simple to be seen so near).
+  float near = 1.0 - smoothstep(.26, .4, projectionMatrix[1][1]);
   if (aFlight.w > .5) {
     // Its shadow, thrown down onto the water along the sun's way: the higher it flies, the fainter.
     world.xz += uShade * (world.y - uOceanSurface);
     world.y = uOceanSurface + .02;
     vColor = vec4(0.0, .07, .13, .24);
   }
+  vColor.a *= near;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
+  // (over the land and what stands on it too, not cut off where the beach rises out of the water)
+  if (aFlight.w > .5) gl_Position.z = -.98 * gl_Position.w;
 }`;
 const FRAGMENT = /* glsl */ `
 varying vec4 vColor;

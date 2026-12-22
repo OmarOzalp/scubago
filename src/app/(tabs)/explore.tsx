@@ -381,7 +381,7 @@ export default function ExploreScreen() {
             accessibilityValue={{ text: `${count} of ${total} species logged` }} onPress={() => visit(i)}
             style={({ pressed }) => [styles.row, here && styles.selected, { opacity: pressed ? 0.7 : 1 }]}>
             <View style={[styles.art, { backgroundColor: WATER[places[i].habitat] }]} pointerEvents="none">
-              <IslandArt habitat={places[i].habitat} level={home.level} />
+              <IslandArt habitat={places[i].habitat} />
             </View>
             <View style={styles.rowText}>
               <Text numberOfLines={1} style={styles.islandText}>{name}</Text>
