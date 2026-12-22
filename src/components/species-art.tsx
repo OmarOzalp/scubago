@@ -6,6 +6,7 @@ import Svg, { Circle, ClipPath, Defs, LinearGradient, Path, RadialGradient, Stop
 import { luminance } from '@/components/ui/color';
 import { Engraving } from '@/constants/theme';
 import { useSchemeName, useTheme } from '@/hooks/use-theme';
+import { OUTLINE_BOX } from '@/lib/plate-bounds';
 import { PLATE_FILES, PLATE_OUTLINES } from '@/lib/plate-files';
 import { cachedPlate, hasPlate, PLATE_BOX, type PlateDrawing, requestPlate } from '@/lib/plates';
 import { ART_BOX, artFor, composeArt, type ArtShape } from '@/lib/species-art';
@@ -37,9 +38,6 @@ export const SpeciesArt = memo(function SpeciesArt({ species, width, found = tru
     <GroupArt species={species} width={width} found={found} paper={backing} style={style} />
   );
 });
-
-/** The box the outlines are written in (scripts/art/plates/plate-view.ts): the plate's, five times the size. */
-const OUTLINE_BOX = { width: 1000, height: 640 };
 
 interface ArtProps {
   width: number;
