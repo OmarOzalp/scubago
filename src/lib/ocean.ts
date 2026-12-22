@@ -104,6 +104,8 @@ export const OCEAN = {
    * sea behind them is a quiet backdrop rather than a field of bright shards as busy as they are.
    */
   deepCalm: { amount: .55, from: 1.2, to: 2.6 },
+  /** How deep the water lies (units) where what is on the bottom (grass, stones, ripples in the sand) begins to be lost to view, and where only plain sand is left. */
+  seabedDetail: { from: 1.6, to: 2.3 },
   /**
    * How the sand of the shallows is seen through the water (Beer-Lambert): each colour fades by its own share of the water's own hue
    * over this much depth (per unit), red first, so the lagoon glows a saturated aqua rather than a milky mint of sand and turquoise.

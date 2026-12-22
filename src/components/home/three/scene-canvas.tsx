@@ -36,22 +36,22 @@ const touchScreen = () => typeof window !== 'undefined' && typeof window.matchMe
 
 /**
  * Browsers draw with the real GPU, so the scene runs at full quality unless a tier is forced. While its frameloop is
- * 'always' the scene draws `fps` times a second, 30 unless asked for more: it is ambient, and moves by the time between
- * frames, so animals swim at the same speed at any rate (frame-pacer.tsx). `fps` 60 or more draws at every refresh.
+ * 'always' the scene draws `fps` times a second (60, or half that on a machine that cannot hold it: governor.tsx) and moves by the time
+ * between frames, so animals swim at the same speed at any rate (frame-pacer.tsx).
  * `touchDpr`: a touch cap of its own, scaled by the governor (`webDpr`; Home's card gives CARD_TOUCH_WEB_DPR); without one, TOUCH_WEB_DPR.
  */
 export function SceneCanvas({ children, frameloop = 'always', fps = AMBIENT_FPS, dpr, touchDpr, ...props }: ComponentProps<typeof Canvas> & { fps?: number; touchDpr?: number }) {
-  const paced = frameloop === 'always' && fps < 60;
-  // The quality governor (governor.tsx) steps the resolution down from the screen's own sharpness while the GPU cannot keep up.
-  const { governor, level } = useCanvasGovernor();
+  const paced = frameloop === 'always';
+  // The quality governor (governor.tsx) halves the rate at rest, then steps the resolution down from the screen's own sharpness, while the machine cannot keep up.
+  const { governor, level, rest } = useCanvasGovernor(), rate = Math.min(fps, rest);
   const drawn = webDpr(typeof dpr === 'number' ? dpr : undefined, level.dpr, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, touchScreen(), touchDpr);
   // Sized by its own box, not by the room it takes on screen: Home's print leans, and measured on screen its scene was drawn a few points
   // too large, so the island sat off its middle and the edges were cut.
   return <Canvas {...props} dpr={drawn} frameloop={paced ? 'demand' : frameloop} resize={ownSize}>
-    <FrameRateContext.Provider value={paced ? fps : 60}>
+    <FrameRateContext.Provider value={paced ? rate : 60}>
       <SceneQualityContext.Provider value={sceneQuality(false)}><GovernorContext.Provider value={governor}><CanvasDprContext.Provider value={drawn}>{children}</CanvasDprContext.Provider></GovernorContext.Provider></SceneQualityContext.Provider>
     </FrameRateContext.Provider>
-    {paced && <FramePacer fps={fps} />}
+    {paced && <FramePacer fps={rate} />}
     <ProgramKeeper />
   </Canvas>;
 }

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, Quaternion, Vector2, Vector3, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three';
 import type { LandList, LandMesh, LandReader } from '@/lib/land-pack';
 import { holdStill } from '../static-matrix';
 
@@ -14,11 +14,31 @@ export function landGeometry(mesh: LandMesh) {
 }
 
 const templates = new Map<string, BufferGeometry>();
-/** A plant's geometry, made once and shared by every island that grows it. */
+type Range = { start: number; count: number };
+/** A plant's triangles: all of them, and the few big leaves that stand for them where it is small on the screen (its `far:` mesh, if it has one). */
+type Ranges = { near: Range; far: Range };
+/** A plant's geometry, made once and shared by every island that grows it, near and far in the same buffers. */
 export function plantGeometry(plants: LandReader, name: string) {
   let geometry = templates.get(name);
-  if (!geometry) templates.set(name, geometry = landGeometry(plants.mesh(name)));
+  if (!geometry) {
+    const near = plants.mesh(name), far = plants.meshes.includes(`far:${name}`) ? plants.mesh(`far:${name}`) : null;
+    geometry = landGeometry(far ? joined(near, far) : near);
+    const all = { start: 0, count: near.index.length };
+    geometry.userData = { near: all, far: far ? { start: all.count, count: far.index.length } : all } satisfies Ranges;
+    geometry.setDrawRange(all.start, all.count);
+    templates.set(name, geometry);
+  }
   return geometry;
+}
+function joined(a: LandMesh, b: LandMesh): LandMesh {
+  const put = <T extends Float32Array | Int8Array | Uint8Array>(into: T, first: T, second: T) => { into.set(first); into.set(second, first.length); return into; };
+  const corners = a.position.length / 3, index = new Uint16Array(a.index.length + b.index.length);
+  index.set(a.index);
+  for (let i = 0; i < b.index.length; i++) index[a.index.length + i] = b.index[i] + corners;
+  return {
+    position: put(new Float32Array(a.position.length + b.position.length), a.position, b.position), normal: put(new Int8Array(a.normal.length + b.normal.length), a.normal, b.normal),
+    color: put(new Uint8Array(a.color.length + b.color.length), a.color, b.color), index,
+  };
 }
 export const forgetPlants = () => templates.clear();
 
@@ -33,7 +53,19 @@ export function plantMesh(geometry: BufferGeometry, material: Material, { stride
     mesh.setColorAt(i, color.setRGB(values[o + 5], values[o + 6], values[o + 7]));
   }
   mesh.computeBoundingSphere();
+  mesh.onBeforeRender = nearOrFar;
   return quiet(mesh);
+}
+/** How big a unit of the island is on the screen (points) where the plants on it change from their far triangles to all of them. */
+export const NEAR_POINTS = 70;
+const size = new Vector2(), middle = new Vector3(), eye = new Vector3();
+/** Before a kind of plant is drawn: with all its triangles, or with its few where the island is small on the screen. */
+function nearOrFar(this: Object3D, renderer: WebGLRenderer, _scene: Scene, camera: Camera, geometry: BufferGeometry) {
+  const { near, far } = geometry.userData as Ranges, mesh = this as InstancedMesh, projection = camera.projectionMatrix.elements;
+  // (a perspective camera's w is its distance, an orthographic one's is 1)
+  const away = projection[15] === 1 ? 1 : middle.copy(mesh.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld));
+  const range = projection[5] * renderer.getSize(size).y / 2 / away < NEAR_POINTS ? far : near;
+  geometry.setDrawRange(range.start, range.count);
 }
 /** A mesh that never moves in its group and is never tapped. */
 export function quiet<M extends Mesh>(mesh: M, name = ''): M {

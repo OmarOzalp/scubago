@@ -56,8 +56,8 @@ function SimulatorFrames({ active }: { active: boolean }) {
 export const GL_WAIT_EVERY = 3;
 
 /**
- * Back-pressure on a phone's GL thread (EXPO_PUBLIC_GL_BACKPRESSURE=1: the EAS `preview-glwait` profile only, beside a plain `preview` build
- * for the same phone; production leaves it off until a device report says it helps). Expo GL runs what three.js issues on a GL thread of its
+ * Back-pressure on a phone's GL thread (EXPO_PUBLIC_GL_BACKPRESSURE=0 leaves it off, to compare on the same phone). The scene asks for 60
+ * pictures a second, and this is how a phone that cannot draw them is found out and given 30. Expo GL runs what three.js issues on a GL thread of its
  * own, after the JavaScript has moved on (a frame's commands go to it at endFrameEXP, as the frame's JavaScript ends: EXGLNativeContext.cpp
  * `endNextBatch`), so a phone whose GL thread cannot keep up looks on time to the JavaScript's clock while frames queue up behind it: the
  * quality governor would never see it. On one frame in GL_WAIT_EVERY this waits for the GL thread to work through what is queued (expo-gl's
@@ -83,8 +83,8 @@ function GlBackpressure() {
 
 /**
  * Expo GL owns its drawing buffer, so native resolution is controlled by layout. On a phone the scene draws `fps` times a second
- * while its frameloop is 'always', 30 unless asked for more (it is ambient, and moves by the time between frames, so animals swim
- * at the same speed at any rate: frame-pacer.tsx); `fps` 60 or more draws at every refresh. The simulator has its own pace.
+ * while its frameloop is 'always' (60, or half that on a phone that cannot hold it: governor.tsx) and moves by the time between frames, so
+ * animals swim at the same speed at any rate (frame-pacer.tsx). The simulator has its own pace.
  */
 export function SceneCanvas({ style, children, frameloop = 'always', fps = AMBIENT_FPS, touchDpr: _touchDpr, ...props }: ComponentProps<typeof Canvas> & {
   fps?: number;
@@ -93,11 +93,11 @@ export function SceneCanvas({ style, children, frameloop = 'always', fps = AMBIE
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Two pixels a point on a phone, or fewer while the quality governor finds the phone cannot keep up (governor.tsx).
-  const { governor, level } = useCanvasGovernor();
+  const { governor, level, rest } = useCanvasGovernor(), rate = Math.min(fps, rest);
   const scale = Math.min(1, (isDevice ? level.dpr : 1) / PixelRatio.get());
-  const paced = isDevice && frameloop === 'always' && fps < 60;
+  const paced = isDevice && frameloop === 'always';
   // (read here rather than once: the tests switch it)
-  const backpressure = isDevice && process.env.EXPO_PUBLIC_GL_BACKPRESSURE === '1';
+  const backpressure = isDevice && process.env.EXPO_PUBLIC_GL_BACKPRESSURE !== '0';
   return <View style={[styles.container, style]} onLayout={({ nativeEvent: { layout } }) => {
     setSize((previous) => previous.width === layout.width && previous.height === layout.height
       ? previous : { width: layout.width, height: layout.height });
@@ -111,14 +111,14 @@ export function SceneCanvas({ style, children, frameloop = 'always', fps = AMBIE
       height: size.height * scale,
       transform: [{ scale: 1 / scale }],
     }}>
-      <FrameRateContext.Provider value={paced ? fps : 60}>
+      <FrameRateContext.Provider value={paced ? rate : 60}>
         <SceneQualityContext.Provider value={sceneQuality(!isDevice)}><CanvasDprContext.Provider value={scale * PixelRatio.get()}><GovernorContext.Provider value={isDevice ? governor : null}>
           {children}
           {backpressure && <GlBackpressure />}
         </GovernorContext.Provider></CanvasDprContext.Provider></SceneQualityContext.Provider>
       </FrameRateContext.Provider>
       {!isDevice && <SimulatorFrames active={frameloop === 'always'} />}
-      {paced && <FramePacer fps={fps} />}
+      {paced && <FramePacer fps={rate} />}
       <ProgramKeeper />
     </Canvas>}
   </View>;

@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { constants, deflateRawSync } from 'node:zlib';
 import { readLandPack, writeLandPack, type LandPack } from '../src/lib/land-pack';
-import { PLANTS } from './art/land/plants';
+import { farPlant, PLANTS, type PlantName } from './art/land/plants';
 import { templateOf, together } from './art/land/island';
 import { corals, seagrass } from './art/land/corals';
 import { cays, isletsOf } from './art/land/islets';
@@ -23,7 +23,10 @@ const compress = (bytes: Uint8Array) => {
   const all = [constants.Z_DEFAULT_STRATEGY, constants.Z_FILTERED].map((strategy) => deflateRawSync(bytes, { level: 9, memLevel: 9, strategy }));
   return new Uint8Array(all.reduce((a, b) => (b.length < a.length ? b : a)));
 };
-const plants = (): LandPack => ({ meshes: Object.fromEntries((Object.keys(PLANTS) as (keyof typeof PLANTS)[]).map((name) => [name, templateOf(name).done()])), lists: {}, shades: {} });
+/** Every plant, and (`far:` its name) what stands for it on an island seen small. */
+const plants = (): LandPack => ({
+  meshes: Object.fromEntries((Object.keys(PLANTS) as PlantName[]).flatMap((name) => { const small = farPlant(name); return [[name, templateOf(name).done()] as const, ...(small ? [[`far:${name}`, small.done()] as const] : [])]; })), lists: {}, shades: {},
+});
 
 export const LANDS: Record<string, () => LandPack> = {
   plants, cays, corals, seagrass, reef: () => together(reef(), isletsOf('reef')), kelp: () => together(kelp(), isletsOf('kelp')), volcanic: () => together(volcanic(), isletsOf('volcanic')),

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { addAfterEffect, useFrame, useThree } from '@react-three/fiber';
 import { islandFrameStats, slowFrameMs } from '@/lib/frame-stats';
 import { perfReport } from '@/lib/perf-report';
-import { GOVERNOR_LEVELS, JS_LEVELS, type Governor } from '@/lib/quality-governor';
+import { GOVERNOR_LEVELS, JS_LEVELS, REST_RATES, type Governor } from '@/lib/quality-governor';
 import { useGovernor } from './governor';
 import { useFrameRate } from './frame-pacer';
 import { useSceneQuality } from './scene-quality';
@@ -43,15 +43,15 @@ export function glWaitOf(gl: object) {
   return wait;
 }
 
-/** Where a governor is on its two ladders, for the report: "GPU 1/4 dpr 1.75 · JS 0/3 as designed". */
+/** Where a governor is, for the report: "60 a second · GPU 1/4 dpr 1.75 · JS 0/3 as designed". */
 const rungsOf = (governor: Governor) =>
-  `GPU ${governor.level()}/${GOVERNOR_LEVELS.length - 1} ${governor.current().name} · JS ${governor.jsLevel()}/${JS_LEVELS.length - 1} ${governor.jsCurrent().name}`;
+  `${governor.restRate()} a second · GPU ${governor.level()}/${GOVERNOR_LEVELS.length - 1} ${governor.current().name} · JS ${governor.jsLevel()}/${JS_LEVELS.length - 1} ${governor.jsCurrent().name}`;
 /**
  * What the report says of a canvas's governor, read when it changes and kept as state: the React Compiler keeps a value worked out from the
  * governor while rendering for as long as the governor is the same object, so a read there stays at the first rungs.
  */
 const governorState = (governor: Governor | null) => governor
-  ? { levelName: governor.describe(), level: governor.level() + 10 * governor.jsLevel(), rungs: rungsOf(governor) }
+  ? { levelName: governor.describe(), level: governor.level() + 10 * governor.jsLevel() + 100 * governor.restLevel(), rungs: rungsOf(governor) }
   : { levelName: 'off', level: 0, rungs: undefined };
 
 /**
@@ -71,8 +71,8 @@ export function FrameReport({ name }: { name: string }) {
     perfReport.count(`${name}: quality governor to ${governor.describe()}`);
     const change = governor.changes().at(-1);
     if (change) {
-      const names = change.ladder === 'gpu' ? GOVERNOR_LEVELS : JS_LEVELS;
-      perfReport.note(name, `governor ${change.ladder === 'gpu' ? 'GPU' : 'JS'} ${names[change.from].name} to ${names[change.to].name} (${Math.round(change.missShare * 100)}% late · JS ${change.jsMs.toFixed(1)} · GL wait ${change.glMs.toFixed(1)} ms)`);
+      const nameOf = (at: number) => (change.ladder === 'rest' ? `${REST_RATES[at]} a second` : (change.ladder === 'gpu' ? GOVERNOR_LEVELS : JS_LEVELS)[at].name);
+      perfReport.note(name, `governor ${{ rest: 'at rest', gpu: 'GPU', js: 'JS' }[change.ladder]} ${nameOf(change.from)} to ${nameOf(change.to)} (${Math.round(change.missShare * 100)}% late · JS ${change.jsMs.toFixed(1)} · GL wait ${change.glMs.toFixed(1)} ms)`);
     }
   }), [governor, name]);
   useEffect(() => perfReport.renderer(name, gl.info), [gl, name]);

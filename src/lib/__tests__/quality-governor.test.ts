@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { createGovernor, GOVERNOR_LEVELS, JS_LEVELS, LEAP_CADENCE, swimCadence } from '../quality-governor';
+import { createGovernor, GOVERNOR_LEVELS, JS_LEVELS, LEAP_CADENCE, REST_CADENCE, REST_RATES, swimCadence } from '../quality-governor';
 
 /** Feed `seconds` of frames at `fps` asked, each `ms` apart, with every `missEvery`-th frame late (0: none). */
 const feed = (g: ReturnType<typeof createGovernor>, seconds: number, fps: number, ms: number, missEvery = 0, lateMs = 3 * ms) => {
@@ -80,11 +80,13 @@ describe('quality governor', () => {
   });
 
   it('judges against the rate asked: 20 ms frames are fine at 30 a second and late at 60', () => {
-    const at30 = createGovernor(), at60 = createGovernor();
+    const at30 = createGovernor(), at60 = createGovernor(), only60 = createGovernor({ restRates: [60] });
     feed(at30, 10, 30, 26);
     feed(at60, 10, 60, 26);
-    expect(at30.level()).toBe(0);
-    expect(at60.level()).toBeGreaterThan(0);
+    feed(only60, 10, 60, 26);
+    expect(at30.describe()).toBe('full');
+    expect(at60.restLevel()).toBe(1);
+    expect(only60.level()).toBeGreaterThan(0);
   });
 
   it('tells listeners when the level changes', () => {
@@ -148,6 +150,66 @@ const feedJs = (g: ReturnType<typeof createGovernor>, seconds: number, fps: numb
   for (let t = 0; t < seconds * 1000; t += ms) g.frame(ms, fps, jsMs);
 };
 
+describe('quality governor: how often the scene draws at rest', () => {
+  /** The frames a phone that can draw one every `ms` gives a scene at rest, at whatever rate the governor asks. */
+  const rest = (g: ReturnType<typeof createGovernor>, seconds: number, ms: number, jsMs = 4) => {
+    for (let t = 0; t < seconds * 1000;) { const d = Math.max(1000 / g.restRate(), ms); g.frame(d, g.restRate(), jsMs); t += d; }
+  };
+
+  it('60 a second as designed, and 30 on a phone that cannot hold it, before anything else is given up', () => {
+    expect(REST_RATES).toEqual([60, 30]);
+    const fast = createGovernor(), slow = createGovernor();
+    rest(fast, 60, 12);
+    expect(fast.describe()).toBe('full');
+    rest(slow, 60, 28);
+    expect(slow.restRate()).toBe(30);
+    // Within a few seconds, with every pixel and every step of the swimming kept.
+    expect(slow.changes()[0]).toMatchObject({ ladder: 'rest', from: 0, to: 1 });
+    expect(slow.changes()[0].at).toBeLessThan(5000);
+    expect([slow.level(), slow.jsLevel()]).toEqual([0, 0]);
+    expect(slow.describe()).toBe('30 a second at rest');
+  });
+
+  it('a phone that cannot hold 30 either goes on down the ladders, and comes back up them before it tries 60 again', () => {
+    const g = createGovernor();
+    rest(g, 14, 60);
+    expect(g.restRate()).toBe(30);
+    expect(g.level()).toBeGreaterThan(0);
+    const lowest = g.level();
+    rest(g, 14, 10);
+    expect(g.level()).toBeLessThan(lowest);
+    expect(g.restRate()).toBe(30);
+    rest(g, 240, 10);
+    expect(g.describe()).toBe('full');
+  });
+
+  it('tries 60 again seldom, and more and more seldom each time it fails', () => {
+    const g = createGovernor(), tries: number[] = [];
+    g.subscribe(() => { if (g.restLevel() === 0) tries.push(g.changes().at(-1)!.at); });
+    rest(g, 600, 28);
+    expect(g.restRate()).toBe(30);
+    expect(tries.length).toBeGreaterThan(0);
+    expect(tries.length).toBeLessThan(6);
+    expect(tries[0]).toBeGreaterThan(30000);
+    for (let i = 2; i < tries.length; i++) expect(tries[i] - tries[i - 1]).toBeGreaterThan(tries[i - 1] - tries[i - 2]);
+  });
+
+  it('does not try 60 where the JavaScript alone would not fit in it', () => {
+    const g = createGovernor();
+    rest(g, 10, 28, 14);
+    expect(g.restRate()).toBe(30);
+    rest(g, 300, 10, 14);
+    expect(g.restRate()).toBe(30);
+  });
+
+  it('starts where another canvas of the visit left off, and can come back from there', () => {
+    const g = createGovernor({ startRest: 1 });
+    expect(g.restRate()).toBe(30);
+    rest(g, 60, 10);
+    expect(g.restRate()).toBe(60);
+  });
+});
+
 describe('quality governor: the JavaScript ladder', () => {
   it('late frames whose JavaScript took most of the frame shed the cheapest unseen work first, never the resolution', () => {
     const g = createGovernor();
@@ -173,11 +235,13 @@ describe('quality governor: the JavaScript ladder', () => {
     }
   });
 
-  it('the swimming steps at the drawn rate: 30 at rest on a paced canvas, 60 under a finger or easing and on a 60 fps canvas', () => {
+  it('the swimming steps 30 times a second at rest, however often the picture is drawn, and 60 under a finger or easing', () => {
     const designed = JS_LEVELS[0];
     expect(swimCadence(designed, 30, false, true)).toBe(30);
     expect(swimCadence(designed, 30, true, true)).toBe(60);
-    expect(swimCadence(designed, 60, false, true)).toBe(60);
+    expect(swimCadence(designed, 60, false, true)).toBe(REST_CADENCE);
+    expect(swimCadence(designed, 60, true, true)).toBe(60);
+    expect(swimCadence(designed, 20, false, true)).toBe(20);
     // As designed, an island off focus steps as the one in focus.
     expect(swimCadence(designed, 30, false, false)).toBe(30);
     expect(swimCadence(designed, 30, true, false)).toBe(60);

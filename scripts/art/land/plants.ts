@@ -17,14 +17,31 @@ function leaf(mesh: Mesh, p: V3, way: V3, up: V3, length: number, width: number,
   mesh.triangle(a, b, d); mesh.triangle(a, d, c);
 }
 
+/** Whether the plants being made are the ones for an island seen small (`FAR`): fewer, bigger leaves of one triangle each, trunks with fewer sides. */
+let far = false;
+/** One leaf seen from far off: a triangle, its broad end near its foot. It covers half as much again as the leaf it stands for. */
+function dart(mesh: Mesh, p: V3, way: V3, up: V3, length: number, width: number, round: V3, own: number, color: Rgba, tip: Rgba = color) {
+  const side = unit(cross(way, up)), face = unit(cross(side, way)), n = unit(add([round[0] * (1 - own), round[1] * (1 - own), round[2] * (1 - own)], face, own)), from = add(p, way, length * .12);
+  mesh.triangle(mesh.vertex(add(from, side, width * .62), n, color), mesh.vertex(add(add(p, way, length), face, -length * .12), n, tip), mesh.vertex(add(from, side, -width * .62), n, color));
+}
+
 type Lobe = { at: V3; r: V3 };
+/** A ball of eight faces, its corners placed by `at` as kit's `ball` does. */
+function eight(at: (n: V3) => { p: V3; c: Rgba }) {
+  const mesh = new Mesh(), ends: V3[] = [[1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1]], corner = (n: V3) => { const { p, c } = at(n); return mesh.vertex(p, unit(n), c); };
+  const top = corner([0, 1, 0]), foot = corner([0, -1, 0]), ring = ends.map((e) => corner([e[0] * 1.2, e[1], e[2] * 1.2]));
+  ring.forEach((a, i) => { const b = ring[(i + 1) % 4]; mesh.triangle(top, b, a); mesh.triangle(foot, a, b); });
+  return mesh;
+}
 /** How deep inside the lobes a point is (1 on a surface, less inside). */
 const within = (lobes: readonly Lobe[], p: V3, skip = -1) => Math.min(...lobes.map((l, i) => (i === skip ? 9 : Math.hypot((p[0] - l.at[0]) / l.r[0], (p[1] - l.at[1]) / l.r[1], (p[2] - l.at[2]) / l.r[2]))));
 
 /** A crown of leaves over rounded lobes, dark where two lobes meet and underneath, with a dark heart that closes the gaps between the leaves. */
 function crown(mesh: Mesh, rand: Random, lobes: readonly Lobe[], leaves: number, length: number, width: number, own = .4, flowers: { share: number; color: Rgba } | null = null) {
   const top = Math.max(...lobes.map((l) => l.at[1] + l.r[1])), foot = Math.min(...lobes.map((l) => l.at[1] - l.r[1] * .5));
-  for (const l of lobes) mesh.add(ball(0, (n) => ({ p: [l.at[0] + n[0] * l.r[0] * .86, l.at[1] + n[1] * l.r[1] * .8, l.at[2] + n[2] * l.r[2] * .86], c: shade(.26 + .16 * clamp(n[1])) })));
+  const put = far ? dart : leaf;
+  if (far) { leaves = Math.round(leaves * .5); length *= 1.14; width *= 1.55; }
+  for (const l of lobes) mesh.add((far ? eight : (at: Parameters<typeof eight>[0]) => ball(0, at))((n) => ({ p: [l.at[0] + n[0] * l.r[0] * .86, l.at[1] + n[1] * l.r[1] * .8, l.at[2] + n[2] * l.r[2] * .86], c: shade(.26 + .16 * clamp(n[1])) })));
   const area = lobes.map((l) => l.r[0] * l.r[2] * (.55 + l.at[1])), whole = area.reduce((a, b) => a + b, 0);
   for (let i = 0, tries = 0; i < leaves && tries < leaves * 8; tries++) {
     let pick = rand() * whole, which = 0;
@@ -39,12 +56,12 @@ function crown(mesh: Mesh, rand: Random, lobes: readonly Lobe[], leaves: number,
     way = unit(sub(way, [out[0] * dot(way, out), out[1] * dot(way, out), out[2] * dot(way, out)]));
     const high = smooth(foot, top, p[1]), light = (.4 + .46 * high) * lerp(.62, 1, smooth(.97, 1.35, gap)) * (.82 + .36 * rand());
     const size = .8 + .45 * rand();
-    if (flowers && rand() < flowers.share * high) leaf(mesh, p, way, out, length * .55, width * .9, round, own, flowers.color);
-    else leaf(mesh, p, way, out, length * size, width * size, round, own, shade(light, .06 * (rand() - .3)), shade(light * 1.16, .08));
+    if (flowers && rand() < flowers.share * high) put(mesh, p, way, out, length * .55, width * .9, round, own, flowers.color);
+    else put(mesh, p, way, out, length * size, width * size, round, own, shade(light, .06 * (rand() - .3)), shade(light * 1.16, .08));
     i++;
   }
 }
-const trunk = (mesh: Mesh, path: V3[], r0: number, r1: number, color = BARK, sides = 6) => tube(mesh, path, (t) => lerp(r0, r1, t), sides, (t, a) => { const k = .75 + .35 * noise(a * 2, t * 9, 3); return [color[0] * k, color[1] * k, color[2] * k, 1]; });
+const trunk = (mesh: Mesh, path: V3[], r0: number, r1: number, color = BARK, sides = 6) => tube(mesh, far ? path.filter((_, i) => i % 2 === 0 || i === path.length - 1) : path, (t) => lerp(r0, r1, t), far ? 3 : sides, (t, a) => { const k = .75 + .35 * noise(a * 2, t * 9, 3); return [color[0] * k, color[1] * k, color[2] * k, 1]; });
 
 /** A broad-leaved tree, about 1 high and 1.2 across: a big lobe or two and smaller ones round them. */
 function broadleaf(seed: number, leaves: number, flat = 1) {
@@ -80,19 +97,19 @@ function shrub(seed: number, leaves: number, flowers: Rgba | null = null) {
 /** A coconut palm 1 high: a curving, ringed trunk and a crown of long feathered fronds, the oldest hanging dry, coconuts at their feet. */
 function palm(seed: number, fronds: number, lean: number) {
   const rand = random(seed), mesh = new Mesh(), top: V3 = [lean, 1, 0];
-  tube(mesh, curve([0, -.06, 0], [lean * .1, .35, 0], [lean * .62, .74, 0], top, 9), (t) => lerp(.032, .017, t) + (t < .08 ? .014 : 0), 6,
+  tube(mesh, curve([0, -.06, 0], [lean * .1, .35, 0], [lean * .62, .74, 0], top, far ? 5 : 9), (t) => lerp(.032, .017, t) + (t < .08 ? .014 : 0), far ? 3 : 6,
     (t) => { const ring = .5 + .5 * Math.sin(t * 95), c = mix3([TRUNK[0], TRUNK[1], TRUNK[2]], [TRUNK_DARK[0], TRUNK_DARK[1], TRUNK_DARK[2]], ring * .6); return [...c, 1] as unknown as Rgba; });
-  for (let k = 0; k < 4; k++) { const a = k * 1.6 + rand(); mesh.add(ball(0, (n) => ({ p: [top[0] + Math.cos(a) * .035 + n[0] * .022, top[1] - .035 + n[1] * .026, Math.sin(a) * .035 + n[2] * .022], c: hex(k % 2 ? '#7A6A3A' : '#5D7A34') }))); }
+  for (let k = 0; k < 4; k++) { const a = k * 1.6 + rand(); mesh.add((far ? eight : (at: Parameters<typeof eight>[0]) => ball(0, at))((n) => ({ p: [top[0] + Math.cos(a) * .035 + n[0] * .022, top[1] - .035 + n[1] * .026, Math.sin(a) * .035 + n[2] * .022], c: hex(k % 2 ? '#7A6A3A' : '#5D7A34') }))); }
   for (let k = 0; k < fronds; k++) {
     const old = k >= fronds - 2, a = k * 2.39996 + rand() * .3, young = k / fronds;
     // The newest fronds stand up, the older ones arch out and hang.
     const rise = old ? -.1 : lerp(.95, .16, young), droop = old ? .75 : lerp(.8, .62, young), L = (old ? .4 : lerp(.44, .58, Math.sin(young * Math.PI) ** .5)) * rand.between(.92, 1.08);
     const ca = Math.cos(a), sa = Math.sin(a), twist = (rand() - .5) * .5;
     const spine = (t: number): V3 => { const out = L * (t - .1 * t * t), up = L * (rise * t - droop * t * t); return [top[0] + ca * out - sa * twist * L * t * t * .5, top[1] + up, top[2] + sa * out + ca * twist * L * t * t * .5]; };
-    const pairs = 13, base = old ? .5 : lerp(.95, .72, young) * rand.between(.9, 1.08);
+    const pairs = far ? 7 : 13, base = old ? .5 : lerp(.95, .72, young) * rand.between(.9, 1.08);
     const c: Rgba = old ? [DRY[0] * .8, DRY[1] * .8, DRY[2] * .8, 1] : shade(base, .05), light: Rgba = old ? [DRY[0], DRY[1], DRY[2], 1] : shade(base * 1.2, .1), rib: Rgba = old ? c : shade(base * 1.1, .22);
     // The rib.
-    const steps = 5;
+    const steps = far ? 3 : 5;
     let last: number[] | null = null;
     for (let i = 0; i <= steps; i++) {
       const p = spine(i / steps), w = lerp(.011, .002, i / steps), pair = [mesh.vertex(add(p, [-sa, 0, ca], w), [0, 1, 0], rib), mesh.vertex(add(p, [-sa, 0, ca], -w), [0, 1, 0], rib)];
@@ -105,7 +122,7 @@ function palm(seed: number, fronds: number, lean: number) {
       for (const side of [-1, 1]) {
         const across = unit(cross(along, [0, 1, 0]));
         const way = unit([across[0] * side + along[0] * .75, across[1] * side + along[1] * .75 - (old ? .9 : .28 + .3 * rand()), across[2] * side + along[2] * .75]);
-        const n = unit([across[0] * side * .35, 1, across[2] * side * .35]), tip = add(p, way, len), w = .0145 + .004 * rand();
+        const n = unit([across[0] * side * .35, 1, across[2] * side * .35]), tip = add(p, way, len), w = (.0145 + .004 * rand()) * (far ? 1.8 : 1);
         const i0 = mesh.vertex(add(p, along, w), n, c), i1 = mesh.vertex(add(p, along, -w), n, c), i2 = mesh.vertex([tip[0], tip[1] - len * .12, tip[2]], n, light);
         if (side < 0) mesh.triangle(i0, i2, i1); else mesh.triangle(i0, i1, i2);
       }
@@ -177,7 +194,7 @@ function cactus(seed: number) {
   trunk(mesh, curve([0, -.05, 0], [.02, .2, 0], [-.02, .4, 0], [0, .55, 0], 4), .07, .05, hex('#8A6B4C'), 7);
   for (let k = 0; k < 16; k++) {
     const tier = k < 7 ? 0 : k < 13 ? 1 : 2, a = k * 2.4 + rand() * .5, r = [.17, .13, .05][tier], lean = rand.between(.35, .9), light = rand.between(.72, 1.05), n = unit([Math.cos(a) * lean, 1, Math.sin(a) * lean]), side = unit(cross(n, [Math.sin(a), 0, -Math.cos(a)])), up = cross(side, n), at: V3 = [Math.cos(a) * r, .58 + tier * .14 + .04 * rand(), Math.sin(a) * r];
-    mesh.add(ball(1, (q) => ({ p: add(add(add(at, side, q[0] * .1), up, q[1] * .135), n, q[2] * .025), c: shade(light * (.75 + .25 * Math.abs(q[2])), .05) })));
+    mesh.add(ball(far ? 0 : 1, (q) => ({ p: add(add(add(at, side, q[0] * .1), up, q[1] * .135), n, q[2] * .025), c: shade(light * (.75 + .25 * Math.abs(q[2])), .05) })));
   }
   return mesh;
 }
@@ -186,14 +203,14 @@ function bare(seed: number) {
   const rand = random(seed), mesh = new Mesh(), bark = hex('#B9B2A6');
   const grow = (p: V3, way: V3, length: number, r: number, depth: number) => {
     const end = add(p, way, length), mid = add(add(p, way, length * .5), [rand() - .5, .2, rand() - .5], length * .12);
-    tube(mesh, [p, mid, end], (t) => r * (1 - .4 * t), depth ? 4 : 3, () => { const k = .8 + .3 * rand(); return [bark[0] * k, bark[1] * k, bark[2] * k, 1]; });
+    tube(mesh, far ? [p, end] : [p, mid, end], (t) => r * (1 - .4 * t), depth && !far ? 4 : 3, () => { const k = .8 + .3 * rand(); return [bark[0] * k, bark[1] * k, bark[2] * k, 1]; });
     if (depth) for (let k = 0; k < 3; k++) { const a = rand() * 6.283; grow(end, unit(add(way, [Math.cos(a), .15, Math.sin(a)], .85)), length * rand.between(.6, .78), r * .58, depth - 1); }
   };
   grow([0, -.04, 0], unit([.1, 1, 0]), .36, .028, 3);
   return mesh;
 }
 
-/** Every plant there is, by name, in the numbers a phone holds easily: `far`, the same with fewer, bigger leaves, for an island seen small. */
+/** Every plant there is, by name, in the numbers a phone holds easily (`farPlant`: the same with fewer, bigger leaves, for an island seen small). */
 export const PLANTS = {
   treeA: () => broadleaf(11, 230), treeB: () => broadleaf(29, 230, 1.18), treeLow: () => broadleaf(37, 210, .72),
   wispyA: () => wispy(5, 240), wispyLean: () => wispy(8, 230, .34),
@@ -202,4 +219,9 @@ export const PLANTS = {
   tuftA: () => tuft(2, 20), bloomA: () => bloom(23, 13), cactusA: () => cactus(31), bareA: () => bare(12), broadA: () => broad(4, 9), mangroveA: () => mangrove(6, 230), mangroveB: () => mangrove(17, 230),
 } as const;
 export type PlantName = keyof typeof PLANTS;
-void mix3;
+const made = (name: PlantName, small: boolean): Mesh => { far = small; try { return PLANTS[name](); } finally { far = false; } };
+/** A plant for an island seen small, half of its triangles or fewer; null for one that has few enough already. */
+export function farPlant(name: PlantName): Mesh | null {
+  const small = made(name, true);
+  return small.indices.length <= made(name, false).indices.length * .6 ? small : null;
+}

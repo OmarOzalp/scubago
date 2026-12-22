@@ -757,37 +757,43 @@ void main() {
     depthAt.y = mix(depthAt.y, trueDepth, cliff);
     wallClear = 1.0 - (1.0 - level) * smoothstep(.2, .6, trueDepth);
   } else depthAt.x = sunk;
-  // The ripples above bend the view of the bottom, more the deeper it lies: everything on it shimmers together.
-  vec2 bend = texture2D(uOceanRipples, vWorld.xz * .31 - vec2(.003, .034) * uOceanTime).rg - .5;
-  vec2 p = vWorld.xz + bend * (.2 * smoothstep(0.0, .8, depthAt.x));
-  vec4 broad = texture2D(uOceanGround, p * .13), near = texture2D(uOceanGround, p * .57 + broad.rg * .04);
-  // Wet sand at the waterline brightens to clean sand under the shallows: soft patches, fine grain, and the ridges the swell combs it into.
-  vec3 sand = mix(water.sandWet, water.sandShallow, smoothstep(-.02, .18, depthAt.y));
-  float ridge = sin(dot(p, vec2(11.0, 27.0)) + 9.0 * near.r + 8.0 * broad.r);
-  sand *= .8 + .26 * broad.r + .14 * near.a + .1 * (near.g - .5) + .055 * ridge * smoothstep(.02, .2, depthAt.y) * near.r;
-  // Seagrass and weed in clumps, a leafy edge to each, and dark stones scattered between them.
-  float weed = smoothstep(.34, .52, depthTexel.b * .8 + (near.b - .5) * .5 + (broad.a - .5) * .3) * smoothstep(.05, .2, depthTexel.b);
-  float leaves = texture2D(uOceanGround, p * 1.9).b;
-  sand = mix(sand, water.seagrass * (.55 + .8 * leaves), weed * uOceanSeabed.z);
-  float stones = smoothstep(.7, .8, near.b) * smoothstep(.62, .74, broad.a) * smoothstep(.12, .3, depthAt.y);
-  sand = mix(sand, water.seagrass * .55 + water.sandWet * .12, stones * .75);
-  // (the coral only where there is coral; on the wall, plain reef rock: the map is read from above, so down a facet that falls away
-  // the pattern would be drawn out into streaks)
-  float reef = oceanReefOf(depthTexel).x;
-  if (reef > 0.0) {
-    vec3 coral = ${glslColor(OCEAN.reefCrest.coral.rock[0])} * .4 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .4;
-    if (level > 0.0) coral = mix(coral * (.5 + texture2D(uOceanGround, vec2(vWorld.x + vWorld.z, vWorld.y * 1.6) * .8).a), oceanCoral(p), level);
-    // (its edge follows the heads: coral, then sand between the last few of them)
-    sand = mix(sand, coral, smoothstep(.12, .5, reef * .9 + (near.b - .5) * .5 * (1.0 - reef)));
-  }
-  // The slopes facing the sun a little lighter, the drop-offs darker.
-  sand *= 1.0 + uOceanSeabed.y * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 3.0, -1.0, 1.0);
-  // Sunlight the waves focus dances over the sand of the shallows, under water only, fading as it deepens (none worked out where it has faded to almost nothing).
-  if (uOceanCaustics.x > 0.0 && depthAt.y > 0.0 && depthAt.x < 3.0 * uOceanCaustics.w) {
-    float focus = oceanCaustics(vWorld.xz, uOceanTime);
-    float sun = 1.0 - .34 * uOceanLight.y - .77 * uOceanLight.z;
-    // The focused bands borrow light from adjacent sand. Let the web soften at night.
-    sand *= 1.0 + sun * uOceanCaustics.x * (1.3 * focus - .2) * smoothstep(0.0, .1, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
+  // Plain sand under deep water, where nothing of what lies on it shows through; shallower than that, everything on it (which is most of this
+  // shader's work, and most of a picture is deep water).
+  float reef = oceanReefOf(depthTexel).x, detail = 1.0 - smoothstep(${OCEAN.seabedDetail.from.toFixed(2)}, ${OCEAN.seabedDetail.to.toFixed(2)}, depthAt.x);
+  vec3 sand = water.sandShallow * .99;
+  if (detail > 0.0) {
+    // The ripples above bend the view of the bottom, more the deeper it lies: everything on it shimmers together.
+    vec2 bend = texture2D(uOceanRipples, vWorld.xz * .31 - vec2(.003, .034) * uOceanTime).rg - .5;
+    vec2 p = vWorld.xz + bend * (.2 * smoothstep(0.0, .8, depthAt.x));
+    vec4 broad = texture2D(uOceanGround, p * .13), near = texture2D(uOceanGround, p * .57 + broad.rg * .04);
+    // Wet sand at the waterline brightens to clean sand under the shallows: soft patches, fine grain, and the ridges the swell combs it into.
+    vec3 bed = mix(water.sandWet, water.sandShallow, smoothstep(-.02, .18, depthAt.y));
+    float ridge = sin(dot(p, vec2(11.0, 27.0)) + 9.0 * near.r + 8.0 * broad.r);
+    bed *= .8 + .26 * broad.r + .14 * near.a + .1 * (near.g - .5) + .055 * ridge * smoothstep(.02, .2, depthAt.y) * near.r;
+    // Seagrass and weed in clumps, a leafy edge to each, and dark stones scattered between them.
+    float weed = smoothstep(.34, .52, depthTexel.b * .8 + (near.b - .5) * .5 + (broad.a - .5) * .3) * smoothstep(.05, .2, depthTexel.b);
+    float leaves = texture2D(uOceanGround, p * 1.9).b;
+    bed = mix(bed, water.seagrass * (.55 + .8 * leaves), weed * uOceanSeabed.z);
+    float stones = smoothstep(.7, .8, near.b) * smoothstep(.62, .74, broad.a) * smoothstep(.12, .3, depthAt.y);
+    bed = mix(bed, water.seagrass * .55 + water.sandWet * .12, stones * .75);
+    // (the coral only where there is coral; on the wall, plain reef rock: the map is read from above, so down a facet that falls away
+    // the pattern would be drawn out into streaks)
+    if (reef > 0.0) {
+      vec3 coral = ${glslColor(OCEAN.reefCrest.coral.rock[0])} * .4 + ${glslColor(OCEAN.reefCrest.coral.rock[1])} * .4;
+      if (level > 0.0) coral = mix(coral * (.5 + texture2D(uOceanGround, vec2(vWorld.x + vWorld.z, vWorld.y * 1.6) * .8).a), oceanCoral(p), level);
+      // (its edge follows the heads: coral, then sand between the last few of them)
+      bed = mix(bed, coral, smoothstep(.12, .5, reef * .9 + (near.b - .5) * .5 * (1.0 - reef)));
+    }
+    // The slopes facing the sun a little lighter, the drop-offs darker.
+    bed *= 1.0 + uOceanSeabed.y * smoothstep(.05, .3, n.y) * clamp((dot(n, uOceanSunDir) - uOceanSunDir.y) * 3.0, -1.0, 1.0);
+    // Sunlight the waves focus dances over the sand of the shallows, under water only, fading as it deepens (none worked out where it has faded to almost nothing).
+    if (uOceanCaustics.x > 0.0 && depthAt.y > 0.0 && depthAt.x < 3.0 * uOceanCaustics.w) {
+      float focus = oceanCaustics(vWorld.xz, uOceanTime);
+      float sun = 1.0 - .34 * uOceanLight.y - .77 * uOceanLight.z;
+      // The focused bands borrow light from adjacent sand. Let the web soften at night.
+      bed *= 1.0 + sun * uOceanCaustics.x * (1.3 * focus - .2) * smoothstep(0.0, .1, depthAt.y) * exp(-depthAt.x / uOceanCaustics.w);
+    }
+    sand = mix(sand, bed, detail);
   }
   // Seen through the water's own hue (Beer-Lambert: red fades first), so the shallows glow aqua rather than milky.
   sand *= exp(-max(depthAt.y, 0.0) * water.absorb);

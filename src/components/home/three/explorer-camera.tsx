@@ -19,7 +19,7 @@ import { CanvasDprContext } from './scene-performance';
  * environment (it changes the water's haze). The island draws only on demand while its animals are
  * still (reduced motion, or still loading), so every move asks for a frame, and a glide or an eased
  * move keeps asking until it settles, as does a finger on the screen: those draw at every refresh,
- * the rest of the time the scene draws 30 times a second (frame-pacer.tsx). Following an animal (an animal met:
+ * the rest of the time the scene draws 60 times a second, or 30 where a device cannot hold that (frame-pacer.tsx). Following an animal (an animal met:
  * explorer-view.ts `follow`) draws at that same touch rate, the whole screen panning with it: every refresh while the
  * phone has the headroom, 30 a second once the quality governor's JS ladder has taken its "steady 30" rung. Following is
  * not a move, though: the explorer is not `busy` meanwhile, and the idle warm-up carries on. The view it follows is set on
@@ -65,7 +65,7 @@ export function ExplorerCamera({ explorer }: { explorer: Explorer }) {
     camera.updateProjectionMatrix();
     // How far in from the whole archipelago (1 = all the way out); with one island, always its full detail.
     if (ocean) calmWater(ocean, (explorer.frame.islands?.length ?? 1) > 1 ? 1 - smoothstep(CALM.from, CALM.to, view.zoom / zoomRange(explorer.frame).min) : 0);
-    // Drawn at every refresh while a finger is down, the view eases or glides, or it follows an animal (ambient frames are 30 a second, frame-pacer.tsx).
+    // Drawn at every refresh while a finger is down, the view eases or glides, or it follows an animal (at rest: 60 or 30 a second, frame-pacer.tsx).
     const quick = (explorer.moving || explorer.touching || explorer.following) && everyRefresh();
     drawQuick(scene, quick);
     if (quick) invalidate();
