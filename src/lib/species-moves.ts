@@ -255,7 +255,7 @@ export const SPECIES_MOVES = {
   pounce: {
     of: ['marbled-electric-ray'], label: 'Pouncing to stun its prey',
     act: act(9, { water: .25, response: 4, sand: cues([3.2, 4.6, 5.4], .8, .2) }, {
-      down: hold(0, 8.6, 1, 1, .8), speed: hold0(0, 8.4, 0, .8), still: hold(0, 8.4, 1, .7), rise: beatsAt([2.6], .24, .3, .22), tip: [[2.6, 0], [2.85, -.35], [3.15, .4], [3.6, .1], [6.2, .1], [7, 0]],
+      down: hold(0, 8.6, 1, 1, .8), speed: hold0(0, 8.4, 0, .8), still: hold(0, 8.4, 1, .7), rise: beatsAt([2.6], .24, .3, .22), tip: [[2.6, 0], [2.9, -.35], [3.3, .34], [3.8, .1], [6.2, .1], [7, 0]],
       ahead: [[2.6, 0], [3.1, .22], [4.4, .22], [4.6, .28], [5.2, .28], [5.4, .34], [8, .34]], fins: hold(3, 6.6, -1, .3, .8), flash: beatsAt(times(3.2, 4, .26), .08, .14, .75), shiver: hold(3.1, 4.4, 1, .1, .3),
     }),
   },
@@ -727,7 +727,7 @@ export const SPECIES_MOVES = {
   },
   'flash-turn': {
     of: ['pygmy-sweeper', 'reef-fish'], label: 'Flash-turning together',
-    act: act(6.4, { water: .2, response: 9, together: .05 }, { speed: [[0, .4], [.9, .2], [1.1, 4.5], [1.7, 4], [2.4, .6], [3.4, .4], [3.6, 4.5], [4.2, 4], [5, .8], [6.4, 1]], course: [[1, 0], [1.55, 2.2], [3.5, 2.2], [4.1, 0]], roll: then(hold(1, 1.9, -.55, .2), hold(3.5, 4.4, .55, .2)), flash: then(hold(1.1, 2.1, .6, .15, .5), hold(3.6, 4.6, .6, .15, .5)), kick: then(hold(1, 1.9, 1, .1), hold(3.5, 4.4, 1, .1)) }),
+    act: act(6.4, { water: .2, response: 9, together: .05 }, { speed: [[0, 1], [.4, .4], [.9, .2], [1.1, 4.5], [1.7, 4], [2.4, .6], [3.4, .4], [3.6, 4.5], [4.2, 4], [5, .8], [6.4, 1]], course: [[1, 0], [1.55, 2.2], [3.5, 2.2], [4.1, 0]], roll: then(hold(1, 1.9, -.55, .2), hold(3.5, 4.4, .55, .2)), flash: then(hold(1.1, 2.1, .6, .15, .5), hold(3.6, 4.6, .6, .15, .5)), kick: then(hold(1, 1.9, 1, .1), hold(3.5, 4.4, 1, .1)) }),
   },
   'sand-shuffle': {
     of: ['stonefish'], label: 'Shuffling into the sand',

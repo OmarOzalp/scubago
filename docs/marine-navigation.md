@@ -587,7 +587,8 @@ along it while the two pass through each other.
   (wave 1: 2.19 and 46).
 - **Part in depth where they cross** (`PART`, `part`). As two groups' animals' footprints, where each is drawn, come within 0.6
   of each other, the higher rises up to 0.2 and the lower sinks up to 0.35, so one is drawn passing over the other, never through
-  it at its depth; a deep pass keeps `UNDER_CLEAR` (0.35) from the body over or under it the same way. Parting by the hulls as drawn,
+  it at its depth; a deep pass keeps `UNDER_CLEAR` (0.35) from the body over or under it the same way, from two seconds before
+  they meet (`REACH.meets`): it rises back more slowly than two swimming towards each other close. Parting by the hulls as drawn,
   a second ahead of a crossing, the higher rising more where the lower is held by the bottom, and wider passing lanes in shallow
   water were all tried and measured no better (overdraw at one depth 11.0% and 4.0% on the two lineups below, against 11.4% and
   4.1%, over the probe's first runs), so the parting is as it was.
@@ -834,9 +835,12 @@ The moves several species share, and the leaps steered to clear water:
   the way and no dive while it lasts (`MOVE_ROOM`, and each act's own `room`). The others are
   judged where they would be all through it, as they swim now (`moveFits`): a manta's
   somersault lasts 13 s, and judged only four seconds on, a humpback four units off came round
-  the island through it. If there is
-  none in a few seconds (a surface move and a whale's breach wait up to two breaths), it gives
-  up and tries again later. A move never forces its way. A pod's own members are judged where
+  the island through it. A move that turns the animal is judged all round its way, and a little
+  to either side of it (`ACT_DRIFT`): a figure of eight beside the reef wall is not begun. If
+  there is no room in a few seconds (a surface move and a whale's breach wait up to two
+  breaths), a smaller version is tried for as long again (`smallerOf`: six tenths, then a third
+  of it without its turns, which may be nearer the picture's edge, `SLIGHT_ROOM`); then it
+  gives up and tries again later. A move never forces its way. A pod's own members are judged where
   they are, keeping station round it. A leap's whole run-up keeps over the bottom (a great
   white's deep dip needs deep water); where a plunge or a body tipping up out of the water
   meets the bottom anyway, it rounds off along it rather than turning a corner. A leap whose
@@ -849,7 +853,16 @@ The moves several species share, and the leaps steered to clear water:
   thresher begun nose down snapped level. A manta's
   somersault may show a wingtip or its head above the water at the top of a loop, as a
   feeding manta's does.
-- **What wins.** A dive, an arrival or a departure, and the great white's hunt: no move
+- **On the bottom, and on end.** A body lying on the bottom is held off it by whichever part of
+  it is lowest, so tilt and height must not feed each other: tipping at once with its own rise
+  and fall, a ray ploughing the sand shook up and down every frame. In a move that rise and fall
+  is felt gently (`rate`), and where it lies on the bottom is eased (`foot`). Held still, it does
+  not steer either (`underWay`): it would swivel on the spot. A whale shark, a pilot whale or a
+  sperm whale on end is longer than the scene's water is deep (`deep`): its tail passes the
+  bottom, which is drawn behind every animal. Meanwhile its own depth is worked out as if it
+  were level, or it would come out of the move too high and sink back through whoever is under
+  it; the others pass over or under that depth (`swimsAt`).
+- **What wins.** A dive, an arrival or a departure, the great white's hunt and a chase: no move
   starts while any of these is under way or due. The stall watchdog leaves a move alone,
   however little it travels.
 - **Splashes.** A larger body throws a bigger splash: a whale's landing about twice a

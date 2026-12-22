@@ -298,7 +298,7 @@ for (const name of MODELS) {
       const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
       material.onBeforeCompile(shader, null);
       assert.equal(shader.uniforms.diveReef.value, 0, `${name}: an open-water animal must have the reef's work switched off`);
-      assert(/if \(diveReef > \.5\) \{\s*\/\/ The part of it inside a den[^\n]*\n[^\n]*discard;\s*\}/.test(shader.fragmentShader), `${name}: the den cut must wait on the reef flag`);
+      assert(/if \(diveReef > \.5\) \{\s*\/\/ The part of it inside a den[^\n]*\n[^\n]*discard;\s*\/\/ Dark bands[^\n]*\n[^\n]*diveHide\.w[^\n]*;\s*\}/.test(shader.fragmentShader), `${name}: the den cut and the dark bands must wait on the reef flag`);
       assert(shader.fragmentShader.includes('if (diveReef > .5) outgoingLight = mix(outgoingLight, oceanWaterColor(vOceanDepth), diveSeabed'));
       // The waves refract the whole animal together: their slope is read at its middle (on the CPU, once a draw), never per vertex (which bent long bodies).
       assert(shader.vertexShader.includes('vec2 oceanShift = diveSlope *') && !shader.vertexShader.includes('oceanSlope(oceanWorld.xz)') && !shader.vertexShader.includes('oceanSlope((modelMatrix'));

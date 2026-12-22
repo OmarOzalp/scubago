@@ -161,15 +161,21 @@ test('tapped, every animal makes its own move, smoothly, and swims on', () => {
     let shown: Encounter | null = null;
     const now = motion.encounter(0, (action) => { shown = action; });
     if (now) shown = now;
-    let last = { ...motion.get(0)! };
+    let last = { ...motion.get(0)! }, before = last, shakes = 0;
     go(24, () => {
       const p = motion.get(0)!;
+      // (a shake: up and then down again, or its nose, from one frame to the next, as a body does that is held off the bottom by its own tilt)
+      const back = (a: number, b: number, least: number) => Math.min(Math.abs(a), Math.abs(b)) > least && a * b < 0;
+      if (p.air < .02 && (back(p.y - last.y, last.y - before.y, .006) || back(wrap(p.pitch - last.pitch), wrap(last.pitch - before.pitch), .02))) shakes++;
+      before = last;
       // (a leap or a loop turns it right over, a spinner four times in the air; nothing else turns it so far in a sixtieth of a second)
       const most = { y: .1, pitch: .45, bank: .45, heading: .14, move: .1 };
       const jump = { y: Math.abs(p.y - last.y), pitch: Math.abs(wrap(p.pitch - last.pitch)), bank: Math.abs(wrap(p.bank - last.bank)), heading: Math.abs(wrap(p.heading - last.heading)), move: Math.hypot(p.x - last.x, p.z - last.z) };
       for (const key of Object.keys(most) as (keyof typeof most)[]) if (jump[key] > most[key] && rough.length < 20) rough.push(`${model}: ${key} ${jump[key].toFixed(2)} at ${motion.clock().toFixed(1)} s`);
       last = { ...p };
     });
+    // (a shell rocking on the sand turns from one edge to the other a few times)
+    if (shakes > 9) rough.push(`${model}: shakes ${shakes} times`);
     if (!shown || !(SPECIAL_MOVES[model] as readonly string[]).includes(shown)) wrong.push(`${model}: ${shown}`);
     if (motion.inspect(0)?.move) wrong.push(`${model}: still moving`);
     const pose = motion.get(0)!;
@@ -238,7 +244,8 @@ test('acts keep their room: off the island, in the frame and the view, clear of 
         if (shore <= MOVEMENT[model].islandClearance - .15) miss(`${who}: island`, MOVEMENT[model].islandClearance - .15 - shore);
         // (in its own frame: a large animal's reaches further out)
         if (seen.inFrame >= 1.12) miss(`${who}: frame`, seen.inFrame - 1.12);
-        if (view >= .75) miss(`${who}: view`, view - .75);
+        // (the smallest version of an act is allowed a little nearer the picture's edge: it swims on as it was)
+        if (view >= .82) miss(`${who}: view`, view - .82);
         // (another drawn through it: as close at about its depth, within .3, marine-motion.test.ts's measure; passing over or under it is fine)
         for (const other of motion.swimmers) {
           if (other.lane === run.lane || motion.dive(other.lane).opacity < .1) continue;
